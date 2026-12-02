@@ -1,6 +1,7 @@
-import { parseProjectConfig } from '@officina/core';
+import { isModelTier, MODEL_TIERS, parseProjectConfig } from '@officina/core';
 import {
   findTaskIdByNumber,
+  loadRun,
   loadTaskContext,
   predictedPaths,
   resolveProjectId,
@@ -9,8 +10,15 @@ import {
 import {
   TrialError,
   firstBuildChoice,
+  planRoleTrial,
   planTrialBuild,
+  roleTrialChoice,
+  runRoleTrial,
   runTrialBuild,
+  trialRoleOf,
+  type RoleTrialInput,
+  type RoleTrialPlan,
+  type RoleTrialReport,
   type TrialGitHub,
   type TrialPlan,
   type TrialReport
@@ -19,12 +27,13 @@ import {
   PROMPTS_DIR,
   measureSession,
   readSession,
-  trialBuilder,
+  trialAgent,
   type ManagedAgentsPort,
   type TierModels,
   type SessionMeasure
 } from '@officina/runner';
 import type { Pool } from 'pg';
+import { z } from 'zod';
 
 interface TrialBuildInput {
   readonly repo?: string | undefined;
@@ -36,20 +45,29 @@ interface TrialBuildInput {
   readonly models: TierModels;
 }
 
+/** A task's context and its project's parsed config, as every trial starts from them. */
+const taskOf = async (pool: Pool, taskId: string | null, name: string) => {
+  const context = taskId ? await loadTaskContext(pool, taskId) : null;
+  if (!taskId || !context) throw new TrialError(`${name} not found`);
+  const config = parseProjectConfig(context.rawConfig);
+  if (!config.ok) throw new TrialError("the project's config does not parse");
+  return { taskId, context, config: config.config };
+};
+
 const trialInput = async (pool: Pool, input: TrialBuildInput) => {
   const projectId = await resolveProjectId(pool, input.repo);
   if (!projectId) throw new TrialError('project not found: pass --repo <owner/name>');
-  const taskId = await findTaskIdByNumber(pool, projectId, input.number);
-  const context = taskId ? await loadTaskContext(pool, taskId) : null;
-  if (!taskId || !context) throw new TrialError(`task #${input.number} not found`);
-  const config = parseProjectConfig(context.rawConfig);
-  if (!config.ok) throw new TrialError("the project's config does not parse");
-  const definition = await trialBuilder(input.promptsDir, input.models);
-  const choice = firstBuildChoice(context, config.config, await predictedPaths(pool, taskId));
+  const { taskId, context, config } = await taskOf(
+    pool,
+    await findTaskIdByNumber(pool, projectId, input.number),
+    `task #${input.number}`
+  );
+  const definition = await trialAgent(input.promptsDir, input.models, 'builder');
+  const choice = firstBuildChoice(context, config, await predictedPaths(pool, taskId));
   const model = { id: input.models[choice.tier], effort: choice.effort, reason: choice.reason };
   return {
     projectId,
-    trial: { ...input, context, config: config.config, definition, model }
+    trial: { ...input, context, config, definition, model }
   };
 };
 
@@ -108,6 +126,8 @@ export interface TrialFlags {
   readonly attempt?: string | undefined;
   readonly 'budget-usd'?: string | undefined;
   readonly session?: string | undefined;
+  readonly 'run-id'?: string | undefined;
+  readonly tier?: string | undefined;
   readonly run?: boolean | undefined;
 }
 
@@ -132,23 +152,81 @@ const centsOf = (value: string): number => {
   return cents;
 };
 
+/** What a role trial may spend when `--budget-usd` is left out: a small role's run costs cents. */
+export const ROLE_TRIAL_BUDGET_CENTS = 50;
+
+const tierOf = (value: string | undefined) => {
+  if (value === undefined) return null;
+  if (!isModelTier(value)) throw new TrialError(`--tier is one of ${MODEL_TIERS.join(', ')}`);
+  return value;
+};
+
+/** The past run a role trial replays, with the task it ran on and the model the trial runs at. */
+const roleTrialInput = async (
+  pool: Pool,
+  flags: TrialFlags,
+  models: TierModels
+): Promise<RoleTrialInput> => {
+  const runId = required(flags['run-id'], 'run-id');
+  const run = z.uuid().safeParse(runId).success ? await loadRun(pool, runId) : null;
+  if (!run) throw new TrialError(`run ${runId} not found`);
+  const role = trialRoleOf(run);
+  const { context, config } = await taskOf(pool, run.taskId, `the task of run ${runId}`);
+  const choice = roleTrialChoice(role, tierOf(flags.tier));
+  return {
+    run,
+    role,
+    context,
+    config,
+    definition: await trialAgent(PROMPTS_DIR, models, role),
+    model: { ...choice, id: models[choice.tier] },
+    budgetCents:
+      flags['budget-usd'] === undefined ? ROLE_TRIAL_BUDGET_CENTS : centsOf(flags['budget-usd'])
+  };
+};
+
+const TRIAL_COMMANDS = ['trial-build', 'trial-role', 'trial-measure'] as const;
+type TrialCommand = (typeof TRIAL_COMMANDS)[number];
+
+export const isTrialCommand = (command: string | undefined): command is TrialCommand =>
+  (TRIAL_COMMANDS as readonly (string | undefined)[]).includes(command);
+
+interface TrialDeps {
+  readonly agents: ManagedAgentsPort;
+  readonly github: () => TrialGitHub;
+  readonly models: () => Promise<TierModels>;
+}
+
+/** `trial-role`: the plan of a past run's replay without `--run`, the replay itself with it. */
+const roleTrial = async (
+  pool: Pool,
+  deps: TrialDeps,
+  flags: TrialFlags
+): Promise<RoleTrialPlan | RoleTrialReport> => {
+  const input = await roleTrialInput(pool, flags, await deps.models());
+  return flags.run
+    ? runRoleTrial(
+        { pool, github: deps.github(), agents: deps.agents, promptsDir: PROMPTS_DIR },
+        input
+      )
+    : planRoleTrial(pool, input);
+};
+
 /**
- * `trial-build` (a plan without `--run`, the run itself with it) and `trial-measure`, from the
- * command line's flags. The clients are built only for the command that needs them.
+ * `trial-build` and `trial-role` (a plan without `--run`, the run itself with it) and
+ * `trial-measure`, from the command line's flags. The clients are built only for the command that
+ * needs them.
  */
 export const trialCommand = async (
   pool: Pool,
-  deps: {
-    readonly agents: ManagedAgentsPort;
-    readonly github: () => TrialGitHub;
-    readonly models: () => Promise<TierModels>;
-  },
-  command: 'trial-build' | 'trial-measure',
+  deps: TrialDeps,
+  command: TrialCommand,
   flags: TrialFlags
-): Promise<TrialPlan | TrialReport | SessionMeasure> => {
+): Promise<TrialPlan | TrialReport | RoleTrialPlan | RoleTrialReport | SessionMeasure> => {
   if (command === 'trial-measure') {
     return measureSession(await readSession(deps.agents, required(flags.session, 'session')));
   }
+  if (command === 'trial-role') return roleTrial(pool, deps, flags);
   const input = {
     repo: flags.repo,
     number: positive(required(flags.number, 'number'), 'number'),

@@ -7,7 +7,7 @@ import { createAgentsPort } from './engine';
 import { USAGE } from './cli-usage';
 import { accessLogText, invite, loginLink, membersText } from './people';
 import { SetupError, addProject, resolveModels, setupAgents } from './setup';
-import { trialCommand } from './trial';
+import { isTrialCommand, trialCommand } from './trial';
 import {
   TaskCommandError,
   actOnTask,
@@ -145,6 +145,7 @@ const main = async () => {
       attempt: { type: 'string' },
       'budget-usd': { type: 'string' },
       session: { type: 'string' },
+      'run-id': { type: 'string' },
       run: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' }
     }
@@ -276,7 +277,7 @@ const main = async () => {
       return;
     }
 
-    if (command === 'trial-build' || command === 'trial-measure') {
+    if (isTrialCommand(command)) {
       const agents = agentsPort();
       const deps = { agents, github: githubClient, models: () => resolveModels(agents) };
       const report = await trialCommand(pool, deps, command, values);

@@ -41,3 +41,14 @@ export {
   type TrialPlan,
   type TrialReport
 } from './trial';
+export {
+  planRoleTrial,
+  roleTrialChoice,
+  runRoleTrial,
+  TRIAL_ROLES,
+  trialRoleOf,
+  type RoleTrialDeps,
+  type RoleTrialInput,
+  type RoleTrialPlan,
+  type RoleTrialReport
+} from './trial-role';

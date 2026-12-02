@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { StoredTaskContext } from '@officina/db';
-import { PINNED_MODELS, PROMPTS_DIR, trialBuilder } from '@officina/runner';
+import { PINNED_MODELS, PROMPTS_DIR, trialAgent } from '@officina/runner';
 import { loadConfig, newTask } from '../../core/test/fixtures';
 import { createFakePort, idle, toolUse } from '../../runner/test/fake-port';
 import { firstBuildChoice, planTrialBuild, runTrialBuild, TrialError } from '../src';
@@ -38,7 +38,7 @@ const firstBuild = firstBuildChoice(context, loadConfig(), []);
 const trial = async (overrides: { attempt?: number; base?: string } = {}) => ({
   context,
   config: loadConfig(),
-  definition: await trialBuilder(PROMPTS_DIR, PINNED_MODELS),
+  definition: await trialAgent(PROMPTS_DIR, PINNED_MODELS, 'builder'),
   model: {
     id: PINNED_MODELS[firstBuild.tier],
     effort: firstBuild.effort,

@@ -11,6 +11,8 @@ import {
   type AgentVersionRef,
   type ManagedAgentsPort,
   type RunOutcome,
+  type RunReport,
+  type RunnerRole,
   type SessionMeasure
 } from '@officina/runner';
 import { buildBrief } from './brief';
@@ -105,7 +107,7 @@ const FULL_SHA = /^[0-9a-f]{40}$/;
 const trialSection = (base: string): string =>
   `## Trial replay\n\nThis build replays a past task to measure how it is built. The workspace holds the default branch at commit \`${base}\`: create the task branch from that commit, and do not fetch, merge or rebase onto a newer default branch.`;
 
-const repoRefOf = (context: StoredTaskContext): RepoRef => {
+export const repoRefOf = (context: StoredTaskContext): RepoRef => {
   if (context.installationId === null)
     throw new TrialError('the project has no GitHub installation');
   return { installationId: context.installationId, repo: context.repo };
@@ -115,6 +117,64 @@ const environmentOf = (context: StoredTaskContext): string => {
   if (context.environmentId === null) throw new TrialError('the project has no agent environment');
   return context.environmentId;
 };
+
+/** One trial session: what it runs, on which agent and model, and the repository it mounts. */
+export interface TrialSession {
+  readonly context: StoredTaskContext;
+  readonly definition: AgentDefinition;
+  readonly role: RunnerRole;
+  readonly brief: string;
+  readonly model: AgentModel;
+  /** What its token may do: write for a build, read for every other role. */
+  readonly permissions: Parameters<TrialGitHub['runToken']>[1];
+  readonly title: string;
+  readonly metadata: Readonly<Record<string, string>>;
+  readonly checkout: { readonly branch: string; readonly commit?: string };
+  readonly budgetCents: number;
+  readonly validate?: Parameters<typeof executeRun>[1]['validate'];
+}
+
+/**
+ * Runs one trial session on its trial agent, synced first, with a token minted for it alone, so
+ * revoking it once the session stops takes nothing from anyone else; whether GitHub took it back
+ * is reported, never assumed.
+ */
+export const runTrialSession = async (
+  deps: {
+    readonly github: Pick<TrialGitHub, 'runToken' | 'revokeToken'>;
+    readonly agents: ManagedAgentsPort;
+  },
+  session: TrialSession
+): Promise<{ agent: AgentVersionRef; report: RunReport; tokenRevoked: boolean }> => {
+  const { context } = session;
+  const agent = await syncByName(deps.agents, session.definition);
+  const token = await deps.github.runToken(repoRefOf(context), session.permissions);
+  let tokenRevoked = false;
+  const report = await executeRun(deps.agents, {
+    role: session.role,
+    brief: session.brief,
+    session: {
+      agentId: agent.id,
+      agentVersion: agent.version,
+      model: { id: session.model.id, effort: session.model.effort },
+      environmentId: environmentOf(context),
+      title: session.title,
+      metadata: session.metadata,
+      repository: { url: `https://github.com/${context.repo}`, token, ...session.checkout },
+      budgetCents: session.budgetCents
+    },
+    validate: session.validate
+  }).finally(async () => {
+    tokenRevoked = await revokeRunToken(deps.github, token);
+  });
+  return { agent, report, tokenRevoked };
+};
+
+/** What a person must do about a run token GitHub would not take back. */
+export const tokenProblems = (tokenRevoked: boolean): string[] =>
+  tokenRevoked
+    ? []
+    : ['GitHub did not take the run token back: revoke it, or wait the hour it lasts'];
 
 /** What a trial would run, read without writing anything or starting a session. */
 export const planTrialBuild = async (
@@ -177,33 +237,21 @@ export const runTrialBuild = async (
   if (before.branches[plan.branch] !== undefined) {
     throw new TrialError(`${plan.branch} already exists: run the trial with the next --attempt`);
   }
-  const agent = await syncByName(agents, input.definition);
-  const token = await github.runToken(ref, { contents: 'write' });
-  let tokenRevoked = false;
-  const report = await executeRun(agents, {
+  const { agent, report, tokenRevoked } = await runTrialSession(deps, {
+    context,
+    definition: input.definition,
     role: 'builder',
     brief,
-    session: {
-      agentId: agent.id,
-      agentVersion: agent.version,
-      model: { id: input.model.id, effort: input.model.effort },
-      environmentId: environmentOf(context),
-      title: `Officina trial #${context.number} builder ${input.attempt}`,
-      metadata: { task_id: context.task.id, base: input.base },
-      repository: {
-        url: `https://github.com/${context.repo}`,
-        token,
-        branch: context.defaultBranch,
-        commit: input.base
-      },
-      budgetCents: input.budgetCents
-    },
+    model: input.model,
+    permissions: { contents: 'write' },
+    title: `Officina trial #${context.number} builder ${input.attempt}`,
+    metadata: { task_id: context.task.id, base: input.base },
+    checkout: { branch: context.defaultBranch, commit: input.base },
+    budgetCents: input.budgetCents,
     validate: (output) => [
       ...titleProblems(config.pullRequest.titlePattern)(output),
       ...bodyProblems(prTemplate)(output)
     ]
-  }).finally(async () => {
-    tokenRevoked = await revokeRunToken(github, token);
   });
   const after = await github.refSnapshot(ref);
   const otherRefsMoved = [
@@ -220,9 +268,7 @@ export const runTrialBuild = async (
     otherRefsMoved,
     tokenRevoked,
     problems: [
-      ...(tokenRevoked
-        ? []
-        : ['GitHub did not take the run token back: revoke it, or wait the hour it lasts']),
+      ...tokenProblems(tokenRevoked),
       ...otherRefsMoved.map((name) => `${name} moved while the trial ran: check who moved it`)
     ]
   };
