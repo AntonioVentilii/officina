@@ -54,10 +54,10 @@ export interface ModelChoice {
  */
 export const ROLE_MODELS: Readonly<Record<RunnerRole, ModelChoice>> = {
   interviewer: { tier: 'haiku', effort: 'low' },
-  spec: { tier: 'sonnet', effort: 'medium' },
-  builder: { tier: 'sonnet', effort: 'medium' },
+  spec: { tier: 'opus', effort: 'medium' },
+  builder: { tier: 'opus', effort: 'medium' },
   reviewer_spec: { tier: 'sonnet', effort: 'medium' },
-  reviewer_correctness: { tier: 'sonnet', effort: 'medium' },
+  reviewer_correctness: { tier: 'opus', effort: 'medium' },
   chooser: { tier: 'haiku', effort: 'low' },
   learner: { tier: 'haiku', effort: 'low' },
   onboarder: { tier: 'sonnet', effort: 'medium' }
