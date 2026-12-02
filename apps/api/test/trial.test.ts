@@ -111,7 +111,7 @@ describe.skipIf(!url)('trial-role', () => {
       runId,
       role: 'chooser',
       agentName: 'officina-trial-chooser',
-      model: { id: PINNED_MODELS.sonnet, tier: 'sonnet', effort: 'low' },
+      model: { id: PINNED_MODELS.sonnet, tier: 'sonnet', effort: 'medium' },
       budgetCents: 50,
       repository: { commit: 'abc' },
       result: plan(seeded.ownerId),
@@ -128,7 +128,7 @@ describe.skipIf(!url)('trial-role', () => {
       branch: report.repository.branch,
       commit: 'abc'
     });
-    expect(agents.sessions[0]!.model).toEqual({ id: PINNED_MODELS.sonnet, effort: 'low' });
+    expect(agents.sessions[0]!.model).toEqual({ id: PINNED_MODELS.sonnet, effort: 'medium' });
     expect(minted).toEqual([{ contents: 'read' }, { contents: 'read' }]);
     expect(revoked).toEqual(['ghs_read', 'ghs_read']);
     expect(agents.agentWrites.map(({ agent }) => agent.name)).toEqual(['officina-trial-chooser']);
@@ -142,7 +142,7 @@ describe.skipIf(!url)('trial-role', () => {
       'run-id': runId
     })) as RoleTrialPlan;
 
-    expect(printed.model).toMatchObject({ tier: 'haiku', effort: 'low', reason: 'role default' });
+    expect(printed.model).toMatchObject({ tier: 'opus', effort: 'medium', reason: 'role default' });
     expect(printed.brief).toContain('## Your decision: the approval plan for the result');
     expect(printed.caveats.length).toBeGreaterThan(0);
     expect(agents.agentWrites).toEqual([]);

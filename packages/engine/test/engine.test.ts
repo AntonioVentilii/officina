@@ -394,7 +394,7 @@ describe.skipIf(!url)('engine', () => {
     const taskId = await taskInReady(github, agents);
     expect(agents.sessions.map((session) => [session.metadata.role, session.model])).toEqual([
       ['spec', { id: PINNED_MODELS.opus, effort: 'medium' }],
-      ['chooser', { id: PINNED_MODELS.haiku, effort: 'low' }]
+      ['chooser', { id: PINNED_MODELS.opus, effort: 'medium' }]
     ]);
 
     // A build that ended without a result is evidence the role needs more.

@@ -53,13 +53,13 @@ export interface ModelChoice {
  * explicitly because the default moves between releases (Opus 5.5 dropped it to medium).
  */
 export const ROLE_MODELS: Readonly<Record<RunnerRole, ModelChoice>> = {
-  interviewer: { tier: 'haiku', effort: 'low' },
+  interviewer: { tier: 'opus', effort: 'medium' },
   spec: { tier: 'opus', effort: 'medium' },
   builder: { tier: 'opus', effort: 'medium' },
-  reviewer_spec: { tier: 'sonnet', effort: 'medium' },
+  reviewer_spec: { tier: 'opus', effort: 'medium' },
   reviewer_correctness: { tier: 'opus', effort: 'medium' },
-  chooser: { tier: 'haiku', effort: 'low' },
-  learner: { tier: 'haiku', effort: 'low' },
+  chooser: { tier: 'opus', effort: 'medium' },
+  learner: { tier: 'opus', effort: 'medium' },
   onboarder: { tier: 'sonnet', effort: 'medium' }
 };
 
