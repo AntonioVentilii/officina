@@ -17,6 +17,7 @@ Officina: a collaborative agent workshop. The design lives in [`docs/architectur
 - `DATABASE_URL=... bun packages/db/src/migrate.ts`: apply migrations
 - `bun apps/api/src/cli.ts setup-agents`: sync the role agents from `agents/*.md`
 - `bun apps/api/src/cli.ts trial-build --number <n> --base <sha> --budget-usd <cap> [--run]`: replay a past build on a trial agent to measure it ([workflow](./docs/ai/workflows/trial.md))
+- `bun apps/api/src/cli.ts trial-role --run-id <id> [--tier haiku|sonnet|opus] [--budget-usd <cap>] [--run]`: replay one past run of the interviewer, chooser, spec reviewer or learner on a trial agent to compare its result ([workflow](./docs/ai/workflows/trial.md#replay-a-small-role))
 - `bun apps/api/src/cli.ts add-project --workspace <name> --repo <owner/name> --owner-email <email> --owner-name <name> [--config-file <path>]`: register a repository
 
 ## Layout

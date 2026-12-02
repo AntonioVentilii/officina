@@ -1,4 +1,10 @@
-import { type AgentOutput, type ProjectConfig, type SpecShape } from '@officina/core';
+import {
+  type AgentOutput,
+  type Gate,
+  type ProjectConfig,
+  type SpecShape,
+  type Task
+} from '@officina/core';
 import {
   appendRunEvent,
   countInterviewQuestions,
@@ -68,23 +74,29 @@ export const gatherInputs = async (step: Step): Promise<StepInputs> => ({
     : null
 });
 
-const gateOf = (step: Step) =>
-  step.context.task.stage === 'spec_review' ? ('spec_review' as const) : ('verifying' as const);
+/** The gate a run at this stage plans or reviews for: the spec's, or the result's after it. */
+export const gateAt = (stage: string): Gate =>
+  stage === 'spec_review' ? 'spec_review' : 'verifying';
 
-const chooserContext = async (step: Step, inputs: StepInputs): Promise<ChooserContext> => {
-  const { context, config } = step;
-  const lane = context.task.lane ?? 'standard';
-  const gate = gateOf(step);
+const gateOf = (step: Step) => gateAt(step.context.task.stage);
+
+/** What the chooser decides from, read off the task as it stands. */
+export const chooserContextOf = (
+  task: Pick<Task, 'lane' | 'userVisible' | 'approvalPlans' | 'requesterId'>,
+  config: ProjectConfig,
+  gate: Gate,
+  members: StepInputs['members']
+): ChooserContext => {
+  const lane = task.lane ?? 'standard';
   return {
     gate,
     lane,
-    userVisible: context.task.userVisible,
+    userVisible: task.userVisible,
     lanePolicy: config.lanes[lane].approvals[gate],
-    previousPlan: context.task.approvalPlans[gate] ?? null,
-    members: inputs.members,
+    previousPlan: task.approvalPlans[gate] ?? null,
+    members,
     requesterName:
-      inputs.members.find((member) => member.id === context.task.requesterId)?.name ??
-      'a former member',
+      members.find((member) => member.id === task.requesterId)?.name ?? 'a former member',
     autoMergeAllowed: config.pullRequest.autoMerge
   };
 };
@@ -122,7 +134,10 @@ const briefFor = async (step: Step, inputs: SessionInputs) => {
     changedPaths: listsChangedPaths(role, gateOf(step))
       ? await latestPushedPaths(pool, taskId)
       : [],
-    chooser: role === 'chooser' ? await chooserContext(step, inputs) : undefined,
+    chooser:
+      role === 'chooser'
+        ? chooserContextOf(context.task, config, gateOf(step), inputs.members)
+        : undefined,
     questionsAsked: inputs.questionsAsked,
     standards: role === 'onboarder' ? config.docs.standards : undefined,
     sizeLimits:
@@ -132,21 +147,28 @@ const briefFor = async (step: Step, inputs: SessionInputs) => {
   });
 };
 
+/** The checks on a result of a role that writes no files, from what its step gathered. */
+export const readOnlyChecks = (
+  role: RunnerRole,
+  gate: Gate,
+  inputs: Pick<StepInputs, 'members' | 'questionsAsked' | 'specShape'>
+) => {
+  if (role === 'chooser') {
+    return planProblems(gate, new Set(inputs.members.map((member) => member.id)));
+  }
+  if (role === 'spec') return shapeProblems(inputs.specShape);
+  return role === 'interviewer' ? interviewProblems(inputs.questionsAsked) : undefined;
+};
+
 /** The project's checks on a result, beyond its contract; their problems go back to the agent. */
 const validatorFor = (step: Step, inputs: StepInputs) => {
-  if (step.builds) {
-    return (output: AgentOutput<RunnerRole>) => [
-      ...titleProblems(step.config.pullRequest.titlePattern)(output),
-      ...bodyProblems(inputs.prTemplate)(output),
-      // The onboarder's contract has no review answer, so only the builder is held to one.
-      ...(step.role === 'builder' ? reviewProblems(inputs.githubReviews)(output) : [])
-    ];
-  }
-  if (step.role === 'chooser') {
-    return planProblems(gateOf(step), new Set(inputs.members.map((member) => member.id)));
-  }
-  if (step.role === 'spec') return shapeProblems(inputs.specShape);
-  return step.role === 'interviewer' ? interviewProblems(inputs.questionsAsked) : undefined;
+  if (!step.builds) return readOnlyChecks(step.role, gateOf(step), inputs);
+  return (output: AgentOutput<RunnerRole>) => [
+    ...titleProblems(step.config.pullRequest.titlePattern)(output),
+    ...bodyProblems(inputs.prTemplate)(output),
+    // The onboarder's contract has no review answer, so only the builder is held to one.
+    ...(step.role === 'builder' ? reviewProblems(inputs.githubReviews)(output) : [])
+  ];
 };
 
 /** The run was failed outside its step before its session started; the session is interrupted. */

@@ -1,6 +1,8 @@
-import { ROLES, branchForTask } from '@officina/core';
+import { MODEL_TIERS, ROLES, branchForTask } from '@officina/core';
+import { TRIAL_ROLES } from '@officina/engine';
 import { INVITE_TTL_DAYS, SIGN_IN_TTL_MINUTES } from './people';
 import { BY_RULE, MODEL_CHOICES } from './tasks';
+import { ROLE_TRIAL_BUDGET_CENTS } from './trial';
 
 /** What the CLI takes, printed with `--help` and with every mistake in its arguments. */
 export const USAGE = `usage (on your machine, prefix with scripts/officina; on the server, with bun apps/api/src/cli.ts):
@@ -50,11 +52,18 @@ export const USAGE = `usage (on your machine, prefix with scripts/officina; on t
 
     People commands also take --repo <owner/name> (optional with a single project).
 
-  Trials (replay the first build of a past task and measure it; see docs/ai/workflows/trial.md)
+  Trials (replay past work on a trial agent and measure it; see docs/ai/workflows/trial.md)
     trial-build   --number <n> --base <full sha> --budget-usd <cap> [--attempt <a>]
                   [--run]                    without --run, prints the plan and brief and spends
                                              nothing; with it, runs the build on its own trial
                                              agent and branch and prints what it cost
+    trial-role    --run-id <past run id> [--tier ${MODEL_TIERS.join('|')}] [--budget-usd <cap>]
+                  [--run]                    replays one past run on the brief it had then,
+                                             read-only, on a trial agent; the tier defaults to
+                                             the role's own and the cap to $${(ROLE_TRIAL_BUDGET_CENTS / 100).toFixed(2)}; without --run,
+                                             prints the plan, its caveats and the brief; with
+                                             it, prints the new result beside the original's.
+                                             Roles: ${TRIAL_ROLES.join(', ')}
     trial-measure --session <session id>     the same measure for any finished session
 
   Setup

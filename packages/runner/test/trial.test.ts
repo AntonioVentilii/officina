@@ -1,27 +1,36 @@
 import { describe, expect, test } from 'bun:test';
-import { PINNED_MODELS, PROMPTS_DIR, loadDefinitions, syncByName, trialBuilder } from '../src';
+import { PINNED_MODELS, PROMPTS_DIR, loadDefinitions, syncByName, trialAgent } from '../src';
 import { createFakePort } from './fake-port';
 
-describe('the trial builder', () => {
-  test('is the production builder under a trial name', async () => {
-    const [builder, definitions] = await Promise.all([
-      trialBuilder(PROMPTS_DIR, PINNED_MODELS),
+describe('a trial agent', () => {
+  test.each([
+    ['builder', 'officina-trial-builder'],
+    ['interviewer', 'officina-trial-interviewer'],
+    ['chooser', 'officina-trial-chooser'],
+    ['reviewer_spec', 'officina-trial-reviewer-spec'],
+    ['learner', 'officina-trial-learner']
+  ] as const)('is the production %s under a trial name', async (role, name) => {
+    const [agent, definitions] = await Promise.all([
+      trialAgent(PROMPTS_DIR, PINNED_MODELS, role),
       loadDefinitions(PROMPTS_DIR, PINNED_MODELS)
     ]);
-    const production = definitions.find((definition) => definition.role === 'builder')!;
+    const production = definitions.find((definition) => definition.role === role)!;
 
-    expect(builder).toEqual({ ...production, name: 'officina-trial-builder' });
-    expect(definitions.map((definition) => definition.name)).not.toContain(builder.name);
+    expect(agent).toEqual({ ...production, name });
+    expect(definitions.map((definition) => definition.name)).not.toContain(agent.name);
   });
 
-  test('is written once, and nothing is written on a second sync', async () => {
-    const port = createFakePort(() => []);
-    const builder = await trialBuilder(PROMPTS_DIR, PINNED_MODELS);
+  test.each(['builder', 'reviewer_spec'] as const)(
+    'the %s is written once, and nothing is written on a second sync',
+    async (role) => {
+      const port = createFakePort(() => []);
+      const agent = await trialAgent(PROMPTS_DIR, PINNED_MODELS, role);
 
-    const first = await syncByName(port, builder);
-    const second = await syncByName(port, builder);
+      const first = await syncByName(port, agent);
+      const second = await syncByName(port, agent);
 
-    expect(port.agentWrites.map(({ agent }) => agent.name)).toEqual(['officina-trial-builder']);
-    expect(second).toEqual(first);
-  });
+      expect(port.agentWrites.map((write) => write.agent.name)).toEqual([agent.name]);
+      expect(second).toEqual(first);
+    }
+  );
 });

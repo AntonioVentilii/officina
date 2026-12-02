@@ -74,7 +74,7 @@ describe.skipIf(!url)('learner', () => {
     const parsed = parseProjectConfig({ version: 1, docs: { entry: 'AGENTS.md' } });
     if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
     const problems = learningProblems({
-      deps: { pool, github: fakeGitHub(), agents: createFakePort(() => []), publicUrl: 'x' },
+      deps: { github: fakeGitHub() },
       repoRef: { installationId: 99, repo: 'ViciApp/vici-app' },
       branch: 'main',
       config: parsed.config

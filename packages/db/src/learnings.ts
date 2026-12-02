@@ -316,15 +316,26 @@ export const learnerHasLooked = async (db: Queryable, taskId: string): Promise<b
     ).rowCount
   );
 
-/** What the project has already learned or turned down, so the learner does not repeat it. */
-export const listRecentLearningTitles = async (db: Queryable, projectId: string) =>
+/**
+ * What the project has already learned or turned down, so the learner does not repeat it; with
+ * `asOf`, only what was proposed by then, as a trial replaying a past look back reads it.
+ */
+export const listRecentLearningTitles = async (db: Queryable, projectId: string, asOf?: Date) =>
   (
     await db.query<{ title: string; status: LearningStatus; file: string }>(
-      `select title, status, file from learnings where project_id = $1
+      `select title, status, file from learnings
+       where project_id = $1 and ($2::timestamptz is null or created_at <= $2)
        order by created_at desc limit 40`,
-      [projectId]
+      [projectId, asOf ?? null]
     )
   ).rows;
+
+/** Whether a learner run rewrote one learning's edit rather than looking back at its task. */
+export const isLearningRewriteRun = async (db: Queryable, runId: string): Promise<boolean> =>
+  Boolean(
+    (await db.query('select 1 from runs where id = $1 and learning_id is not null', [runId]))
+      .rowCount
+  );
 
 /** A learning decided during a run, with the commit Officina wrote on its branch, if any. */
 export interface LearningDecidedDuring {

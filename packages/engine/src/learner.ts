@@ -30,6 +30,7 @@ import {
   type TaskEventRow
 } from '@officina/db';
 import { RUNNER_ROLES, isRunnerRole, loadPrompt, type RunnerRole } from '@officina/runner';
+import { runsAsOf, upTo } from './as-of';
 import { DATA_NOTICE, closingSections, fence } from './brief';
 import { PROJECT_SKIP_REASONS, claimStep, type SkipReason } from './claim';
 import { learnerRun } from './learner-run';
@@ -93,22 +94,24 @@ const runLine = (run: RunRow) =>
 
 /**
  * Everything the learner needs about one finished task, as data: the request, the spec, every
- * decision with its actor and time, the agent runs, and what was already learned elsewhere.
+ * decision with its actor and time, the agent runs, and what was already learned elsewhere. With
+ * `asOf`, as it all stood then, for a trial replaying a past look back.
  */
 export const learnerBrief = async (
   deps: Pick<EngineDependencies, 'pool'>,
   taskId: string,
-  config: ProjectConfig
+  config: ProjectConfig,
+  asOf?: Date
 ): Promise<string | null> => {
   const { pool } = deps;
   const context = await loadTaskContext(pool, taskId);
   if (!context) return null;
   const [events, runs, comments, members, earlier] = await Promise.all([
-    listTaskEvents(pool, taskId),
-    listTaskRuns(pool, taskId),
-    listTaskComments(pool, taskId),
+    listTaskEvents(pool, taskId).then((rows) => upTo(rows, asOf)),
+    listTaskRuns(pool, taskId).then((rows) => runsAsOf(rows, asOf)),
+    listTaskComments(pool, taskId).then((rows) => upTo(rows, asOf)),
     listProjectMemberProfiles(pool, context.projectId),
-    listRecentLearningTitles(pool, context.projectId)
+    listRecentLearningTitles(pool, context.projectId, asOf)
   ]);
   const names = new Map(members.map((member) => [member.id, member.name]));
   const who = (actor: TaskEventRow['actor']) =>
@@ -169,7 +172,9 @@ const occurrences = (haystack: string, needle: string) => haystack.split(needle)
  */
 export const learningProblems =
   (input: {
-    deps: EngineDependencies;
+    deps: Pick<EngineDependencies, 'promptsDir'> & {
+      readonly github: Pick<EngineDependencies['github'], 'readFile'>;
+    };
     repoRef: { installationId: number; repo: string };
     branch: string;
     config: ProjectConfig;
