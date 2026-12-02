@@ -210,7 +210,9 @@ export const listsChangedPaths = (role: RunnerRole, gate: Gate): boolean =>
 
 /** The spec agent already found what the change touches; the roles after it start from there. */
 const startSection = (input: BriefInput): string | null => {
-  const diff = `origin/${input.defaultBranch}...HEAD`;
+  const base = `origin/${input.defaultBranch}`;
+  const diff = `${base}...HEAD`;
+  const task = input.taskBranch;
   if (input.role === 'builder') {
     return '## Where to start\n\nThe spec names the files and functions the change touches: start from them, and look further only where they lead.';
   }
@@ -218,6 +220,7 @@ const startSection = (input: BriefInput): string | null => {
   return [
     '## Where to start',
     `Start from the change, not the repository: \`git diff --stat ${diff}\` for its shape, then \`git diff ${diff} -- <path>\` a file or a few at a time. The spec names the files and functions it meant to touch. Read code outside the diff only to check a point, by range.`,
+    `If \`${base}\` is missing from the workspace, fetch it before diffing: \`git fetch origin ${input.defaultBranch}:refs/remotes/${base}\`; if the diff then finds no merge base because the clone is shallow, deepen it with \`git fetch --unshallow origin\`. If the task branch \`${task}\` is missing locally, fetch it the same way (\`git fetch origin ${task}:refs/remotes/origin/${task}\`) and diff \`${base}...origin/${task}\` in place of \`${diff}\`. If the remote no longer has the task branch (\`git ls-remote --heads origin ${task}\` prints nothing), the change is already merged: find the commit that landed it on \`${base}\`, a merge commit naming the branch (\`git log ${base} --grep '${task}'\`) or else the squash commit that touched the files listed below (\`git log ${base} -- <listed path>\`); review it against its first parent (\`git diff <sha>^1 <sha>\`, with \`--stat\` for its shape) in place of the diff above, and say in your result that you reviewed the merged commit \`<sha>\` (in the summary when approving, in the first item when requesting changes). Do not search further for the branch.`,
     touchedFiles(input.changedPaths)
   ]
     .filter(Boolean)
