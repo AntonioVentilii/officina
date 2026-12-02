@@ -160,6 +160,25 @@ describe('a trial build', () => {
     expect(agents.sessions).toEqual([]);
   });
 
+  test('a project with no agent environment is refused before any token is minted', async () => {
+    const agents = createFakePort(() => []);
+    let minted = 0;
+    const port = gitHubWith({
+      refSnapshot: async () => ({ branches: { main: 'aaa' }, tags: {} }),
+      runToken: async () => {
+        minted += 1;
+        return 'ghs_run';
+      }
+    });
+    const input = { ...(await trial()), context: { ...context, environmentId: null } };
+
+    await expect(runTrialBuild({ github: port, agents }, input)).rejects.toThrow(
+      'no agent environment'
+    );
+    expect(minted).toBe(0);
+    expect(agents.sessions).toEqual([]);
+  });
+
   test('refuses a base that is not a full commit sha', async () => {
     await expect(planTrialBuild(gitHubWith({}), await trial({ base: '1febbe1' }))).rejects.toThrow(
       'full commit sha'

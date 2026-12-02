@@ -188,7 +188,8 @@ const ROLE_CAVEATS: Readonly<Record<TrialRole, (input: RoleTrialInput) => string
       : "the title is today's: the interviewer renames a task when it completes the request",
   chooser: () => "the project's members, their roles and domains are today's",
   reviewer_spec: () => null,
-  learner: () => "the earlier learnings show today's status, not the one they had then"
+  learner: () =>
+    "the earlier learnings show today's status, and the members their names today, not as they were then"
 };
 
 const caveatsOf = (input: RoleTrialInput, history: History, mount: RoleTrialPlan['repository']) =>

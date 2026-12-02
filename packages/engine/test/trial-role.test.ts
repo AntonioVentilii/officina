@@ -240,7 +240,7 @@ describe.skipIf(!url)('a role trial plan', () => {
     expect(plan.caveats).toEqual([
       CONFIG_CAVEAT,
       'the repository is `main` as it is today: the commit it held then was not recorded',
-      "the earlier learnings show today's status, not the one they had then"
+      "the earlier learnings show today's status, and the members their names today, not as they were then"
     ]);
   });
 

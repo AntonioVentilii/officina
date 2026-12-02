@@ -148,6 +148,8 @@ export const runTrialSession = async (
 ): Promise<{ agent: AgentVersionRef; report: RunReport; tokenRevoked: boolean }> => {
   const { context } = session;
   const agent = await syncByName(deps.agents, session.definition);
+  // Resolved before the token is minted: a throw past that point would leave the token unrevoked.
+  const environmentId = environmentOf(context);
   const token = await deps.github.runToken(repoRefOf(context), session.permissions);
   let tokenRevoked = false;
   const report = await executeRun(deps.agents, {
@@ -157,7 +159,7 @@ export const runTrialSession = async (
       agentId: agent.id,
       agentVersion: agent.version,
       model: { id: session.model.id, effort: session.model.effort },
-      environmentId: environmentOf(context),
+      environmentId,
       title: session.title,
       metadata: session.metadata,
       repository: { url: `https://github.com/${context.repo}`, token, ...session.checkout },
