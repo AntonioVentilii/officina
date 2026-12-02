@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.22.0](https://github.com/AntonioVentilii/officina/compare/v1.21.0...v1.22.0) (2026-12-02)
+
+
+### Features
+
+* **runner,engine:** the interviewer, the chooser, the spec reviewer and the learner run on Opus by default ([#343](https://github.com/AntonioVentilii/officina/issues/343)) ([060bf15](https://github.com/AntonioVentilii/officina/commit/060bf15112fefb88996af1b16d9612dc34ca5471))
+
 ## [1.21.0](https://github.com/AntonioVentilii/officina/compare/v1.20.0...v1.21.0) (2026-12-02)
 
 
