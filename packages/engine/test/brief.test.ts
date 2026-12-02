@@ -99,6 +99,19 @@ describe('the brief', () => {
     );
   });
 
+  test('tells the reviewers how to fetch a missing branch and review a merged change', () => {
+    for (const role of ['reviewer_spec', 'reviewer_correctness'] as const) {
+      const brief = buildBrief({ ...input, role });
+      expect(brief).toContain('`git fetch origin main:refs/remotes/origin/main`');
+      expect(brief).toContain(
+        '`git fetch origin officina/task-2:refs/remotes/origin/officina/task-2`'
+      );
+      expect(brief).toContain('`git ls-remote --heads origin officina/task-2`');
+      expect(brief).toContain('`git diff <sha>^1 <sha>`');
+    }
+    expect(buildBrief({ ...input, role: 'builder' })).not.toContain('git ls-remote');
+  });
+
   test("keeps a build's verify output out of its context, only when it has commands", () => {
     const verify = { ...input, verify: ['bun run test'] };
     for (const role of ['builder', 'onboarder'] as const) {
