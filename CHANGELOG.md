@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.21.0](https://github.com/AntonioVentilii/officina/compare/v1.20.0...v1.21.0) (2026-12-02)
+
+
+### Features
+
+* **runner,engine,api:** replay one past run of a small role on a chosen tier to compare its result ([#341](https://github.com/AntonioVentilii/officina/issues/341)) ([b9b31c8](https://github.com/AntonioVentilii/officina/commit/b9b31c82baf725c5b117a266f36d996f1c25997a))
+
 ## [1.20.0](https://github.com/AntonioVentilii/officina/compare/v1.19.0...v1.20.0) (2026-12-02)
 
 
