@@ -112,7 +112,7 @@ describe.skipIf(!url)('a role trial plan', () => {
       role: 'interviewer',
       stage: 'request',
       agentName: 'officina-trial-interviewer',
-      model: { tier: 'haiku', effort: 'low', reason: 'role default' },
+      model: { tier: 'opus', effort: 'medium', reason: 'role default' },
       budgetCents: 50,
       repository: { branch: 'main', commit: null }
     });
@@ -169,7 +169,7 @@ describe.skipIf(!url)('a role trial plan', () => {
     const plan = await planRoleTrial(pool, await inputFor(runId));
 
     expect(plan.repository.commit).toBe('abc');
-    expect(plan.model).toMatchObject({ tier: 'sonnet', effort: 'medium' });
+    expect(plan.model).toMatchObject({ tier: 'opus', effort: 'medium' });
     expect(plan.brief).toContain('Change the wording.');
     expect(plan.brief).toContain('git diff --stat origin/main...HEAD');
     expect(plan.brief).toContain('src/lib/constants/messages/en.ts');
@@ -283,8 +283,8 @@ describe('a role trial', () => {
 
   test("runs on the role's own model, or on the tier asked for at the role's effort", () => {
     expect(roleTrialChoice('chooser', null)).toEqual({
-      tier: 'haiku',
-      effort: 'low',
+      tier: 'opus',
+      effort: 'medium',
       reason: 'role default'
     });
     expect(roleTrialChoice('reviewer_spec', 'haiku')).toEqual({

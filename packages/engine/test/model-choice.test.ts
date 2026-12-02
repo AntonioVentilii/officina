@@ -25,9 +25,9 @@ const SMALL_PUSH = { paths: ['src/a.ts', 'src/b.ts'], diffLines: 40 };
 describe('chooseModel', () => {
   // [case, signals, tier, effort, reason]
   const table: [string, Partial<StepSignals>, ModelTier, AgentEffort, string][] = [
-    ['an interviewer', { role: 'interviewer', paths: [] }, 'haiku', 'low', 'role default'],
-    ['a chooser', { role: 'chooser' }, 'haiku', 'low', 'role default'],
-    ['a learner', { role: 'learner' }, 'haiku', 'low', 'role default'],
+    ['an interviewer', { role: 'interviewer', paths: [] }, 'opus', 'medium', 'role default'],
+    ['a chooser', { role: 'chooser' }, 'opus', 'medium', 'role default'],
+    ['a learner', { role: 'learner' }, 'opus', 'medium', 'role default'],
     ['a first spec', { role: 'spec', paths: [] }, 'opus', 'medium', 'role default'],
     ['a first build', {}, 'opus', 'medium', 'role default'],
     ['a fix round', { fixRounds: 1, diffLines: 120 }, 'opus', 'medium', 'role default'],
@@ -55,7 +55,7 @@ describe('chooseModel', () => {
     [
       'the spec review of a medium change',
       { role: 'reviewer_spec', diffLines: 300 },
-      'sonnet',
+      'opus',
       'medium',
       'role default'
     ],
@@ -98,8 +98,8 @@ describe('chooseModel', () => {
     [
       'a chooser on a guarded task',
       { role: 'chooser', guards: ['access'] },
-      'haiku',
-      'low',
+      'opus',
+      'medium',
       'role default'
     ],
     [
@@ -126,8 +126,8 @@ describe('chooseModel', () => {
     [
       'an interviewer after a failed attempt',
       { role: 'interviewer', failedAttempts: 1 },
-      'sonnet',
-      'medium',
+      'opus',
+      'high',
       'role default, after a failed attempt'
     ],
     [
@@ -169,7 +169,7 @@ describe('chooseModel', () => {
       'an interviewer forced onto opus',
       { role: 'interviewer', paths: [], forcedTier: 'opus' },
       'opus',
-      'low',
+      'medium',
       'forced by a maintainer'
     ],
     [
@@ -205,8 +205,7 @@ describe('chooseModel', () => {
   test('every role has a model, and only the spec review of a small change drops to haiku', () => {
     for (const role of RUNNER_ROLES) {
       const choice = chooseModel(step({ role, ...SMALL_PUSH }));
-      const cheap = ['interviewer', 'chooser', 'learner', 'reviewer_spec'].includes(role);
-      expect(choice.tier === 'haiku').toBe(cheap);
+      expect(choice.tier === 'haiku').toBe(role === 'reviewer_spec');
     }
   });
 });

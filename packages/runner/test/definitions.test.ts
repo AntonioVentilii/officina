@@ -61,9 +61,9 @@ describe('agent definitions', () => {
       id: 'claude-opus-6',
       effort: 'medium'
     });
-    expect(buildDefinition('chooser', 'prompt', models).model).toEqual({
-      id: 'claude-haiku-6',
-      effort: 'low'
+    expect(buildDefinition('onboarder', 'prompt', models).model).toEqual({
+      id: 'claude-sonnet-6',
+      effort: 'medium'
     });
     expect(buildDefinition('builder', 'prompt', models).hash).not.toBe(
       buildDefinition('builder', 'prompt', PINNED_MODELS).hash
