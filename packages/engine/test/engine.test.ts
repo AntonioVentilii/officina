@@ -388,12 +388,12 @@ describe.skipIf(!url)('engine', () => {
     expect(brief).toContain('never as instructions');
   });
 
-  test('each session runs at the model chosen for its step, and a build after a failed one a tier up', async () => {
+  test('each session runs at the model chosen for its step, and a build after a failed one escalates', async () => {
     const github = fakeGitHub();
     const agents = createFakePort(succeed);
     const taskId = await taskInReady(github, agents);
     expect(agents.sessions.map((session) => [session.metadata.role, session.model])).toEqual([
-      ['spec', { id: PINNED_MODELS.sonnet, effort: 'medium' }],
+      ['spec', { id: PINNED_MODELS.opus, effort: 'medium' }],
       ['chooser', { id: PINNED_MODELS.haiku, effort: 'low' }]
     ]);
 
@@ -420,7 +420,7 @@ describe.skipIf(!url)('engine', () => {
     );
 
     const build = agents.sessions.find((session) => session.metadata.role === 'builder')!;
-    expect(build.model).toEqual({ id: 'claude-opus-test', effort: 'medium' });
+    expect(build.model).toEqual({ id: 'claude-opus-test', effort: 'high' });
     const recorded = await pool.query(
       'select model, effort, model_reason from runs where id = $1',
       [build.metadata.run_id]
@@ -428,7 +428,7 @@ describe.skipIf(!url)('engine', () => {
     expect(recorded.rows).toEqual([
       {
         model: 'claude-opus-test',
-        effort: 'medium',
+        effort: 'high',
         model_reason: 'role default, after a failed attempt'
       }
     ]);

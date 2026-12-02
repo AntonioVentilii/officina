@@ -62,7 +62,7 @@ describe('agent definitions', () => {
   test("each role's agent runs on its own tier at an explicit effort, and a new id means a new version", () => {
     const models = { haiku: 'claude-haiku-6', sonnet: 'claude-sonnet-6', opus: 'claude-opus-6' };
     expect(buildDefinition('builder', 'prompt', models).model).toEqual({
-      id: 'claude-sonnet-6',
+      id: 'claude-opus-6',
       effort: 'medium'
     });
     expect(buildDefinition('chooser', 'prompt', models).model).toEqual({
@@ -74,7 +74,7 @@ describe('agent definitions', () => {
     );
     // A tier the role does not run on changes nothing.
     expect(
-      buildDefinition('builder', 'prompt', { ...PINNED_MODELS, opus: 'claude-opus-7' }).hash
+      buildDefinition('builder', 'prompt', { ...PINNED_MODELS, sonnet: 'claude-sonnet-7' }).hash
     ).toBe(buildDefinition('builder', 'prompt', PINNED_MODELS).hash);
   });
 

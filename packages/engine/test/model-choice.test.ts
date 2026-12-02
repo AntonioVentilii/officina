@@ -28,13 +28,13 @@ describe('chooseModel', () => {
     ['an interviewer', { role: 'interviewer', paths: [] }, 'haiku', 'low', 'role default'],
     ['a chooser', { role: 'chooser' }, 'haiku', 'low', 'role default'],
     ['a learner', { role: 'learner' }, 'haiku', 'low', 'role default'],
-    ['a first spec', { role: 'spec', paths: [] }, 'sonnet', 'medium', 'role default'],
-    ['a first build', {}, 'sonnet', 'medium', 'role default'],
-    ['a fix round', { fixRounds: 1, diffLines: 120 }, 'sonnet', 'medium', 'role default'],
+    ['a first spec', { role: 'spec', paths: [] }, 'opus', 'medium', 'role default'],
+    ['a first build', {}, 'opus', 'medium', 'role default'],
+    ['a fix round', { fixRounds: 1, diffLines: 120 }, 'opus', 'medium', 'role default'],
     [
       'a correctness review',
       { role: 'reviewer_correctness', diffLines: 80 },
-      'sonnet',
+      'opus',
       'medium',
       'role default'
     ],
@@ -106,21 +106,21 @@ describe('chooseModel', () => {
       'a build after a failed attempt',
       { failedAttempts: 1 },
       'opus',
-      'medium',
+      'high',
       'role default, after a failed attempt'
     ],
     [
       'a build after three failed attempts',
       { failedAttempts: 3 },
       'opus',
-      'medium',
+      'high',
       'role default, after a failed attempt'
     ],
     [
       'a build sent back twice',
       { fixRounds: 2 },
       'opus',
-      'medium',
+      'high',
       'role default, after 2 rounds sent back'
     ],
     [
@@ -162,7 +162,7 @@ describe('chooseModel', () => {
       'a build after a failed attempt forced onto sonnet',
       { failedAttempts: 1, forcedTier: 'sonnet' },
       'sonnet',
-      'medium',
+      'high',
       'forced by a maintainer'
     ],
     [
@@ -226,6 +226,10 @@ describe('areaOf', () => {
       'docs/ai/patterns.md',
       'docs/architecture.md'
     ];
-    expect(chooseModel(step({ paths })).tier).toBe('sonnet');
+    expect(chooseModel(step({ paths }))).toEqual({
+      tier: 'opus',
+      effort: 'medium',
+      reason: 'role default'
+    });
   });
 });
