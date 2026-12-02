@@ -1,13 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 import type { StoredTaskContext } from '@officina/db';
-import { PINNED_MODELS, PROMPTS_DIR, trialBuilders } from '@officina/runner';
+import { PINNED_MODELS, PROMPTS_DIR, trialBuilder } from '@officina/runner';
 import { loadConfig, newTask } from '../../core/test/fixtures';
 import { createFakePort, idle, toolUse } from '../../runner/test/fake-port';
 import { firstBuildChoice, planTrialBuild, runTrialBuild, TrialError } from '../src';
 import { gitHubWith } from './fake-github';
 
 const BASE = '1febbe1b1c1435302abfb8035b985ec901e65be3';
-const BRANCH = 'officina/trial-task-9-solo-1';
+const BRANCH = 'officina/trial-task-9-1';
 
 const context: StoredTaskContext = {
   task: { ...newTask('task-9', 'antonio'), stage: 'cancelled', specVersion: 1 },
@@ -38,8 +38,7 @@ const firstBuild = firstBuildChoice(context, loadConfig(), []);
 const trial = async (overrides: { attempt?: number; base?: string } = {}) => ({
   context,
   config: loadConfig(),
-  arm: 'solo' as const,
-  definition: (await trialBuilders(PROMPTS_DIR, PINNED_MODELS)).solo,
+  definition: await trialBuilder(PROMPTS_DIR, PINNED_MODELS),
   model: {
     id: PINNED_MODELS[firstBuild.tier],
     effort: firstBuild.effort,
@@ -75,13 +74,11 @@ describe('a trial build', () => {
 
     expect(plan).toMatchObject({
       task: 9,
-      arm: 'solo',
       branch: BRANCH,
       base: BASE,
       budgetCents: 200
     });
-    expect(plan.agentName).toBe('officina-trial-builder-solo');
-    expect(plan.readerName).toBeNull();
+    expect(plan.agentName).toBe('officina-trial-builder');
     expect(plan.brief).toContain(`task branch \`${BRANCH}\``);
     expect(plan.brief).toContain('First round');
     expect(plan.brief).toContain('Add pause_task and resume_task.');
@@ -100,19 +97,16 @@ describe('a trial build', () => {
       branch: 'main',
       commit: BASE
     });
-    // Both arms run at the model a first build of the task gets today.
+    // It runs at the model a first build of the task gets today.
     expect(agents.sessions[0]!.model).toEqual({
       id: PINNED_MODELS[firstBuild.tier],
       effort: firstBuild.effort
     });
-    expect(agents.agentWrites.map(({ agent }) => agent.name)).toEqual([
-      'officina-trial-builder-solo'
-    ]);
+    expect(agents.agentWrites.map(({ agent }) => agent.name)).toEqual(['officina-trial-builder']);
     expect(revoked).toEqual(['ghs_run']);
     expect(report.outcome).toMatchObject({ kind: 'result', output: { outcome: 'pushed' } });
     expect(report.usage.costCents).toBe(12);
-    expect(report.measure.threads).toHaveLength(1);
-    expect(report.measure.delegations).toBe(0);
+    expect(report.measure).toMatchObject({ usage: { costCents: 12 }, requests: 0 });
     expect(report.otherRefsMoved).toEqual([]);
     expect(report.tokenRevoked).toBe(true);
     expect(report.problems).toEqual([]);

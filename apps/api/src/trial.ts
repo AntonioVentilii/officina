@@ -17,14 +17,12 @@ import {
 } from '@officina/engine';
 import {
   PROMPTS_DIR,
-  isTrialArm,
   measureSession,
   readSession,
-  trialBuilders,
+  trialBuilder,
   type ManagedAgentsPort,
   type TierModels,
-  type SessionMeasure,
-  type TrialArm
+  type SessionMeasure
 } from '@officina/runner';
 import type { Pool } from 'pg';
 
@@ -32,7 +30,6 @@ interface TrialBuildInput {
   readonly repo?: string | undefined;
   readonly number: number;
   readonly base: string;
-  readonly arm: TrialArm;
   readonly attempt: number;
   readonly budgetCents: number;
   readonly promptsDir: string;
@@ -47,7 +44,7 @@ const trialInput = async (pool: Pool, input: TrialBuildInput) => {
   if (!taskId || !context) throw new TrialError(`task #${input.number} not found`);
   const config = parseProjectConfig(context.rawConfig);
   if (!config.ok) throw new TrialError("the project's config does not parse");
-  const definition = (await trialBuilders(input.promptsDir, input.models))[input.arm];
+  const definition = await trialBuilder(input.promptsDir, input.models);
   const choice = firstBuildChoice(context, config.config, await predictedPaths(pool, taskId));
   const model = { id: input.models[choice.tier], effort: choice.effort, reason: choice.reason };
   return {
@@ -70,10 +67,10 @@ const planTrial = async (
 };
 
 /**
- * Runs one arm of a trial, refused while a build of the project is running: its ref check would
- * take the trial's push for its own. Nothing stops the scheduler from starting one meanwhile, so
- * the builds that ran beside the trial are asked again once it ends and named among its problems;
- * the workflow has a person pause the project's tasks first.
+ * Runs a trial, refused while a build of the project is running: its ref check would take the
+ * trial's push for its own. Nothing stops the scheduler from starting one meanwhile, so the builds
+ * that ran beside the trial are asked again once it ends and named among its problems; the
+ * workflow has a person pause the project's tasks first.
  */
 const runTrial = async (
   pool: Pool,
@@ -108,7 +105,6 @@ export interface TrialFlags {
   readonly repo?: string | undefined;
   readonly number?: string | undefined;
   readonly base?: string | undefined;
-  readonly arm?: string | undefined;
   readonly attempt?: string | undefined;
   readonly 'budget-usd'?: string | undefined;
   readonly session?: string | undefined;
@@ -153,13 +149,10 @@ export const trialCommand = async (
   if (command === 'trial-measure') {
     return measureSession(await readSession(deps.agents, required(flags.session, 'session')));
   }
-  const arm = required(flags.arm, 'arm');
-  if (!isTrialArm(arm)) throw new TrialError('--arm must be reader or solo');
   const input = {
     repo: flags.repo,
     number: positive(required(flags.number, 'number'), 'number'),
     base: required(flags.base, 'base'),
-    arm,
     attempt: positive(flags.attempt ?? '1', 'attempt'),
     budgetCents: centsOf(required(flags['budget-usd'], 'budget-usd')),
     promptsDir: PROMPTS_DIR,

@@ -58,13 +58,6 @@ describe('the SDK port', () => {
             }
           },
           {
-            id: 'sthr_r',
-            type: 'session_thread',
-            parent_thread_id: 'sthr_p',
-            agent: { type: 'agent', id: 'agent_reader', name: 'officina-reader' },
-            usage: { list_cost: { amount: '2', currency: 'USD' }, cache_read_input_tokens: 40_000 }
-          },
-          {
             id: 'sthr_a',
             type: 'session_thread',
             parent_thread_id: 'sthr_p',
@@ -74,7 +67,7 @@ describe('the SDK port', () => {
         ],
         next_page: null
       },
-      'GET /v1/sessions/sesn_1/threads/sthr_r/events': { data: [TOOL_USE], next_page: null },
+      'GET /v1/sessions/sesn_1/threads/sthr_p/events': { data: [TOOL_USE], next_page: null },
       'POST /v1/environments': { id: 'env_1' },
       'POST /v1/environments/env_1': { id: 'env_1' },
       'POST /v1/agents': { id: 'agent_builder', version: 1 },
@@ -83,8 +76,8 @@ describe('the SDK port', () => {
         data: [
           { id: 'agent_spec', name: 'officina-spec', version: 2, metadata: {} },
           {
-            id: 'agent_reader',
-            name: 'officina-reader',
+            id: 'agent_trial',
+            name: 'officina-trial-builder',
             version: 4,
             metadata: { officina_definition_hash: 'h1' }
           }
@@ -167,7 +160,7 @@ describe('the SDK port', () => {
       agentVersion: 1,
       model: { id: 'claude-opus-5-5', effort: 'high' },
       environmentId: 'env_1',
-      title: 'Officina trial #9 builder solo 1',
+      title: 'Officina trial #9 builder 1',
       metadata: {},
       repository: {
         url: 'https://github.com/AntonioVentilii/officina',
@@ -192,12 +185,6 @@ describe('the SDK port', () => {
         usage: { costCents: 95, tokens: { input: 12, output: 9_000, cacheRead: 0, cacheWrite: 0 } }
       },
       {
-        id: 'sthr_r',
-        parentId: 'sthr_p',
-        agentName: 'officina-reader',
-        usage: { costCents: 2, tokens: { input: 0, output: 0, cacheRead: 40_000, cacheWrite: 0 } }
-      },
-      {
         id: 'sthr_a',
         parentId: 'sthr_p',
         agentName: 'claude-opus-5-5',
@@ -209,14 +196,14 @@ describe('the SDK port', () => {
   test("reads one thread's own events", async () => {
     const { port, calls } = fakeClient();
     const events = [];
-    for await (const event of port.threadEvents('sesn_1', 'sthr_r')) events.push(event);
+    for await (const event of port.threadEvents('sesn_1', 'sthr_p')) events.push(event);
     expect(events).toEqual([TOOL_USE]);
     expect(calls).toMatchObject([
-      { method: 'GET', path: '/v1/sessions/sesn_1/threads/sthr_r/events' }
+      { method: 'GET', path: '/v1/sessions/sesn_1/threads/sthr_p/events' }
     ]);
   });
 
-  test('an agent with a roster is a coordinator pinned to its exact versions, one without has none', async () => {
+  test('writes every agent with its definition hash and no roster, clearing one an earlier version had', async () => {
     const { port, calls } = fakeClient();
     const agent = {
       name: 'officina-builder',
@@ -225,28 +212,24 @@ describe('the SDK port', () => {
       tools: [],
       hash: 'h2'
     };
-    expect(
-      await port.createAgent({ ...agent, roster: [{ id: 'agent_reader', version: 4 }] })
-    ).toEqual({ id: 'agent_builder', version: 1 });
-    await port.updateAgent('agent_spec', { ...agent, name: 'officina-spec', roster: [] });
+    expect(await port.createAgent(agent)).toEqual({ id: 'agent_builder', version: 1 });
+    await port.updateAgent('agent_spec', { ...agent, name: 'officina-spec' });
     expect(calls.map((call) => [call.method, call.path])).toEqual([
       ['POST', '/v1/agents'],
       ['POST', '/v1/agents/agent_spec']
     ]);
-    expect(calls[0]!.body).toMatchObject({
-      metadata: { officina_definition_hash: 'h2' },
-      multiagent: {
-        type: 'coordinator',
-        agents: [{ type: 'agent', id: 'agent_reader', version: 4 }]
-      }
-    });
-    expect(calls[1]!.body).toMatchObject({ multiagent: null });
+    for (const call of calls) {
+      expect(call.body).toMatchObject({
+        metadata: { officina_definition_hash: 'h2' },
+        multiagent: null
+      });
+    }
   });
 
   test('finds an agent by name with its latest version and the hash it was written from', async () => {
     const { port } = fakeClient();
-    expect(await port.findAgentByName('officina-reader')).toEqual({
-      id: 'agent_reader',
+    expect(await port.findAgentByName('officina-trial-builder')).toEqual({
+      id: 'agent_trial',
       version: 4,
       hash: 'h1'
     });

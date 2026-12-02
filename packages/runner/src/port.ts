@@ -42,7 +42,7 @@ import type { RunUsage } from '@officina/core';
 import type { AgentModel, AgentTools } from './definitions';
 import type { ListedModel } from './models';
 
-/** A stored agent's exact version, as a roster pins it. */
+/** A stored agent's exact version, as a session starts on it. */
 export interface AgentVersionRef {
   readonly id: string;
   readonly version: number;
@@ -55,8 +55,6 @@ export interface AgentWrite {
   readonly tools: AgentTools;
   /** The definition hash, kept on the agent so a later sync can tell whether it changed. */
   readonly hash: string;
-  /** Agents this one may hand work to in its sessions; none when it works alone. */
-  readonly roster: readonly AgentVersionRef[];
 }
 
 /** An agent found by name: its latest version and the definition hash that version was written from. */
