@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.20.0](https://github.com/AntonioVentilii/officina/compare/v1.19.0...v1.20.0) (2026-12-02)
+
+
+### Features
+
+* **runner,engine:** the spec writer, the builder and the correctness reviewer run on Opus by default ([#338](https://github.com/AntonioVentilii/officina/issues/338)) ([35ab502](https://github.com/AntonioVentilii/officina/commit/35ab5027e56cef0bd613e09048e55b10828a7dc9))
+
+
+### Code Refactoring
+
+* **runner,engine,api,board:** remove the reader, which sessions with a model override never reached ([#339](https://github.com/AntonioVentilii/officina/issues/339)) ([d363985](https://github.com/AntonioVentilii/officina/commit/d3639854aabc2cf8d82202b30c0aa57cef1d46f7))
+
+
+### Build System
+
+* board`, all green. ([35ab502](https://github.com/AntonioVentilii/officina/commit/35ab5027e56cef0bd613e09048e55b10828a7dc9))
+
 ## [1.19.0](https://github.com/AntonioVentilii/officina/compare/v1.18.0...v1.19.0) (2026-11-21)
 
 
