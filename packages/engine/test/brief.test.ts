@@ -108,6 +108,8 @@ describe('the brief', () => {
       );
       expect(brief).toContain('`git ls-remote --heads origin officina/task-2`');
       expect(brief).toContain('`git diff <sha>^1 <sha>`');
+      expect(brief).toContain('`git diff <first sha>^1 <last sha>`');
+      expect(brief).toContain('no merged commit holds the change');
     }
     expect(buildBrief({ ...input, role: 'builder' })).not.toContain('git ls-remote');
   });
