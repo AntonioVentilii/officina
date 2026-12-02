@@ -226,6 +226,10 @@ describe('areaOf', () => {
       'docs/ai/patterns.md',
       'docs/architecture.md'
     ];
-    expect(chooseModel(step({ paths })).reason).toBe('role default');
+    expect(chooseModel(step({ paths }))).toEqual({
+      tier: 'opus',
+      effort: 'medium',
+      reason: 'role default'
+    });
   });
 });
