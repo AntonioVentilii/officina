@@ -142,7 +142,6 @@ const main = async () => {
       'skip-interview': { type: 'boolean' },
       interview: { type: 'boolean' },
       base: { type: 'string' },
-      arm: { type: 'string' },
       attempt: { type: 'string' },
       'budget-usd': { type: 'string' },
       session: { type: 'string' },

@@ -5,14 +5,13 @@ import {
   executeRun,
   measureSession,
   readSession,
-  syncTrialBuilder,
+  syncByName,
   type AgentDefinition,
   type AgentModel,
   type AgentVersionRef,
   type ManagedAgentsPort,
   type RunOutcome,
-  type SessionMeasure,
-  type TrialArm
+  type SessionMeasure
 } from '@officina/runner';
 import { buildBrief } from './brief';
 import { chooseModel, type StepModel } from './model-choice';
@@ -23,10 +22,10 @@ import { taskBriefFields } from './step-session';
 import { titleProblems } from './validators';
 
 /**
- * A trial replays the first build of a past task on the commit it started from, once per arm, so
- * two ways of running the builder can be compared on the same work. It writes only its own agents
- * and its own branch, and records nothing on the board: the task, its runs and its costs stay as
- * they were. Its spend is the workspace's like any other session's.
+ * A trial replays the first build of a past task on the commit it started from, so what a build
+ * costs can be measured on known work. It writes only its own agent and its own branch, and
+ * records nothing on the board: the task, its runs and its costs stay as they were. Its spend is
+ * the workspace's like any other session's.
  */
 export type TrialGitHub = Pick<GitHubPort, 'runToken' | 'revokeToken' | 'refSnapshot' | 'readFile'>;
 
@@ -35,24 +34,21 @@ export class TrialError extends Error {}
 export interface TrialInput {
   readonly context: StoredTaskContext;
   readonly config: ProjectConfig;
-  readonly arm: TrialArm;
   readonly definition: AgentDefinition;
-  /** The model and effort both arms run at: what a first build of the task gets today. */
+  /** The model and effort it runs at: what a first build of the task gets today. */
   readonly model: AgentModel & { readonly reason: string };
   /** The full sha of the default branch's commit the original build started from. */
   readonly base: string;
-  /** Which run of this arm on this task it is, so a repeat gets a branch of its own. */
+  /** Which trial of this task it is, so a repeat gets a branch of its own. */
   readonly attempt: number;
   readonly budgetCents: number;
 }
 
 export interface TrialPlan {
   readonly task: number;
-  readonly arm: TrialArm;
   readonly base: string;
   readonly branch: string;
   readonly agentName: string;
-  readonly readerName: string | null;
   readonly model: AgentModel & { readonly reason: string };
   readonly budgetCents: number;
   readonly brief: string;
@@ -80,8 +76,8 @@ export interface TrialReport extends Omit<TrialPlan, 'brief'> {
  * Under the prefix every build's branch must carry, but never `branchForTask`'s name, which is the
  * only one the engine and the webhooks take for a task's own: a trial's push is nobody's build.
  */
-export const trialBranch = (taskNumber: number, arm: TrialArm, attempt: number): string =>
-  `${TASK_BRANCH_PREFIX}trial-task-${taskNumber}-${arm}-${attempt}`;
+export const trialBranch = (taskNumber: number, attempt: number): string =>
+  `${TASK_BRANCH_PREFIX}trial-task-${taskNumber}-${attempt}`;
 
 /**
  * The model a first build of the task gets today, as `chooseModel` picks it with nothing pushed
@@ -125,10 +121,10 @@ export const planTrialBuild = async (
   github: Pick<TrialGitHub, 'readFile'>,
   input: TrialInput
 ): Promise<TrialPlan & { readonly prTemplate: Awaited<ReturnType<typeof readPrTemplate>> }> => {
-  const { context, config, arm, definition, base } = input;
+  const { context, config, definition, base } = input;
   if (!FULL_SHA.test(base)) throw new TrialError('the base must be a full commit sha');
   if (context.latestSpec === null) throw new TrialError(`task #${context.number} has no spec`);
-  const branch = trialBranch(context.number, arm, input.attempt);
+  const branch = trialBranch(context.number, input.attempt);
   const prTemplate = await readPrTemplate(github, repoRefOf(context), {
     path: config.docs.prTemplate,
     branch: base
@@ -145,11 +141,9 @@ export const planTrialBuild = async (
   });
   return {
     task: context.number,
-    arm,
     base,
     branch,
     agentName: definition.name,
-    readerName: definition.reader?.name ?? null,
     model: input.model,
     budgetCents: input.budgetCents,
     brief: `${brief}\n\n${trialSection(base)}`,
@@ -167,9 +161,9 @@ const movedRefs = (
     .sort();
 
 /**
- * Runs one arm of a trial: refuses a branch already taken (each attempt gets its own), syncs the
- * arm's trial agents, runs the build on the base commit with a run token revoked at the end, and
- * measures every thread of the session once it has stopped.
+ * Runs a trial: refuses a branch already taken (each attempt gets its own), syncs the trial
+ * builder, runs the build on the base commit with a run token revoked at the end, and measures the
+ * session once it has stopped.
  */
 export const runTrialBuild = async (
   deps: { readonly github: TrialGitHub; readonly agents: ManagedAgentsPort },
@@ -181,9 +175,9 @@ export const runTrialBuild = async (
   const { brief, prTemplate, ...plan } = await planTrialBuild(github, input);
   const before = await github.refSnapshot(ref);
   if (before.branches[plan.branch] !== undefined) {
-    throw new TrialError(`${plan.branch} already exists: run this arm with the next --attempt`);
+    throw new TrialError(`${plan.branch} already exists: run the trial with the next --attempt`);
   }
-  const agent = await syncTrialBuilder(agents, input.definition);
+  const agent = await syncByName(agents, input.definition);
   const token = await github.runToken(ref, { contents: 'write' });
   let tokenRevoked = false;
   const report = await executeRun(agents, {
@@ -194,8 +188,8 @@ export const runTrialBuild = async (
       agentVersion: agent.version,
       model: { id: input.model.id, effort: input.model.effort },
       environmentId: environmentOf(context),
-      title: `Officina trial #${context.number} builder ${input.arm} ${input.attempt}`,
-      metadata: { trial_arm: input.arm, task_id: context.task.id, base: input.base },
+      title: `Officina trial #${context.number} builder ${input.attempt}`,
+      metadata: { task_id: context.task.id, base: input.base },
       repository: {
         url: `https://github.com/${context.repo}`,
         token,

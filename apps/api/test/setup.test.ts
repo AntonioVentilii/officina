@@ -128,21 +128,18 @@ describe.skipIf(!url)('setup', () => {
     expect(result.projectId).toBeString();
   });
 
-  test('agent setup syncs every role and the reader once and then reports no changes', async () => {
+  test('agent setup syncs every role once and then reports no changes', async () => {
     const agents = createFakePort(() => []);
     const promptsDir = join(import.meta.dir, '..', '..', '..', 'agents');
     expect((await setupAgents(pool, agents, promptsDir, PINNED_MODELS)).changed).toHaveLength(
       RUNNER_ROLES.length
     );
     expect(await loadAgentVersions(pool)).toHaveLength(RUNNER_ROLES.length);
-    // Each role on its own tier, and the reader once, on Haiku.
+    // Each role on its own tier.
     expect(agents.agentWrites.map((write) => write.agent.model.id).sort()).toEqual(
-      [
-        ...RUNNER_ROLES.map((role) => PINNED_MODELS[ROLE_MODELS[role].tier]),
-        PINNED_MODELS.haiku
-      ].sort()
+      RUNNER_ROLES.map((role) => PINNED_MODELS[ROLE_MODELS[role].tier]).sort()
     );
     expect((await setupAgents(pool, agents, promptsDir, PINNED_MODELS)).changed).toEqual([]);
-    expect(agents.agentWrites).toHaveLength(RUNNER_ROLES.length + 1);
+    expect(agents.agentWrites).toHaveLength(RUNNER_ROLES.length);
   });
 });
