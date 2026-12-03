@@ -105,15 +105,19 @@ const purgeStaleRows = async (
   if (deliveries > 0) log('old webhook deliveries purged', { rows: deliveries });
 };
 
-/** One sweep of the redelivery catch-up, logged; a failed sweep is logged, never thrown. */
+/**
+ * One sweep of the redelivery catch-up, logged; a failed sweep is logged, never thrown. Nothing is
+ * logged when a sweep was already running: that one reports its own result.
+ */
 const redeliverMissedDeliveries = async (
   catchUp: ReturnType<typeof createDeliveryCatchUp>,
   log: (message: string, details?: Record<string, unknown>) => void
 ) => {
   try {
-    const { requested, failures } = await catchUp.sweep();
-    for (const delivery of requested) log('webhook redelivery requested', delivery);
-    for (const failure of failures) log('webhook redelivery failed', failure);
+    const swept = await catchUp.sweep();
+    if (!swept) return;
+    for (const delivery of swept.requested) log('webhook redelivery requested', delivery);
+    for (const failure of swept.failures) log('webhook redelivery failed', failure);
   } catch (error) {
     log('webhook redelivery failed', { error: (error as Error).message });
   }

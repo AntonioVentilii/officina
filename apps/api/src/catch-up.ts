@@ -161,10 +161,10 @@ const DELIVERY_SETTLE_MS = 2 * 60 * 1000;
  * its claim keeps it to once. The first sweep reads back as far as GitHub redelivers, each later one
  * from the previous sweep's start less a settle margin. Each delivery is asked for at most once per
  * process, whether GitHub accepted the request or not, so a handler that keeps failing is never
- * looped. One sweep runs at a time: asked again while one runs, `sweep` hands back the running one,
- * so the scheduler can start it without waiting for it. A sweep returns what it asked for and the
- * requests that failed, for the log, and throws only when the listing fails, which leaves the
- * window where it was.
+ * looped. One sweep runs at a time, so the scheduler can start it without waiting for it: asked
+ * again while one runs, `sweep` resolves to `null` at once, and only the running one reports. A
+ * sweep returns what it asked for and the requests that failed, for the log, and throws only when
+ * the listing fails, which leaves the window where it was.
  */
 export const createDeliveryCatchUp = (
   github: Pick<GitHubClient, 'webhookDeliveries' | 'redeliverWebhook'>,
@@ -189,10 +189,15 @@ export const createDeliveryCatchUp = (
     }
     return { requested, failures };
   };
-  let running: ReturnType<typeof sweepOnce> | null = null;
-  const sweep = () =>
-    (running ??= sweepOnce().finally(() => {
-      running = null;
-    }));
+  let running = false;
+  const sweep = async () => {
+    if (running) return null;
+    running = true;
+    try {
+      return await sweepOnce();
+    } finally {
+      running = false;
+    }
+  };
   return { sweep };
 };
