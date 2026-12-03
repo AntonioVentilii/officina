@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.22.1](https://github.com/AntonioVentilii/officina/compare/v1.22.0...v1.22.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **board:** the choose buttons and code in a question for you read on the yellow ([#347](https://github.com/AntonioVentilii/officina/issues/347)) ([6f27f9a](https://github.com/AntonioVentilii/officina/commit/6f27f9a2d9eece8fea88cecab476d07ba779e544))
+* **engine:** tell reviewers to fetch a missing branch and review a merged change ([#345](https://github.com/AntonioVentilii/officina/issues/345)) ([6d20764](https://github.com/AntonioVentilii/officina/commit/6d207643e05cb07b52a0b7098fbc52487d3dfc2b))
+
 ## [1.22.0](https://github.com/AntonioVentilii/officina/compare/v1.21.0...v1.22.0) (2026-12-02)
 
 
