@@ -26,6 +26,9 @@
   } as const;
 </script>
 
+<!-- Two lines, so every value shows without crowding the name: the agent and what it did, then
+     where, which model and the tokens. Status, time and cost sit in fixed columns, so they line up
+     from one run to the next whatever the details below say. -->
 <div class="run" class:open class:running>
   <button class="head" onclick={() => (open = !open)} aria-expanded={open}>
     <ChevronRight size={14} class="chev" />
@@ -36,31 +39,44 @@
         {#if showTask}<span class="faint">on</span>
           <span class="task">#{run.taskNumber} {run.taskTitle}</span>{/if}
       </span>
-      <span class="sub caps" title={run.model?.reason}>
-        {STAGE_LABELS[run.stage as Stage] ?? run.stage} · v{run.agentVersion}
-        {#if run.model}· {run.model.id} {run.model.effort}{/if}
+      <span class="details">
+        <span class="sub caps" title={run.model?.reason}>
+          <span class="part">{STAGE_LABELS[run.stage as Stage] ?? run.stage}</span>
+          · <span class="part">v{run.agentVersion}</span>
+          {#if run.model}· <span class="part">{run.model.id} {run.model.effort}</span>{/if}
+        </span>
+        {#if run.tokens}
+          <span class="tokens faint num" title="Tokens the session used">
+            {#each tokenParts(run.tokens) as part, index (index)}{#if index}
+                ·
+              {/if}<span class="part">{part}</span>{/each}
+          </span>
+        {/if}
       </span>
     </span>
-    <span class="pill {STATUS[run.status].tone}">
-      {#if running}<span class="dot"></span>{/if}{STATUS[run.status].label}
+    <span class="meta">
+      <span class="status">
+        <span class="pill {STATUS[run.status].tone}">
+          {#if running}<span class="dot"></span>{/if}{STATUS[run.status].label}
+        </span>
+      </span>
+      <span class="time faint num">{duration(run.startedAt, run.finishedAt, clock.now)}</span>
+      <span class="cost faint num">{money(run.costCents)}</span>
+      {#if run.consoleUrl}
+        <a
+          class="console btn ghost icon sm"
+          href={run.consoleUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Open the session in the Claude Console"
+          onclick={(event) => event.stopPropagation()}
+        >
+          <ExternalLink size={13} />
+        </a>
+      {:else}
+        <span class="console" aria-hidden="true"></span>
+      {/if}
     </span>
-    <span class="time faint num">{duration(run.startedAt, run.finishedAt, clock.now)}</span>
-    <span class="cost faint num">{money(run.costCents)}</span>
-    <span class="tokens faint num" title="Tokens the session used">
-      {tokenParts(run.tokens).join(' · ')}
-    </span>
-    {#if run.consoleUrl}
-      <a
-        class="console btn ghost icon sm"
-        href={run.consoleUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        title="Open the session in the Claude Console"
-        onclick={(event) => event.stopPropagation()}
-      >
-        <ExternalLink size={13} />
-      </a>
-    {/if}
   </button>
   {#if open}
     <RunLog {run} />
@@ -104,7 +120,7 @@
   .what {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 3px;
     flex: 1;
     min-width: 0;
     line-height: 1.3;
@@ -122,9 +138,36 @@
     font-weight: 500;
   }
 
+  /* The second line breaks between its two parts first, so a narrow row keeps each one whole. */
+  .details {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 14px;
+  }
+
   .sub {
     font-size: 11px;
     color: var(--text-2);
+  }
+
+  .tokens {
+    font-size: 12px;
+    font-stretch: 85%;
+  }
+
+  /* Each piece stays whole ("claude-opus-5-5 medium"); a line breaks between pieces. */
+  .part {
+    white-space: nowrap;
+  }
+
+  /* Fixed columns, the same on every run: the longest status, a duration, a cost, the link. */
+  .meta {
+    flex: none;
+    display: grid;
+    grid-template-columns: 92px 56px 60px 28px;
+    align-items: center;
+    column-gap: 12px;
   }
 
   .pill .dot {
@@ -135,28 +178,29 @@
   }
 
   .time,
-  .cost,
-  .tokens {
+  .cost {
     font-size: 12.5px;
     font-stretch: 85%;
-    min-width: 52px;
     text-align: right;
-  }
-
-  .tokens {
     white-space: nowrap;
   }
 
-  @media (max-width: 900px) {
-    .tokens {
-      display: none;
-    }
-  }
-
+  /* A phone puts the columns under the details, still in the same order, after the avatar. */
   @media (max-width: 640px) {
-    .cost,
-    .sub {
-      display: none;
+    .head {
+      flex-wrap: wrap;
+      row-gap: 6px;
+    }
+
+    .meta {
+      width: 100%;
+      padding-left: 64px;
+      grid-template-columns: auto auto auto 1fr;
+      justify-items: start;
+    }
+
+    .console {
+      justify-self: end;
     }
   }
 </style>
