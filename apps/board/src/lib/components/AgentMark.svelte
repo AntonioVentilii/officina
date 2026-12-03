@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ANVIL } from '#lib/anvil.ts';
   import './agent-mark.css';
   import { roleHue } from './roles';
 
@@ -8,9 +9,6 @@
   }
 
   let { role, running = false }: Props = $props();
-
-  // The anvil is the logo's (static/favicon.svg), placed where the hammer lands.
-  const ANVIL = 'M8 13h13l3-3h2v4l-3 2H19v3l3 5H10l3-5v-3H8z';
 </script>
 
 <!-- Fucina's mark: a small drawing of what the role does, on a 48 unit grid. Only a running agent
@@ -33,7 +31,9 @@
       <line class="sa line" style:--delay="0.6s" x1="16" y1="32" x2="34" y2="32" />
       <line class="sa line" style:--delay="0.9s" x1="16" y1="39" x2="27" y2="39" />
     {:else if role === 'builder'}
-      <path class="i anvil" transform="translate(-3 13) scale(1.15)" d={ANVIL} />
+      <!-- The logo's anvil, placed where the hammer lands. The group holds the place, so the thud
+           animating the path's own transform never moves it back to the logo's grid. -->
+      <g transform="translate(-3 13) scale(1.15)"><path class="i anvil" d={ANVIL} /></g>
       <path class="sa spark" d="M8 27l-5-5M18 27l5-5M7 29.5H1M19 29.5h6" />
       <g class="hammer">
         <path class="i" d="M16 16.6h22.5a2.2 2.2 0 0 1 0 4.4H16z" />
