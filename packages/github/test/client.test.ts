@@ -678,7 +678,7 @@ describe('GitHub client', () => {
     ]);
   });
 
-  test('answers in the open threads of the given reviews, once even when asked again', async () => {
+  test('answers in the open threads of the given reviews, once even when asked again, and names the reviews it reached', async () => {
     const answer = 'Answer to the review by `copilot`.\n\nFixed the typo.';
     const answers = [
       threadsPage(
@@ -698,8 +698,9 @@ describe('GitHub client', () => {
     });
     const client = createGitHubClient({ appId: '1', privateKeyPem, fetch: fetchImpl });
 
-    const input = { ...ref, pullRequest: 42, reviewIds: [7], body: answer };
-    expect(await client.replyToReviewThreads(input)).toBe(2);
+    // Review 9 has no open thread left, so the caller answers it on the conversation.
+    const input = { ...ref, pullRequest: 42, reviewIds: [7, 9], body: answer };
+    expect(await client.replyToReviewThreads(input)).toEqual([7]);
     expect(graphqlVariables(calls).slice(1)).toEqual([{ id: 'T1', body: answer }]);
   });
 

@@ -680,12 +680,16 @@ export const createGitHubClient = (options: GitHubClientOptions) => {
     return threads;
   };
 
+  /** The review a thread's first comment is from, `undefined` when GitHub names none. */
+  const reviewOf = (thread: ReviewThread) =>
+    thread.comments.nodes[0]?.pullRequestReview?.databaseId;
+
   /** The open threads of a pull request started by the given reviews. */
   const openThreadsOf = async (
     ref: RepoRef & { readonly pullRequest: number; readonly reviewIds: readonly number[] }
   ) =>
     (await listReviewThreads(ref)).filter((thread) => {
-      const reviewId = thread.comments.nodes[0]?.pullRequestReview?.databaseId;
+      const reviewId = reviewOf(thread);
       return !thread.isResolved && reviewId !== undefined && ref.reviewIds.includes(reviewId);
     });
 
@@ -724,7 +728,8 @@ export const createGitHubClient = (options: GitHubClientOptions) => {
 
   /**
    * Answers in each open thread started by the given reviews, skipping a thread whose last comment
-   * is this answer already, so a retry posts it once. How many threads hold it after the call.
+   * is this answer already, so a retry posts it once. The reviews whose threads hold it after the
+   * call: a review with no open thread is not among them.
    */
   const replyToReviewThreads = async (
     ref: RepoRef & {
@@ -732,7 +737,7 @@ export const createGitHubClient = (options: GitHubClientOptions) => {
       readonly reviewIds: readonly number[];
       readonly body: string;
     }
-  ): Promise<number> => {
+  ): Promise<number[]> => {
     const open = await openThreadsOf(ref);
     const unanswered = open.filter((thread) => thread.latest.nodes[0]?.body !== ref.body);
     await onEachThread(ref, unanswered, {
@@ -741,7 +746,8 @@ export const createGitHubClient = (options: GitHubClientOptions) => {
         'mutation($id: ID!, $body: String!) { addPullRequestReviewThreadReply(input: { pullRequestReviewThreadId: $id, body: $body }) { comment { id } } }',
       variables: { body: ref.body }
     });
-    return open.length;
+    const answered = new Set(open.map(reviewOf));
+    return ref.reviewIds.filter((id) => answered.has(id));
   };
 
   return {

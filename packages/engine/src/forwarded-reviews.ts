@@ -4,7 +4,7 @@ import {
   forwardedReviewIds,
   hasEventSinceMerging,
   latestReviewReply,
-  unansweredGitHubReviews,
+  reviewsAnsweredAtMerging,
   type UnansweredGitHubReview
 } from '@officina/db';
 import type { GitHubClient, RepoRef } from '@officina/github';
@@ -35,32 +35,38 @@ const reviewAnswerBody = (
 };
 
 /**
- * Posts the builder's latest answer to the GitHub reviews sent back since the last answer, now that
- * the fixes are verified: in each open thread those reviews started, and on the conversation for a
- * review that left nothing on the code or whose threads are all closed. The answer of a build the
- * agent reviewers sent back is never posted, since the next round answers those reviews again.
+ * Posts the builder's latest answer to the GitHub reviews the verified result answers (those
+ * recorded before the task reached merging): in each open thread those reviews started, and on the
+ * conversation when a review left nothing on the code or has no open thread left. The answer of a
+ * build the agent reviewers sent back is never posted, since the next round answers those reviews
+ * again; a review recorded since the task reached merging is left to its own round.
  */
 const answerForwardedReviews = async (
   pool: Pool,
   github: ForwardedReviewsPort,
   input: PullRequestAt
 ) => {
-  const reviews = await unansweredGitHubReviews(pool, input.taskId);
+  const reviews = await reviewsAnsweredAtMerging(pool, input.taskId);
   if (reviews.length === 0) return;
   const reply = await latestReviewReply(pool, input.taskId);
   // A review that left comments on the code is answered in its threads; any other on the conversation.
   const inline = reviews.flatMap((review) =>
     review.reviewId === null || review.overviewOnly ? [] : [review.reviewId]
   );
-  const at = { ...input.ref, pullRequest: input.pullRequest };
-  let threads = 0;
+  let inThreads: number[] = [];
   let commented = false;
   if (reply !== null) {
     const body = reviewAnswerBody(reviews, input.headSha, reply);
-    threads = inline.length
-      ? await github.replyToReviewThreads({ ...at, reviewIds: inline, body })
-      : 0;
-    commented = threads === 0 || inline.length < reviews.length;
+    if (inline.length)
+      inThreads = await github.replyToReviewThreads({
+        ...input.ref,
+        pullRequest: input.pullRequest,
+        reviewIds: inline,
+        body
+      });
+    commented = reviews.some(
+      (review) => review.reviewId === null || !inThreads.includes(review.reviewId)
+    );
     if (commented)
       await github.commentOnIssue({ ...input.ref, issueNumber: input.pullRequest, body });
   }
@@ -68,7 +74,12 @@ const answerForwardedReviews = async (
     taskId: input.taskId,
     actor: ENGINE,
     type: 'github_reviews_answered',
-    payload: { reviewIds: inline, headSha: input.headSha, threads, commented }
+    payload: {
+      upTo: Math.max(...reviews.map((review) => review.eventId)),
+      headSha: input.headSha,
+      inThreads,
+      commented
+    }
   });
 };
 

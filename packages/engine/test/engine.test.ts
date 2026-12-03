@@ -32,10 +32,12 @@ import {
   heldGitHubReviews,
   linkPullRequest,
   loadTask,
+  reviewsAnsweredAtMerging,
   saveAgentVersion,
   specShapeFor,
   startRun,
-  taskSpendCents
+  taskSpendCents,
+  unansweredGitHubReviews
 } from '@officina/db';
 import { GitHubError, type RefSnapshot } from '@officina/github';
 import {
@@ -151,8 +153,8 @@ const fakeGitHub = (
     updateFails?: number;
     /** Files read by path; any other path reads as the spec. */
     files?: Record<string, string>;
-    /** How many open threads the forwarded reviews have, to answer in. */
-    threads?: number;
+    /** The forwarded reviews with no open thread left to answer in. */
+    withoutThreads?: number[];
   } = {}
 ) => {
   const calls: { method: string; args: unknown[] }[] = [];
@@ -233,7 +235,8 @@ const fakeGitHub = (
     },
     replyToReviewThreads: async (...args: unknown[]) => {
       calls.push({ method: 'replyToReviewThreads', args });
-      return options.threads ?? 1;
+      const { reviewIds } = args[0] as { reviewIds: number[] };
+      return reviewIds.filter((reviewId) => !options.withoutThreads?.includes(reviewId));
     },
     mergeWhenReady: async (...args: unknown[]) => {
       calls.push({ method: 'mergeWhenReady', args });
@@ -967,6 +970,26 @@ describe.skipIf(!url)('engine', () => {
       },
       engine
     );
+    // A second review, of the next round's head, before any answer was posted.
+    await pushAndReview('abd');
+    await applyOrThrow(
+      pool,
+      id,
+      {
+        type: 'github_review',
+        headSha: 'abd',
+        by: 'copilot',
+        source: { reviewId: 7 },
+        notes: 'Wrong word.',
+        overviewOnly: false
+      },
+      engine
+    );
+    await pool.query(
+      `insert into runs (task_id, stage, runner, agent_role, agent_version, status, result)
+       values ($1, 'building', 'managed_agents', 'builder', 1, 'succeeded', $2)`,
+      [id, { outcome: 'pushed', reviewReply: 'Fixed the typo and the word.' }]
+    );
     await pushAndReview('def');
     await applyOrThrow(
       pool,
@@ -978,21 +1001,29 @@ describe.skipIf(!url)('engine', () => {
 
     const github = fakeGitHub({
       branchHead: 'def',
-      written: { commitSha: 'status1', parentSha: 'def' }
+      written: { commitSha: 'status1', parentSha: 'def' },
+      withoutThreads: [7]
     });
     await finishVerifiedSpecs(pool, github.port, [id]);
     await finishVerifiedSpecs(pool, github.port, [id]);
     const resolved = github.calls.filter((call) => call.method === 'resolveReviewThreads');
     expect(resolved).toHaveLength(1);
-    expect(resolved[0]!.args[0]).toMatchObject({ pullRequest: 42, reviewIds: [5] });
-    // No builder round wrote an answer to the review, so nothing is posted, and it counts as answered.
-    expect(answers(github)).toEqual([]);
+    expect(resolved[0]!.args[0]).toMatchObject({ pullRequest: 42, reviewIds: [5, 7] });
+    // Review 5 is answered in its threads; review 7 has none left, so on the conversation too, once.
+    const body =
+      'Answer to the review by `copilot`, about commit `def`.\n\nFixed the typo and the word.';
+    expect(answers(github).map((call) => [call.method, call.args[0]])).toEqual([
+      ['replyToReviewThreads', expect.objectContaining({ reviewIds: [5, 7], body })],
+      ['commentOnIssue', expect.objectContaining({ issueNumber: 42, body })]
+    ]);
     const answered = await pool.query(
       `select payload from task_events where task_id = $1 and type = 'github_reviews_answered'`,
       [id]
     );
     expect(answered.rows).toEqual([
-      { payload: { reviewIds: [5], headSha: 'def', threads: 0, commented: false } }
+      {
+        payload: expect.objectContaining({ headSha: 'def', inThreads: [5], commented: true })
+      }
     ]);
     expect(github.calls.map((call) => call.method)).not.toContain('cancelAutoMerge');
     const waiting = await pool.query(
@@ -1015,6 +1046,17 @@ describe.skipIf(!url)('engine', () => {
       },
       engine
     );
+    // It came after the task reached merging: the verified answer is not for it, its round is.
+    expect(await reviewsAnsweredAtMerging(pool, id)).toEqual([]);
+    expect((await unansweredGitHubReviews(pool, id)).map((review) => review.reviewId)).toEqual([6]);
+    // An answer recorded after it, that read only the reviews before it, still leaves it unanswered.
+    await appendTaskEvent(pool, {
+      taskId: id,
+      actor: engine,
+      type: 'github_reviews_answered',
+      payload: answered.rows[0]!.payload
+    });
+    expect((await unansweredGitHubReviews(pool, id)).map((review) => review.reviewId)).toEqual([6]);
     await cancelStaleAutoMerges(pool, github.port, seeded.projectId);
     expect(github.calls.map((call) => call.method)).not.toContain('cancelAutoMerge');
 
