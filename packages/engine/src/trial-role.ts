@@ -174,9 +174,11 @@ const stepBrief = (input: RoleTrialInput, history: History): string => {
         ? chooserContextOf(context.task, config, gate, history.members)
         : undefined,
     questionsAsked: history.task.interviewQuestions,
+    // Linking a pull request records no task event, so the one linked then cannot be rebuilt:
+    // naming today's would claim the head was checked against a pull request it may predate.
     reviewHead:
       REVIEWERS.has(role) && history.task.headSha !== null
-        ? { sha: history.task.headSha, pullRequest: context.pullRequest }
+        ? { sha: history.task.headSha, pullRequest: null }
         : undefined
   });
 };
