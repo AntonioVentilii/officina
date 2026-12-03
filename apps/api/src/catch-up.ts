@@ -156,12 +156,19 @@ export const catchUpLeftAccepts = async (
 const DELIVERY_SETTLE_MS = 2 * 60 * 1000;
 
 /**
+ * How many times one process asks GitHub to redeliver the same delivery: enough for a handler
+ * that failed once on a passing error, few enough that one that keeps failing is not looped.
+ */
+const MAX_REDELIVERIES = 3;
+
+/**
  * Asks GitHub to redeliver every delivery of the App's webhook that no attempt answered with a 2xx
  * (a deploy restart, a handler error), so it lands through the webhook route like any delivery and
  * its claim keeps it to once. The first sweep reads back as far as GitHub redelivers, each later one
- * from the previous sweep's start less a settle margin. Each delivery is asked for at most once per
- * process, whether GitHub accepted the request or not, so a handler that keeps failing is never
- * looped. A sweep returns what it asked for and the requests that failed, for the log, and throws
+ * from the previous sweep's start less a settle margin. A delivery is asked for again only once
+ * the attempt the last request made has failed too, and at most `MAX_REDELIVERIES` times per
+ * process; a request GitHub refused is not repeated. So a handler that failed on a passing error
+ * gets another try, and one that keeps failing is never looped. A sweep returns what it asked for and the requests that failed, for the log, and throws
  * only when the listing fails, which leaves the window where it was.
  */
 export const createDeliveryCatchUp = (
@@ -169,7 +176,9 @@ export const createDeliveryCatchUp = (
   now: () => number
 ) => {
   let since = now() - REDELIVERY_WINDOW_MS;
-  const asked = new Set<string>();
+  // When each delivery was last asked for; never again once it is `Infinity`.
+  const asked = new Map<string, number>();
+  const times = new Map<string, number>();
   const sweep = async () => {
     const start = now();
     const toAsk = deliveriesToRedeliver(await github.webhookDeliveries(since), asked);
@@ -177,11 +186,14 @@ export const createDeliveryCatchUp = (
     const requested: { guid: string; event: string }[] = [];
     const failures: { guid: string; event: string; error: string }[] = [];
     for (const { id, guid, event } of toAsk) {
-      asked.add(guid);
+      const count = (times.get(guid) ?? 0) + 1;
+      times.set(guid, count);
+      asked.set(guid, count < MAX_REDELIVERIES ? now() : Infinity);
       try {
         await github.redeliverWebhook(id);
         requested.push({ guid, event });
       } catch (error) {
+        asked.set(guid, Infinity);
         failures.push({ guid, event, error: (error as Error).message });
       }
     }
