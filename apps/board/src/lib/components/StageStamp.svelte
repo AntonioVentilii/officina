@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import { ANVIL } from '#lib/anvil.ts';
   import { HUES } from '#lib/hues.ts';
   import { STAMP_LABELS, stampFor, type Stamp } from '#lib/stages.ts';
   import { look } from '#lib/state/look.svelte.ts';
@@ -31,7 +32,6 @@
     if (look.current !== 'fucina') stamp = null;
   });
 
-  const ANVIL = 'M8 13h13l3-3h2v4l-3 2H19v3l3 5H10l3-5v-3H8z';
   const RAYS = Array.from({ length: 10 }, (_, index) => index * 36);
   // Confetti in every hue of the palette, thrown on a golden-angle spiral so no two pieces meet.
   const COLORS = Object.values(HUES);
