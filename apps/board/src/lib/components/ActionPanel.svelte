@@ -514,9 +514,15 @@
     color: var(--accent-text);
   }
 
-  /* Code in the question sits on the yellow, not on the theme's dark tint; previews keep theirs. */
-  .mine > .head :global(.md code) {
+  /* Code in the question sits on the yellow, not on the theme's dark tint; previews keep theirs.
+     A fenced block takes the tint once, on its pre; its code keeps Markdown's own background: none. */
+  .mine > .head :global(.md :not(pre) > code),
+  .mine > .head :global(.md pre) {
     background: var(--mine-tint);
+  }
+
+  .mine > .head :global(.md pre) {
+    border-left-color: var(--accent-text);
   }
 
   .mine .approval {
@@ -575,8 +581,13 @@
     color: var(--text);
   }
 
-  :global([data-look='tecnica']) .mine > .head :global(.md code) {
+  :global([data-look='tecnica']) .mine > .head :global(.md :not(pre) > code) {
     background: var(--tint);
+  }
+
+  :global([data-look='tecnica']) .mine > .head :global(.md pre) {
+    background: var(--code-bg);
+    border-left-color: var(--rule);
   }
 
   :global([data-look='tecnica']) .mine .approval {
