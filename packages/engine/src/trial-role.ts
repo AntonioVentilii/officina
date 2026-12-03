@@ -1,4 +1,4 @@
-import { branchForTask, type ModelTier, type ProjectConfig } from '@officina/core';
+import { branchForTask, REVIEWER_ROLES, type ModelTier, type ProjectConfig } from '@officina/core';
 import {
   isLearningRewriteRun,
   listProjectMemberProfiles,
@@ -153,6 +153,8 @@ const contextAsOf = (context: StoredTaskContext, history: History): StoredTaskCo
   latestSpec: history.spec?.body ?? null
 });
 
+const REVIEWERS: ReadonlySet<string> = new Set(REVIEWER_ROLES);
+
 /** The production step's brief for the role, on the task as it stood. */
 const stepBrief = (input: RoleTrialInput, history: History): string => {
   const { role, config, run } = input;
@@ -171,7 +173,11 @@ const stepBrief = (input: RoleTrialInput, history: History): string => {
       role === 'chooser'
         ? chooserContextOf(context.task, config, gate, history.members)
         : undefined,
-    questionsAsked: history.task.interviewQuestions
+    questionsAsked: history.task.interviewQuestions,
+    reviewHead:
+      REVIEWERS.has(role) && history.task.headSha !== null
+        ? { sha: history.task.headSha, pullRequest: context.pullRequest }
+        : undefined
   });
 };
 

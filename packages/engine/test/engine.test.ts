@@ -157,6 +157,7 @@ const fakeGitHub = (
   let openFails = options.openFails ?? 0;
   let updateFails = options.updateFails ?? 0;
   let branch = options.branchHead ?? 'sha1';
+  let prHead = options.prHead;
   const refs = [...(options.refs ?? [REFS])];
   let snapshots = 0;
   const port: GitHubPort & AdoptPort = {
@@ -240,7 +241,7 @@ const fakeGitHub = (
         merged_by: null,
         merged_at: null,
         ...(options.prState ?? { state: 'open', merged: false }),
-        head: { sha: options.prHead ?? branch }
+        head: { sha: prHead ?? branch }
       };
     },
     // Someone else's commit right on the verified head, touching the code.
@@ -264,7 +265,12 @@ const fakeGitHub = (
         : `change of ${head}`;
     }
   };
-  return { port, calls };
+  return {
+    port,
+    calls,
+    /** Moves the pull request's head from here on, as a push outside Officina would. */
+    setPrHead: (sha: string) => (prHead = sha)
+  };
 };
 
 describe.skipIf(!url)('engine', () => {
@@ -607,6 +613,18 @@ describe.skipIf(!url)('engine', () => {
     const second = await tick(deps, seeded.projectId);
     expect(second.steps.map((step) => step.role)).toEqual(['reviewer_spec']);
     expect((await loadTask(pool, taskId))?.task.stage).toBe('reviewing');
+    const reviewerIndex = agents.sessions.findIndex(
+      (session) => session.metadata.role === 'reviewer_spec'
+    );
+    expect(agents.sessions[reviewerIndex]!.repository).toMatchObject({
+      branch: 'officina/task-1',
+      commit: 'sha1'
+    });
+    const reviewerBrief = agents.sent.find(
+      (sent) => sent.sessionId === `sesn_${reviewerIndex + 1}`
+    )!.events[0] as { text: string };
+    expect(reviewerBrief.text).toContain('`sha1`');
+    expect(reviewerBrief.text).toContain('#42');
     const third = await tick(deps, seeded.projectId);
     expect(third.steps.map((step) => step.role)).toEqual(['reviewer_correctness']);
     expect((await loadTask(pool, taskId))?.task.stage).toBe('choosing');
@@ -629,6 +647,36 @@ describe.skipIf(!url)('engine', () => {
     const updates = github.calls.filter((call) => call.method === 'updateFile');
     expect(updates).toHaveLength(2);
     expect((updates[1]!.args[0] as { text: string }).text).toContain('Status: Implemented (#42)');
+  });
+
+  test('hands a reviewer whose pull request head is not the expected head to a maintainer', async () => {
+    const github = fakeGitHub();
+    const agents = createFakePort(succeed);
+    const deps = { pool, github: github.port, agents, publicUrl: PUBLIC_URL };
+    const taskId = await taskInReady(github, agents);
+    await tick(deps, seeded.projectId);
+    expect((await loadTask(pool, taskId))?.task).toMatchObject({
+      stage: 'reviewing',
+      headSha: 'sha1'
+    });
+    github.setPrHead('other1');
+
+    const result = await runAgentStep(deps, taskId, 'reviewer_spec');
+    expect(result).toEqual({
+      status: 'blocked',
+      reason: 'the pull request head is not the head under review'
+    });
+    expect(agents.sessions.some((session) => session.metadata.role === 'reviewer_spec')).toBe(
+      false
+    );
+    const blocked = (await loadTask(pool, taskId))?.task.blocked;
+    expect(blocked).toMatchObject({ askedOf: { role: 'maintainer' } });
+    expect(blocked?.question).toContain('#42');
+    expect(blocked?.question).toContain('`other1`');
+    expect(blocked?.question).toContain('`sha1`');
+    expect((await runStatuses(taskId)).filter((run) => run.agent_role === 'reviewer_spec')).toEqual(
+      [{ agent_role: 'reviewer_spec', status: 'failed' }]
+    );
   });
 
   test('each run is capped by its role, a build by its lane', async () => {

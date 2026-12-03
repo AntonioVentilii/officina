@@ -1,4 +1,5 @@
 import {
+  REVIEWER_ROLES,
   type AgentOutput,
   type Gate,
   type ProjectConfig,
@@ -8,6 +9,7 @@ import {
 import {
   appendRunEvent,
   countInterviewQuestions,
+  expectedHead,
   feedbackSinceLastPush,
   githubReviewsSinceLastPush,
   latestPushedPaths,
@@ -33,6 +35,18 @@ import {
   type GitHubReview
 } from './validators';
 
+/**
+ * The head a reviewer reviews (`task.headSha`), with the pull request's head when that is not the
+ * head Officina expects it to have; such a head is handed to a person and never reviewed.
+ */
+export type ReviewHead =
+  | { readonly sha: string; readonly pullRequest: number | null; readonly differingHead: null }
+  | {
+      readonly sha: string;
+      readonly pullRequest: number;
+      readonly differingHead: { readonly pullRequestHead: string; readonly expected: string };
+    };
+
 /** What the step gathered before the session that its checks and its follow-up still need. */
 export interface StepInputs {
   readonly members: Awaited<ReturnType<typeof listProjectMemberProfiles>>;
@@ -42,6 +56,8 @@ export interface StepInputs {
   readonly githubReviews: readonly GitHubReview[];
   /** The template a build writes its pull request body in, `null` when there is none to read. */
   readonly prTemplate: PrTemplate | null;
+  /** For a reviewer of a recorded head, the head it reviews; `null` for every other step. */
+  readonly reviewHead: ReviewHead | null;
 }
 
 /** What the session needs besides the step's inputs: the task branch's head as the run starts. */
@@ -57,6 +73,27 @@ export interface SessionInputs extends StepInputs {
 const onTaskBranch = (step: Step, inputs: SessionInputs): boolean =>
   step.role !== 'spec' && (step.context.task.headSha !== null || inputs.taskBranchHead !== null);
 
+const REVIEWERS: ReadonlySet<RunnerRole> = new Set(REVIEWER_ROLES);
+
+/** The head a reviewer reviews, checked against the pull request's head when one is linked. */
+const reviewHeadOf = async (step: Step): Promise<ReviewHead | null> => {
+  const { task, pullRequest } = step.context;
+  if (!REVIEWERS.has(step.role) || task.headSha === null) return null;
+  const sha = task.headSha;
+  if (pullRequest === null) return { sha, pullRequest, differingHead: null };
+  const [opened, expected] = await Promise.all([
+    step.deps.github.pullRequest({ ...step.repoRef, pullRequest }),
+    expectedHead(step.deps.pool, step.taskId)
+  ]);
+  const standing = expected ?? sha;
+  if (opened.head.sha === standing) return { sha, pullRequest, differingHead: null };
+  return {
+    sha,
+    pullRequest,
+    differingHead: { pullRequestHead: opened.head.sha, expected: standing }
+  };
+};
+
 export const gatherInputs = async (step: Step): Promise<StepInputs> => ({
   members:
     step.role === 'chooser'
@@ -71,7 +108,8 @@ export const gatherInputs = async (step: Step): Promise<StepInputs> => ({
         path: step.config.docs.prTemplate,
         branch: step.context.defaultBranch
       })
-    : null
+    : null,
+  reviewHead: await reviewHeadOf(step)
 });
 
 /** The gate a run at this stage plans or reviews for: the spec's, or the result's after it. */
@@ -117,6 +155,9 @@ export const taskBriefFields = (context: StoredTaskContext, config: ProjectConfi
   prTitlePattern: config.pullRequest.titlePattern
 });
 
+const briefHeadOf = (head: ReviewHead | null) =>
+  head ? { sha: head.sha, pullRequest: head.pullRequest } : undefined;
+
 const briefFor = async (step: Step, inputs: SessionInputs) => {
   const { context, config, role, taskId } = step;
   const { pool } = step.deps;
@@ -143,7 +184,8 @@ const briefFor = async (step: Step, inputs: SessionInputs) => {
     sizeLimits:
       role === 'spec'
         ? { lanes: config.lanes, lane: context.task.lane, shape: inputs.specShape }
-        : undefined
+        : undefined,
+    reviewHead: briefHeadOf(inputs.reviewHead)
   });
 };
 
@@ -208,7 +250,10 @@ export const runSession = async (
       repository: {
         url: `https://github.com/${context.repo}`,
         token,
-        branch: onTaskBranch(step, inputs) ? step.taskBranch : context.defaultBranch
+        branch: onTaskBranch(step, inputs) ? step.taskBranch : context.defaultBranch,
+        ...(inputs.reviewHead && !inputs.reviewHead.differingHead
+          ? { commit: inputs.reviewHead.sha }
+          : {})
       },
       budgetCents: runBudgetCents(role, config.lanes[lane].budgetUsd)
     },

@@ -99,17 +99,31 @@ describe('the brief', () => {
     );
   });
 
-  test('tells the reviewers how to fetch a missing branch and review a merged change', () => {
+  test('tells the reviewers the head they review and how to fetch a missing default branch', () => {
+    const taskFetch = '`git fetch origin officina/task-2:refs/remotes/origin/officina/task-2`';
     for (const role of ['reviewer_spec', 'reviewer_correctness'] as const) {
-      const brief = buildBrief({ ...input, role });
+      const brief = buildBrief({ ...input, role, reviewHead: { sha: 'abc123', pullRequest: 42 } });
+      expect(brief).toContain('abc123');
+      expect(brief).toContain('#42');
       expect(brief).toContain('`git fetch origin main:refs/remotes/origin/main`');
-      expect(brief).toContain(
-        '`git fetch origin officina/task-2:refs/remotes/origin/officina/task-2`'
-      );
-      expect(brief).toContain('`git ls-remote --heads origin officina/task-2`');
-      expect(brief).toContain('`git diff <sha>^1 <sha>`');
+      expect(brief).not.toContain(taskFetch);
+      expect(brief).not.toContain('git ls-remote');
+      expect(brief).not.toContain('git log');
+      expect(brief).not.toContain('^1');
+
+      const unlinked = buildBrief({
+        ...input,
+        role,
+        reviewHead: { sha: 'abc123', pullRequest: null }
+      });
+      expect(unlinked).toContain('abc123');
+      expect(unlinked).not.toMatch(/#\d/);
+
+      const branchOnly = buildBrief({ ...input, role });
+      expect(branchOnly).toContain(taskFetch);
+      expect(branchOnly).not.toContain('git ls-remote');
     }
-    expect(buildBrief({ ...input, role: 'builder' })).not.toContain('git ls-remote');
+    expect(buildBrief({ ...input, role: 'builder' })).not.toContain('took in for review');
   });
 
   test("keeps a build's verify output out of its context, only when it has commands", () => {

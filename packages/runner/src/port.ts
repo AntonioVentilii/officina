@@ -32,7 +32,7 @@ export interface SessionRequest {
     readonly url: string;
     readonly token: string;
     readonly branch: string;
-    /** A commit to check out in place of the branch's head, for a trial that replays a past base. */
+    /** A commit to check out in place of the branch's head: a reviewer's recorded head, or the past base a trial replays. */
     readonly commit?: string;
   };
   readonly budgetCents: number;

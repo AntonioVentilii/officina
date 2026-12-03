@@ -61,6 +61,8 @@ export interface BriefInput {
   readonly standards?: StandardsDocs | undefined;
   /** For the spec agent: each lane's `diff_lines` and the task's lane so far, to judge a split. */
   readonly sizeLimits?: SizeLimits | undefined;
+  /** For a reviewer: the head its workspace has checked out as `HEAD`, and the pull request it was checked against. */
+  readonly reviewHead?: { readonly sha: string; readonly pullRequest: number | null } | undefined;
 }
 
 export interface SizeLimits {
@@ -213,6 +215,7 @@ const startSection = (input: BriefInput): string | null => {
   const base = `origin/${input.defaultBranch}`;
   const diff = `${base}...HEAD`;
   const task = input.taskBranch;
+  const head = input.reviewHead;
   if (input.role === 'builder') {
     return '## Where to start\n\nThe spec names the files and functions the change touches: start from them, and look further only where they lead.';
   }
@@ -220,7 +223,17 @@ const startSection = (input: BriefInput): string | null => {
   return [
     '## Where to start',
     `Start from the change, not the repository: \`git diff --stat ${diff}\` for its shape, then \`git diff ${diff} -- <path>\` a file or a few at a time. The spec names the files and functions it meant to touch. Read code outside the diff only to check a point, by range.`,
-    `If \`${base}\` is missing from the workspace, fetch it before diffing: \`git fetch origin ${input.defaultBranch}:refs/remotes/${base}\`; if the diff then finds no merge base because the clone is shallow, deepen it with \`git fetch --unshallow origin\`. If the task branch \`${task}\` is missing locally, fetch it the same way (\`git fetch origin ${task}:refs/remotes/origin/${task}\`) and diff \`${base}...origin/${task}\` in place of \`${diff}\`. If the remote no longer has the task branch (\`git ls-remote --heads origin ${task}\` prints nothing), the change is already merged: find the commit that landed it on \`${base}\`, a merge commit naming the branch (\`git log ${base} --grep '${task}'\`) or else the squash commit that touched the files listed below (\`git log ${base} -- <listed path>\`); review it against its first parent (\`git diff <sha>^1 <sha>\`, with \`--stat\` for its shape) in place of the diff above, and say in your result that you reviewed the merged commit \`<sha>\` (in the summary when approving, in the first item when requesting changes). Do not search further for the branch.`,
+    head
+      ? `\`HEAD\` is \`${head.sha}\`, the head Officina took in for review${head.pullRequest === null ? '' : ` and checked against pull request #${head.pullRequest}`}. That is what you review, not the task branch as it is now, which may have moved or been deleted.`
+      : null,
+    [
+      `If \`${base}\` is missing from the workspace, fetch it before diffing: \`git fetch origin ${input.defaultBranch}:refs/remotes/${base}\`; if the diff then finds no merge base because the clone is shallow, deepen it with \`git fetch --unshallow origin\`.`,
+      head
+        ? null
+        : `If the task branch \`${task}\` is missing locally, fetch it the same way (\`git fetch origin ${task}:refs/remotes/origin/${task}\`) and diff \`${base}...origin/${task}\` in place of \`${diff}\`.`
+    ]
+      .filter(Boolean)
+      .join(' '),
     touchedFiles(input.changedPaths)
   ]
     .filter(Boolean)

@@ -25,7 +25,13 @@ import type { SyncGitHubPort } from './github-sync';
 import { applyResult, roleOutputOf, sameWork, type StepOutcome } from './step-apply';
 import { withRunToken, type LiveRuns } from './live-runs';
 import { guardRefs, recordStartingRefs } from './step-refs';
-import { gatherInputs, runSession, RunStoppedError } from './step-session';
+import {
+  gatherInputs,
+  runSession,
+  RunStoppedError,
+  type ReviewHead,
+  type StepInputs
+} from './step-session';
 
 export type GitHubPort = Pick<
   GitHubClient,
@@ -122,12 +128,31 @@ const outcomeOf = async (
   return { output: outcome.output, roleOutput, usage };
 };
 
+/** A reviewer's pull request whose head is not the one Officina took in goes to a maintainer, unreviewed. */
+const refuseReviewHead = (step: Step, head: Extract<ReviewHead, { differingHead: object }>) =>
+  failAndBlock(
+    step,
+    { usage: NO_USAGE, result: { reviewHead: head } },
+    `Pull request #${head.pullRequest} has head \`${head.differingHead.pullRequestHead}\`, not \`${head.differingHead.expected}\`, the head Officina took in for review, so the ${step.role} agent did not review it. Answer this question to check the head again and retry the review, or cancel the task.`,
+    'the pull request head is not the head under review'
+  );
+
 /**
  * From the session to the applied result, for a run already claimed. `reported` hears what the
  * session used as soon as it ends, so a failure after it still records that.
  */
 const runClaimed = async (step: Step, reported: (usage: RunUsage) => void): Promise<StepResult> => {
   const inputs = await gatherInputs(step);
+  if (inputs.reviewHead?.differingHead) return refuseReviewHead(step, inputs.reviewHead);
+  return runWithInputs(step, inputs, reported);
+};
+
+/** The session and what follows it, once the step's inputs allow a run. */
+const runWithInputs = async (
+  step: Step,
+  inputs: StepInputs,
+  reported: (usage: RunUsage) => void
+): Promise<StepResult> => {
   // Before the token is minted: nothing can push until then, and nothing is left to revoke if
   // reading the refs fails.
   const refsBefore = step.builds ? await recordStartingRefs(step, Date.now()) : null;

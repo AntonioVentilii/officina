@@ -6,6 +6,7 @@ import {
   createTask,
   finishRun,
   insertLearnings,
+  linkPullRequest,
   loadRun,
   loadTaskContext,
   saveSpecVersion,
@@ -165,10 +166,14 @@ describe.skipIf(!url)('a role trial plan', () => {
       type: 'pushed',
       payload: { headSha: 'def', changedPaths: ['src/later.ts'], diffLines: 9 }
     });
+    await linkPullRequest(pool, taskId, 77);
 
     const plan = await planRoleTrial(pool, await inputFor(runId));
 
     expect(plan.repository.commit).toBe('abc');
+    expect(plan.brief).toContain(
+      '`HEAD` is `abc`, the head Officina took in for review and checked against pull request #77.'
+    );
     expect(plan.model).toMatchObject({ tier: 'opus', effort: 'medium' });
     expect(plan.brief).toContain('Change the wording.');
     expect(plan.brief).toContain('git diff --stat origin/main...HEAD');
