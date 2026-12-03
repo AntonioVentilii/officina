@@ -71,7 +71,7 @@ describe('the webhook redelivery catch-up', () => {
     expect(log.reads).toHaveLength(1);
     await catchUp.sweep();
     expect(log.reads).toHaveLength(2);
-    expect(log.redelivered).toEqual([1]);
+    expect(log.redelivered).toEqual(['1']);
   });
 
   test('a refused redelivery is reported and not asked for again', async () => {
