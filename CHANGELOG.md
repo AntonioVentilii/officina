@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.22.5](https://github.com/AntonioVentilii/officina/compare/v1.22.4...v1.22.5) (2026-12-03)
+
+
+### Bug Fixes
+
+* **api:** ask again for a webhook redelivery that failed too, three times at most ([#362](https://github.com/AntonioVentilii/officina/issues/362)) ([458dc87](https://github.com/AntonioVentilii/officina/commit/458dc879f27a167469d7a468ddb92a693b0209c7))
+* **api:** run the webhook redelivery sweep without holding the scheduler pass ([#361](https://github.com/AntonioVentilii/officina/issues/361)) ([47d66be](https://github.com/AntonioVentilii/officina/commit/47d66be1a7685f122a5f02c6d3d832c2e821edf1))
+* **api:** wait to redeliver a delivery the old process may still hold ([#360](https://github.com/AntonioVentilii/officina/issues/360)) ([2ca7199](https://github.com/AntonioVentilii/officina/commit/2ca7199c106201367e67177b893768f6501588ca))
+* **github:** keep webhook delivery ids exact so redeliveries reach the right delivery ([#359](https://github.com/AntonioVentilii/officina/issues/359)) ([4e7612f](https://github.com/AntonioVentilii/officina/commit/4e7612feee589556ff8b783badfeda5ac359d733))
+
 ## [1.22.4](https://github.com/AntonioVentilii/officina/compare/v1.22.3...v1.22.4) (2026-12-03)
 
 
