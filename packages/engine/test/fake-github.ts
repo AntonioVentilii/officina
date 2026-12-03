@@ -31,6 +31,7 @@ export const gitHubWith = (calls: Partial<EngineGitHub>): EngineGitHub => ({
   cancelAutoMerge: unexpected('cancelAutoMerge'),
   pullRequest: unexpected('pullRequest'),
   resolveReviewThreads: unexpected('resolveReviewThreads'),
+  replyToReviewThreads: unexpected('replyToReviewThreads'),
   failedChecks: unexpected('failedChecks'),
   changeOf: unexpected('changeOf'),
   ...calls
