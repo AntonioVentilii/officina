@@ -7,6 +7,7 @@ import {
   markLearningPullRequestsClosed,
   markLearningsApplied,
   recordLeftAccept,
+  STALE_CLAIM_MS,
   type AcceptToCheck
 } from '@officina/db';
 import { eachTaskOnItsOwn, type TaskFailure } from '@officina/engine';
@@ -169,9 +170,12 @@ const MAX_REDELIVERIES = 3;
  * from the previous sweep's start less a settle margin. A delivery is asked for again only once
  * the attempt the last request made has failed too, and at most `MAX_REDELIVERIES` times per
  * process; a request GitHub refused is not repeated. So a handler that failed on a passing error
- * gets another try, and one that keeps failing is never looped. A sweep returns what it asked for
- * and the requests that failed, for the log, and throws only when the listing fails, which leaves
- * the window where it was.
+ * gets another try, and one that keeps failing is never looped. A delivery whose last attempt is
+ * no older than a claim's life (`STALE_CLAIM_MS`) waits for a later sweep, and the window stays
+ * open back to it: the process that died in a deploy may still hold its claim, so asked now it
+ * would be answered `duplicate`, count as answered and never be handled. A sweep returns what it
+ * asked for and the requests that failed, for the log, and throws only when the listing fails,
+ * which leaves the window where it was.
  */
 export const createDeliveryCatchUp = (
   github: Pick<GitHubClient, 'webhookDeliveries' | 'redeliverWebhook'>,
@@ -184,10 +188,17 @@ export const createDeliveryCatchUp = (
   const stopped = new Set<string>();
   const sweep = async () => {
     const start = now();
-    const toAsk = deliveriesToRedeliver(await github.webhookDeliveries(since), asked).filter(
+    const failed = deliveriesToRedeliver(await github.webhookDeliveries(since), asked).filter(
       (delivery) => !stopped.has(delivery.guid)
     );
-    since = start - DELIVERY_SETTLE_MS;
+    const claimable = start - STALE_CLAIM_MS;
+    // Strict, as `claimDelivery` takes a claim over only once it is older than its life.
+    const toAsk = failed.filter((delivery) => delivery.deliveredAt < claimable);
+    const waiting = failed.filter((delivery) => delivery.deliveredAt >= claimable);
+    since = Math.min(
+      start - DELIVERY_SETTLE_MS,
+      ...waiting.map((delivery) => delivery.deliveredAt)
+    );
     const requested: { guid: string; event: string }[] = [];
     const failures: { guid: string; event: string; error: string }[] = [];
     for (const { id, guid, event } of toAsk) {

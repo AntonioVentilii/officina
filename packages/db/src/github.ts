@@ -3,8 +3,14 @@ import type { Pool, PoolClient } from 'pg';
 import { inTransaction } from './store';
 import { appendTaskEvent } from './task-history';
 
-/** Far longer than any handler runs: a webhook is answered in seconds. */
-export const STALE_CLAIM = '10 minutes';
+/**
+ * How long a delivery's claim holds, far longer than any handler runs (a webhook is answered in
+ * seconds); after it, the claim belonged to a process that died.
+ */
+export const STALE_CLAIM_MS = 10 * 60 * 1000;
+
+/** `STALE_CLAIM_MS` as the interval Postgres compares with. */
+export const STALE_CLAIM = `${STALE_CLAIM_MS} milliseconds`;
 
 /**
  * How long a delivery is kept: longer than GitHub lets anyone redeliver (three days), with margin,
