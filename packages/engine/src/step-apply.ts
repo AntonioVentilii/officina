@@ -164,15 +164,21 @@ const redChecksAfter = async (step: Step, output: AgentOutput<RunnerRole>, task:
 };
 
 /** The builder's answer to the GitHub reviews this round addressed, posted on the pull request. */
-const replyToReviews = async (step: Step, reply: string, reviews: readonly GitHubReview[]) => {
+const replyToReviews = async (
+  step: Step,
+  reply: string,
+  reviews: readonly GitHubReview[],
+  headSha: string | null
+) => {
   const pullRequest = step.context.pullRequest;
   if (reviews.length === 0 || pullRequest === null) return;
   const reviewers = [...new Set(reviews.map((review) => `\`${review.by}\``))];
+  const commit = headSha === null ? '' : `, about commit \`${headSha.slice(0, 7)}\``;
   await afterApplied(step, 'officina.review_reply_failed', async () => {
     await step.deps.github.commentOnIssue({
       ...step.repoRef,
       issueNumber: pullRequest,
-      body: `Answer to the review by ${reviewers.join(', ')}.\n\n${reply}`
+      body: `Answer to the review by ${reviewers.join(', ')}${commit}.\n\n${reply}`
     });
   });
 };
@@ -198,13 +204,13 @@ const pullRequestAfter = async (
 const mirrorToGitHub = async (
   step: Step,
   output: AgentOutput<RunnerRole>,
-  stage: Task['stage'],
+  task: Task,
   inputs: StepInputs
 ): Promise<number | null> => {
   const { context } = step;
-  const linked = await pullRequestAfter(step, output, stage);
+  const linked = await pullRequestAfter(step, output, task.stage);
   const reply = step.builds && 'reviewReply' in output ? output.reviewReply : undefined;
-  if (reply) await replyToReviews(step, reply, inputs.githubReviews);
+  if (reply) await replyToReviews(step, reply, inputs.githubReviews, task.headSha);
   const pullRequest = context.pullRequest;
   if (step.role === 'chooser' && pullRequest !== null) {
     await afterApplied(step, 'officina.checklist_failed', () =>
@@ -263,7 +269,7 @@ export const applyResult = async (
     });
     return { status: 'discarded', reason: applied.error };
   }
-  const pullRequest = await mirrorToGitHub(step, output, applied.task.stage, inputs);
+  const pullRequest = await mirrorToGitHub(step, output, applied.task, inputs);
   // A head whose pull request failed to open stays in review, where the catch-up opens it: sent
   // back to the build it would wait for a pull request nothing opens.
   if (pullRequest !== null) await redChecksAfter(step, output, applied.task);

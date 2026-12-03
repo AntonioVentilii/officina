@@ -17,7 +17,7 @@ import {
   upsertMember
 } from '@officina/db';
 import type { Role } from '@officina/core';
-import { forwardHeldReviews } from '@officina/engine';
+import { forwardHeldReviews, REVIEW_SCOPE_RULE } from '@officina/engine';
 import { Pool } from 'pg';
 import {
   applyOrThrow,
@@ -505,6 +505,7 @@ describe.skipIf(!url)('api', () => {
       [taskId]
     );
     expect(notes.rows[0]?.notes).toContain('`src/a.ts:3`: Typo in the key.');
+    expect(notes.rows[0]?.notes).toContain(REVIEW_SCOPE_RULE);
   });
 
   test('a person asking for changes steers the work only with write access to the repository', async () => {
