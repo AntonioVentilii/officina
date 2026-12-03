@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.22.3](https://github.com/AntonioVentilii/officina/compare/v1.22.2...v1.22.3) (2026-12-03)
+
+
+### Bug Fixes
+
+* **engine:** review exactly the head Officina took in or hand it to a maintainer ([#351](https://github.com/AntonioVentilii/officina/issues/351)) ([f5feb97](https://github.com/AntonioVentilii/officina/commit/f5feb9743ecc78790aa391b05ec863168760a7ff))
+
 ## [1.22.2](https://github.com/AntonioVentilii/officina/compare/v1.22.1...v1.22.2) (2026-12-03)
 
 
