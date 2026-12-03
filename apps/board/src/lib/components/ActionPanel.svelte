@@ -507,7 +507,8 @@
 
   /* A question for you is yellow too, so its text takes the yellow's ink in both themes.
      The rules below reach into child components (the options, the hand-on form) with :global,
-     since a scoped rule stops at this component and leaves them in the theme's own colours. */
+     since a scoped rule stops at this component and leaves them in the theme's own colours.
+     They start from `.next.mine` so they outweigh each look's own `.btn` and `.field` rules in app.css. */
   .mine .kicker,
   .mine :global(.md) {
     color: var(--accent-text);
@@ -523,31 +524,31 @@
     opacity: 0.75;
   }
 
-  .mine :global(.btn) {
+  .next.mine :global(.btn) {
     border-color: var(--accent-text);
     color: var(--accent-text);
   }
 
-  .mine :global(.btn.primary) {
+  .next.mine :global(.btn.primary) {
     background: var(--accent-text);
     color: var(--accent);
   }
 
-  .mine :global(.btn:hover:not(:disabled)) {
+  .next.mine :global(.btn:hover:not(:disabled)) {
     background: var(--mine-tint);
     border-color: var(--accent-text);
   }
 
-  .mine :global(.btn.primary:hover:not(:disabled)) {
+  .next.mine :global(.btn.primary:hover:not(:disabled)) {
     background: var(--accent-text);
     text-decoration: underline;
   }
 
-  .mine :global(.btn.ghost) {
+  .next.mine :global(.btn.ghost) {
     border-color: transparent;
   }
 
-  .mine :global(.field) {
+  .next.mine :global(.field) {
     background: rgba(255, 255, 255, 0.55);
     border-bottom-color: var(--accent-text);
     color: var(--accent-text);
@@ -583,30 +584,34 @@
     opacity: 1;
   }
 
-  :global([data-look='tecnica']) .mine :global(.btn) {
+  :global([data-look='tecnica']) .next.mine :global(.btn) {
     border-color: var(--rule);
     color: var(--text);
   }
 
-  :global([data-look='tecnica']) .mine :global(.btn.primary) {
+  :global([data-look='tecnica']) .next.mine :global(.btn.primary) {
     background: var(--rule);
     color: var(--on-ink);
   }
 
-  :global([data-look='tecnica']) .mine :global(.btn:hover:not(:disabled)) {
+  /* Hover keeps the panel's rule: the yellow's ink would vanish on the dark panel. */
+  :global([data-look='tecnica']) .next.mine :global(.btn:hover:not(:disabled)) {
     background: var(--hover);
+    border-color: var(--rule);
     text-decoration: none;
   }
 
-  :global([data-look='tecnica']) .mine :global(.btn.primary:hover:not(:disabled)) {
+  :global([data-look='tecnica']) .next.mine :global(.btn.primary:hover:not(:disabled)) {
     background: var(--text-2);
+    border-color: var(--text-2);
   }
 
-  :global([data-look='tecnica']) .mine :global(.btn.ghost) {
+  :global([data-look='tecnica']) .next.mine :global(.btn.ghost),
+  :global([data-look='tecnica']) .next.mine :global(.btn.ghost:hover:not(:disabled)) {
     border-color: transparent;
   }
 
-  :global([data-look='tecnica']) .mine :global(.field) {
+  :global([data-look='tecnica']) .next.mine :global(.field) {
     background: var(--panel);
     border-color: var(--rule);
     color: var(--text);
