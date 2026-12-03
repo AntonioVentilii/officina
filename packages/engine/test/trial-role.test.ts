@@ -159,6 +159,7 @@ describe.skipIf(!url)('a role trial plan', () => {
   test('the spec reviewer reviews the head pushed before it started, not one pushed after', async () => {
     const taskId = await createTaskInReviewing(pool, seeded);
     await spec(taskId, 1, '# Fix copy\n\nChange the wording.');
+    await linkPullRequest(pool, taskId, 77);
     const runId = await pastRun(taskId, 'reviewing', 'reviewer_spec', { verdict: 'approve' });
     await appendTaskEvent(pool, {
       taskId,
@@ -166,7 +167,13 @@ describe.skipIf(!url)('a role trial plan', () => {
       type: 'pushed',
       payload: { headSha: 'def', changedPaths: ['src/later.ts'], diffLines: 9 }
     });
-    await linkPullRequest(pool, taskId, 77);
+    await appendTaskEvent(pool, {
+      taskId,
+      actor: { kind: 'engine' },
+      type: 'pull_request_closed',
+      payload: { pullRequest: 77 }
+    });
+    await linkPullRequest(pool, taskId, 78);
 
     const plan = await planRoleTrial(pool, await inputFor(runId));
 
@@ -174,12 +181,28 @@ describe.skipIf(!url)('a role trial plan', () => {
     expect(plan.brief).toContain(
       '`HEAD` is `abc`, the head Officina took in for review and checked against pull request #77.'
     );
+    expect(plan.brief).not.toContain('#78');
     expect(plan.model).toMatchObject({ tier: 'opus', effort: 'medium' });
     expect(plan.brief).toContain('Change the wording.');
     expect(plan.brief).toContain('git diff --stat origin/main...HEAD');
     expect(plan.brief).toContain('src/lib/constants/messages/en.ts');
     expect(plan.brief).not.toContain('src/later.ts');
     expect(plan.caveats).toEqual([CONFIG_CAVEAT]);
+  });
+
+  test('a reviewer that started before any pull request was linked names none', async () => {
+    const taskId = await createTaskInReviewing(pool, seeded);
+    await spec(taskId, 1, '# Fix copy\n\nChange the wording.');
+    const runId = await pastRun(taskId, 'reviewing', 'reviewer_spec', { verdict: 'approve' });
+    await linkPullRequest(pool, taskId, 77);
+
+    const plan = await planRoleTrial(pool, await inputFor(runId));
+
+    expect(plan.repository.commit).toBe('abc');
+    expect(plan.brief).toContain(
+      '`HEAD` is `abc`, the head Officina took in for review. That is what you review'
+    );
+    expect(plan.brief).not.toContain('pull request #77');
   });
 
   test('says what it could not rebuild: no stored spec, no push to mount', async () => {

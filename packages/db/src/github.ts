@@ -66,16 +66,25 @@ export const releaseDelivery = async (
   ]);
 };
 
-export const linkPullRequest = async (
-  pool: Pool,
-  taskId: string,
-  prNumber: number
-): Promise<void> => {
-  await pool.query('update tasks set github_pr = $2, updated_at = now() where id = $1', [
-    taskId,
-    prNumber
-  ]);
-};
+/**
+ * Links a task to its pull request and records it (`pull_request_linked`), so a replay knows which
+ * pull request was linked when a run started. Linking the number already linked records nothing.
+ */
+export const linkPullRequest = (pool: Pool, taskId: string, prNumber: number): Promise<void> =>
+  inTransaction(pool, async (client) => {
+    const { rowCount } = await client.query(
+      `update tasks set github_pr = $2, updated_at = now()
+       where id = $1 and github_pr is distinct from $2`,
+      [taskId, prNumber]
+    );
+    if (!rowCount) return;
+    await appendTaskEvent(client, {
+      taskId,
+      actor: ENGINE,
+      type: 'pull_request_linked',
+      payload: { pullRequest: prNumber }
+    });
+  });
 
 /** Forgets a task's pull request, so the next push opens a new one. */
 export const unlinkPullRequest = async (db: Pool | PoolClient, taskId: string): Promise<void> => {

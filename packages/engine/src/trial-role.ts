@@ -150,6 +150,7 @@ const contextAsOf = (context: StoredTaskContext, history: History): StoredTaskCo
     headSha: history.task.headSha,
     specVersion: history.spec?.version ?? 0
   },
+  pullRequest: history.task.pullRequest,
   latestSpec: history.spec?.body ?? null
 });
 

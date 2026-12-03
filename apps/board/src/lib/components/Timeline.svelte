@@ -74,6 +74,8 @@
         return 'reported failing checks';
       case 'pull_request_closed':
         return `found pull request #${p.pullRequest} closed without a merge`;
+      case 'pull_request_linked':
+        return `linked pull request #${p.pullRequest}`;
       case 'blocked':
         return 'asked a question';
       case 'unblocked':

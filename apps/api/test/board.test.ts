@@ -2104,6 +2104,12 @@ describe.skipIf(!url)('board api', () => {
       type: 'github_copilot_review_requested',
       payload: { pullRequest: 7, login: 'antonio', outcome: 'already_reviewed' }
     });
+    await appendTaskEvent(pool, {
+      taskId,
+      actor: engine,
+      type: 'pull_request_linked',
+      payload: { pullRequest: 8 }
+    });
     await applyCommand(pool, {
       taskId,
       command: {
@@ -2130,6 +2136,10 @@ describe.skipIf(!url)('board api', () => {
         (event: { type: string }) => event.type === 'github_copilot_review_requested'
       ).payload
     ).toEqual({ pullRequest: 7, login: 'antonio', outcome: 'already_reviewed' });
+    // Everyone reads which pull request was linked, so the timeline can name it.
+    expect(
+      trail.events.find((event: { type: string }) => event.type === 'pull_request_linked').payload
+    ).toEqual({ pullRequest: 8 });
     const cardBoard = await json(await call(contributor, `${project}/board`));
     expect(JSON.stringify(cardBoard)).not.toContain('SECRET');
     // The CLI reads the question as the board does.

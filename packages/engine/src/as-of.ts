@@ -25,6 +25,8 @@ export interface TaskAsOf {
   readonly approvalPlans: Task['approvalPlans'];
   /** The head Officina had taken in; `null` before a push, or once its pull request closed. */
   readonly headSha: string | null;
+  /** The pull request linked then; `null` before one was linked or recorded, or once it closed. */
+  readonly pullRequest: number | null;
   /** The paths the latest push changed, as `latestPushedPaths` reads them now. */
   readonly pushedPaths: readonly string[];
   /** The questions the interviewer had asked, as `countInterviewQuestions` counts them now. */
@@ -36,11 +38,20 @@ const NEW_TASK: TaskAsOf = {
   userVisible: false,
   approvalPlans: {},
   headSha: null,
+  pullRequest: null,
   pushedPaths: [],
   interviewQuestions: 0
 };
 
+/** The pull request a `pull_request_linked` row links, an engine event outside the domain events. */
+const linkedPullRequest = (row: TaskEventRow): number | null =>
+  row.type === 'pull_request_linked' && typeof row.payload.pullRequest === 'number'
+    ? row.payload.pullRequest
+    : null;
+
 const applyEvent = (task: TaskAsOf, row: TaskEventRow): TaskAsOf => {
+  const linked = linkedPullRequest(row);
+  if (linked !== null) return { ...task, pullRequest: linked };
   const event = domainEventOf(row);
   switch (event.type) {
     case 'lane_changed':
@@ -52,7 +63,7 @@ const applyEvent = (task: TaskAsOf, row: TaskEventRow): TaskAsOf => {
     case 'pushed':
       return { ...task, headSha: event.headSha, pushedPaths: event.changedPaths };
     case 'pull_request_closed':
-      return { ...task, headSha: null };
+      return { ...task, headSha: null, pullRequest: null };
     case 'blocked':
       return row.actor.kind === 'agent' && row.actor.role === 'interviewer'
         ? { ...task, interviewQuestions: task.interviewQuestions + 1 }
