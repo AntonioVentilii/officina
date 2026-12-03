@@ -6,7 +6,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const MARGIN_MS = 2 * 60 * 1000;
 
 const delivery = (id: number, guid: string, statusCode: number): WebhookDelivery => ({
-  id,
+  id: String(id),
   guid,
   deliveredAt: id * 1000,
   statusCode,
@@ -16,9 +16,9 @@ const delivery = (id: number, guid: string, statusCode: number): WebhookDelivery
 /** GitHub's delivery log, which records every read and every redelivery asked for. */
 const fakeLog = (deliveries: WebhookDelivery[]) => {
   const reads: number[] = [];
-  const redelivered: number[] = [];
+  const redelivered: string[] = [];
   let listing: Error | null = null;
-  const refused = new Set<number>();
+  const refused = new Set<string>();
   const github: Pick<GitHubClient, 'webhookDeliveries' | 'redeliverWebhook'> = {
     webhookDeliveries: async (since) => {
       reads.push(since);
@@ -34,7 +34,7 @@ const fakeLog = (deliveries: WebhookDelivery[]) => {
     github,
     reads,
     redelivered,
-    refuse: (id: number) => refused.add(id),
+    refuse: (id: string) => refused.add(id),
     failListing: (error: Error | null) => {
       listing = error;
     }
@@ -51,17 +51,17 @@ describe('the webhook redelivery catch-up', () => {
       failures: []
     });
     expect(log.reads).toEqual([7 * DAY_MS]);
-    expect(log.redelivered).toEqual([2]);
+    expect(log.redelivered).toEqual(['2']);
     const firstStart = clock;
     clock += 60_000;
     expect(await catchUp.sweep()).toEqual({ requested: [], failures: [] });
     expect(log.reads.at(-1)).toBe(firstStart - MARGIN_MS);
-    expect(log.redelivered).toEqual([2]);
+    expect(log.redelivered).toEqual(['2']);
   });
 
   test('a refused redelivery is reported and not asked for again', async () => {
     const log = fakeLog([delivery(1, 'missed', 500)]);
-    log.refuse(1);
+    log.refuse('1');
     const catchUp = createDeliveryCatchUp(log.github, () => DAY_MS);
     expect(await catchUp.sweep()).toEqual({
       requested: [],
@@ -70,7 +70,7 @@ describe('the webhook redelivery catch-up', () => {
       ]
     });
     expect(await catchUp.sweep()).toEqual({ requested: [], failures: [] });
-    expect(log.redelivered).toEqual([1]);
+    expect(log.redelivered).toEqual(['1']);
   });
 
   test('a failed listing throws and keeps the window where it was', async () => {
@@ -83,6 +83,6 @@ describe('the webhook redelivery catch-up', () => {
     log.failListing(null);
     await catchUp.sweep();
     expect(log.reads).toEqual([7 * DAY_MS, 7 * DAY_MS]);
-    expect(log.redelivered).toEqual([1]);
+    expect(log.redelivered).toEqual(['1']);
   });
 });

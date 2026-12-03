@@ -254,25 +254,44 @@ describe('GitHub client', () => {
     const client = createGitHubClient({ appId: '1', privateKeyPem, fetch: fetchImpl });
     expect(await client.webhookDeliveries(since)).toEqual([
       {
-        id: 3,
+        id: '3',
         guid: 'g3',
         deliveredAt: Date.parse('2026-12-03T01:15:00Z'),
         statusCode: 200,
         event: 'pull_request_review'
       },
       {
-        id: 2,
+        id: '2',
         guid: 'g2',
         deliveredAt: Date.parse('2026-12-03T01:14:51Z'),
         statusCode: 502,
         event: 'pull_request_review'
       },
-      { id: 1, guid: 'g1', deliveredAt: since, statusCode: 502, event: 'pull_request_review' }
+      { id: '1', guid: 'g1', deliveredAt: since, statusCode: 502, event: 'pull_request_review' }
     ]);
     expect(calls.map((call) => call.query)).toEqual(['?per_page=100', '?per_page=100&cursor=c2']);
-    await client.redeliverWebhook(2);
+    await client.redeliverWebhook('2');
     expect(calls.at(-1)).toMatchObject({ method: 'POST', url: '/app/hook/deliveries/2/attempts' });
     for (const call of calls) expect(call.authorization).toStartWith('Bearer ey');
+  });
+
+  test("a delivery's id keeps every digit past 2^53, so its redelivery reaches the same delivery", async () => {
+    const id = '3857446666604904417';
+    const { fetchImpl, calls } = fakeGitHub({
+      'GET /app/hook/deliveries': () =>
+        new Response(
+          `[{"id":${id},"guid":"g","delivered_at":"2026-12-03T14:59:00Z","status_code":502,"event":"push"}]`
+        ),
+      [`POST /app/hook/deliveries/${id}/attempts`]: () => json({}, 202)
+    });
+    const client = createGitHubClient({ appId: '1', privateKeyPem, fetch: fetchImpl });
+    const [delivery] = await client.webhookDeliveries(Date.parse('2026-12-03T00:00:00Z'));
+    expect(delivery?.id).toBe(id);
+    await client.redeliverWebhook(id);
+    expect(calls.at(-1)).toMatchObject({
+      method: 'POST',
+      url: `/app/hook/deliveries/${id}/attempts`
+    });
   });
 
   test("a branch's activity names who changed it since the run began, and says when it may be cut", async () => {

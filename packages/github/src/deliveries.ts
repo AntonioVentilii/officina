@@ -1,6 +1,7 @@
 /** One attempt at delivering the App's webhook, as GitHub's delivery log lists it. */
 export interface WebhookDelivery {
-  readonly id: number;
+  /** The attempt's id, as its exact digits: it passes 2^53, which a JavaScript number rounds. */
+  readonly id: string;
   /** The `X-GitHub-Delivery` id, shared by a delivery and all its redeliveries. */
   readonly guid: string;
   /** Epoch ms. */
