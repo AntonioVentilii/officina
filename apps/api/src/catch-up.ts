@@ -173,9 +173,11 @@ const MAX_REDELIVERIES = 3;
  * gets another try, and one that keeps failing is never looped. A delivery whose last attempt is
  * no older than a claim's life (`STALE_CLAIM_MS`) waits for a later sweep, and the window stays
  * open back to it: the process that died in a deploy may still hold its claim, so asked now it
- * would be answered `duplicate`, count as answered and never be handled. A sweep returns what it
- * asked for and the requests that failed, for the log, and throws only when the listing fails,
- * which leaves the window where it was.
+ * would be answered `duplicate`, count as answered and never be handled. One sweep runs at a
+ * time, so the scheduler can start it without waiting for it: asked again while one runs, `sweep`
+ * resolves to `null` at once, and only the running one reports. A sweep returns what it asked for
+ * and the requests that failed, for the log, and throws only when the listing fails, which leaves
+ * the window where it was.
  */
 export const createDeliveryCatchUp = (
   github: Pick<GitHubClient, 'webhookDeliveries' | 'redeliverWebhook'>,
@@ -186,7 +188,7 @@ export const createDeliveryCatchUp = (
   const asked = new Map<string, WebhookDelivery['id']>();
   const times = new Map<string, number>();
   const stopped = new Set<string>();
-  const sweep = async () => {
+  const sweepOnce = async () => {
     const start = now();
     const failed = deliveriesToRedeliver(await github.webhookDeliveries(since), asked).filter(
       (delivery) => !stopped.has(delivery.guid)
@@ -215,6 +217,16 @@ export const createDeliveryCatchUp = (
       }
     }
     return { requested, failures };
+  };
+  let running = false;
+  const sweep = async () => {
+    if (running) return null;
+    running = true;
+    try {
+      return await sweepOnce();
+    } finally {
+      running = false;
+    }
   };
   return { sweep };
 };
