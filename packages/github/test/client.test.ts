@@ -227,6 +227,54 @@ describe('GitHub client', () => {
     expect(calls.filter((call) => call.url === '/app')).toHaveLength(1);
   });
 
+  test("the App webhook's deliveries are read page by page until one is older than since", async () => {
+    const since = Date.parse('2026-12-03T00:00:00Z');
+    const raw = (id: number, deliveredAt: string, statusCode: number) => ({
+      id,
+      guid: `g${id}`,
+      delivered_at: deliveredAt,
+      status_code: statusCode,
+      event: 'pull_request_review'
+    });
+    const next = (cursor: string) => ({
+      link: `<https://api.github.com/app/hook/deliveries?per_page=100&cursor=${cursor}>; rel="next"`
+    });
+    const pages = [
+      Response.json([raw(3, '2026-12-03T01:15:00Z', 200), raw(2, '2026-12-03T01:14:51Z', 502)], {
+        headers: next('c2')
+      }),
+      Response.json([raw(1, '2026-12-03T00:00:00Z', 502), raw(0, '2026-12-02T23:59:59Z', 502)], {
+        headers: next('c3')
+      })
+    ];
+    const { fetchImpl, calls } = fakeGitHub({
+      'GET /app/hook/deliveries': () => pages.shift() ?? json([]),
+      'POST /app/hook/deliveries/2/attempts': () => json({}, 202)
+    });
+    const client = createGitHubClient({ appId: '1', privateKeyPem, fetch: fetchImpl });
+    expect(await client.webhookDeliveries(since)).toEqual([
+      {
+        id: 3,
+        guid: 'g3',
+        deliveredAt: Date.parse('2026-12-03T01:15:00Z'),
+        statusCode: 200,
+        event: 'pull_request_review'
+      },
+      {
+        id: 2,
+        guid: 'g2',
+        deliveredAt: Date.parse('2026-12-03T01:14:51Z'),
+        statusCode: 502,
+        event: 'pull_request_review'
+      },
+      { id: 1, guid: 'g1', deliveredAt: since, statusCode: 502, event: 'pull_request_review' }
+    ]);
+    expect(calls.map((call) => call.query)).toEqual(['?per_page=100', '?per_page=100&cursor=c2']);
+    await client.redeliverWebhook(2);
+    expect(calls.at(-1)).toMatchObject({ method: 'POST', url: '/app/hook/deliveries/2/attempts' });
+    for (const call of calls) expect(call.authorization).toStartWith('Bearer ey');
+  });
+
   test("a branch's activity names who changed it since the run began, and says when it may be cut", async () => {
     const nowMs = Date.parse('2026-11-14T12:00:00Z');
     const since = new Date('2026-11-14T11:00:00Z');

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { GitHubError } from '../src';
-import { githubRequest, rateLimitResetAt } from '../src/http';
+import { githubRequest, githubRequestPage, rateLimitResetAt } from '../src/http';
 
 const answering = (response: () => Response): typeof fetch =>
   Object.assign(async () => response(), { preconnect: fetch.preconnect });
@@ -73,6 +73,43 @@ describe('one GitHub request', () => {
     await githubRequest<unknown>(http, 't', '/user');
     expect(signals[0]).toBeInstanceOf(AbortSignal);
     expect(signals[0]?.aborted).toBe(false);
+  });
+});
+
+describe('one page of a GitHub listing', () => {
+  test('the next page is the path and query of the rel="next" link, among the other rels', async () => {
+    const link = [
+      '<https://api.github.com/app/hook/deliveries?per_page=100&cursor=v1_1>; rel="prev"',
+      '<https://api.github.com/app/hook/deliveries?per_page=100&cursor=v1_9>; rel="next"',
+      '<https://api.github.com/app/hook/deliveries?per_page=100>; rel="first"'
+    ].join(', ');
+    const page = await githubRequestPage<number[]>(
+      answering(() => Response.json([1, 2], { headers: { link } })),
+      't',
+      '/app/hook/deliveries?per_page=100'
+    );
+    expect(page).toEqual({
+      body: [1, 2],
+      next: '/app/hook/deliveries?per_page=100&cursor=v1_9'
+    });
+  });
+
+  test('a page with no rel="next" link is the last', async () => {
+    const lastLink = '<https://api.github.com/app/hook/deliveries?per_page=100>; rel="first"';
+    expect(
+      await githubRequestPage<number[]>(
+        answering(() => Response.json([1], { headers: { link: lastLink } })),
+        't',
+        '/app/hook/deliveries'
+      )
+    ).toEqual({ body: [1], next: null });
+    expect(
+      await githubRequestPage<number[]>(
+        answering(() => Response.json([1])),
+        't',
+        '/app/hook/deliveries'
+      )
+    ).toEqual({ body: [1], next: null });
   });
 });
 

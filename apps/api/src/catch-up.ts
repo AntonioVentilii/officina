@@ -10,7 +10,12 @@ import {
   type AcceptToCheck
 } from '@officina/db';
 import { eachTaskOnItsOwn, type TaskFailure } from '@officina/engine';
-import type { GitHubClient, WebhookAction } from '@officina/github';
+import {
+  REDELIVERY_WINDOW_MS,
+  deliveriesToRedeliver,
+  type GitHubClient,
+  type WebhookAction
+} from '@officina/github';
 import type { Pool } from 'pg';
 import { handleWebhookAction, type ConfigReader } from './webhooks';
 
@@ -142,4 +147,45 @@ export const catchUpLeftAccepts = async (
     }
   }
   return failures;
+};
+
+/**
+ * Longer than GitHub waits for a delivery's answer, so a delivery still in flight during one sweep
+ * is in the next one's window.
+ */
+const DELIVERY_SETTLE_MS = 2 * 60 * 1000;
+
+/**
+ * Asks GitHub to redeliver every delivery of the App's webhook that no attempt answered with a 2xx
+ * (a deploy restart, a handler error), so it lands through the webhook route like any delivery and
+ * its claim keeps it to once. The first sweep reads back as far as GitHub redelivers, each later one
+ * from the previous sweep's start less a settle margin. Each delivery is asked for at most once per
+ * process, whether GitHub accepted the request or not, so a handler that keeps failing is never
+ * looped. A sweep returns what it asked for and the requests that failed, for the log, and throws
+ * only when the listing fails, which leaves the window where it was.
+ */
+export const createDeliveryCatchUp = (
+  github: Pick<GitHubClient, 'webhookDeliveries' | 'redeliverWebhook'>,
+  now: () => number
+) => {
+  let since = now() - REDELIVERY_WINDOW_MS;
+  const asked = new Set<string>();
+  const sweep = async () => {
+    const start = now();
+    const toAsk = deliveriesToRedeliver(await github.webhookDeliveries(since), asked);
+    since = start - DELIVERY_SETTLE_MS;
+    const requested: { guid: string; event: string }[] = [];
+    const failures: { guid: string; event: string; error: string }[] = [];
+    for (const { id, guid, event } of toAsk) {
+      asked.add(guid);
+      try {
+        await github.redeliverWebhook(id);
+        requested.push({ guid, event });
+      } catch (error) {
+        failures.push({ guid, event, error: (error as Error).message });
+      }
+    }
+    return { requested, failures };
+  };
+  return { sweep };
 };
