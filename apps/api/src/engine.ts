@@ -276,9 +276,11 @@ export const startEngine = async (input: {
         await purgeStaleRows(input.pool, input.log);
       }
       // The first pass covers any downtime GitHub can still redeliver; the server already listens.
+      // Not awaited: each request may take GitHub's whole timeout, and a backlog of them would
+      // hold every project's work; the catch-up runs one sweep at a time.
       if (Date.now() - lastRedelivery >= REDELIVERY_INTERVAL_MS) {
         lastRedelivery = Date.now();
-        await redeliverMissedDeliveries(deliveryCatchUp, input.log);
+        void redeliverMissedDeliveries(deliveryCatchUp, input.log);
       }
       // A member who takes a build over, or a pause, stops the agent's session, which would only
       // spend now; before the due steps, so a task resumed since can be given to its role again.

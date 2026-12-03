@@ -59,6 +59,18 @@ describe('the webhook redelivery catch-up', () => {
     expect(log.redelivered).toEqual([2]);
   });
 
+  test('a sweep asked for while one runs is the running one; the next starts once it ends', async () => {
+    const log = fakeLog([delivery(1, 'missed', 502)]);
+    const catchUp = createDeliveryCatchUp(log.github, () => 10 * DAY_MS);
+    const first = catchUp.sweep();
+    expect(catchUp.sweep()).toBe(first);
+    await first;
+    expect(log.reads).toHaveLength(1);
+    await catchUp.sweep();
+    expect(log.reads).toHaveLength(2);
+    expect(log.redelivered).toEqual([1]);
+  });
+
   test('a refused redelivery is reported and not asked for again', async () => {
     const log = fakeLog([delivery(1, 'missed', 500)]);
     log.refuse(1);
