@@ -72,7 +72,7 @@ describe('the webhook redelivery catch-up', () => {
       clock += 60_000;
       await catchUp.sweep();
     }
-    expect(log.redelivered).toEqual([1, 2, 3]);
+    expect(log.redelivered).toEqual(['1', '2', '3']);
   });
 
   test('a refused redelivery is reported and not asked for again', async () => {
