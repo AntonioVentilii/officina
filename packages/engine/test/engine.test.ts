@@ -151,6 +151,8 @@ const fakeGitHub = (
     updateFails?: number;
     /** Files read by path; any other path reads as the spec. */
     files?: Record<string, string>;
+    /** How many open threads the forwarded reviews have, to answer in. */
+    threads?: number;
   } = {}
 ) => {
   const calls: { method: string; args: unknown[] }[] = [];
@@ -228,6 +230,10 @@ const fakeGitHub = (
     resolveReviewThreads: async (...args: unknown[]) => {
       calls.push({ method: 'resolveReviewThreads', args });
       return 1;
+    },
+    replyToReviewThreads: async (...args: unknown[]) => {
+      calls.push({ method: 'replyToReviewThreads', args });
+      return options.threads ?? 1;
     },
     mergeWhenReady: async (...args: unknown[]) => {
       calls.push({ method: 'mergeWhenReady', args });
@@ -334,6 +340,24 @@ describe.skipIf(!url)('engine', () => {
     await applyOrThrow(pool, taskId, { type: 'approve' }, seeded.owner);
     return taskId;
   };
+
+  /** Runs the scheduler until the task waits for people's verification. */
+  const untilVerifying = async (deps: Parameters<typeof tick>[0], taskId: string) => {
+    for (let pass = 0; pass < 10; pass++) {
+      if ((await loadTask(pool, taskId))?.task.stage === 'verifying') return;
+      await tick(deps, seeded.projectId);
+    }
+    expect((await loadTask(pool, taskId))?.task.stage).toBe('verifying');
+  };
+
+  /** The comments that answer a GitHub review, out of every comment on the pull request. */
+  const answers = (github: ReturnType<typeof fakeGitHub>) =>
+    github.calls.filter(
+      (call) =>
+        call.method === 'replyToReviewThreads' ||
+        (call.method === 'commentOnIssue' &&
+          (call.args[0] as { body: string }).body.startsWith('Answer to the review'))
+    );
 
   const runStatuses = async (taskId: string) =>
     (
@@ -961,6 +985,15 @@ describe.skipIf(!url)('engine', () => {
     const resolved = github.calls.filter((call) => call.method === 'resolveReviewThreads');
     expect(resolved).toHaveLength(1);
     expect(resolved[0]!.args[0]).toMatchObject({ pullRequest: 42, reviewIds: [5] });
+    // No builder round wrote an answer to the review, so nothing is posted, and it counts as answered.
+    expect(answers(github)).toEqual([]);
+    const answered = await pool.query(
+      `select payload from task_events where task_id = $1 and type = 'github_reviews_answered'`,
+      [id]
+    );
+    expect(answered.rows).toEqual([
+      { payload: { reviewIds: [5], headSha: 'def', threads: 0, commented: false } }
+    ]);
     expect(github.calls.map((call) => call.method)).not.toContain('cancelAutoMerge');
     const waiting = await pool.query(
       `select payload from task_events where task_id = $1 and type = 'awaiting_merge'`,
@@ -1067,7 +1100,7 @@ describe.skipIf(!url)('engine', () => {
     expect(opened.body).not.toContain('Verified:');
   });
 
-  test('a fix round that answers a closer-look review keeps the head and replies on the pull request', async () => {
+  test('a fix round that answers a closer-look review keeps the head, and its answer is posted once the fix is verified', async () => {
     const github = fakeGitHub();
     const unchanged = { outcome: 'unchanged', why: 'The functions build passes locally.' };
     let builds = 0;
@@ -1115,13 +1148,96 @@ describe.skipIf(!url)('engine', () => {
     });
     expect(
       agents.sent.some((sent) =>
-        JSON.stringify(sent.events).includes('asked for a closer look needs `reviewReply`')
+        JSON.stringify(sent.events).includes('a GitHub review to answer needs `reviewReply`')
       )
     ).toBe(true);
-    const reply = github.calls.find((call) => call.method === 'commentOnIssue');
-    expect(reply?.args[0]).toMatchObject({
-      body: `Answer to the review by \`copilot-pull-request-reviewer[bot]\`, about commit \`${head.slice(0, 7)}\`.\n\nBuilt the functions bundle: it loads. No change.`
+    // Not posted yet: the agent reviewers may still send this round back.
+    expect(answers(github)).toEqual([]);
+
+    await untilVerifying(deps, taskId);
+    await applyOrThrow(pool, taskId, { type: 'approve' }, seeded.owner);
+    await finishVerifiedSpecs(pool, github.port, [taskId]);
+    await finishVerifiedSpecs(pool, github.port, [taskId]);
+    // The review left nothing on the code, so the answer goes on the conversation, once.
+    expect(answers(github).map((call) => call.args[0])).toEqual([
+      expect.objectContaining({
+        issueNumber: 42,
+        body: `Answer to the review by \`copilot-pull-request-reviewer[bot]\`, about commit \`${head.slice(0, 7)}\`.\n\nBuilt the functions bundle: it loads. No change.`
+      })
+    ]);
+  });
+
+  test('a build the agent reviewers send back answers the GitHub review again, and only that answer goes in its threads', async () => {
+    const github = fakeGitHub();
+    let builds = 0;
+    let specReviews = 0;
+    const builder = (fields: Record<string, unknown>): ScriptItem[] => [
+      toolUse({ ...(RESULTS.builder as object), ...fields }),
+      idle('requires_action'),
+      idle('end_turn')
+    ];
+    const agents = createFakePort((request) => {
+      if (request.metadata.role === 'reviewer_spec' && ++specReviews === 2) {
+        return [
+          toolUse({
+            outcome: 'changes',
+            items: [{ file: COPY, line: 1, issue: 'The spec keeps the name: revert the rename.' }]
+          }),
+          idle('requires_action'),
+          idle('end_turn')
+        ];
+      }
+      if (request.metadata.role !== 'builder') return succeed(request);
+      builds += 1;
+      if (builds === 1) return succeed(request);
+      if (builds === 2) return builder({ reviewReply: 'Renamed it.' });
+      return [
+        toolUse(RESULTS.builder),
+        idle('requires_action'),
+        ...builder({ reviewReply: 'Kept the name the spec gives; the rename is a follow-up.' })
+      ];
     });
+    const taskId = await taskInReady(github, agents);
+    const deps = { pool, github: github.port, agents, publicUrl: PUBLIC_URL };
+    await tick(deps, seeded.projectId);
+    await runAgentStep(deps, taskId, 'reviewer_spec');
+    await runAgentStep(deps, taskId, 'reviewer_correctness');
+    await untilVerifying(deps, taskId);
+    const head = (await loadTask(pool, taskId))!.task.headSha!;
+    await applyOrThrow(
+      pool,
+      taskId,
+      {
+        type: 'github_review',
+        headSha: head,
+        by: 'copilot-pull-request-reviewer[bot]',
+        source: { reviewId: 9 },
+        notes: 'Rename the variable.',
+        overviewOnly: false
+      },
+      { kind: 'engine' }
+    );
+    // Round 2 answers the review; the spec reviewer sends it back; round 3 answers it again.
+    await untilVerifying(deps, taskId);
+    expect(builds).toBe(3);
+    const third = agents.sent.filter((sent) =>
+      JSON.stringify(sent.events).includes('that an earlier round answered')
+    );
+    expect(JSON.stringify(third)).toContain('Rename the variable.');
+    expect(JSON.stringify(agents.sent)).toContain('a GitHub review to answer needs `reviewReply`');
+    expect(answers(github)).toEqual([]);
+
+    await applyOrThrow(pool, taskId, { type: 'approve' }, seeded.owner);
+    await finishVerifiedSpecs(pool, github.port, [taskId]);
+    await finishVerifiedSpecs(pool, github.port, [taskId]);
+    expect(answers(github).map((call) => call.args[0])).toEqual([
+      expect.objectContaining({
+        pullRequest: 42,
+        reviewIds: [9],
+        body: expect.stringContaining('Kept the name the spec gives; the rename is a follow-up.')
+      })
+    ]);
+    expect(github.calls.filter((call) => call.method === 'resolveReviewThreads')).toHaveLength(1);
   });
 
   test('a round with no GitHub review to answer cannot finish unchanged', async () => {

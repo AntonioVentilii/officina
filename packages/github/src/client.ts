@@ -66,6 +66,8 @@ interface ReviewThread {
   readonly id: string;
   readonly isResolved: boolean;
   readonly comments: { nodes: { pullRequestReview: { databaseId: number } | null }[] };
+  /** The thread's last comment, so a reply already posted is not posted again. */
+  readonly latest: { nodes: { body: string }[] };
 }
 
 interface ReviewThreadsPage {
@@ -664,7 +666,7 @@ export const createGitHubClient = (options: GitHubClientOptions) => {
       const response: { data?: ReviewThreadsPage; errors?: { message: string }[] } =
         await graphql<ReviewThreadsPage>(
           ref,
-          'query($owner: String!, $name: String!, $number: Int!, $after: String) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { id isResolved comments(first: 1) { nodes { pullRequestReview { databaseId } } } } } } } }',
+          'query($owner: String!, $name: String!, $number: Int!, $after: String) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { id isResolved comments(first: 1) { nodes { pullRequestReview { databaseId } } } latest: comments(last: 1) { nodes { body } } } } } } }',
           { owner, name, number: ref.pullRequest, after }
         );
       if (response.errors?.length) {
@@ -678,6 +680,34 @@ export const createGitHubClient = (options: GitHubClientOptions) => {
     return threads;
   };
 
+  /** The open threads of a pull request started by the given reviews. */
+  const openThreadsOf = async (
+    ref: RepoRef & { readonly pullRequest: number; readonly reviewIds: readonly number[] }
+  ) =>
+    (await listReviewThreads(ref)).filter((thread) => {
+      const reviewId = thread.comments.nodes[0]?.pullRequestReview?.databaseId;
+      return !thread.isResolved && reviewId !== undefined && ref.reviewIds.includes(reviewId);
+    });
+
+  /** Runs a mutation on each thread, failing on the first error GitHub reports. */
+  const onEachThread = async (
+    ref: RepoRef,
+    threads: readonly ReviewThread[],
+    mutation: {
+      readonly name: string;
+      readonly query: string;
+      readonly variables?: Record<string, unknown>;
+    }
+  ) => {
+    for (const thread of threads) {
+      const response = await graphql(ref, mutation.query, { id: thread.id, ...mutation.variables });
+      if (response.errors?.length) {
+        throw new GitHubError(422, `/graphql ${mutation.name}`, response.errors[0]!.message);
+      }
+    }
+    return threads.length;
+  };
+
   /**
    * Resolves the open threads started by the given reviews. Officina calls it once the fixes for
    * those reviews were reviewed again and verified, since the repository only merges with every
@@ -685,22 +715,32 @@ export const createGitHubClient = (options: GitHubClientOptions) => {
    */
   const resolveReviewThreads = async (
     ref: RepoRef & { readonly pullRequest: number; readonly reviewIds: readonly number[] }
-  ): Promise<number> => {
-    const threads = await listReviewThreads(ref);
-    const open = threads.filter((thread) => {
-      const reviewId = thread.comments.nodes[0]?.pullRequestReview?.databaseId;
-      return !thread.isResolved && reviewId !== undefined && ref.reviewIds.includes(reviewId);
+  ): Promise<number> =>
+    onEachThread(ref, await openThreadsOf(ref), {
+      name: 'resolveReviewThread',
+      query:
+        'mutation($id: ID!) { resolveReviewThread(input: { threadId: $id }) { clientMutationId } }'
     });
-    for (const thread of open) {
-      const resolved = await graphql(
-        ref,
-        'mutation($id: ID!) { resolveReviewThread(input: { threadId: $id }) { clientMutationId } }',
-        { id: thread.id }
-      );
-      if (resolved.errors?.length) {
-        throw new GitHubError(422, '/graphql resolveReviewThread', resolved.errors[0]!.message);
-      }
+
+  /**
+   * Answers in each open thread started by the given reviews, skipping a thread whose last comment
+   * is this answer already, so a retry posts it once. How many threads hold it after the call.
+   */
+  const replyToReviewThreads = async (
+    ref: RepoRef & {
+      readonly pullRequest: number;
+      readonly reviewIds: readonly number[];
+      readonly body: string;
     }
+  ): Promise<number> => {
+    const open = await openThreadsOf(ref);
+    const unanswered = open.filter((thread) => thread.latest.nodes[0]?.body !== ref.body);
+    await onEachThread(ref, unanswered, {
+      name: 'addPullRequestReviewThreadReply',
+      query:
+        'mutation($id: ID!, $body: String!) { addPullRequestReviewThreadReply(input: { pullRequestReviewThreadId: $id, body: $body }) { comment { id } } }',
+      variables: { body: ref.body }
+    });
     return open.length;
   };
 
@@ -734,6 +774,7 @@ export const createGitHubClient = (options: GitHubClientOptions) => {
     failedChecks,
     cancelAutoMerge,
     resolveReviewThreads,
+    replyToReviewThreads,
     rateLimitedUntil
   };
 };

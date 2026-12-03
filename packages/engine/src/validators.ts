@@ -1,5 +1,5 @@
 import type { AgentOutput, SpecShape } from '@officina/core';
-import { copilotVerdict } from '@officina/github';
+import type { UnansweredGitHubReview } from '@officina/db';
 import type { RunnerRole } from '@officina/runner';
 import { MAX_INTERVIEW_QUESTIONS } from './brief';
 
@@ -50,24 +50,23 @@ export const titleProblems = (pattern: string | null) => (output: AgentOutput<Ru
   return [`prTitle "${built.prTitle}" does not match the required pattern ${pattern}`];
 };
 
-export type GitHubReview = { readonly by: string; readonly notes: string };
-
 /**
- * A build round may end `unchanged` only when it answers a GitHub review, and a round answering a
- * Copilot review that asked for a closer look must say what it checked, even when nothing changed.
+ * A build round may end `unchanged` only when a GitHub review sent it back. A round with a GitHub
+ * review to answer, one carried from a round the agent reviewers sent back included, must say what
+ * it checked and changed (`reviewReply`), even when nothing did: the engine posts that answer on the
+ * pull request once the fixes are verified.
  */
 export const reviewProblems =
-  (reviews: readonly GitHubReview[]) =>
+  (reviews: readonly Pick<UnansweredGitHubReview, 'carried'>[]) =>
   (output: AgentOutput<RunnerRole>): string[] => {
     const built = output as AgentOutput<'builder' | 'onboarder'>;
     const problems: string[] = [];
-    if (built.outcome === 'unchanged' && reviews.length === 0) {
+    if (built.outcome === 'unchanged' && reviews.every((review) => review.carried)) {
       problems.push('`unchanged` only answers a GitHub review, and this round has none');
     }
     const answers = built.outcome === 'pushed' || built.outcome === 'unchanged';
-    const closerLook = reviews.some((review) => copilotVerdict(review.notes) === 'closer_look');
-    if (answers && closerLook && !('reviewReply' in built && built.reviewReply)) {
-      problems.push('a review that asked for a closer look needs `reviewReply`');
+    if (answers && reviews.length > 0 && !('reviewReply' in built && built.reviewReply)) {
+      problems.push('a round with a GitHub review to answer needs `reviewReply`');
     }
     return problems;
   };

@@ -1,0 +1,59 @@
+import type { Pool, PoolClient } from 'pg';
+import { SINCE_LAST_BUILD } from './runs';
+
+/** A GitHub review sent back to the builder whose answer is not posted on the pull request yet. */
+export interface UnansweredGitHubReview {
+  readonly by: string;
+  readonly notes: string;
+  /** The review it came from, whose threads the answer goes in; `null` for a bot's comment. */
+  readonly reviewId: number | null;
+  /** It left nothing on the code, so its answer goes on the pull request's conversation. */
+  readonly overviewOnly: boolean;
+  /** An earlier round answered it, but the build was sent back before the answer was posted. */
+  readonly carried: boolean;
+}
+
+/**
+ * The GitHub reviews sent back to the builder since the engine last posted the answer to them
+ * (`github_reviews_answered`), oldest first. The answer is posted only once the fixes are
+ * verified, so a build the agent reviewers send back answers them again in the next round.
+ */
+export const unansweredGitHubReviews = async (
+  pool: Pool | PoolClient,
+  taskId: string
+): Promise<UnansweredGitHubReview[]> =>
+  (
+    await pool.query<UnansweredGitHubReview>(
+      `select payload->>'by' as by, payload->>'notes' as notes,
+              (payload->>'githubReviewId')::bigint as "reviewId",
+              coalesce((payload->>'overviewOnly')::boolean, false) as "overviewOnly",
+              not (${SINCE_LAST_BUILD}) as carried
+       from task_events
+       where task_id = $1
+         and id > coalesce((select max(id) from task_events where task_id = $1
+           and type = 'github_reviews_answered'), 0)
+         and type = 'review_recorded' and payload->>'reviewer' = 'github'
+       order by id`,
+      [taskId]
+    )
+  ).rows.map((row) => ({ ...row, reviewId: row.reviewId === null ? null : Number(row.reviewId) }));
+
+/**
+ * The answer the builder agent wrote to the GitHub reviews it addressed (`reviewReply`) in the
+ * round that left the task's head, `null` when it wrote none or the head came from someone else (a
+ * developer's hand-in, a push from outside), whose round wrote no answer.
+ */
+export const latestReviewReply = async (pool: Pool | PoolClient, taskId: string) =>
+  (
+    await pool.query<{ reply: string | null }>(
+      `select case when (select actor->>'role' from task_events
+                         where task_id = $1 and type in ('pushed', 'build_unchanged')
+                         order by id desc limit 1) = 'builder'
+         then (select result->>'reviewReply' from runs
+               where task_id = $1 and agent_role = 'builder' and status = 'succeeded'
+                 and result->>'outcome' in ('pushed', 'unchanged')
+               order by created_at desc limit 1)
+       end as reply`,
+      [taskId]
+    )
+  ).rows[0]?.reply ?? null;

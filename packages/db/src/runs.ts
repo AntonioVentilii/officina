@@ -342,22 +342,6 @@ export const countInterviewQuestions = async (pool: Pool, taskId: string): Promi
     ).rows[0]!.count
   );
 
-/** The GitHub reviews the current build round answers, oldest first: who left each, and its notes. */
-export const githubReviewsSinceLastPush = async (
-  pool: Pool,
-  taskId: string
-): Promise<{ by: string; notes: string }[]> =>
-  (
-    await pool.query<{ by: string; notes: string }>(
-      `select payload->>'by' as by, payload->>'notes' as notes
-       from task_events
-       where task_id = $1 and ${SINCE_LAST_BUILD}
-         and type = 'review_recorded' and payload->>'reviewer' = 'github'
-       order by id`,
-      [taskId]
-    )
-  ).rows;
-
 export const hasTaskEvent = async (pool: Pool, taskId: string, type: string, payload: unknown) =>
   ((
     await pool.query(
