@@ -11,16 +11,18 @@ import {
   countInterviewQuestions,
   expectedHead,
   feedbackSinceLastPush,
-  githubReviewsSinceLastPush,
   latestPushedPaths,
   listProjectMemberProfiles,
   listTaskComments,
   setRunExternalId,
   specShapeFor,
-  type StoredTaskContext
+  unansweredGitHubReviews,
+  type StoredTaskContext,
+  type UnansweredGitHubReview
 } from '@officina/db';
 import { executeRun, type RunnerRole } from '@officina/runner';
 import { buildBrief, listsChangedPaths, type ChooserContext } from './brief';
+import { carriedReviewNotes } from './github-feedback';
 import { runBudgetCents } from './spend';
 import type { LiveRun } from './live-runs';
 import { bodyProblems, readPrTemplate, type PrTemplate } from './pr-template';
@@ -31,8 +33,7 @@ import {
   planProblems,
   reviewProblems,
   shapeProblems,
-  titleProblems,
-  type GitHubReview
+  titleProblems
 } from './validators';
 
 /**
@@ -53,7 +54,8 @@ export interface StepInputs {
   readonly questionsAsked: number;
   /** For the spec agent: the shape its spec must take, when it is not its own call. */
   readonly specShape: SpecShape | null;
-  readonly githubReviews: readonly GitHubReview[];
+  /** For a build: the GitHub reviews whose answer is not posted yet, which this round answers. */
+  readonly githubReviews: readonly UnansweredGitHubReview[];
   /** The template a build writes its pull request body in, `null` when there is none to read. */
   readonly prTemplate: PrTemplate | null;
   /** For a reviewer of a recorded head, the head it reviews; `null` for every other step. */
@@ -102,7 +104,7 @@ export const gatherInputs = async (step: Step): Promise<StepInputs> => ({
   questionsAsked:
     step.role === 'interviewer' ? await countInterviewQuestions(step.deps.pool, step.taskId) : 0,
   specShape: step.role === 'spec' ? await specShapeFor(step.deps.pool, step.taskId) : null,
-  githubReviews: step.builds ? await githubReviewsSinceLastPush(step.deps.pool, step.taskId) : [],
+  githubReviews: step.builds ? await unansweredGitHubReviews(step.deps.pool, step.taskId) : [],
   prTemplate: step.builds
     ? await readPrTemplate(step.deps.github, step.repoRef, {
         path: step.config.docs.prTemplate,
@@ -169,7 +171,12 @@ const briefFor = async (step: Step, inputs: SessionInputs) => {
       role === 'spec' || role === 'interviewer'
         ? (await listTaskComments(pool, taskId)).map((comment) => comment.body)
         : [],
-    feedback: step.builds ? await feedbackSinceLastPush(pool, taskId) : [],
+    feedback: step.builds
+      ? [
+          ...inputs.githubReviews.filter((review) => review.carried).map(carriedReviewNotes),
+          ...(await feedbackSinceLastPush(pool, taskId))
+        ]
+      : [],
     firstRound: !onTaskBranch(step, inputs),
     prTemplate: inputs.prTemplate?.path ?? null,
     changedPaths: listsChangedPaths(role, gateOf(step))

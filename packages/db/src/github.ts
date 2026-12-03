@@ -110,7 +110,7 @@ const sinceMerging = (task: string): string =>
  * auto-merge, hand to a person) is done again for the new commit. Whether auto-merge is on still
  * counts from `merging` (`sinceMerging`), so an attempt from before the carry is never hidden.
  */
-const sinceHandoff = (task: string): string =>
+export const sinceHandoff = (task: string): string =>
   `coalesce((select max(sh.id) from task_events sh where sh.task_id = ${task}
     and ((sh.type = 'stage_changed' and sh.payload->>'to' = 'merging')
       or sh.type = 'head_carried')), 0)`;

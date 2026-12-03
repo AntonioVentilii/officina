@@ -11,7 +11,6 @@ import {
   autoMergeSpent,
   autoVerified,
   expectedHead,
-  forwardedReviewIds,
   handedToGitHub,
   hasEventSinceMerging,
   hasTaskEvent,
@@ -35,6 +34,7 @@ import {
 import type { Pool } from 'pg';
 import { cancelTaskAutoMerge } from './auto-merge';
 import { eachTaskOnItsOwn, type TaskFailure } from './each-task';
+import { closeForwardedReviews } from './forwarded-reviews';
 import { hasPendingBotComments } from './github-feedback';
 
 /**
@@ -290,32 +290,8 @@ export type SyncGitHubPort = Pick<
   | 'cancelAutoMerge'
   | 'pullRequest'
   | 'resolveReviewThreads'
+  | 'replyToReviewThreads'
 >;
-
-/**
- * Resolves the pull request threads of the GitHub reviews that were sent back to the builder, once
- * per time the task reaches merging: by then the fixes were reviewed again and verified.
- */
-const resolveForwardedThreads = async (
-  pool: Pool,
-  github: SyncGitHubPort,
-  input: { taskId: string; ref: RepoRef; pullRequest: number }
-) => {
-  if (await hasEventSinceMerging(pool, input.taskId, ['github_threads_resolved'])) return;
-  const reviewIds = await forwardedReviewIds(pool, input.taskId);
-  if (reviewIds.length === 0) return;
-  const resolved = await github.resolveReviewThreads({
-    ...input.ref,
-    pullRequest: input.pullRequest,
-    reviewIds
-  });
-  await appendTaskEvent(pool, {
-    taskId: input.taskId,
-    actor: ENGINE,
-    type: 'github_threads_resolved',
-    payload: { reviewIds, resolved }
-  });
-};
 
 /**
  * Records that the pull request holds a commit nobody verified, once per such head: it must not be
@@ -641,11 +617,12 @@ const finishVerifiedSpec = async (
     specDir: config.config.docs.specDir,
     status: implementedStatus(context.pullRequest)
   });
-  await resolveForwardedThreads(pool, github, {
+  await closeForwardedReviews(pool, github, {
     taskId,
     ref,
-    pullRequest: context.pullRequest
-  }).catch(() => undefined);
+    pullRequest: context.pullRequest,
+    headSha: context.task.headSha
+  });
   // A review may have sent the task back while the GitHub calls above ran; acting on the
   // context loaded before them would approve a head that is no longer accepted.
   const current = await loadTask(pool, taskId);

@@ -191,7 +191,7 @@ const runWithInputs = async (
       outcome.reason
     );
   }
-  return applyResult(step, outcome, inputs);
+  return applyResult(step, outcome);
 };
 
 /** Runs one agent role for one task, from claiming the run to applying (or discarding) its result. */

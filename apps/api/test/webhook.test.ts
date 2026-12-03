@@ -6,7 +6,6 @@ import {
   applyCommand,
   claimDelivery,
   feedbackSinceLastPush,
-  githubReviewsSinceLastPush,
   linkPullRequest,
   listTaskEvents,
   loadTask,
@@ -14,6 +13,7 @@ import {
   purgeOldDeliveries,
   releaseDelivery,
   setProjectRole,
+  unansweredGitHubReviews,
   upsertMember
 } from '@officina/db';
 import type { Role } from '@officina/core';
@@ -767,8 +767,8 @@ describe.skipIf(!url)('api', () => {
     expect((await feedbackSinceLastPush(pool, taskId)).join('\n')).toContain(
       'the index is unverified'
     );
-    expect(await githubReviewsSinceLastPush(pool, taskId)).toEqual([
-      expect.objectContaining({ by: 'copilot-pull-request-reviewer[bot]' })
+    expect(await unansweredGitHubReviews(pool, taskId)).toEqual([
+      expect.objectContaining({ by: 'copilot-pull-request-reviewer[bot]', carried: false })
     ]);
     expect(calls).toEqual(['cancelAutoMerge']);
 
