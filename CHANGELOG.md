@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.22.2](https://github.com/AntonioVentilii/officina/compare/v1.22.1...v1.22.2) (2026-12-03)
+
+
+### Bug Fixes
+
+* **board:** a run's row shows every value on two lines, with status, time and cost lined up ([#352](https://github.com/AntonioVentilii/officina/issues/352)) ([466a68c](https://github.com/AntonioVentilii/officina/commit/466a68c37dc7ba2796b233c3c22c1eea4275f9a9))
+* **board:** the builder's anvil stays under the hammer while it works ([#350](https://github.com/AntonioVentilii/officina/issues/350)) ([12778f9](https://github.com/AntonioVentilii/officina/commit/12778f993580c0174c7bdc2c42772bc81da70d19))
+* **engine:** keep forwarded GitHub reviews within the approved spec ([#348](https://github.com/AntonioVentilii/officina/issues/348)) ([97658fe](https://github.com/AntonioVentilii/officina/commit/97658fe2f9dddd141306a1390a9d7c1b652ac4ae))
+
 ## [1.22.1](https://github.com/AntonioVentilii/officina/compare/v1.22.0...v1.22.1) (2026-12-03)
 
 
