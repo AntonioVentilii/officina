@@ -35,6 +35,9 @@ const url = process.env.TEST_DATABASE_URL;
 const CONFIG_CAVEAT =
   "the project's config is today's: its lanes, approvals and paths may differ from the run's";
 
+const PULL_REQUEST_CAVEAT =
+  'the brief does not name the pull request the head was checked against: linking one records no task event, so the one linked when the run started is not known';
+
 const agent = (role: 'interviewer' | 'spec'): Actor => ({ kind: 'agent', role, version: 1 });
 
 /** Rows written after this land on a later millisecond than the run's start, as in real use. */
@@ -156,7 +159,7 @@ describe.skipIf(!url)('a role trial plan', () => {
     ]);
   });
 
-  test('the spec reviewer reviews the head pushed before it started, not one pushed after', async () => {
+  test('the spec reviewer reviews the head pushed before it started, not one pushed after, and names no pull request linked after it started', async () => {
     const taskId = await createTaskInReviewing(pool, seeded);
     await spec(taskId, 1, '# Fix copy\n\nChange the wording.');
     const runId = await pastRun(taskId, 'reviewing', 'reviewer_spec', { verdict: 'approve' });
@@ -172,14 +175,15 @@ describe.skipIf(!url)('a role trial plan', () => {
 
     expect(plan.repository.commit).toBe('abc');
     expect(plan.brief).toContain(
-      '`HEAD` is `abc`, the head Officina took in for review and checked against pull request #77.'
+      '`HEAD` is `abc`, the head Officina took in for review. That is what you review'
     );
+    expect(plan.brief).not.toContain('pull request #77');
     expect(plan.model).toMatchObject({ tier: 'opus', effort: 'medium' });
     expect(plan.brief).toContain('Change the wording.');
     expect(plan.brief).toContain('git diff --stat origin/main...HEAD');
     expect(plan.brief).toContain('src/lib/constants/messages/en.ts');
     expect(plan.brief).not.toContain('src/later.ts');
-    expect(plan.caveats).toEqual([CONFIG_CAVEAT]);
+    expect(plan.caveats).toEqual([CONFIG_CAVEAT, PULL_REQUEST_CAVEAT]);
   });
 
   test('says what it could not rebuild: no stored spec, no push to mount', async () => {
@@ -196,7 +200,8 @@ describe.skipIf(!url)('a role trial plan', () => {
     expect(plan.caveats).toEqual([
       CONFIG_CAVEAT,
       'the repository is `main` as it is today: the commit it held then was not recorded',
-      'no spec version was stored before the run started'
+      'no spec version was stored before the run started',
+      PULL_REQUEST_CAVEAT
     ]);
   });
 

@@ -174,9 +174,10 @@ const stepBrief = (input: RoleTrialInput, history: History): string => {
         ? chooserContextOf(context.task, config, gate, history.members)
         : undefined,
     questionsAsked: history.task.interviewQuestions,
+    // Linking a pull request records no task event, so the one linked when the run started is unknown.
     reviewHead:
       REVIEWERS.has(role) && history.task.headSha !== null
-        ? { sha: history.task.headSha, pullRequest: context.pullRequest }
+        ? { sha: history.task.headSha, pullRequest: null }
         : undefined
   });
 };
@@ -193,7 +194,8 @@ const ROLE_CAVEATS: Readonly<Record<TrialRole, (input: RoleTrialInput) => string
       ? null
       : "the title is today's: the interviewer renames a task when it completes the request",
   chooser: () => "the project's members, their roles and domains are today's",
-  reviewer_spec: () => null,
+  reviewer_spec: () =>
+    'the brief does not name the pull request the head was checked against: linking one records no task event, so the one linked when the run started is not known',
   learner: () =>
     "the earlier learnings show today's status, and the members their names today, not as they were then"
 };
