@@ -162,7 +162,7 @@ const DELIVERY_SETTLE_MS = 2 * 60 * 1000;
  * its claim keeps it to once. The first sweep reads back as far as GitHub redelivers, each later one
  * from the previous sweep's start less a settle margin. Each delivery is asked for at most once per
  * process, whether GitHub accepted the request or not, so a handler that keeps failing is never
- * looped. A delivery whose last attempt is younger than a claim's life (`STALE_CLAIM_MS`) waits
+ * looped. A delivery whose last attempt is no older than a claim's life (`STALE_CLAIM_MS`) waits
  * for a later sweep, and the window stays open back to it: the process that died in a deploy may
  * still hold its claim, so asked now it would be answered `duplicate`, count as answered and never
  * be handled. A sweep returns what it asked for and the requests that failed, for the log, and
@@ -178,8 +178,9 @@ export const createDeliveryCatchUp = (
     const start = now();
     const failed = deliveriesToRedeliver(await github.webhookDeliveries(since), asked);
     const claimable = start - STALE_CLAIM_MS;
-    const toAsk = failed.filter((delivery) => delivery.deliveredAt <= claimable);
-    const waiting = failed.filter((delivery) => delivery.deliveredAt > claimable);
+    // Strict, as `claimDelivery` takes a claim over only once it is older than its life.
+    const toAsk = failed.filter((delivery) => delivery.deliveredAt < claimable);
+    const waiting = failed.filter((delivery) => delivery.deliveredAt >= claimable);
     since = Math.min(
       start - DELIVERY_SETTLE_MS,
       ...waiting.map((delivery) => delivery.deliveredAt)

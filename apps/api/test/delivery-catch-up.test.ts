@@ -60,7 +60,7 @@ describe('the webhook redelivery catch-up', () => {
     expect(log.redelivered).toEqual([2]);
   });
 
-  test("a failed delivery younger than a claim's life waits for a later sweep, which still reads it", async () => {
+  test("a failed delivery no older than a claim's life waits for a later sweep, which still reads it", async () => {
     let clock = 10 * DAY_MS;
     const recent: WebhookDelivery = {
       ...delivery(1, 'claimed', 502),
@@ -70,7 +70,9 @@ describe('the webhook redelivery catch-up', () => {
     const catchUp = createDeliveryCatchUp(log.github, () => clock);
     expect(await catchUp.sweep()).toEqual({ requested: [], failures: [] });
     expect(log.redelivered).toEqual([]);
-    clock += STALE_CLAIM_MS;
+    clock = recent.deliveredAt + STALE_CLAIM_MS;
+    expect(await catchUp.sweep()).toEqual({ requested: [], failures: [] });
+    clock += 1;
     expect(await catchUp.sweep()).toEqual({
       requested: [{ guid: 'claimed', event: 'pull_request_review' }],
       failures: []
