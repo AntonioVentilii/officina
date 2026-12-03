@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.22.4](https://github.com/AntonioVentilii/officina/compare/v1.22.3...v1.22.4) (2026-12-03)
+
+
+### Bug Fixes
+
+* **api:** redeliver webhook deliveries Officina missed while it was down ([#355](https://github.com/AntonioVentilii/officina/issues/355)) ([56dbe05](https://github.com/AntonioVentilii/officina/commit/56dbe05c27031ec20c342058b1ba75fcea85f87b))
+* **engine:** answer forwarded GitHub reviews in their threads once the fix is verified ([#354](https://github.com/AntonioVentilii/officina/issues/354)) ([24f8c9e](https://github.com/AntonioVentilii/officina/commit/24f8c9e8cd2c4f2b52144e8500fb7a64c1c49bb9))
+* **engine:** name the pull request linked when a replayed review started ([#356](https://github.com/AntonioVentilii/officina/issues/356)) ([5b326cd](https://github.com/AntonioVentilii/officina/commit/5b326cd631374e99447800491b1887976dcd009d))
+
 ## [1.22.3](https://github.com/AntonioVentilii/officina/compare/v1.22.2...v1.22.3) (2026-12-03)
 
 
