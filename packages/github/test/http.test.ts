@@ -111,6 +111,16 @@ describe('one page of a GitHub listing', () => {
       )
     ).toEqual({ body: [1], next: null });
   });
+
+  test('the named keys keep their exact digits, past 2^53 too; other numbers stay numbers', async () => {
+    const page = await githubRequestPage<{ id: string; status_code: number }[]>(
+      answering(() => new Response('[{"id":3857446666604904417,"status_code":502}]')),
+      't',
+      '/app/hook/deliveries',
+      { exactDigits: new Set(['id']) }
+    );
+    expect(page.body).toEqual([{ id: '3857446666604904417', status_code: 502 }]);
+  });
 });
 
 describe('when a rate limit resets', () => {
