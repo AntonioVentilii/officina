@@ -66,9 +66,9 @@ describe('the webhook redelivery catch-up', () => {
     const catchUp = createDeliveryCatchUp(log.github, () => clock);
     await catchUp.sweep();
     expect(await catchUp.sweep()).toEqual({ requested: [], failures: [] });
+    // Each failed attempt is listed first, in the same second as the request that made it.
     for (const attempt of [2, 3, 4]) {
-      clock += 60_000;
-      attempts.push({ ...delivery(attempt, 'flaky', 500), deliveredAt: clock });
+      attempts.unshift({ ...delivery(attempt, 'flaky', 500), deliveredAt: clock });
       clock += 60_000;
       await catchUp.sweep();
     }

@@ -17,13 +17,15 @@ const answered = (delivery: WebhookDelivery) =>
 
 /**
  * The deliveries to ask GitHub to redeliver: for each delivery id (`guid`) no attempt of which was
- * answered with a 2xx, its newest attempt, so one per id. `asked` holds when each id was last asked
- * for (epoch ms): an id asked for at or after its newest attempt is left out, since the attempt
- * that request makes has not failed yet.
+ * answered with a 2xx, its newest attempt, so one per id. `asked` holds, for each id asked for
+ * already, the attempt the request was made from: while that one is still the newest, the attempt
+ * the request makes has not failed yet, and the id is left out. Attempts are told apart by their
+ * own id, not by time, which GitHub gives to the second; on a tie the first listed wins, since
+ * GitHub lists the newest first.
  */
 export const deliveriesToRedeliver = (
   deliveries: readonly WebhookDelivery[],
-  asked: ReadonlyMap<string, number>
+  asked: ReadonlyMap<string, WebhookDelivery['id']>
 ): WebhookDelivery[] => {
   const newest = new Map<string, WebhookDelivery>();
   const answeredIds = new Set<string>();
@@ -33,8 +35,6 @@ export const deliveriesToRedeliver = (
     if (!kept || delivery.deliveredAt > kept.deliveredAt) newest.set(delivery.guid, delivery);
   }
   return [...newest.values()].filter(
-    (delivery) =>
-      !answeredIds.has(delivery.guid) &&
-      (asked.get(delivery.guid) ?? -Infinity) < delivery.deliveredAt
+    (delivery) => !answeredIds.has(delivery.guid) && asked.get(delivery.guid) !== delivery.id
   );
 };

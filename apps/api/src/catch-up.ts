@@ -14,7 +14,8 @@ import {
   REDELIVERY_WINDOW_MS,
   deliveriesToRedeliver,
   type GitHubClient,
-  type WebhookAction
+  type WebhookAction,
+  type WebhookDelivery
 } from '@officina/github';
 import type { Pool } from 'pg';
 import { handleWebhookAction, type ConfigReader } from './webhooks';
@@ -168,32 +169,37 @@ const MAX_REDELIVERIES = 3;
  * from the previous sweep's start less a settle margin. A delivery is asked for again only once
  * the attempt the last request made has failed too, and at most `MAX_REDELIVERIES` times per
  * process; a request GitHub refused is not repeated. So a handler that failed on a passing error
- * gets another try, and one that keeps failing is never looped. A sweep returns what it asked for and the requests that failed, for the log, and throws
- * only when the listing fails, which leaves the window where it was.
+ * gets another try, and one that keeps failing is never looped. A sweep returns what it asked for
+ * and the requests that failed, for the log, and throws only when the listing fails, which leaves
+ * the window where it was.
  */
 export const createDeliveryCatchUp = (
   github: Pick<GitHubClient, 'webhookDeliveries' | 'redeliverWebhook'>,
   now: () => number
 ) => {
   let since = now() - REDELIVERY_WINDOW_MS;
-  // When each delivery was last asked for; never again once it is `Infinity`.
-  const asked = new Map<string, number>();
+  // The attempt each delivery was last asked for from, how many times, and those never asked again.
+  const asked = new Map<string, WebhookDelivery['id']>();
   const times = new Map<string, number>();
+  const stopped = new Set<string>();
   const sweep = async () => {
     const start = now();
-    const toAsk = deliveriesToRedeliver(await github.webhookDeliveries(since), asked);
+    const toAsk = deliveriesToRedeliver(await github.webhookDeliveries(since), asked).filter(
+      (delivery) => !stopped.has(delivery.guid)
+    );
     since = start - DELIVERY_SETTLE_MS;
     const requested: { guid: string; event: string }[] = [];
     const failures: { guid: string; event: string; error: string }[] = [];
     for (const { id, guid, event } of toAsk) {
       const count = (times.get(guid) ?? 0) + 1;
       times.set(guid, count);
-      asked.set(guid, count < MAX_REDELIVERIES ? now() : Infinity);
+      asked.set(guid, id);
+      if (count >= MAX_REDELIVERIES) stopped.add(guid);
       try {
         await github.redeliverWebhook(id);
         requested.push({ guid, event });
       } catch (error) {
-        asked.set(guid, Infinity);
+        stopped.add(guid);
         failures.push({ guid, event, error: (error as Error).message });
       }
     }

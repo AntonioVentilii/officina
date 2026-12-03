@@ -24,19 +24,26 @@ describe('deliveries to redeliver', () => {
     expect(deliveriesToRedeliver([delivery(1, 'a', 200)], new Map())).toEqual([]);
   });
 
-  test('a delivery asked for since its newest attempt is not picked again', () => {
+  test('a delivery asked for from its newest attempt is not picked again', () => {
     const picked = deliveriesToRedeliver(
       [delivery(1, 'a', 502), delivery(2, 'b', 502)],
-      new Map([['a', 1500]])
+      new Map([['a', 1]])
     );
     expect(picked.map((d) => d.guid)).toEqual(['b']);
   });
 
-  test('a delivery whose asked-for attempt failed again is picked at that attempt', () => {
-    const picked = deliveriesToRedeliver(
-      [delivery(1, 'a', 502), delivery(3, 'a', 500)],
-      new Map([['a', 2000]])
-    );
-    expect(picked.map((d) => d.id)).toEqual([3]);
+  test('a delivery whose asked-for attempt failed again is picked at that attempt, in the same second too', () => {
+    expect(
+      deliveriesToRedeliver(
+        [delivery(3, 'a', 500), delivery(1, 'a', 502)],
+        new Map([['a', 1]])
+      ).map((d) => d.id)
+    ).toEqual([3]);
+    expect(
+      deliveriesToRedeliver(
+        [delivery(3, 'a', 500, 1000), delivery(1, 'a', 502, 1000)],
+        new Map([['a', 1]])
+      ).map((d) => d.id)
+    ).toEqual([3]);
   });
 });
