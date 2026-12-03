@@ -40,14 +40,26 @@ export const rateLimitResetAt = (status: number, headers: Headers, now: number):
   return reset === null ? null : reset * 1000;
 };
 
+/** The path and query of a `Link` header's `rel="next"` URL, without GitHub's origin; `null` when there is none. */
+const nextPath = (link: string | null): string | null => {
+  const url = link
+    ?.split(',')
+    .map((part) => /^\s*<([^>]+)>\s*;\s*rel="next"\s*$/.exec(part)?.[1])
+    .find((found) => found !== undefined);
+  if (!url) return null;
+  const { pathname, search } = new URL(url);
+  return pathname + search;
+};
+
 /**
- * One call to GitHub's REST or GraphQL API with a token, as the App or as a person. An answer that
- * is not 2xx is a `GitHubError` with the start of its body, and when a rate limit refused it, the
- * time the limit resets; an empty body reads as `{}`. A call that takes longer than
- * `REQUEST_TIMEOUT_MS` is aborted and rejects with a `TimeoutError`. `init.now` is the caller's clock,
- * which a `retry-after` counts from.
+ * One call to GitHub's REST or GraphQL API with a token, as the App or as a person, with the path of
+ * the next page when the answer is paged by its `Link` header. An answer that is not 2xx is a
+ * `GitHubError` with the start of its body, and when a rate limit refused it, the time the limit
+ * resets; an empty body reads as `{}`. A call that takes longer than `REQUEST_TIMEOUT_MS` is aborted
+ * and rejects with a `TimeoutError`. `init.now` is the caller's clock, which a `retry-after` counts
+ * from.
  */
-export const githubRequest = async <T>(
+export const githubRequestPage = async <T>(
   http: typeof fetch,
   token: string,
   path: string,
@@ -56,7 +68,7 @@ export const githubRequest = async <T>(
     readonly body?: unknown;
     readonly now?: () => number;
   } = {}
-): Promise<T> => {
+): Promise<{ body: T; next: string | null }> => {
   const response = await http(`${API}${path}`, {
     method: init.method ?? 'GET',
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -76,5 +88,16 @@ export const githubRequest = async <T>(
       text.slice(0, 300),
       rateLimitResetAt(response.status, response.headers, (init.now ?? Date.now)())
     );
-  return (text ? JSON.parse(text) : {}) as T;
+  return {
+    body: (text ? JSON.parse(text) : {}) as T,
+    next: nextPath(response.headers.get('link'))
+  };
 };
+
+/** One call to GitHub, as `githubRequestPage`, read for its body only. */
+export const githubRequest = async <T>(
+  http: typeof fetch,
+  token: string,
+  path: string,
+  init: Parameters<typeof githubRequestPage>[3] = {}
+): Promise<T> => (await githubRequestPage<T>(http, token, path, init)).body;

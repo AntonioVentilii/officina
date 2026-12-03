@@ -42,9 +42,17 @@ import {
 import type { Pool } from 'pg';
 import { collectEachProject, startScheduler, type Scheduler } from './scheduler';
 import { setupAgents } from './setup';
-import { catchUpLearningPullRequests, catchUpLeftAccepts, catchUpPullRequests } from './catch-up';
+import {
+  catchUpLearningPullRequests,
+  catchUpLeftAccepts,
+  catchUpPullRequests,
+  createDeliveryCatchUp
+} from './catch-up';
 
 const PURGE_INTERVAL_MS = 60 * 60 * 1000;
+
+/** How often the scheduler asks GitHub to redeliver the webhook deliveries Officina missed. */
+const REDELIVERY_INTERVAL_MS = 60 * 1000;
 
 /** Well past a session's own deadline, so only a run its step no longer looks after is failed. */
 const STALE_RUN_MS = 2 * SESSION_DEADLINE_MS;
@@ -95,6 +103,20 @@ const purgeStaleRows = async (
     return 0;
   });
   if (deliveries > 0) log('old webhook deliveries purged', { rows: deliveries });
+};
+
+/** One sweep of the redelivery catch-up, logged; a failed sweep is logged, never thrown. */
+const redeliverMissedDeliveries = async (
+  catchUp: ReturnType<typeof createDeliveryCatchUp>,
+  log: (message: string, details?: Record<string, unknown>) => void
+) => {
+  try {
+    const { requested, failures } = await catchUp.sweep();
+    for (const delivery of requested) log('webhook redelivery requested', delivery);
+    for (const failure of failures) log('webhook redelivery failed', failure);
+  } catch (error) {
+    log('webhook redelivery failed', { error: (error as Error).message });
+  }
 };
 
 /**
@@ -239,6 +261,8 @@ export const startEngine = async (input: {
   };
 
   let lastPurge = 0;
+  const deliveryCatchUp = createDeliveryCatchUp(input.github, Date.now);
+  let lastRedelivery = 0;
   const scheduler = startScheduler({
     intervalMs: input.intervalMs,
     // Every sub-step of a pass catches its own errors, so a rate limit never fails the pass: the
@@ -250,6 +274,11 @@ export const startEngine = async (input: {
       if (Date.now() - lastPurge >= PURGE_INTERVAL_MS) {
         lastPurge = Date.now();
         await purgeStaleRows(input.pool, input.log);
+      }
+      // The first pass covers any downtime GitHub can still redeliver; the server already listens.
+      if (Date.now() - lastRedelivery >= REDELIVERY_INTERVAL_MS) {
+        lastRedelivery = Date.now();
+        await redeliverMissedDeliveries(deliveryCatchUp, input.log);
       }
       // A member who takes a build over, or a pause, stops the agent's session, which would only
       // spend now; before the due steps, so a task resumed since can be given to its role again.

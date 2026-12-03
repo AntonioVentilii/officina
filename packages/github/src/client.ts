@@ -9,7 +9,8 @@ import {
 } from './activity';
 import { failuresOn } from './checks';
 import { COMPARE_FILE_LIMIT, changeFingerprint, type ComparedFile } from './compare';
-import { GitHubError, githubRequest } from './http';
+import type { WebhookDelivery } from './deliveries';
+import { GitHubError, githubRequestPage } from './http';
 import { mergeWhenReadyWith } from './merge';
 
 export { COMPARE_FILE_LIMIT } from './compare';
@@ -79,6 +80,15 @@ interface ReviewThreadsPage {
   };
 }
 
+/** One entry of the App webhook's delivery log, as GitHub sends it. */
+interface RawDelivery {
+  readonly id: number;
+  readonly guid: string;
+  readonly delivered_at: string;
+  readonly status_code: number;
+  readonly event: string;
+}
+
 interface CachedToken {
   readonly token: string;
   readonly expiresAtMs: number;
@@ -97,18 +107,23 @@ export const createGitHubClient = (options: GitHubClientOptions) => {
   let limitedUntil = 0;
 
   /** Remembers when a rate limit that refused a call resets, for `rateLimitedUntil`. */
-  const request = async <T>(
+  const requestPage = async <T>(
     path: string,
     init: { method?: string; token: string; body?: unknown }
-  ): Promise<T> => {
+  ): Promise<{ body: T; next: string | null }> => {
     try {
-      return await githubRequest<T>(http, init.token, path, { ...init, now });
+      return await githubRequestPage<T>(http, init.token, path, { ...init, now });
     } catch (error) {
       if (error instanceof GitHubError && error.resetAt !== null)
         limitedUntil = Math.max(limitedUntil, error.resetAt);
       throw error;
     }
   };
+
+  const request = async <T>(
+    path: string,
+    init: { method?: string; token: string; body?: unknown }
+  ): Promise<T> => (await requestPage<T>(path, init)).body;
 
   /**
    * Until when a rate limit refuses the App's calls (epoch ms), as GitHub last said; `null` once
@@ -333,6 +348,41 @@ export const createGitHubClient = (options: GitHubClientOptions) => {
       token: jwt
     });
     return installation.id;
+  };
+
+  /**
+   * The App webhook's deliveries made at or after `since` (epoch ms), newest first, read page by
+   * page until a page reaches back past `since`.
+   */
+  const webhookDeliveries = async (since: number): Promise<WebhookDelivery[]> => {
+    const jwt = createAppJwt(options.appId, options.privateKeyPem, Math.floor(now() / 1000));
+    const deliveries: WebhookDelivery[] = [];
+    let path: string | null = '/app/hook/deliveries?per_page=100';
+    while (path) {
+      const page: { body: RawDelivery[]; next: string | null } = await requestPage<RawDelivery[]>(
+        path,
+        { token: jwt }
+      );
+      const read = page.body.map((raw) => ({
+        id: raw.id,
+        guid: raw.guid,
+        deliveredAt: Date.parse(raw.delivered_at),
+        statusCode: raw.status_code,
+        event: raw.event
+      }));
+      deliveries.push(...read.filter((delivery) => delivery.deliveredAt >= since));
+      path = read.some((delivery) => delivery.deliveredAt < since) ? null : page.next;
+    }
+    return deliveries;
+  };
+
+  /** Asks GitHub to deliver one delivery of the App's webhook again. */
+  const redeliverWebhook = async (deliveryId: number): Promise<void> => {
+    const jwt = createAppJwt(options.appId, options.privateKeyPem, Math.floor(now() / 1000));
+    await request<unknown>(`/app/hook/deliveries/${deliveryId}/attempts`, {
+      method: 'POST',
+      token: jwt
+    });
   };
 
   const defaultBranch = async (ref: RepoRef): Promise<string> => {
@@ -709,6 +759,8 @@ export const createGitHubClient = (options: GitHubClientOptions) => {
     runToken,
     revokeToken,
     repoInstallationId,
+    webhookDeliveries,
+    redeliverWebhook,
     defaultBranch,
     fileContent,
     readFile,
