@@ -27,6 +27,7 @@ export {
   forwardHeldReviews,
   forwardSettledComments,
   overviewNotes,
+  REVIEW_SCOPE_RULE,
   reviewBotsIn,
   type ReviewNotes
 } from './github-feedback';

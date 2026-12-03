@@ -1072,7 +1072,7 @@ describe.skipIf(!url)('engine', () => {
     ).toBe(true);
     const reply = github.calls.find((call) => call.method === 'commentOnIssue');
     expect(reply?.args[0]).toMatchObject({
-      body: 'Answer to the review by `copilot-pull-request-reviewer[bot]`.\n\nBuilt the functions bundle: it loads. No change.'
+      body: `Answer to the review by \`copilot-pull-request-reviewer[bot]\`, about commit \`${head.slice(0, 7)}\`.\n\nBuilt the functions bundle: it loads. No change.`
     });
   });
 

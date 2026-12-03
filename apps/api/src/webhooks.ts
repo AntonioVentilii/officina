@@ -17,6 +17,7 @@ import {
   forwardFeedback,
   holdAutoMerge,
   overviewNotes,
+  REVIEW_SCOPE_RULE,
   reviewBotsIn,
   stopAutoMergeOnLeaving,
   type ReviewNotes
@@ -106,7 +107,7 @@ const reviewNotes = async (
     return { notes: overviewNotes('Review', action.by, action.body), overviewOnly: true };
   }
   const notes = [
-    `Review by @${action.by} on the pull request. Address each point, or explain in the code why it does not apply.`,
+    `Review by @${action.by} on the pull request. Address each point within the approved spec. ${REVIEW_SCOPE_RULE}`,
     action.body.trim(),
     ...comments.map(
       (comment) => `- \`${comment.path}${comment.line ? `:${comment.line}` : ''}\`: ${comment.body}`

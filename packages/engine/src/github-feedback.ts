@@ -42,10 +42,17 @@ export const reviewBotsIn = (context: StoredTaskContext | null): ReadonlySet<str
   return new Set(config?.ok ? config.config.pullRequest.reviewBots : []);
 };
 
+/**
+ * Keeps a forwarded review inside the approved spec: a point the spec does not cover is answered
+ * as a follow-up, never built and then reverted by the spec reviewer.
+ */
+export const REVIEW_SCOPE_RULE =
+  "Build only the points within the approved spec: a point that needs a change outside it is not built, even when it is right; say in `reviewReply` that it is out of the spec's scope and will be a follow-up. `reviewReply` describes only what the pushed code does.";
+
 /** Notes for the builder about feedback that left nothing on the code: a verdict, an overview. */
 export const overviewNotes = (what: string, by: string, body: string): string =>
   [
-    `${what} by @${by} on the pull request, with no comment on the code. Check each point of it against the code: change what is right, and say in \`reviewReply\` what you checked and why the rest needs no change. Finish \`unchanged\` when nothing does.`,
+    `${what} by @${by} on the pull request, with no comment on the code. Check each point of it against the code and the approved spec: change what is right and within the spec, and say in \`reviewReply\` what you checked and why the rest needs no change. Finish \`unchanged\` when nothing does, including when every point is out of scope. ${REVIEW_SCOPE_RULE}`,
     body.trim()
   ].join('\n\n');
 
