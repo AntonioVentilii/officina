@@ -15,7 +15,8 @@ import {
   REDELIVERY_WINDOW_MS,
   deliveriesToRedeliver,
   type GitHubClient,
-  type WebhookAction
+  type WebhookAction,
+  type WebhookDelivery
 } from '@officina/github';
 import type { Pool } from 'pg';
 import { handleWebhookAction, type ConfigReader } from './webhooks';
@@ -157,26 +158,39 @@ export const catchUpLeftAccepts = async (
 const DELIVERY_SETTLE_MS = 2 * 60 * 1000;
 
 /**
+ * How many times one process asks GitHub to redeliver the same delivery: enough for a handler
+ * that failed once on a passing error, few enough that one that keeps failing is not looped.
+ */
+const MAX_REDELIVERIES = 3;
+
+/**
  * Asks GitHub to redeliver every delivery of the App's webhook that no attempt answered with a 2xx
  * (a deploy restart, a handler error), so it lands through the webhook route like any delivery and
  * its claim keeps it to once. The first sweep reads back as far as GitHub redelivers, each later one
- * from the previous sweep's start less a settle margin. Each delivery is asked for at most once per
- * process, whether GitHub accepted the request or not, so a handler that keeps failing is never
- * looped. A delivery whose last attempt is no older than a claim's life (`STALE_CLAIM_MS`) waits
- * for a later sweep, and the window stays open back to it: the process that died in a deploy may
- * still hold its claim, so asked now it would be answered `duplicate`, count as answered and never
- * be handled. A sweep returns what it asked for and the requests that failed, for the log, and
- * throws only when the listing fails, which leaves the window where it was.
+ * from the previous sweep's start less a settle margin. A delivery is asked for again only once
+ * the attempt the last request made has failed too, and at most `MAX_REDELIVERIES` times per
+ * process; a request GitHub refused is not repeated. So a handler that failed on a passing error
+ * gets another try, and one that keeps failing is never looped. A delivery whose last attempt is
+ * no older than a claim's life (`STALE_CLAIM_MS`) waits for a later sweep, and the window stays
+ * open back to it: the process that died in a deploy may still hold its claim, so asked now it
+ * would be answered `duplicate`, count as answered and never be handled. A sweep returns what it
+ * asked for and the requests that failed, for the log, and throws only when the listing fails,
+ * which leaves the window where it was.
  */
 export const createDeliveryCatchUp = (
   github: Pick<GitHubClient, 'webhookDeliveries' | 'redeliverWebhook'>,
   now: () => number
 ) => {
   let since = now() - REDELIVERY_WINDOW_MS;
-  const asked = new Set<string>();
+  // The attempt each delivery was last asked for from, how many times, and those never asked again.
+  const asked = new Map<string, WebhookDelivery['id']>();
+  const times = new Map<string, number>();
+  const stopped = new Set<string>();
   const sweep = async () => {
     const start = now();
-    const failed = deliveriesToRedeliver(await github.webhookDeliveries(since), asked);
+    const failed = deliveriesToRedeliver(await github.webhookDeliveries(since), asked).filter(
+      (delivery) => !stopped.has(delivery.guid)
+    );
     const claimable = start - STALE_CLAIM_MS;
     // Strict, as `claimDelivery` takes a claim over only once it is older than its life.
     const toAsk = failed.filter((delivery) => delivery.deliveredAt < claimable);
@@ -188,11 +202,15 @@ export const createDeliveryCatchUp = (
     const requested: { guid: string; event: string }[] = [];
     const failures: { guid: string; event: string; error: string }[] = [];
     for (const { id, guid, event } of toAsk) {
-      asked.add(guid);
+      const count = (times.get(guid) ?? 0) + 1;
+      times.set(guid, count);
+      asked.set(guid, id);
+      if (count >= MAX_REDELIVERIES) stopped.add(guid);
       try {
         await github.redeliverWebhook(id);
         requested.push({ guid, event });
       } catch (error) {
+        stopped.add(guid);
         failures.push({ guid, event, error: (error as Error).message });
       }
     }

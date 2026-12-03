@@ -60,6 +60,23 @@ describe('the webhook redelivery catch-up', () => {
     expect(log.redelivered).toEqual(['2']);
   });
 
+  test('a redelivery that failed again is asked for again, three times at most', async () => {
+    let clock = 10 * DAY_MS;
+    const attempts = [delivery(1, 'flaky', 500)];
+    const log = fakeLog(attempts);
+    const catchUp = createDeliveryCatchUp(log.github, () => clock);
+    await catchUp.sweep();
+    expect(await catchUp.sweep()).toEqual({ requested: [], failures: [] });
+    // Each failed attempt is listed first, in the same second as the request that made it, and
+    // is asked for once it is older than a claim's life.
+    for (const attempt of [2, 3, 4]) {
+      attempts.unshift({ ...delivery(attempt, 'flaky', 500), deliveredAt: clock });
+      clock += STALE_CLAIM_MS + 60_000;
+      await catchUp.sweep();
+    }
+    expect(log.redelivered).toEqual(['1', '2', '3']);
+  });
+
   test("a failed delivery no older than a claim's life waits for a later sweep, which still reads it", async () => {
     let clock = 10 * DAY_MS;
     const recent: WebhookDelivery = {
