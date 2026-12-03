@@ -17,7 +17,8 @@ import {
   markHeldReviewHandled,
   unhandledBotComments,
   type BotComment,
-  type StoredTaskContext
+  type StoredTaskContext,
+  type UnansweredGitHubReview
 } from '@officina/db';
 import type { GitHubClient, RepoRef } from '@officina/github';
 import type { Pool, PoolClient } from 'pg';
@@ -48,6 +49,16 @@ export const reviewBotsIn = (context: StoredTaskContext | null): ReadonlySet<str
  */
 export const REVIEW_SCOPE_RULE =
   "Build only the points within the approved spec: a point that needs a change outside it is not built, even when it is right; say in `reviewReply` that it is out of the spec's scope and will be a follow-up. `reviewReply` describes only what the pushed code does.";
+
+/**
+ * Notes for the builder about a GitHub review an earlier round answered, whose answer was not
+ * posted because the agent reviewers sent that build back: it is answered again for the new code.
+ */
+export const carriedReviewNotes = (review: Pick<UnansweredGitHubReview, 'by' | 'notes'>): string =>
+  [
+    `A review by @${review.by} on the pull request that an earlier round answered. That answer was not posted, since the build was sent back: answer it again in \`reviewReply\` for the code as this round leaves it. ${REVIEW_SCOPE_RULE}`,
+    review.notes.trim()
+  ].join('\n\n');
 
 /** Notes for the builder about feedback that left nothing on the code: a verdict, an overview. */
 export const overviewNotes = (what: string, by: string, body: string): string =>

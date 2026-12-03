@@ -630,25 +630,36 @@ describe('GitHub client', () => {
     await expect(creating).rejects.toThrow('GitHub 422');
   });
 
-  test('resolves the open threads of the given reviews on every page of a pull request', async () => {
-    const thread = (id: string, reviewId: number, isResolved = false) => ({
-      id,
-      isResolved,
-      comments: { nodes: [{ pullRequestReview: { databaseId: reviewId } }] }
-    });
-    const page = (nodes: unknown[], endCursor: string | null) =>
-      json({
-        data: {
-          repository: {
-            pullRequest: {
-              reviewThreads: { pageInfo: { hasNextPage: endCursor !== null, endCursor }, nodes }
-            }
+  /** A review thread as GitHub lists it: the review that started it and its last comment. */
+  const thread = (
+    id: string,
+    reviewId: number,
+    options: { resolved?: boolean; last?: string } = {}
+  ) => ({
+    id,
+    isResolved: options.resolved ?? false,
+    comments: { nodes: [{ pullRequestReview: { databaseId: reviewId } }] },
+    latest: { nodes: [{ body: options.last ?? 'Typo.' }] }
+  });
+  const threadsPage = (nodes: unknown[], endCursor: string | null) =>
+    json({
+      data: {
+        repository: {
+          pullRequest: {
+            reviewThreads: { pageInfo: { hasNextPage: endCursor !== null, endCursor }, nodes }
           }
         }
-      });
+      }
+    });
+  const graphqlVariables = (calls: { url: string; body?: unknown }[]) =>
+    calls
+      .filter((call) => call.url === '/graphql')
+      .map((call) => (call.body as { variables: Record<string, unknown> }).variables);
+
+  test('resolves the open threads of the given reviews on every page of a pull request', async () => {
     const answers = [
-      page([thread('T1', 7), thread('T2', 8), thread('T3', 7, true)], 'c1'),
-      page([thread('T4', 7)], null),
+      threadsPage([thread('T1', 7), thread('T2', 8), thread('T3', 7, { resolved: true })], 'c1'),
+      threadsPage([thread('T4', 7)], null),
       json({ data: {} }),
       json({ data: {} })
     ];
@@ -659,16 +670,58 @@ describe('GitHub client', () => {
     const client = createGitHubClient({ appId: '1', privateKeyPem, fetch: fetchImpl });
 
     expect(await client.resolveReviewThreads({ ...ref, pullRequest: 42, reviewIds: [7] })).toBe(2);
-    const graphqlCalls = calls.filter((call) => call.url === '/graphql');
-    const variables = graphqlCalls.map(
-      (call) => (call.body as { variables: Record<string, unknown> }).variables
-    );
-    expect(variables).toEqual([
+    expect(graphqlVariables(calls)).toEqual([
       { owner: 'ViciApp', name: 'vici-app', number: 42, after: null },
       { owner: 'ViciApp', name: 'vici-app', number: 42, after: 'c1' },
       { id: 'T1' },
       { id: 'T4' }
     ]);
+  });
+
+  test('answers in the open threads of the given reviews, once even when asked again, and names the reviews it reached', async () => {
+    const answer = 'Answer to the review by `copilot`.\n\nFixed the typo.';
+    const answers = [
+      threadsPage(
+        [
+          thread('T1', 7),
+          thread('T2', 7, { last: answer }),
+          thread('T3', 7, { resolved: true }),
+          thread('T4', 8)
+        ],
+        null
+      ),
+      json({ data: {} })
+    ];
+    const { fetchImpl, calls } = fakeGitHub({
+      'POST /app/installations/99/access_tokens': tokenRoute('2099-01-01T00:00:00Z'),
+      'POST /graphql': () => answers.shift()!
+    });
+    const client = createGitHubClient({ appId: '1', privateKeyPem, fetch: fetchImpl });
+
+    // Review 9 has no open thread left, so the caller answers it on the conversation.
+    const input = { ...ref, pullRequest: 42, reviewIds: [7, 9], body: answer };
+    expect(await client.replyToReviewThreads(input)).toEqual([7]);
+    expect(graphqlVariables(calls).slice(1)).toEqual([{ id: 'T1', body: answer }]);
+  });
+
+  test('a thread GitHub refuses to answer is an error', async () => {
+    const answers = [
+      threadsPage([thread('T1', 7)], null),
+      json({ errors: [{ message: 'Resource not accessible by integration' }] })
+    ];
+    const { fetchImpl } = fakeGitHub({
+      'POST /app/installations/99/access_tokens': tokenRoute('2099-01-01T00:00:00Z'),
+      'POST /graphql': () => answers.shift()!
+    });
+    const client = createGitHubClient({ appId: '1', privateKeyPem, fetch: fetchImpl });
+
+    const replying = client.replyToReviewThreads({
+      ...ref,
+      pullRequest: 42,
+      reviewIds: [7],
+      body: 'Done.'
+    });
+    await expect(replying).rejects.toThrow('addPullRequestReviewThreadReply');
   });
 
   test("reads a review's comments on every page, at the original line when the line is gone", async () => {
