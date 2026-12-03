@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { STALE_CLAIM_MS } from '@officina/db';
 import type { GitHubClient, WebhookDelivery } from '@officina/github';
 import { createDeliveryCatchUp } from '../src/catch-up';
 
@@ -57,6 +58,27 @@ describe('the webhook redelivery catch-up', () => {
     expect(await catchUp.sweep()).toEqual({ requested: [], failures: [] });
     expect(log.reads.at(-1)).toBe(firstStart - MARGIN_MS);
     expect(log.redelivered).toEqual(['2']);
+  });
+
+  test("a failed delivery no older than a claim's life waits for a later sweep, which still reads it", async () => {
+    let clock = 10 * DAY_MS;
+    const recent: WebhookDelivery = {
+      ...delivery(1, 'claimed', 502),
+      deliveredAt: clock - 5 * 60_000
+    };
+    const log = fakeLog([recent]);
+    const catchUp = createDeliveryCatchUp(log.github, () => clock);
+    expect(await catchUp.sweep()).toEqual({ requested: [], failures: [] });
+    expect(log.redelivered).toEqual([]);
+    clock = recent.deliveredAt + STALE_CLAIM_MS;
+    expect(await catchUp.sweep()).toEqual({ requested: [], failures: [] });
+    clock += 1;
+    expect(await catchUp.sweep()).toEqual({
+      requested: [{ guid: 'claimed', event: 'pull_request_review' }],
+      failures: []
+    });
+    expect(log.reads.at(-1)).toBe(recent.deliveredAt);
+    expect(log.redelivered).toEqual(['1']);
   });
 
   test('a refused redelivery is reported and not asked for again', async () => {
