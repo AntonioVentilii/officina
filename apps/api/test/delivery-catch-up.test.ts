@@ -78,7 +78,7 @@ describe('the webhook redelivery catch-up', () => {
       failures: []
     });
     expect(log.reads.at(-1)).toBe(recent.deliveredAt);
-    expect(log.redelivered).toEqual([1]);
+    expect(log.redelivered).toEqual(['1']);
   });
 
   test('a refused redelivery is reported and not asked for again', async () => {
