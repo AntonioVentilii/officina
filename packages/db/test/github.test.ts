@@ -54,6 +54,49 @@ describe.skipIf(!url)('auto-merge trail', () => {
   });
 });
 
+describe.skipIf(!url)('linking a pull request', () => {
+  const pool = new Pool({ connectionString: url });
+  let seeded: Seeded;
+
+  beforeEach(async () => {
+    seeded = await resetAndSeed(pool);
+  });
+
+  afterAll(async () => {
+    await pool.end();
+  });
+
+  const linked = async (taskId: string) => ({
+    githubPr: (
+      await pool.query<{ github_pr: number | null }>('select github_pr from tasks where id = $1', [
+        taskId
+      ])
+    ).rows[0]?.github_pr,
+    events: (
+      await pool.query<{ payload: unknown }>(
+        `select payload from task_events where task_id = $1 and type = 'pull_request_linked'
+         order by id`,
+        [taskId]
+      )
+    ).rows.map((row) => row.payload)
+  });
+
+  test('records each new link once', async () => {
+    const taskId = await createTaskInMerging(pool, seeded);
+    await linkPullRequest(pool, taskId, 42);
+    expect(await linked(taskId)).toEqual({ githubPr: 42, events: [{ pullRequest: 42 }] });
+
+    await linkPullRequest(pool, taskId, 42);
+    expect(await linked(taskId)).toEqual({ githubPr: 42, events: [{ pullRequest: 42 }] });
+
+    await linkPullRequest(pool, taskId, 43);
+    expect(await linked(taskId)).toEqual({
+      githubPr: 43,
+      events: [{ pullRequest: 42 }, { pullRequest: 43 }]
+    });
+  });
+});
+
 describe.skipIf(!url)('bot comments', () => {
   const pool = new Pool({ connectionString: url });
   let seeded: Seeded;

@@ -267,6 +267,7 @@ const PUBLIC_FIELDS: Readonly<Record<string, readonly string[]>> = {
   kept_whole: [],
   closed: ['stage', 'reason'],
   pull_request_closed: ['pullRequest'],
+  pull_request_linked: ['pullRequest'],
   pull_request_merged_early: ['pullRequest', 'by', 'at', 'stage'],
   spec_status_set: ['status'],
   github_approved: ['login', 'merge'],
