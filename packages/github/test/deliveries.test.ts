@@ -6,7 +6,13 @@ const delivery = (
   guid: string,
   statusCode: number,
   deliveredAt = id * 1000
-): WebhookDelivery => ({ id, guid, deliveredAt, statusCode, event: 'pull_request_review' });
+): WebhookDelivery => ({
+  id: String(id),
+  guid,
+  deliveredAt,
+  statusCode,
+  event: 'pull_request_review'
+});
 
 describe('deliveries to redeliver', () => {
   test('a delivery no attempt answered with a 2xx is picked once, at its newest attempt', () => {
@@ -14,7 +20,7 @@ describe('deliveries to redeliver', () => {
       [delivery(3, 'a', 502), delivery(1, 'a', 0), delivery(2, 'a', 500)],
       new Set()
     );
-    expect(picked.map((d) => d.id)).toEqual([3]);
+    expect(picked.map((d) => d.id)).toEqual(['3']);
   });
 
   test('a delivery that failed and was then answered is not picked', () => {
