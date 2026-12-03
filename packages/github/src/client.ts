@@ -84,12 +84,16 @@ interface ReviewThreadsPage {
 
 /** One entry of the App webhook's delivery log, as GitHub sends it. */
 interface RawDelivery {
-  readonly id: number;
+  /** Read as its exact digits (`DELIVERY_ID_KEYS`): GitHub's delivery ids pass 2^53. */
+  readonly id: string;
   readonly guid: string;
   readonly delivered_at: string;
   readonly status_code: number;
   readonly event: string;
 }
+
+/** The keys of a delivery log entry whose numbers are ids, read as their exact digits. */
+const DELIVERY_ID_KEYS: ReadonlySet<string> = new Set(['id']);
 
 interface CachedToken {
   readonly token: string;
@@ -111,7 +115,7 @@ export const createGitHubClient = (options: GitHubClientOptions) => {
   /** Remembers when a rate limit that refused a call resets, for `rateLimitedUntil`. */
   const requestPage = async <T>(
     path: string,
-    init: { method?: string; token: string; body?: unknown }
+    init: { method?: string; token: string; body?: unknown; exactDigits?: ReadonlySet<string> }
   ): Promise<{ body: T; next: string | null }> => {
     try {
       return await githubRequestPage<T>(http, init.token, path, { ...init, now });
@@ -363,7 +367,7 @@ export const createGitHubClient = (options: GitHubClientOptions) => {
     while (path) {
       const page: { body: RawDelivery[]; next: string | null } = await requestPage<RawDelivery[]>(
         path,
-        { token: jwt }
+        { token: jwt, exactDigits: DELIVERY_ID_KEYS }
       );
       const read = page.body.map((raw) => ({
         id: raw.id,
@@ -379,7 +383,7 @@ export const createGitHubClient = (options: GitHubClientOptions) => {
   };
 
   /** Asks GitHub to deliver one delivery of the App's webhook again. */
-  const redeliverWebhook = async (deliveryId: number): Promise<void> => {
+  const redeliverWebhook = async (deliveryId: string): Promise<void> => {
     const jwt = createAppJwt(options.appId, options.privateKeyPem, Math.floor(now() / 1000));
     await request<unknown>(`/app/hook/deliveries/${deliveryId}/attempts`, {
       method: 'POST',
