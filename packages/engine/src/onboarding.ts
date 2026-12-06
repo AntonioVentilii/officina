@@ -23,13 +23,14 @@ export const onboardingSpec = (
   [
     `# Agent docs for \`${repo}\``,
     '## Goal',
-    'Agents and people working in this repository reuse what already exists and put new code where it belongs, because the repository documents its own structure, patterns and shared code next to the universal code standard.',
+    'Agents and people working in this repository reuse what already exists and put new code where it belongs, because the repository documents its own code standard, structure, patterns and shared code.',
     '## Context',
     `Officina builds nothing else in this project until this change is merged, or this task is cancelled. Missing on the default branch when the project was registered:\n\n${list(missing)}`,
     '## Change',
     [
-      `- \`${config.docs.entry}\`: the short entry point, linking the code standard and adding only what is specific to this repository.`,
+      `- \`${config.docs.entry}\`: the short entry point, linking the repository's own code standard and adding only what is specific to this repository.`,
       '- `CLAUDE.md` and any other tool layer: a thin pointer to the entry document; every rule they hold moves once to the right page.',
+      `- \`${config.docs.standards.dir}/code-standard.md\`: the code standard in full, unless the repository already holds one.`,
       `- Every page of \`${config.docs.standards.dir}/\` below, read off the code and the git history, with real paths:`,
       list(config.docs.standards.pages)
     ].join('\n'),
@@ -41,7 +42,7 @@ export const onboardingSpec = (
         .map((path) => `\`${path}\``)
         .join(', ')}.`,
       '- Every path and `path:line` a page names exists.',
-      '- The code standard is linked, never copied.',
+      `- \`${config.docs.standards.dir}/code-standard.md\` holds the code standard in full, and the pages link it there.`,
       "- The project's verify commands pass."
     ].join('\n')
   ].join('\n\n');

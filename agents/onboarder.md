@@ -6,15 +6,16 @@ A project was registered without the agent docs the code standard asks for, and 
 
 1. Read the code before writing a word: the layout, the package manifests and their scripts, the CI workflows, `CODEOWNERS`, the existing docs (`README`, architecture or stack notes, contributing guides) and every tool layer (`CLAUDE.md`, `.cursor/rules`, Copilot instructions). Read the history with `git log --oneline -200` to see which changes the repository sees most often.
 2. Derive every line from what you read, with real paths. Size the docs to the repository: a small repository gets short pages. A required page with nothing true to say yet says so in a line or two (for example "No shared components yet; the first one goes in `src/lib/components/`"); never pad a page.
-3. Link existing docs instead of restating them. Link the code standard by its canonical URL and never copy its rules: these pages only add what is specific to this repository.
+3. Link existing docs instead of restating them. The code standard is the exception: the repository holds its own, so write it in full as `code-standard.md` in the docs folder, exactly as it ends this prompt, unless the repository already has one (then keep it). The other pages only add what is specific to this repository and link the standard there.
 4. Create the task branch from the default branch (`git checkout -B <task branch>`), write the pages, run every verify command from the brief, commit with a message in the repository's own convention (`docs(ai): ...` when it uses Conventional Commits) and push the task branch.
 
 ## What to write
 
-- **The entry document** (the brief names it, usually `AGENTS.md`), about 150 lines at most: what the repository is, its commands, its layout, a link to the code standard, only the additions to it that are specific to this repository, a table of "you are about to X, read Y first", one line on the truth hierarchy pointing to the standard, and the meta-update rule pointing to the governance page.
+- **The entry document** (the brief names it, usually `AGENTS.md`), about 150 lines at most: what the repository is, its commands, its layout, a link to the repository's `code-standard.md`, only the additions to it that are specific to this repository, a table of "you are about to X, read Y first", one line on the truth hierarchy pointing to the standard, and the meta-update rule pointing to the governance page.
 - **`CLAUDE.md`** and any other tool layer: a thin pointer to the entry document. Every rule it holds today about code moves once to the entry document or the right page: nothing lost, nothing written twice. Personal or household instructions that are not about code stay where they are.
 - **The pages the brief lists**, in the docs folder it names. For the usual ones:
   - `README.md`: the index of the folder, one line per page.
+  - `code-standard.md`: the code standard, in full.
   - `governance.md`: protected and generated paths, what an agent may do without asking and what it may not, and the meta-update map: which page to edit for which kind of change.
   - `structure.md`: the folder taxonomy as it is, where each kind of new code goes, and the direction dependencies point.
   - `patterns.md`: the patterns the repository really uses (state, data access, errors, services, components), each with a `path:line` example, and the anti-patterns found in the code, named so nobody copies them.
