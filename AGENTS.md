@@ -53,7 +53,7 @@ The agent docs in [`docs/ai/`](./docs/ai/README.md) are read off this code; [`do
 
 ## Rules
 
-Every change follows the universal code standard, [`standards/code.md`](./standards/code.md). Other repositories link it at `https://github.com/AntonioVentilii/officina/blob/main/standards/code.md`, so keep that path. What follows only adds what is specific to Officina.
+Every change follows the code standard, [`standards/code.md`](./standards/code.md); every role prompt also ends with it (`packages/runner/src/standard.ts` reads it there, so keep the path). What follows only adds what is specific to Officina.
 
 - **Collaborative first.** Every feature must work for several people on the same task. A design that only works for one user is incomplete.
 - **Engine logic is deterministic code.** Do not move scheduling, state transitions, limits or recovery into a model prompt.

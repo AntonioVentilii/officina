@@ -1,12 +1,10 @@
 import { join } from 'node:path';
 
 /**
- * The universal code standard. Officina's repository holds the only copy; every other repository
- * links it at `STANDARD_URL`, so neither the path nor the URL may move.
+ * Officina's code standard. Every role prompt ends with it: a project's own code standard, in its
+ * `docs/ai/code-standard.md`, comes first, and this one holds where the project has none.
  */
 export const STANDARD_PATH = join(import.meta.dir, '..', '..', '..', 'standards', 'code.md');
-export const STANDARD_URL =
-  'https://github.com/AntonioVentilii/officina/blob/main/standards/code.md';
 
 export const loadStandard = (path: string = STANDARD_PATH): Promise<string> =>
   Bun.file(path).text();
@@ -26,6 +24,6 @@ export const withStandard = (prompt: string, standard: string): string =>
   [
     prompt.trimEnd(),
     '---',
-    `Every project Officina serves follows the code standard below (its canonical copy is ${STANDARD_URL}). The project's own \`docs/ai/**\` pages add what is specific to it; where they and the standard disagree, the truth hierarchy at its end decides. Cite a rule by its number and name.`,
+    `A project holds its own code standard as \`code-standard.md\` in its agent docs folder (\`docs/ai\` unless its Officina config names another); follow it, and the project's other agent docs pages that add what is specific to it. Where the project has no code standard of its own, follow the one below. Where sources disagree, the truth hierarchy at the end of the standard decides. Cite a rule by its number and name.`,
     standard.trim()
   ].join('\n\n');

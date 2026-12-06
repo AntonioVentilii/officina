@@ -1,8 +1,8 @@
 # The code standard
 
-The rules every agent and every person follows when changing code in a repository Officina serves, or any repository that links this page. They apply whatever the stack.
+The rules every agent and every person follows when changing code in this repository. They apply whatever the stack.
 
-This page is the only copy. A repository links it from its `AGENTS.md` and never restates these rules; its own `docs/ai/**` pages add only what is specific to it (its structure, its patterns, its catalog of shared code, its commands). When this page changes, every repository that links it follows at once.
+This repository's own `docs/ai/**` pages add only what is specific to it (its structure, its patterns, its catalog of shared code, its commands).
 
 Cite a rule by its number and name, for example "rule 5, one value, one place", so the author can find it. Numbers never change: a new rule is added at the end.
 
