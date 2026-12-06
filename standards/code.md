@@ -68,6 +68,10 @@ No em dash (U+2014) anywhere, in code, comments, docs or messages, and no en das
 
 Anything that can run twice leaves the same result as running once: migrations, jobs and scheduled runs, webhooks and retried handlers, scripts, seeds, setup commands, and every write driven by an outside event. Claim the work before doing it, so a second run finds it taken. Write with upserts or natural keys, never a blind insert. Check before acting, so a step already done is skipped. Give every retry a key, so the receiver can tell a repeat from new work. A test runs the thing twice and asserts that nothing changed the second time.
 
+### 16. Straight code
+
+Read every function as its reviewer would, not only against the smells of rule 9. A value goes straight where it is used: no variable that only holds a result to return it on the next line, no alias used once. Guards go at the top and return early, instead of `if`/`else` branches that build the result. A condition is tested once, a decision is taken once on a path, and the same check is not repeated in a caller and its callee. Data is not copied when it is not changed, and not added only to be removed a few lines later. Ugly style is a smell like any other and gets fixed in the same way.
+
 ## Truth hierarchy
 
 When two sources disagree, the higher one wins:
