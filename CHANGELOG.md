@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.22.6](https://github.com/AntonioVentilii/officina/compare/v1.22.5...v1.22.6) (2026-12-06)
+
+
+### Documentation
+
+* **standards:** rule 16, straight code ([#364](https://github.com/AntonioVentilii/officina/issues/364)) ([753604d](https://github.com/AntonioVentilii/officina/commit/753604d60ce4b21e71f64b37b42e41d8cb4d921a))
+
+
+### Code Refactoring
+
+* **standards:** a project keeps its own code standard instead of linking this one ([#366](https://github.com/AntonioVentilii/officina/issues/366)) ([4a0fcdf](https://github.com/AntonioVentilii/officina/commit/4a0fcdf1a92cc6221083ac3a26b9f6d015e95d61))
+
 ## [1.22.5](https://github.com/AntonioVentilii/officina/compare/v1.22.4...v1.22.5) (2026-12-03)
 
 
