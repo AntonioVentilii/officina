@@ -87,7 +87,7 @@ describe('agent definitions', () => {
     const definitions = await loadDefinitions(join(import.meta.dir, '..', '..', '..', 'agents'));
     for (const definition of definitions) {
       expect(definition.system.endsWith(standard.trim())).toBe(true);
-      expect(definition.system).toContain('docs/ai/code-standard.md');
+      expect(definition.system).toContain('code-standard.md');
     }
   });
 

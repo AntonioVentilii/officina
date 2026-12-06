@@ -24,6 +24,6 @@ export const withStandard = (prompt: string, standard: string): string =>
   [
     prompt.trimEnd(),
     '---',
-    `The project holds its own code standard in \`docs/ai/code-standard.md\`; follow it, and the project's other \`docs/ai/**\` pages that add what is specific to it. Where the project has no code standard of its own, follow the one below. Where sources disagree, the truth hierarchy at the end of the standard decides. Cite a rule by its number and name.`,
+    `A project holds its own code standard as \`code-standard.md\` in its agent docs folder (\`docs/ai\` unless its Officina config names another); follow it, and the project's other agent docs pages that add what is specific to it. Where the project has no code standard of its own, follow the one below. Where sources disagree, the truth hierarchy at the end of the standard decides. Cite a rule by its number and name.`,
     standard.trim()
   ].join('\n\n');
