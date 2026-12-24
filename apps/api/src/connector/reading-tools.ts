@@ -7,7 +7,8 @@ import { reviewFindingsFor } from '../review-findings';
 import { cardLine, taskText } from './task-text';
 import { NUMBER, PROJECT, ToolError, projectFor, tool, viewerFor, type ToolContext } from './tool';
 
-/** The tools that read: what waits on the person, what is in progress, one task in full. */
+/* The tools that read: what waits on the person, what is in progress, one task in full. */
+
 /**
  * For whoever may claim or hand in the build: the template the pull request body is written in,
  * read as `hand_in_build` reads it, so it is named exactly when a hand-in takes a body.

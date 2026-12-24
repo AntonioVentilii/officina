@@ -9,9 +9,8 @@ export const actorLabel = (actor: Actor, names: ReadonlyMap<string, string>): st
       : 'Officina';
 
 /**
- * The connected app a member acted through, by the name it registered under (unverified) and its
- * connection as `/connect` lists it, so the trail tells an action from Claude from a click on the
- * board, and one app from another; null for everything else.
+ * A connected app, by the name it registered under (unverified) and its connection as `/connect`
+ * lists it, so the trail tells one app from another.
  */
 export const appView = (via: ConnectedApp) => ({
   id: via.grantId,
@@ -20,5 +19,9 @@ export const appView = (via: ConnectedApp) => ({
   connection: connectionRef(via.grantId)
 });
 
+/**
+ * The connected app a member acted through, so the trail tells an action from Claude from a click
+ * on the board; null for everything else.
+ */
 export const viaView = (actor: Actor) =>
   actor.kind === 'member' && actor.via ? appView(actor.via) : null;

@@ -13,13 +13,6 @@ import { SCRIPT } from './dev/fixtures';
 import { seedDemo } from './dev/seed';
 import { startRealtime } from './realtime';
 
-/**
- * Local board development: a throwaway Postgres with a demo workshop in every stage, the API on
- * :8080 and simulated agents that keep working, so the board can be seen live without real runs.
- *
- *   bun run dev          # this server
- *   bun run dev:board    # the board with hot reload on :5173, proxied to this server
- */
 /** Keeps the running sessions busy, a step every second or so. */
 const simulate = (pool: Pool) => {
   let step = 0;
@@ -32,6 +25,13 @@ const simulate = (pool: Pool) => {
   }, 1400);
 };
 
+/**
+ * Local board development: a throwaway Postgres with a demo workshop in every stage, the API on
+ * :8080 and simulated agents that keep working, so the board can be seen live without real runs.
+ *
+ *   bun run dev          # this server
+ *   bun run dev:board    # the board with hot reload on :5173, proxied to this server
+ */
 if (import.meta.main) {
   const url = process.env.DEV_DATABASE_URL ?? (await startDatabase());
   if (!/@(localhost|127\.0\.0\.1)[:/]/.test(url))
