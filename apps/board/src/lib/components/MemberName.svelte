@@ -22,7 +22,7 @@
   let saving = $state(false);
 
   const save = async () => {
-    if (saving || !session.projectId || !editing) return;
+    if (saving || !session.projectId || !editing || !draft.trim()) return;
     saving = true;
     try {
       await post(`/api/projects/${session.projectId}/members/${id}/name`, { name: draft });

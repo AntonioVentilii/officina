@@ -61,4 +61,12 @@ describe('Enter pressed again before the answer', () => {
     answer();
     await view.close();
   });
+
+  test('sends nothing for a name left empty', async () => {
+    const view = await mountComponent(MemberName, { id: 'm2', name: ' ', renamable: true });
+    await view.click("Change  's name");
+    await enterTwice(view.page.querySelector('input'));
+    expect(posted()).toBe(0);
+    await view.close();
+  });
 });
