@@ -66,7 +66,7 @@ export const learnerRun = async (
   const { runId } = step;
   // Kept for the catch: what the session used still counts when what follows it fails.
   let usage: RunUsage = NO_USAGE;
-  // It reads on a token shared with other runs, so a shutdown has only its session to stop.
+  // Its token can only read, so a shutdown has only its session to stop.
   const live = deps.liveRuns?.start(null);
   try {
     const report = await runLearner(deps, step, {
