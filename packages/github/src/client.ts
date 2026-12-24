@@ -223,21 +223,20 @@ export const createGitHubClient = (options: GitHubClientOptions) => {
     return changeFingerprint(comparison.files);
   };
 
-  /** Every ref under a prefix (`heads`, `tags`), by name; every page, so none is left unread. */
+  /**
+   * Every ref under a prefix (`heads`, `tags`), by name. One request: GitHub does not page this
+   * endpoint and answers with the whole list whatever `page` says, so asking for the next page of a
+   * repository with 100 refs or more never ends.
+   */
   const matchingRefs = async (
     ref: RepoRef,
     token: string,
     prefix: string
   ): Promise<Record<string, string>> => {
-    const refs: { ref: string; object: { sha: string } }[] = [];
-    for (let page = 1; ; page++) {
-      const batch = await request<typeof refs>(
-        `/repos/${ref.repo}/git/matching-refs/${prefix}?per_page=100&page=${page}`,
-        { token }
-      );
-      refs.push(...batch);
-      if (batch.length < 100) break;
-    }
+    const refs = await request<{ ref: string; object: { sha: string } }[]>(
+      `/repos/${ref.repo}/git/matching-refs/${prefix}`,
+      { token }
+    );
     return Object.fromEntries(
       refs.map((each) => [each.ref.slice(`refs/${prefix}/`.length), each.object.sha])
     );
