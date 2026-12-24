@@ -318,6 +318,26 @@ describe.skipIf(!url)('learner', () => {
     expect((await collectDueSteps({ pool }, seeded.projectId)).due).toEqual([]);
   });
 
+  test('a look back whose session throws still records what it used, and leaves no session at work', async () => {
+    const taskId = await doneTask();
+    const agents = createFakePort(() => [toolUse({ learnings: [learning({})] }), idle('end_turn')]);
+    const github = gitHubWith({
+      installationToken: async () => 'token-read',
+      readFile: async () => {
+        throw new Error('GitHub 502');
+      }
+    });
+    await expect(
+      runAgentStep({ pool, github, agents, publicUrl: 'x' }, taskId, 'learner')
+    ).rejects.toThrow('GitHub 502');
+    expect(agents.log.at(-1)).toBe('send sesn_1 user.interrupt');
+    const { rows } = await pool.query(
+      'select status, list_cost_cents from runs where task_id = $1',
+      [taskId]
+    );
+    expect(rows).toContainEqual({ status: 'failed', list_cost_cents: 12 });
+  });
+
   test('a rewrite run that throws fails, and the learning stops waiting on it', async () => {
     const { taskId } = await staleLearning();
     const agents = createFakePort(() => lostStream('the stream broke'));

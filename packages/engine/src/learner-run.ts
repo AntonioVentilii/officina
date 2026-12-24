@@ -10,14 +10,17 @@ import { roleModel } from './step-model';
 const runLearner = async (
   deps: EngineDependencies,
   step: ClaimedStep,
-  brief: string,
-  validate: (output: AgentOutput<RunnerRole>) => Promise<string[]>
+  input: {
+    readonly brief: string;
+    readonly validate: (output: AgentOutput<RunnerRole>) => Promise<string[]>;
+    readonly onUsage: (usage: RunUsage) => void;
+  }
 ): Promise<RunReport> => {
   const { context, agent, runId, repoRef, environmentId } = step;
   const token = await deps.github.installationToken(repoRef, { contents: 'read' });
   return executeRun(deps.agents, {
     role: 'learner',
-    brief,
+    brief: input.brief,
     session: {
       agentId: agent.externalAgentId,
       agentVersion: agent.version,
@@ -33,8 +36,10 @@ const runLearner = async (
       // Learning is cheap reading; the role's cap keeps it well below any build.
       budgetCents: runBudgetCents('learner', Infinity)
     },
-    validate,
-    // Only build runs are failed outside their step (`failTakenOverRuns`); a learner run never is.
+    validate: input.validate,
+    onUsage: input.onUsage,
+    // Whether the run was stopped meanwhile is not asked: a takeover or a pause leaves a learner
+    // run alone, and only one hours old is failed as stale.
     onSessionCreated: async (sessionId) => {
       await setRunExternalId(deps.pool, runId, sessionId);
     },
@@ -59,16 +64,19 @@ export const learnerRun = async (
 ): Promise<StepResult> => {
   const { pool } = deps;
   const { runId } = step;
-  // Kept for the catch: what the session used still counts when what follows it fails.
+  // Kept for the catch: what the session used still counts when it throws, or what follows it does.
   let usage: RunUsage = NO_USAGE;
   try {
-    const report = await runLearner(deps, step, await input.brief(), input.validate);
-    usage = report.usage;
+    const report = await runLearner(deps, step, {
+      brief: await input.brief(),
+      validate: input.validate,
+      onUsage: (used) => (usage = used)
+    });
     if (report.outcome.kind !== 'result') {
       await input.lose();
       await finishRun(pool, runId, {
         status: 'failed',
-        usage: report.usage,
+        usage,
         result: report.outcome
       });
       return { status: 'discarded', reason: report.outcome.kind };
@@ -77,7 +85,7 @@ export const learnerRun = async (
     await input.keep(output);
     await finishRun(pool, runId, {
       status: 'succeeded',
-      usage: report.usage,
+      usage,
       result: output
     });
     return { status: 'applied' };

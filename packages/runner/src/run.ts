@@ -45,28 +45,28 @@ const listen = async (
   return null;
 };
 
-/**
- * Runs one agent role in one session: opens the event stream before sending the brief so no early
- * event is missed, validates every `submit_result` call against the role's contract, returns the
- * problems to the agent when a result is invalid, and stops only when the session is truly done, or
- * when it runs past its deadline (`SESSION_DEADLINE_MS` unless `deadlineMs` says otherwise), which
- * interrupts it and fails the run unless a result was already accepted. A run that fails because
- * the session gave up carries the last error the session reported, so its cause is not lost.
- */
-export const executeRun = async (
+interface RunInput {
+  readonly role: RunnerRole;
+  readonly session: SessionRequest;
+  readonly brief: string;
+  readonly onSessionCreated?: (sessionId: string) => Promise<void> | void;
+  readonly validate?: ResultCheck | undefined;
+  readonly onEvent?: (event: SessionEvent) => Promise<void> | void;
+  /** Hears what the session used however the run ends, since one that throws returns no report. */
+  readonly onUsage?: (usage: RunUsage) => void;
+  readonly deadlineMs?: number;
+}
+
+/** Best-effort: the run ends the same whether the session took it or not. */
+const interrupt = (port: ManagedAgentsPort, sessionId: string): Promise<void> =>
+  port.send(sessionId, [{ type: 'user.interrupt' }]).catch(() => {});
+
+/** Sends the brief, takes in the session's events until it stops, and says how the run ended. */
+const converse = async (
   port: ManagedAgentsPort,
-  input: {
-    readonly role: RunnerRole;
-    readonly session: SessionRequest;
-    readonly brief: string;
-    readonly onSessionCreated?: (sessionId: string) => Promise<void> | void;
-    readonly validate?: ResultCheck | undefined;
-    readonly onEvent?: (event: SessionEvent) => Promise<void> | void;
-    readonly deadlineMs?: number;
-  }
-): Promise<RunReport> => {
-  const { id: sessionId } = await port.createSession(input.session);
-  await input.onSessionCreated?.(sessionId);
+  sessionId: string,
+  input: RunInput
+): Promise<RunOutcome> => {
   const stream = await port.openStream(sessionId);
   await port.send(sessionId, [{ type: 'user.message', text: input.brief }]);
 
@@ -78,12 +78,33 @@ export const executeRun = async (
   const stopped = await listen(bounded.events, intake, input.onEvent);
   // Past the deadline, or with a stream that kept closing: nobody listens any more, so the
   // session must not go on spending, nor pushing with a token about to be revoked.
-  if (!stopped) await port.send(sessionId, [{ type: 'user.interrupt' }]).catch(() => {});
+  if (!stopped) await interrupt(port, sessionId);
+  return intake.outcome() ?? stopped ?? (bounded.passed() ? PAST_DEADLINE : NO_RESULT);
+};
 
-  const usage = await port.sessionUsage(sessionId).catch(() => NO_USAGE);
-  return {
-    sessionId,
-    usage,
-    outcome: intake.outcome() ?? stopped ?? (bounded.passed() ? PAST_DEADLINE : NO_RESULT)
+/**
+ * Runs one agent role in one session: opens the event stream before sending the brief so no early
+ * event is missed, validates every `submit_result` call against the role's contract, returns the
+ * problems to the agent when a result is invalid, and stops only when the session is truly done, or
+ * when it runs past its deadline (`SESSION_DEADLINE_MS` unless `deadlineMs` says otherwise), which
+ * interrupts it and fails the run unless a result was already accepted. A run that fails because
+ * the session gave up carries the last error the session reported, so its cause is not lost. When
+ * anything throws once the session exists, the session is interrupted before the error goes on.
+ */
+export const executeRun = async (port: ManagedAgentsPort, input: RunInput): Promise<RunReport> => {
+  const { id: sessionId } = await port.createSession(input.session);
+  const readUsage = async () => {
+    const usage = await port.sessionUsage(sessionId).catch(() => NO_USAGE);
+    input.onUsage?.(usage);
+    return usage;
   };
+  try {
+    await input.onSessionCreated?.(sessionId);
+    const outcome = await converse(port, sessionId, input);
+    return { sessionId, usage: await readUsage(), outcome };
+  } catch (error) {
+    await interrupt(port, sessionId);
+    await readUsage();
+    throw error;
+  }
 };

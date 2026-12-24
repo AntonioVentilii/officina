@@ -1525,13 +1525,17 @@ describe.skipIf(!url)('engine', () => {
       assignee: { kind: 'member', memberId: seeded.ownerId },
       blocked: null
     });
-    const { rows } = await pool.query<{ status: string; error: string }>(
-      `select status, result->>'error' as error from runs where task_id = $1
-         and agent_role = 'builder'`,
+    const { rows } = await pool.query<{ status: string; error: string; cost: number }>(
+      `select status, result->>'error' as error, list_cost_cents as cost from runs
+       where task_id = $1 and agent_role = 'builder'`,
       [taskId]
     );
     expect(rows).toEqual([
-      { status: 'failed', error: 'a member took the build over while this run was in progress' }
+      {
+        status: 'failed',
+        error: 'a member took the build over while this run was in progress',
+        cost: 12
+      }
     ]);
   });
 
@@ -2057,8 +2061,14 @@ describe.skipIf(!url)('engine', () => {
 
   const lastBuildRun = async (taskId: string) =>
     (
-      await pool.query<{ id: string; status: string; result: Record<string, unknown> }>(
-        `select id, status, result from runs where task_id = $1 and agent_role = 'builder'
+      await pool.query<{
+        id: string;
+        status: string;
+        result: Record<string, unknown>;
+        costCents: number | null;
+      }>(
+        `select id, status, result, list_cost_cents as "costCents"
+         from runs where task_id = $1 and agent_role = 'builder'
          order by created_at desc limit 1`,
         [taskId]
       )
@@ -2093,7 +2103,26 @@ describe.skipIf(!url)('engine', () => {
     );
     expect(await lastBuildRun(taskId)).toMatchObject({
       status: 'failed',
-      result: { error: 'stream lost', refsChanged: [expect.stringContaining('main moved')] }
+      result: { error: 'stream lost', refsChanged: [expect.stringContaining('main moved')] },
+      costCents: 12
+    });
+  });
+
+  test('a build session that throws and moved nothing still records what it used', async () => {
+    const { taskId, step } = await buildRunning(
+      [
+        async () => {
+          throw new Error('stream lost');
+        }
+      ],
+      [REFS]
+    );
+
+    await expect(step).rejects.toThrow('stream lost');
+    expect(await lastBuildRun(taskId)).toMatchObject({
+      status: 'failed',
+      result: { error: 'stream lost' },
+      costCents: 12
     });
   });
 
