@@ -147,7 +147,7 @@
       </div>
     {:else}
       <TaskHeader {task} onclose={close} />
-      <StageStamp number={task.number} stage={task.stage} />
+      <StageStamp stage={task.stage} />
 
       <div class="scroll">
         <div class="next">

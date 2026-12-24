@@ -28,7 +28,9 @@
     fetch('/auth/options')
       .then((response) => response.json() as Promise<{ github: boolean }>)
       .then((options) => (github = options.github))
-      .catch(() => {});
+      .catch(() => {
+        // Only the GitHub button goes missing: a link an owner sent still signs in.
+      });
     const error = new URLSearchParams(location.search).get('error');
     if (error) {
       status = 'failed';

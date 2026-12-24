@@ -7,22 +7,21 @@
   import type { Stage } from '#lib/types.ts';
 
   interface Props {
-    number: number;
     stage: Stage;
   }
 
-  let { number, stage }: Props = $props();
+  let { stage }: Props = $props();
 
   // Fucina stamps a task when people say yes to its plan or its result, and when it ships, for
   // everyone who has it open: the move comes from whoever decided, here or anywhere else.
   let stamp = $state<{ kind: Stamp; at: number } | null>(null);
-  let last: { number: number; stage: Stage } | null = null;
+  let last: Stage | null = null;
 
   $effect(() => {
     const before = last;
-    last = { number, stage };
-    if (!before || before.number !== number || untrack(() => look.current) !== 'fucina') return;
-    const kind = stampFor(before.stage, stage);
+    last = stage;
+    if (!before || untrack(() => look.current) !== 'fucina') return;
+    const kind = stampFor(before, stage);
     if (kind) stamp = { kind, at: Date.now() };
   });
 

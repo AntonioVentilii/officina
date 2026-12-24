@@ -107,10 +107,6 @@ class Board {
   roleLabel(role: string): string {
     return this.roleLabels[role] ?? role;
   }
-
-  get projectId() {
-    return this.#projectId ?? session.projectId;
-  }
 }
 
 export const board = new Board();
