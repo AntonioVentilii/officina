@@ -87,7 +87,12 @@ export const failuresOn = async (
     async (query) =>
       (await get<{ statuses?: CommitStatus[] }>(`${commit}/status?${query}`)).statuses ?? []
   ).catch((error: unknown) => {
-    if (error instanceof GitHubError && (error.status === 403 || error.status === 404)) return [];
+    const forbidden =
+      error instanceof GitHubError &&
+      // A spent rate limit answers 403 too, and says nothing about the statuses.
+      error.resetAt === null &&
+      (error.status === 403 || error.status === 404);
+    if (forbidden) return [];
     throw error;
   });
   return [
