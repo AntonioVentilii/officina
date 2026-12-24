@@ -396,6 +396,8 @@ describe.skipIf(!url)('GitHub sign-in', () => {
       ).rows;
     const LOST =
       'Antonio lost GitHub @antonio: its renewed token could not be kept, so it must reconnect';
+    const REFUSED =
+      'Antonio lost GitHub @antonio: GitHub no longer accepts its token, so it must reconnect';
 
     /** Makes every `action` on `table` fail, as a lost connection at that step would. */
     const failing = async (action: 'insert' | 'update', table: string) => {
@@ -443,14 +445,36 @@ describe.skipIf(!url)('GitHub sign-in', () => {
 
       expect(await accounts.tokenFor(seeded.ownerId)).toBeNull();
       expect(await accountRows()).toHaveLength(0);
-      expect(await githubLog()).toEqual([
-        'Antonio lost GitHub @antonio: GitHub no longer accepts its token, so it must reconnect',
-        'Antonio connected GitHub as @antonio'
-      ]);
+      expect(await githubLog()).toEqual([REFUSED, 'Antonio connected GitHub as @antonio']);
       // Forgotten once: nothing is left to refresh with.
       expect(await accounts.tokenFor(seeded.ownerId)).toBeNull();
       expect(refusals).toHaveLength(1);
     });
+
+    for (const [name, refreshToken, refreshExpiresAt] of [
+      ['whose refresh token expired too', 'ghr_old', fromNow(-60_000)],
+      ['without a refresh token', null, null]
+    ] as const) {
+      test(`${name} forgets the account and tells the member to reconnect, without asking GitHub`, async () => {
+        const accounts = githubAs(
+          { id: 42, login: 'antonio' },
+          {
+            accessToken: 'ghu_old',
+            accessExpiresAt: fromNow(-60_000),
+            refreshToken,
+            refreshExpiresAt
+          }
+        );
+        expect(await accounts.complete('c', seeded.ownerId)).toMatchObject({ ok: true });
+
+        expect(await accounts.tokenFor(seeded.ownerId)).toBeNull();
+        expect(await accountRows()).toHaveLength(0);
+        expect(await githubLog()).toEqual([REFUSED, 'Antonio connected GitHub as @antonio']);
+        // Told once: nothing is left to forget.
+        expect(await accounts.tokenFor(seeded.ownerId)).toBeNull();
+        expect(await githubLog()).toHaveLength(2);
+      });
+    }
 
     test('that fails for another reason keeps the account and passes the error on', async () => {
       const accounts = expiredAccount(async () => {
