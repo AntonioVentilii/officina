@@ -2,6 +2,12 @@ import type { Pool, PoolClient } from 'pg';
 import { sinceHandoff } from './github';
 import { HAD_A_BUILD_SINCE, SINCE_LAST_BUILD } from './runs';
 
+/**
+ * Which reviews a verified result deals with: those recorded before the task last reached merging,
+ * with a build round since. Both their answer and their threads go by it.
+ */
+const DEALT_WITH_AT_MERGING = `id < ${sinceHandoff('$1')} and ${HAD_A_BUILD_SINCE}`;
+
 /** A GitHub review sent back to the builder whose answer is not posted on the pull request yet. */
 export interface UnansweredGitHubReview {
   /** The `review_recorded` event, which marks how far an answer reached (`github_reviews_answered`). */
@@ -62,7 +68,7 @@ export const unansweredGitHubReviews = (pool: Pool | PoolClient, taskId: string)
  * round answers it.
  */
 export const reviewsAnsweredAtMerging = (pool: Pool | PoolClient, taskId: string) =>
-  unansweredReviews(pool, taskId, `id < ${sinceHandoff('$1')} and ${HAD_A_BUILD_SINCE}`);
+  unansweredReviews(pool, taskId, DEALT_WITH_AT_MERGING);
 
 /**
  * The answer the builder agent wrote to the GitHub reviews it addressed (`reviewReply`) in the
@@ -109,4 +115,4 @@ export const forwardedReviewIds = (db: Pool | PoolClient, taskId: string): Promi
  * outside or a maintainer's approval overtook never reached a builder: nobody has looked at either.
  */
 export const settledReviewIds = (db: Pool | PoolClient, taskId: string): Promise<number[]> =>
-  reviewIdsWhere(db, taskId, `id < ${sinceHandoff('$1')} and ${HAD_A_BUILD_SINCE}`);
+  reviewIdsWhere(db, taskId, DEALT_WITH_AT_MERGING);
