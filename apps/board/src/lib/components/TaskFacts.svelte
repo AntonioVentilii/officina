@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ago, dateTime, money } from '#lib/format.ts';
+  import { ago, dateTime, money, shortSha } from '#lib/format.ts';
   import { clock } from '#lib/state/clock.svelte.ts';
   import { session } from '#lib/state/session.svelte.ts';
   import type { TaskDetail } from '#lib/types.ts';
@@ -55,7 +55,7 @@
         target="_blank"
         rel="noopener noreferrer"
       >
-        {task.headSha.slice(0, 7)}
+        {shortSha(task.headSha)}
       </a>
     </dd>
   {/if}

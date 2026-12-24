@@ -1,6 +1,5 @@
 import type { Payload, Sentences } from '#lib/event-sentences.ts';
-
-const shortSha = (sha: unknown) => String(sha).slice(0, 7);
+import { shortSha } from '#lib/format.ts';
 
 // Contributors and watchers get no paths, quoted text or error details (`payloadFor` in the API).
 const pushed = (p: Payload): string => {

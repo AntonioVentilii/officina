@@ -2,13 +2,14 @@
   import { GitMerge } from '@lucide/svelte';
   import { live } from '#lib/state/live.svelte.ts';
   import { session } from '#lib/state/session.svelte.ts';
+  import type { Theme } from '#lib/types.ts';
   import Logo from './Logo.svelte';
   import LookPicker from './LookPicker.svelte';
   import SidebarAccount from './SidebarAccount.svelte';
   import SidebarNav from './SidebarNav.svelte';
 
   interface Props {
-    theme: 'system' | 'dark' | 'light';
+    theme: Theme;
     oncycletheme: () => void;
   }
 

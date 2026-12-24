@@ -14,6 +14,7 @@
 
   /** The select's value for "no tier forced": the engine's rule picks for each step. */
   const BY_RULE = '';
+  const CHOSEN_BY_RULE = 'Chosen by rule for each step';
 
   const forces = $derived(task.actions.includes('force_model'));
   let sending = $state(false);
@@ -50,7 +51,7 @@
       disabled={sending}
       onchange={(event) => void choose(event.currentTarget.value)}
     >
-      <option value={BY_RULE}>Chosen by rule for each step</option>
+      <option value={BY_RULE}>{CHOSEN_BY_RULE}</option>
       {#each task.modelTiers as option (option.tier)}
         <option value={option.tier}>{option.label} for every step</option>
       {/each}
@@ -59,7 +60,7 @@
     <span id="task-{task.number}-model"
       >{task.forcedModel
         ? `${task.forcedModel.label} for every step, forced by a maintainer`
-        : 'Chosen by rule for each step'}</span
+        : CHOSEN_BY_RULE}</span
     >
   {/if}
   <p class="faint">

@@ -41,6 +41,9 @@ class LookState {
   /** The look after the current one, the last leading back to the first. */
   next = $derived(LOOKS[(this.#index + 1) % LOOKS.length] ?? LOOKS[0]);
 
+  /** How this look says that a task waits on whoever reads it. */
+  yourTurn = $derived(this.current === 'tecnica' ? 'Your turn' : 'You');
+
   /** True while the page animates from one look to the other; picks wait until it is done. */
   switching = $state(false);
 

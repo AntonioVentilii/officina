@@ -86,6 +86,9 @@ export interface Project {
 
 export type Look = 'fucina' | 'modernista' | 'tecnica';
 
+/** The colours the viewer chose; `system` follows their computer's. */
+export type Theme = 'system' | 'dark' | 'light';
+
 export interface Me {
   readonly member: { readonly id: string; readonly name: string; readonly email: string };
   readonly projects: readonly Project[];

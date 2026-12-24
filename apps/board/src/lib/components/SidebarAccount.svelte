@@ -1,12 +1,13 @@
 <script lang="ts">
   import { LogOut, Monitor, Moon, Pencil, Sun } from '@lucide/svelte';
   import { session } from '#lib/state/session.svelte.ts';
+  import type { Theme } from '#lib/types.ts';
   import LookStep from './LookStep.svelte';
   import MemberAvatar from './MemberAvatar.svelte';
   import MemberName from './MemberName.svelte';
 
   interface Props {
-    theme: 'system' | 'dark' | 'light';
+    theme: Theme;
     oncycletheme: () => void;
     /** Whether you are changing your name: the field takes the row, in place of its buttons. */
     renaming: boolean;

@@ -14,6 +14,7 @@
   import { session } from '#lib/state/session.svelte.ts';
   import { toasts } from '#lib/state/toasts.svelte.ts';
   import { store, stored } from '#lib/storage.ts';
+  import type { Theme } from '#lib/types.ts';
 
   interface Props {
     children: Snippet;
@@ -21,7 +22,6 @@
 
   let { children }: Props = $props();
 
-  type Theme = 'system' | 'dark' | 'light';
   const THEME_KEY = 'officina.theme';
   const readTheme = (): Theme => {
     const value = stored(THEME_KEY);
