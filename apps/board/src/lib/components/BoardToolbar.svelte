@@ -286,7 +286,15 @@
     font-size: 14px;
   }
 
+  /* The strip of filters runs to the screen's edges, so the bar's sides match it in every look:
+     Tecnica's own padding would otherwise outrank the phone's. */
   @media (max-width: 720px) {
+    .toolbar,
+    :global([data-look='tecnica']) .toolbar {
+      padding-left: 16px;
+      padding-right: 16px;
+    }
+
     .toolbar {
       grid-template-columns: minmax(0, 1fr) auto;
       grid-template-areas:
@@ -294,7 +302,8 @@
         'stats stats'
         'filters filters';
       gap: 14px 20px;
-      padding: 20px 16px 16px;
+      padding-top: 20px;
+      padding-bottom: 16px;
     }
 
     .toolbar :global(.page-title) {

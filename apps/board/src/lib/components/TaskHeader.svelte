@@ -84,8 +84,10 @@
     letter-spacing: 0;
   }
 
+  /* Tecnica's own padding would otherwise outrank the phone's. */
   @media (max-width: 720px) {
-    header {
+    header,
+    :global([data-look='tecnica']) header {
       padding-left: 16px;
       padding-right: 16px;
     }
