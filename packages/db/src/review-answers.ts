@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import { sinceHandoff } from './github';
+import { RUN_WAS_APPLIED } from './run-status';
 import { SINCE_LAST_BUILD } from './runs';
 
 /** A GitHub review sent back to the builder whose answer is not posted on the pull request yet. */
@@ -74,10 +75,10 @@ export const latestReviewReply = async (pool: Pool | PoolClient, taskId: string)
       `select case when (select actor->>'role' from task_events
                          where task_id = $1 and type in ('pushed', 'build_unchanged')
                          order by id desc limit 1) = 'builder'
-         then (select result->>'reviewReply' from runs
-               where task_id = $1 and agent_role = 'builder' and status = 'succeeded'
-                 and result->>'outcome' in ('pushed', 'unchanged')
-               order by created_at desc limit 1)
+         then (select r.result->>'reviewReply' from runs r
+               where r.task_id = $1 and r.agent_role = 'builder' and ${RUN_WAS_APPLIED}
+                 and r.result->>'outcome' in ('pushed', 'unchanged')
+               order by r.created_at desc limit 1)
        end as reply`,
       [taskId]
     )

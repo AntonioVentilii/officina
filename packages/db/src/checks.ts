@@ -8,6 +8,7 @@ import {
   type ConnectedApp
 } from '@officina/core';
 import type { Pool, PoolClient } from 'pg';
+import { RUN_WAS_APPLIED } from './run-status';
 import { inTransaction } from './transactions';
 import { appendTaskEvent } from './task-history';
 
@@ -208,7 +209,7 @@ export const saveChecklistComment = async (
   );
 };
 
-/** The checklist of the task's latest successful chooser result; `null` when it has none to read. */
+/** The checklist of the latest chooser result the task took; `null` when it has none to read. */
 export const latestChosenChecklist = async (
   pool: Pool,
   taskId: string
@@ -216,8 +217,9 @@ export const latestChosenChecklist = async (
   chosenChecklistIn(
     (
       await pool.query<{ result: unknown }>(
-        `select result from runs where task_id = $1 and agent_role = 'chooser' and status = 'succeeded'
-         order by created_at desc limit 1`,
+        `select r.result from runs r
+         where r.task_id = $1 and r.agent_role = 'chooser' and ${RUN_WAS_APPLIED}
+         order by r.created_at desc limit 1`,
         [taskId]
       )
     ).rows[0]?.result
