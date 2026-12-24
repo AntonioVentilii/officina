@@ -32,5 +32,6 @@ describe('board static server', async () => {
 
   test('a malformed escape is a bad request, not a server error', async () => {
     expect((await serve('/%E0%A4%A')).status).toBe(400);
+    expect((await serve('/%00')).status).toBe(400);
   });
 });
