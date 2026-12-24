@@ -180,28 +180,26 @@ export const appendRunEvent = async (pool: Pool, runId: string, type: string, pa
   ]);
 };
 
-/** What a run ends with, added to what it had recorded. */
-const ADDED_RESULT = `coalesce(result, '{}'::jsonb) || $4::jsonb`;
-
-interface RunEnd {
-  readonly status: Exclude<RunStatus, 'running'>;
-  readonly usage: RunUsage;
-  readonly result: unknown;
-}
-
-const endRun = async (
+/**
+ * Records how a run ended. A run already ended outside its step (taken over, orphaned, or long past
+ * its deadline) keeps that status, so a step that finishes after it cannot undo it: what the step
+ * ends with is added to its result, beside the reason, and what its session used is recorded.
+ */
+export const finishRun = async (
   pool: Pool,
   runId: string,
-  input: RunEnd,
-  /** The result of a run still in progress, as SQL. */
-  whileActive: string
+  input: {
+    status: Exclude<RunStatus, 'running'>;
+    usage: RunUsage;
+    result: unknown;
+  }
 ) => {
   const { costCents, tokens } = input.usage;
   await pool.query(
     `update runs set list_cost_cents = $3, input_tokens = $5, output_tokens = $6,
        cache_read_tokens = $7, cache_write_tokens = $8,
        status = case when status ${RUN_IS_ACTIVE} then $2 else status end,
-       result = case when status ${RUN_IS_ACTIVE} then ${whileActive} else ${ADDED_RESULT} end,
+       result = case when status ${RUN_IS_ACTIVE} then $4::jsonb else coalesce(result, '{}'::jsonb) || $4::jsonb end,
        finished_at = case when status ${RUN_IS_ACTIVE} then now() else finished_at end
      where id = $1`,
     [
@@ -216,26 +214,6 @@ const endRun = async (
     ]
   );
 };
-
-/**
- * Records how a run ended. A run already ended outside its step (taken over, orphaned, or long past
- * its deadline) keeps that status, so a step that finishes after it cannot undo it: what the step
- * ends with is added to its result, beside the reason, and what its session used is recorded.
- */
-export const finishRun = (pool: Pool, runId: string, input: RunEnd) =>
-  endRun(pool, runId, input, '$4::jsonb');
-
-/**
- * Fails a run whose step threw. A result it had recorded already stays beside the error: the task
- * may have taken it, and what follows (the checklist, the pull request) is read from there.
- */
-export const failRun = (pool: Pool, runId: string, input: { usage: RunUsage; error: string }) =>
-  endRun(
-    pool,
-    runId,
-    { status: 'failed', usage: input.usage, result: { error: input.error } },
-    ADDED_RESULT
-  );
 
 /** Everything the engine needs about a task and its project to prepare an agent run. */
 export const loadTaskContext = async (
