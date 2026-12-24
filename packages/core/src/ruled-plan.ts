@@ -24,7 +24,7 @@ export const RULED_PLAN_RATIONALE =
 
 /**
  * Every approval the chooser could add at a gate: either approver role and each domain a member
- * holds (a domain nobody holds is waived). The lane's own requirements are among them, also those it
+ * holds (a domain nobody holds is waived). The lane's own roles and domains are among them, also those it
  * asks for once the chooser marks the change user-visible.
  */
 const possibleAdditions = (members: readonly Member[]): Requirement[] => [
