@@ -231,7 +231,7 @@ describe.skipIf(!url)('connector for Claude', () => {
   });
 
   test('a message it cannot serve is refused with why, before any tool runs', async () => {
-    const token = (await connect()).tokens.access_token as string;
+    const token = (await connect()).tokens.access_token;
     const send = async (body: string, version?: string) => {
       const response = await handle('/mcp', {
         method: 'POST',
