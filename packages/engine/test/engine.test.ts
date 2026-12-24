@@ -30,10 +30,12 @@ import {
   feedbackSinceLastPush,
   finishRun,
   heldGitHubReviews,
+  inTransaction,
   linkPullRequest,
   loadTask,
   reviewsAnsweredAtMerging,
   saveAgentVersion,
+  setTaskLinks,
   specShapeFor,
   startRun,
   taskSpendCents,
@@ -51,7 +53,9 @@ import { CONFIG_YAML } from '../../core/test/fixtures';
 import { rowLockHolder, untilWaitingOn } from '../../db/test/locks';
 import {
   PLAN,
+  SPLIT,
   applyOrThrow,
+  createReadyTask,
   createTaskInMerging,
   resetAndSeed,
   type Seeded
@@ -3816,6 +3820,61 @@ describe.skipIf(!url)('engine', () => {
     });
     // Once a spec version is posted, the pick is spent.
     expect(await specShapeFor(pool, taskId)).toBeNull();
+  });
+
+  test('a split proposed for a task that got a parent meanwhile goes back for one spec', async () => {
+    const parent = await createReadyTask(pool, seeded, 'Settings', ['src/a.ts']);
+    const taskId = await taskInSpeccing();
+    const agents = createFakePort(() => [
+      async () => {
+        await inTransaction(pool, (client) =>
+          setTaskLinks(client, {
+            projectId: seeded.projectId,
+            taskId,
+            parentId: parent.id,
+            after: [],
+            actor: seeded.owner
+          })
+        );
+      },
+      toolUse({ outcome: 'split', ...SPLIT, userVisible: true }),
+      toolUse(RESULTS.spec),
+      idle('end_turn')
+    ]);
+    const deps = { pool, github: fakeGitHub().port, agents, publicUrl: PUBLIC_URL };
+    expect(await runAgentStep(deps, taskId, 'spec')).toEqual({ status: 'applied' });
+    expect(JSON.stringify(agents.sent)).toContain('submit one spec, not `split`');
+    expect((await loadTask(pool, taskId))?.task).toMatchObject({
+      stage: 'spec_review',
+      splitProposed: false
+    });
+  });
+
+  test('a split proposed for a task that got a parent once it was submitted is discarded', async () => {
+    const parent = await createReadyTask(pool, seeded, 'Settings', ['src/a.ts']);
+    const taskId = await taskInSpeccing();
+    const agents = createFakePort(() => [
+      toolUse({ outcome: 'split', ...SPLIT, userVisible: true }),
+      idle('requires_action'),
+      async () => {
+        await inTransaction(pool, (client) =>
+          setTaskLinks(client, {
+            projectId: seeded.projectId,
+            taskId,
+            parentId: parent.id,
+            after: [],
+            actor: seeded.owner
+          })
+        );
+      },
+      idle('end_turn')
+    ]);
+    const deps = { pool, github: fakeGitHub().port, agents, publicUrl: PUBLIC_URL };
+    expect(await runAgentStep(deps, taskId, 'spec')).toMatchObject({ status: 'discarded' });
+    expect((await loadTask(pool, taskId))?.task).toMatchObject({
+      stage: 'speccing',
+      splitProposed: false
+    });
   });
 
   test('a step already running is not started twice', async () => {

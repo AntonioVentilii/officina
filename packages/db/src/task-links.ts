@@ -89,9 +89,11 @@ interface LinkRow {
   readonly number: number;
   readonly stage: Stage;
   readonly parentId: string | null;
+  readonly splitProposed: boolean;
 }
 
-const LINK_COLUMNS = 'id, number, stage, parent_id as "parentId"';
+const LINK_COLUMNS =
+  'id, number, stage, parent_id as "parentId", split_proposed as "splitProposed"';
 
 const lockLinkRow = async (client: PoolClient, id: string): Promise<LinkRow> =>
   (await client.query<LinkRow>(`select ${LINK_COLUMNS} from tasks where id = $1 for update`, [id]))
@@ -131,7 +133,12 @@ export const setTaskLinks = async (
     )
   ).rows.map((edge) => [edge.task, edge.waited] as const);
   const problem = linkProblem({
-    task: { number: task.number, stage: task.stage, hasSubtasks },
+    task: {
+      number: task.number,
+      stage: task.stage,
+      hasSubtasks,
+      splitProposed: task.splitProposed
+    },
     parent: parent && {
       number: parent.number,
       stage: parent.stage,

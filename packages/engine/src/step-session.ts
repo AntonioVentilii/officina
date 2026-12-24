@@ -212,6 +212,10 @@ export const readOnlyChecks = (
 
 /** The project's checks on a result, beyond its contract; their problems go back to the agent. */
 const validatorFor = (step: Step, inputs: StepInputs) => {
+  // Read again with the result: the task may have got a parent while its spec was being written.
+  if (step.role === 'spec')
+    return async (output: AgentOutput<RunnerRole>) =>
+      shapeProblems(await specShapeFor(step.deps.pool, step.taskId))(output);
   if (!step.builds) return readOnlyChecks(step.role, gateOf(step), inputs);
   return (output: AgentOutput<RunnerRole>) => [
     ...titleProblems(step.config.pullRequest.titlePattern)(output),

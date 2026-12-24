@@ -11,6 +11,8 @@ const LINK_PROBLEM_TEXT: Record<LinkProblem, string> = {
   parent_started:
     'the parent is already past ready; a task is linked to a parent before it is built',
   nested: 'sub-tasks go one level deep: the parent has a parent, or the task has sub-tasks itself',
+  split_proposed:
+    'the task proposes a split, whose sub-tasks would go a second level deep; decide on the split first',
   dependency_closed: 'a task cannot wait for a task that was cancelled or declined',
   cycle: 'these links would make the tasks wait for each other forever'
 };
