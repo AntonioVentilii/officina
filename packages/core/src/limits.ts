@@ -37,6 +37,8 @@ export const INPUT_LIMITS = {
    * issue it closes and an onboarding's follow-ups (15 of at most 500 characters).
    */
   prBody: 50_000,
+  /** How a person checked one item of the checklist: one line, read next to the item. */
+  evidence: 300,
   /** One thing checked, or left unchecked, in a hand-in. */
   check: 500,
   /** How many checks a hand-in lists, of each kind. */

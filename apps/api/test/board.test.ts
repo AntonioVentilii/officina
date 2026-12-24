@@ -411,6 +411,7 @@ describe.skipIf(!url)('board api', () => {
     ]);
     expect(me.limits.title).toEqual({ min: 3, max: 200 });
     expect(me.limits.prTitle).toEqual({ min: 3, max: 120 });
+    expect(me.limits.evidence).toBe(300);
     expect(me.connectorUrl).toBe(`${PUBLIC_URL}/mcp`);
 
     const again = await call(null, '/auth/redeem', { token: tokenFrom(link) });
