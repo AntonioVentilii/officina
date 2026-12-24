@@ -59,7 +59,7 @@
           >
           {#each item.details as extra, index (index)}
             <details class="more">
-              <summary>Details</summary>
+              <summary class="narrow-caps">Details</summary>
               <Markdown source={extra} />
             </details>
           {/each}
@@ -139,10 +139,6 @@
 
   .more summary {
     cursor: pointer;
-    font-size: 11.5px;
-    font-stretch: 85%;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
     color: var(--text-2);
   }
 

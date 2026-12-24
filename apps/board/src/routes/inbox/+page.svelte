@@ -51,15 +51,17 @@
   };
 </script>
 
-<div class="page">
-  <header>
+<div class="page-scroll">
+  <header class="page-head">
     <h1 class="page-title">Inbox</h1>
     <p class="muted">Everything that is waiting on you, oldest first within each group.</p>
   </header>
 
   {#if board.notices.length}
     <section>
-      <h2><Bell size={18} />News<span class="count num">{board.notices.length}</span></h2>
+      <h2 class="section-head">
+        <Bell size={18} />News<span class="count num">{board.notices.length}</span>
+      </h2>
       <ul>
         {#each board.notices as notice (notice.id)}
           <li class="notice">
@@ -81,7 +83,7 @@
   {#if board.loaded && groups.length === 0 && board.notices.length === 0}
     <div class="clear">
       <Inbox size={28} />
-      <h2>Nothing is waiting on you</h2>
+      <h2 class="section-head">Nothing is waiting on you</h2>
       <p class="muted">
         Agents keep working; new approvals and questions show up here as they happen.
       </p>
@@ -90,7 +92,7 @@
 
   {#each groups as group (group.id)}
     <section>
-      <h2>
+      <h2 class="section-head">
         <group.icon size={18} />{group.title}<span class="count num">{group.cards.length}</span>
       </h2>
       <ul>
@@ -114,24 +116,11 @@
 </div>
 
 <style>
-  .page {
-    height: 100%;
-    overflow-y: auto;
-    padding-bottom: 48px;
-  }
-
   header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: 12px 28px;
     margin-bottom: 28px;
-    padding: 28px 32px 22px;
-    border-bottom: 3px solid var(--rule);
   }
 
   header p {
-    margin: 0;
     max-width: 420px;
   }
 
@@ -146,23 +135,9 @@
   }
 
   h2 {
-    display: flex;
     align-items: center;
     gap: 10px;
     margin: 0;
-    padding-bottom: 10px;
-    border-bottom: 1px solid var(--rule);
-    font-size: 22px;
-    font-weight: 800;
-    font-stretch: 75%;
-  }
-
-  .count {
-    margin-left: auto;
-    font-size: 40px;
-    font-weight: 300;
-    font-stretch: 62%;
-    line-height: 0.75;
   }
 
   ul {
@@ -247,30 +222,7 @@
     margin: 0;
   }
 
-  /* Tecnica: a ruled header strip and condensed section heads, numbers in mono. */
-  :global([data-look='tecnica']) header {
-    align-items: center;
-    padding: 18px 24px;
-    background: var(--panel);
-    border-bottom-width: 1.5px;
-  }
-
-  :global([data-look='tecnica']) h2 {
-    font-family: var(--font-display);
-    font-size: 15px;
-    font-weight: 700;
-    font-stretch: normal;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-
-  :global([data-look='tecnica']) .count {
-    font-size: 12px;
-    font-weight: 400;
-    font-stretch: normal;
-    line-height: 1.5;
-  }
-
+  /* Tecnica: a ruled list on a panel, numbers in mono. */
   :global([data-look='tecnica']) ul {
     border: 1.5px solid var(--rule);
     border-top: 0;
@@ -295,14 +247,6 @@
   }
 
   @media (max-width: 720px) {
-    header {
-      padding: 20px 16px 16px;
-    }
-
-    header :global(.page-title) {
-      font-size: 56px;
-    }
-
     section,
     .clear {
       margin: 0 16px;

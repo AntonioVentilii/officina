@@ -45,12 +45,15 @@
   <SidebarNav />
 
   <div class="bottom">
-    <div class="live {live.status}" title="Realtime updates">
+    <div class="live narrow-caps {live.status}" title="Realtime updates">
       <span class="dot"></span>{LIVE_LABELS[live.status]}
     </div>
     {#if session.me?.githubAvailable}
       {#if session.me.github}
-        <div class="github" title="Approvals you give here also approve on GitHub as you">
+        <div
+          class="github narrow-caps"
+          title="Approvals you give here also approve on GitHub as you"
+        >
           <GitMerge size={13} />@{session.me.github.login}
           <button
             class="link-button connect"
@@ -60,7 +63,7 @@
         </div>
       {:else}
         <button
-          class="link-button github connect"
+          class="link-button github connect narrow-caps"
           disabled={session.changingAccount}
           onclick={() => session.connectGitHub()}
         >
@@ -134,10 +137,6 @@
     align-items: center;
     gap: 8px;
     padding: 0 24px;
-    font-size: 11.5px;
-    font-stretch: 85%;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
     color: var(--nav-text-2);
   }
 

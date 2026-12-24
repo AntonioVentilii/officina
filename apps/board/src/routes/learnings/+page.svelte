@@ -25,8 +25,8 @@
   });
 </script>
 
-<div class="page">
-  <header>
+<div class="page-scroll">
+  <header class="page-head">
     <h1 class="page-title">Learnings</h1>
     <p class="muted">
       After every merged task the learner looks back at what slowed it down and proposes an exact
@@ -67,23 +67,7 @@
 </div>
 
 <style>
-  .page {
-    height: 100%;
-    overflow-y: auto;
-    padding-bottom: 48px;
-  }
-
-  header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: 12px 28px;
-    padding: 28px 32px 22px;
-    border-bottom: 3px solid var(--rule);
-  }
-
   header p {
-    margin: 0;
     max-width: 560px;
   }
 
@@ -130,14 +114,7 @@
     color: var(--text-2);
   }
 
-  /* Tecnica: a ruled header strip and condensed section heads, numbers in mono. */
-  :global([data-look='tecnica']) header {
-    align-items: center;
-    padding: 18px 24px;
-    background: var(--panel);
-    border-bottom-width: 1.5px;
-  }
-
+  /* Tecnica: the tabs in condensed capitals, their numbers in mono. */
   :global([data-look='tecnica']) .count {
     font-size: 12px;
     font-weight: 400;
@@ -154,14 +131,6 @@
   }
 
   @media (max-width: 720px) {
-    header {
-      padding: 20px 16px 16px;
-    }
-
-    header :global(.page-title) {
-      font-size: 56px;
-    }
-
     .tabs,
     .list,
     .empty {

@@ -90,7 +90,7 @@
   };
 </script>
 
-<div class="page">
+<div class="page-scroll">
   <header>
     <h1 class="page-title">{asking ? 'Connect an app' : 'Connected apps'}</h1>
   </header>
@@ -152,12 +152,6 @@
 </div>
 
 <style>
-  .page {
-    height: 100%;
-    overflow-y: auto;
-    padding-bottom: 48px;
-  }
-
   header {
     margin-bottom: 28px;
     padding: 28px 32px 22px;

@@ -18,7 +18,7 @@
     {@const state =
       stage === 'done' || index < current ? 'past' : index === current ? 'current' : 'future'}
     <li
-      class={state}
+      class={[state, 'narrow-caps']}
       class:working={state === 'current' && working}
       style:--hue={step.stages[0] && stageHue(step.stages[0])}
       aria-current={state === 'current' ? 'step' : undefined}
@@ -44,10 +44,6 @@
     display: flex;
     flex-direction: column;
     gap: 7px;
-    font-size: 11.5px;
-    font-stretch: 85%;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
     color: var(--text-3);
   }
 

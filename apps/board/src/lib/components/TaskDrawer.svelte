@@ -293,7 +293,6 @@
   }
 
   :global([data-look='tecnica']) .tabs {
-    background: var(--bg);
     border-bottom-width: 1.5px;
   }
 
