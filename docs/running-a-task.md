@@ -45,8 +45,8 @@ To stop it, press **Revoke** next to it under **Connected apps** on the board. R
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `task create`                      | A maintainer's or owner's request goes straight to triage; anyone else's is interviewed first (`task answer`). `--interview` or `--skip-interview` decides it. |
 | `task accept`                      | The spec agent starts within about 15 seconds.                                                                                                                 |
-| (wait)                             | The spec agent writes a spec, or stops with a question.                                                                                                        |
-| `task approve` (or `task changes`) | Approval sends it to build; changes send it back to the spec agent.                                                                                            |
+| (wait)                             | The spec agent writes a spec, proposes to split the task into sub-tasks, or stops with a question.                                                             |
+| `task approve` (or `task changes`) | Approval sends it to build, or opens the sub-tasks of a split; changes send it back to the spec agent.                                                         |
 | (wait)                             | The builder pushes `officina/task-<n>`, Officina opens the pull request, two reviewers check it in turn, the chooser writes a checklist.                       |
 | `task approve` (or `task changes`) | Your verification of the result. Low-risk changes in a project that allows it skip this step (below).                                                          |
 | Approve and merge on GitHub        | As with any pull request. The task closes itself.                                                                                                              |
@@ -116,6 +116,10 @@ back another person's build the same way.
    scripts/officina task approve --number 1
    scripts/officina task changes --number 1 --note "What to change in the spec"
    ```
+
+   When the agent proposes a split, approving it opens the sub-tasks, each with a plan of its own to
+   approve, and nothing is built for this task itself. To keep it whole, press "Keep as one task" on
+   the board or ask Claude.
 
 6. **Wait for build and review.** `task show` lists every agent run with its cost and a link to its
    live session in the Claude Console. The pull request link appears once the builder has pushed.
