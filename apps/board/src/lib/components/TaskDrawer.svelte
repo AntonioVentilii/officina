@@ -14,6 +14,7 @@
   import type { TaskDetail } from '#lib/types.ts';
   import ActionPanel from './ActionPanel.svelte';
   import CommentForm from './CommentForm.svelte';
+  import ModelForce from './ModelForce.svelte';
   import StageStamp from './StageStamp.svelte';
   import TaskHeader from './TaskHeader.svelte';
   import TaskOverview from './TaskOverview.svelte';
@@ -168,12 +169,18 @@
         </nav>
 
         <div class="content">
+          {#if task.modelTiers.length}
+            <!-- Kept while another tab shows: it holds a choice until a reload says it landed. -->
+            <div hidden={tab !== 'agents'}>
+              <ModelForce {task} onchanged={onChanged} />
+            </div>
+          {/if}
           {#if tab === 'overview'}
             <TaskOverview {task} onchecked={load} />
           {:else if tab === 'spec'}
             <TaskPlan specs={task.specs} bind:version={specVersion} />
           {:else if tab === 'agents'}
-            <TaskRuns {task} bind:openRuns onchanged={onChanged} />
+            <TaskRuns {task} bind:openRuns />
           {:else}
             <Timeline events={task.events} comments={task.comments} />
             {#if canComment}

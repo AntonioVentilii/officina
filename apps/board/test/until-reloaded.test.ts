@@ -8,6 +8,8 @@ const { default: ActionPanel } = await import('../src/lib/components/ActionPanel
 const { default: Checklist } = await import('../src/lib/components/Checklist.svelte');
 const { default: LearningCard } = await import('../src/lib/components/LearningCard.svelte');
 const { default: ModelForce } = await import('../src/lib/components/ModelForce.svelte');
+const { default: TaskDrawer } = await import('../src/lib/components/TaskDrawer.svelte');
+const { default: LearningsPage } = await import('../src/routes/learnings/+page.svelte');
 const { board } = await import('../src/lib/state/board.svelte.ts');
 const { session } = await import('../src/lib/state/session.svelte.ts');
 
@@ -160,6 +162,45 @@ describe('an action shown at work until a reload lands', () => {
     await view.update({ view: { ...checklist } });
     expect(view.page.querySelector('form')).toBeNull();
     await view.close();
+  });
+
+  test('a model just forced stays held after a look at another tab', async () => {
+    const task = taskDetail({
+      actions: ['force_model'],
+      modelTiers: [{ tier: 'opus', label: 'Opus' }]
+    });
+    let down = false;
+    server.restore();
+    server = serve(({ body }) => {
+      if (body) down = true;
+      return down && !body ? Response.json({ error: 'away' }, { status: 503 }) : task;
+    });
+    board.refresh = async () => false;
+    const view = await mountComponent(TaskDrawer, { number: 1 });
+    await view.click('Agent runs');
+    const select = () => view.page.querySelector<HTMLSelectElement>('.model select')!;
+    select().value = 'opus';
+    select().dispatchEvent(new document.defaultView!.Event('change', { bubbles: true }));
+    await drawn();
+    await view.click('Summary');
+    await view.click('Agent runs');
+    expect([select().value, select().disabled]).toEqual(['opus', true]);
+    await view.close();
+  });
+
+  test('a learning just accepted stays held after a look at another status', async () => {
+    const { learnings } = board;
+    board.learnings = [proposedLearning()];
+    const view = await mountComponent(LearningsPage, {});
+    view.page.querySelector<HTMLButtonElement>('article .btn.primary')!.click();
+    await drawn();
+    end(false);
+    await drawn();
+    await view.click('Accepted');
+    await view.click('To decide');
+    expect(workingOn(view)?.textContent).toContain('Accepting');
+    await view.close();
+    board.learnings = learnings;
   });
 
   test('a cancel sent while the task is merging stays at work, not asked to merge it', async () => {
