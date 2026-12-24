@@ -259,7 +259,7 @@ describe.skipIf(!url)('learner', () => {
       status: 'proposed',
       rewrite: null,
       find: '## Copy\n',
-      text: '## Copy\n\nUpdate every live locale.'
+      text: '## Copy\n\nUpdate every live locale.\n'
     });
     expect(rewritten!.rewrittenAt).toBeInstanceOf(Date);
     expect((await collectDueSteps({ pool }, seeded.projectId)).due).toEqual([]);

@@ -45,6 +45,17 @@ describe('agent output contracts', () => {
     ).toBe(false);
   });
 
+  test("a learning's edit is kept as written, its indentation and blank lines included", () => {
+    const edited = (text: string) => {
+      const edit = { file: 'AGENTS.md', find: '  - Short.\n\n', text };
+      const said = { title: 'a', lesson: 'b', evidence: 'c', target: 'docs' };
+      return parseAgentOutput('learner', { learnings: [{ ...said, edit }] });
+    };
+    const text = '  - Short.\n  - Cover every locale.\n\n';
+    expect(edited(text)).toMatchObject({ ok: true, output: { learnings: [{ edit: { text } }] } });
+    expect(edited(' \n')).toMatchObject({ ok: false });
+  });
+
   test('every field of a result has a ceiling, and a result at the ceiling still parses', () => {
     const chars = (count: number) => 'x'.repeat(count);
     const many = <T>(count: number, item: T) => Array.from({ length: count }, () => item);
