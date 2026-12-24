@@ -21,6 +21,12 @@ import { ADDRESS_PART_MAX, HttpError, mutation, parse } from './http';
 import { cookie, readCookie, sessionCookie } from './session-cookie';
 import { signedIn } from './session-viewer';
 
+/** Where the GitHub sign-in answers on this site; its cookies are sent to nothing else. */
+const GITHUB_PATH = '/auth/github';
+
+/** Where GitHub sends the browser back: the address it is given and the route must be one. */
+export const GITHUB_CALLBACK_PATH = `${GITHUB_PATH}/callback` as const;
+
 const OAUTH_COOKIE = 'officina_oauth';
 
 /** Where a GitHub sign-in returns to, such as the connector's consent page. */
@@ -73,10 +79,10 @@ const redeemSchema = z.strictObject({
 
 /** A cookie only the GitHub sign-in reads, for as long as its state lives. */
 const oauthCookie = (name: string, value: string, secure: boolean) =>
-  cookie(name, value, { path: '/auth/github', maxAgeMs: OAUTH_TTL_MS, secure });
+  cookie(name, value, { path: GITHUB_PATH, maxAgeMs: OAUTH_TTL_MS, secure });
 
 const clearedCookie = (name: string) =>
-  cookie(name, '', { path: '/auth/github', maxAgeMs: 0, secure: false });
+  cookie(name, '', { path: GITHUB_PATH, maxAgeMs: 0, secure: false });
 
 const CLEAR_STATE = clearedCookie(OAUTH_COOKIE);
 const CLEAR_NEXT = clearedCookie(NEXT_COOKIE);
@@ -194,7 +200,7 @@ export const createAuthRoutes = (deps: BoardApiDependencies) => {
         ];
         return { redirect: authorizeUrl(state) };
       })
-      .get('/auth/github/callback', async ({ request, query }) => {
+      .get(GITHUB_CALLBACK_PATH, async ({ request, query }) => {
         // Refused before anything is read, when GitHub sign-in is off.
         githubLogin();
         const rawNext = readCookie(request, NEXT_COOKIE);

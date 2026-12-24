@@ -5,6 +5,7 @@ import { PROMPTS_DIR, anthropicAuthFrom, createModelResolver } from '@officina/r
 import { join } from 'node:path';
 import { z } from 'zod';
 import { createApp } from './app';
+import { GITHUB_CALLBACK_PATH } from './auth-routes';
 import { LOOPBACK_HOSTS } from './connector';
 import { createAgentsPort, startEngine } from './engine';
 import { createGitHubAccounts } from './github-accounts';
@@ -71,7 +72,7 @@ const githubUserAuth =
     ? createGitHubUserAuth({
         clientId: env.GITHUB_APP_CLIENT_ID,
         clientSecret: env.GITHUB_APP_CLIENT_SECRET,
-        redirectUri: `${withoutTrailingSlash(env.OFFICINA_PUBLIC_URL)}/auth/github/callback`
+        redirectUri: `${withoutTrailingSlash(env.OFFICINA_PUBLIC_URL)}${GITHUB_CALLBACK_PATH}`
       })
     : undefined;
 const asUser = createGitHubAsUser();
