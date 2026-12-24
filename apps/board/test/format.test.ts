@@ -14,6 +14,21 @@ describe('relative times', () => {
     expect(ago(null, NOW)).toBe('');
   });
 
+  test('only whole minutes, hours and days have passed, in words as in short', () => {
+    const passed: [number, string, string][] = [
+      [119_000, '1 minute ago', '1m'],
+      [59.9 * 60_000, '59 minutes ago', '59m'],
+      [1.9 * 3_600_000, '1 hour ago', '1h'],
+      [23.9 * 3_600_000, '23 hours ago', '23h'],
+      [47 * 3_600_000, 'yesterday', '1d'],
+      [48 * 3_600_000, '2 days ago', '2d']
+    ];
+    for (const [ms, words, short] of passed) {
+      expect(ago(at(-ms), NOW)).toBe(words);
+      expect(since(at(-ms), NOW)).toBe(short);
+    }
+  });
+
   test('a time the browser clock has not reached yet reads just now, never the future', () => {
     expect(ago(at(2 * 60_000), NOW)).toBe('just now');
     expect(ago(at(3 * 86_400_000), NOW)).toBe('just now');

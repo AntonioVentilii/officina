@@ -20,13 +20,14 @@ const relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
 
 /**
  * How long ago, in words: `just now`, `5 minutes ago`, `yesterday`. Every time it is given has
- * passed, so a browser clock behind the server's reads `just now`, never a time to come.
+ * passed, so a browser clock behind the server's reads `just now`, never a time to come. Only whole
+ * units count, as in `since`, so the two never disagree about the same time.
  */
 export const ago = (iso: string | null | undefined, now = Date.now()): string => {
   if (!iso) return '';
   const ms = Math.min(0, new Date(iso).getTime() - now);
   for (const [unit, size] of UNITS) {
-    if (Math.abs(ms) >= size) return relative.format(Math.round(ms / size), unit);
+    if (Math.abs(ms) >= size) return relative.format(Math.trunc(ms / size), unit);
   }
   return 'just now';
 };
