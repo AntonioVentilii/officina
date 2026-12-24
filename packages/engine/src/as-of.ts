@@ -1,4 +1,4 @@
-import type { Lane, Task } from '@officina/core';
+import type { DomainEvent, Lane, Task } from '@officina/core';
 import { domainEventOf, type RunRow, type TaskEventRow } from '@officina/db';
 
 /**
@@ -25,6 +25,8 @@ export interface TaskAsOf {
   readonly approvalPlans: Task['approvalPlans'];
   /** The head Officina had taken in; `null` before a push, or once its pull request closed. */
   readonly headSha: string | null;
+  /** The head of the latest push, which a guardrail may have held; the paths below are its own. */
+  readonly pushedHead: string | null;
   /** The pull request linked then; `null` before one was linked or recorded, or once it closed. */
   readonly pullRequest: number | null;
   /** The paths the latest push changed, as `latestPushedPaths` reads them now. */
@@ -38,6 +40,7 @@ const NEW_TASK: TaskAsOf = {
   userVisible: false,
   approvalPlans: {},
   headSha: null,
+  pushedHead: null,
   pullRequest: null,
   pushedPaths: [],
   interviewQuestions: 0
@@ -48,6 +51,27 @@ const linkedPullRequest = (row: TaskEventRow): number | null =>
   row.type === 'pull_request_linked' && typeof row.payload.pullRequest === 'number'
     ? row.payload.pullRequest
     : null;
+
+/**
+ * What an event does to the task's head. A push becomes it only when it goes to review, at once or
+ * once its size is allowed, or back to its builder for the catalog; any other guardrail holds it out.
+ */
+const applyHeadEvent = (task: TaskAsOf, event: DomainEvent): TaskAsOf => {
+  switch (event.type) {
+    case 'pushed':
+      return { ...task, pushedHead: event.headSha, pushedPaths: event.changedPaths };
+    case 'build_unchanged':
+      return { ...task, pushedHead: event.headSha };
+    case 'stage_changed':
+      return event.to === 'reviewing' ? { ...task, headSha: task.pushedHead } : task;
+    case 'guardrail_tripped':
+      return event.guardrail === 'unlisted_files' ? { ...task, headSha: task.pushedHead } : task;
+    case 'pull_request_closed':
+      return { ...task, headSha: null, pullRequest: null };
+    default:
+      return task;
+  }
+};
 
 const applyEvent = (task: TaskAsOf, row: TaskEventRow): TaskAsOf => {
   const linked = linkedPullRequest(row);
@@ -60,16 +84,12 @@ const applyEvent = (task: TaskAsOf, row: TaskEventRow): TaskAsOf => {
       return { ...task, userVisible: event.userVisible };
     case 'approval_planned':
       return { ...task, approvalPlans: { ...task.approvalPlans, [event.gate]: event.plan } };
-    case 'pushed':
-      return { ...task, headSha: event.headSha, pushedPaths: event.changedPaths };
-    case 'pull_request_closed':
-      return { ...task, headSha: null, pullRequest: null };
     case 'blocked':
       return row.actor.kind === 'agent' && row.actor.role === 'interviewer'
         ? { ...task, interviewQuestions: task.interviewQuestions + 1 }
         : task;
     default:
-      return task;
+      return applyHeadEvent(task, event);
   }
 };
 
