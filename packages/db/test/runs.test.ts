@@ -4,6 +4,7 @@ import { NO_USAGE, type Command } from '@officina/core';
 import {
   applyCommand,
   createTask,
+  feedbackSinceLastPush,
   finishRun,
   runWasPaused,
   startRun,
@@ -11,7 +12,13 @@ import {
   type NewRun
 } from '../src';
 import { backendPid, untilWaitingOn } from './locks';
-import { resetAndSeed, type Seeded } from './seed';
+import {
+  applyOrThrow,
+  createTaskInVerifying,
+  createTaskWithSplit,
+  resetAndSeed,
+  type Seeded
+} from './seed';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -93,6 +100,35 @@ describe.skipIf(!url)('starting a run', () => {
     const claim = await startRun(pool, { ...run, stage: 'done', role: 'learner' });
     expect(claim.ok).toBe(true);
     expect(await runsOf(run.taskId)).toEqual([{ status: 'running' }]);
+  });
+});
+
+describe.skipIf(!url)('what a build round has to address', () => {
+  const pool = new Pool({ connectionString: url });
+
+  afterAll(async () => {
+    await pool.end();
+  });
+
+  test('changes asked of the plan stay with the plan, those asked of the result reach the builder', async () => {
+    const seeded = await resetAndSeed(pool);
+    const taskId = await createTaskWithSplit(pool, seeded);
+    await applyOrThrow(
+      pool,
+      taskId,
+      { type: 'request_changes', note: 'Three sub-tasks, not two.' },
+      seeded.owner
+    );
+    expect(await feedbackSinceLastPush(pool, taskId)).toEqual([]);
+
+    const built = await createTaskInVerifying(pool, seeded);
+    await applyOrThrow(
+      pool,
+      built,
+      { type: 'request_changes', note: 'The button is too small.' },
+      seeded.owner
+    );
+    expect(await feedbackSinceLastPush(pool, built)).toEqual(['The button is too small.']);
   });
 });
 
