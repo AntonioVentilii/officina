@@ -41,64 +41,36 @@
   --nav-rule: #333333;
 }
 
-:root,
+/* Each colour is written once, light then dark; the scheme picks one: the member's choice, or else
+   the system's. */
+:root {
+  color-scheme: light dark;
+}
+
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #111111;
-  --panel: #111111;
-  --tint: #1c1c1b;
-  --hover: rgba(255, 255, 255, 0.05);
-  --border: #2c2c2a;
-  --rule: #ededea;
-  --text: #ededea;
-  --text-2: #a9a9a4;
-  --text-3: #868681;
-  --on-ink: #111111;
-  --danger: #ff3b45;
-  --backdrop: rgba(0, 0, 0, 0.6);
-  --code-bg: #181817;
-  --nav-bg: #000000;
-  --nav-rule: #2c2c2a;
 }
 
 :root[data-theme='light'] {
   color-scheme: light;
-  --bg: #ffffff;
-  --panel: #ffffff;
-  --tint: #f2f2f0;
-  --hover: rgba(17, 17, 17, 0.04);
-  --border: #d9d9d6;
-  --rule: #111111;
-  --text: #111111;
-  --text-2: #555555;
-  --text-3: #707070;
-  --on-ink: #ffffff;
-  --danger: #e3000f;
-  --backdrop: rgba(17, 17, 17, 0.32);
-  --code-bg: #f5f5f3;
-  --nav-bg: #111111;
-  --nav-rule: #333333;
 }
 
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme]) {
-    color-scheme: light;
-    --bg: #ffffff;
-    --panel: #ffffff;
-    --tint: #f2f2f0;
-    --hover: rgba(17, 17, 17, 0.04);
-    --border: #d9d9d6;
-    --rule: #111111;
-    --text: #111111;
-    --text-2: #555555;
-    --text-3: #707070;
-    --on-ink: #ffffff;
-    --danger: #e3000f;
-    --backdrop: rgba(17, 17, 17, 0.32);
-    --code-bg: #f5f5f3;
-    --nav-bg: #111111;
-    --nav-rule: #333333;
-  }
+:root {
+  --bg: light-dark(#ffffff, #111111);
+  --panel: light-dark(#ffffff, #111111);
+  --tint: light-dark(#f2f2f0, #1c1c1b);
+  --hover: light-dark(rgba(17, 17, 17, 0.04), rgba(255, 255, 255, 0.05));
+  --border: light-dark(#d9d9d6, #2c2c2a);
+  --rule: light-dark(#111111, #ededea);
+  --text: light-dark(#111111, #ededea);
+  --text-2: light-dark(#555555, #a9a9a4);
+  --text-3: light-dark(#707070, #868681);
+  --on-ink: light-dark(#ffffff, #111111);
+  --danger: light-dark(#e3000f, #ff3b45);
+  --backdrop: light-dark(rgba(17, 17, 17, 0.32), rgba(0, 0, 0, 0.6));
+  --code-bg: light-dark(#f5f5f3, #181817);
+  --nav-bg: light-dark(#111111, #000000);
+  --nav-rule: light-dark(#333333, #2c2c2a);
 }
 
 /* Tecnica: the board as an engineering drawing, every task a work order. */
@@ -110,63 +82,24 @@
   --accent: #f2c200;
   --accent-text: #14171a;
 
-  color-scheme: dark;
-  --bg: #12161b;
-  --panel: #191e24;
-  --tint: #222830;
-  --hover: rgba(232, 235, 230, 0.05);
-  --border: #2f363e;
-  --rule: #d5d9d3;
-  --text: #e8ebe6;
-  --text-2: #a3abb3;
-  --text-3: #8b939b;
-  --on-ink: #12161b;
-  --danger: #e5534b;
-  --backdrop: rgba(5, 7, 9, 0.6);
-  --code-bg: #161a20;
-  --grid: #181d23;
+  --bg: light-dark(#edefeb, #12161b);
+  --panel: light-dark(#f8f9f7, #191e24);
+  --tint: light-dark(#dde1dc, #222830);
+  --hover: light-dark(rgba(20, 23, 26, 0.05), rgba(232, 235, 230, 0.05));
+  --border: light-dark(#c9cec8, #2f363e);
+  --rule: light-dark(#14171a, #d5d9d3);
+  --text: light-dark(#14171a, #e8ebe6);
+  --text-2: light-dark(#4a525b, #a3abb3);
+  --text-3: light-dark(#5d656e, #8b939b);
+  --on-ink: light-dark(#f8f9f7, #12161b);
+  --danger: light-dark(#b3261e, #e5534b);
+  --backdrop: light-dark(rgba(20, 23, 26, 0.3), rgba(5, 7, 9, 0.6));
+  --code-bg: light-dark(#f2f4f0, #161a20);
+  --grid: light-dark(#e2e5e0, #181d23);
   --nav-bg: var(--panel);
   --nav-text: var(--text);
   --nav-text-2: var(--text-2);
   --nav-rule: var(--rule);
-}
-
-:root[data-look='tecnica'][data-theme='light'] {
-  color-scheme: light;
-  --bg: #edefeb;
-  --panel: #f8f9f7;
-  --tint: #dde1dc;
-  --hover: rgba(20, 23, 26, 0.05);
-  --border: #c9cec8;
-  --rule: #14171a;
-  --text: #14171a;
-  --text-2: #4a525b;
-  --text-3: #5d656e;
-  --on-ink: #f8f9f7;
-  --danger: #b3261e;
-  --backdrop: rgba(20, 23, 26, 0.3);
-  --code-bg: #f2f4f0;
-  --grid: #e2e5e0;
-}
-
-@media (prefers-color-scheme: light) {
-  :root[data-look='tecnica']:not([data-theme]) {
-    color-scheme: light;
-    --bg: #edefeb;
-    --panel: #f8f9f7;
-    --tint: #dde1dc;
-    --hover: rgba(20, 23, 26, 0.05);
-    --border: #c9cec8;
-    --rule: #14171a;
-    --text: #14171a;
-    --text-2: #4a525b;
-    --text-3: #5d656e;
-    --on-ink: #f8f9f7;
-    --danger: #b3261e;
-    --backdrop: rgba(20, 23, 26, 0.3);
-    --code-bg: #f2f4f0;
-    --grid: #e2e5e0;
-  }
 }
 
 /* Fucina: the forge. Every column has a hue and its agent the same one (stages.ts, roles.ts); soft
@@ -180,64 +113,23 @@
   --accent: #ffd400;
   --accent-text: #15121b;
 
-  color-scheme: dark;
-  --bg: #15121b;
-  --panel: #1e1a26;
-  --tint: #272130;
-  --hover: rgba(255, 255, 255, 0.05);
-  --border: #342c40;
-  --rule: #f4f0ea;
-  --text: #f4f0ea;
-  --text-2: #b9b0c4;
-  --text-3: #91889d;
-  --on-ink: #15121b;
-  --danger: #ff4d5e;
-  --backdrop: rgba(8, 6, 12, 0.6);
-  --code-bg: #1a1621;
-  --nav-bg: #0e0c13;
+  --bg: light-dark(#f6f3f9, #15121b);
+  --panel: light-dark(#ffffff, #1e1a26);
+  --tint: light-dark(#eee9f4, #272130);
+  --hover: light-dark(rgba(29, 24, 48, 0.04), rgba(255, 255, 255, 0.05));
+  --border: light-dark(#e0d9e8, #342c40);
+  --rule: light-dark(#1d1830, #f4f0ea);
+  --text: light-dark(#1d1830, #f4f0ea);
+  --text-2: light-dark(#5a5268, #b9b0c4);
+  --text-3: light-dark(#6c6479, #91889d);
+  --on-ink: light-dark(#ffffff, #15121b);
+  --danger: light-dark(#d6203a, #ff4d5e);
+  --backdrop: light-dark(rgba(29, 24, 48, 0.3), rgba(8, 6, 12, 0.6));
+  --code-bg: light-dark(#f3f0f7, #1a1621);
+  --nav-bg: light-dark(#1d1830, #0e0c13);
   --nav-text: #f4f0ea;
   --nav-text-2: #a59cb2;
-  --nav-rule: #2a2433;
-}
-
-:root[data-look='fucina'][data-theme='light'] {
-  color-scheme: light;
-  --bg: #f6f3f9;
-  --panel: #ffffff;
-  --tint: #eee9f4;
-  --hover: rgba(29, 24, 48, 0.04);
-  --border: #e0d9e8;
-  --rule: #1d1830;
-  --text: #1d1830;
-  --text-2: #5a5268;
-  --text-3: #6c6479;
-  --on-ink: #ffffff;
-  --danger: #d6203a;
-  --backdrop: rgba(29, 24, 48, 0.3);
-  --code-bg: #f3f0f7;
-  --nav-bg: #1d1830;
-  --nav-rule: #342c46;
-}
-
-@media (prefers-color-scheme: light) {
-  :root[data-look='fucina']:not([data-theme]) {
-    color-scheme: light;
-    --bg: #f6f3f9;
-    --panel: #ffffff;
-    --tint: #eee9f4;
-    --hover: rgba(29, 24, 48, 0.04);
-    --border: #e0d9e8;
-    --rule: #1d1830;
-    --text: #1d1830;
-    --text-2: #5a5268;
-    --text-3: #6c6479;
-    --on-ink: #ffffff;
-    --danger: #d6203a;
-    --backdrop: rgba(29, 24, 48, 0.3);
-    --code-bg: #f3f0f7;
-    --nav-bg: #1d1830;
-    --nav-rule: #342c46;
-  }
+  --nav-rule: light-dark(#342c46, #2a2433);
 }
 
 *,
