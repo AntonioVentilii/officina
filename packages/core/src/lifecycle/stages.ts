@@ -28,5 +28,5 @@ export const GITHUB_REVIEWABLE: ReadonlySet<Stage> = new Set([
   'merging'
 ]);
 
-/** Stages where the task's pull request may exist: from the first push until it is merged. */
+/** Stages where a build is under way: from its start until its pull request is merged. */
 export const WITH_PULL_REQUEST: ReadonlySet<Stage> = new Set(['building', ...GITHUB_REVIEWABLE]);
