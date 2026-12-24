@@ -55,18 +55,23 @@ describe.skipIf(!url)('engine', () => {
   });
 
   /**
-   * Starts the engine with a GitHub that is down, waits for its first pass and the steps it started,
+   * Starts the engine with a GitHub that is down, or answers as `answer` says, waits for its first pass and the steps it started,
    * and returns what happened, in order: log lines, GitHub calls and what was sent to a session.
    */
-  const firstPass = async (atBoot: () => Promise<void> = async () => {}) => {
+  const firstPass = async (
+    atBoot: () => Promise<void> = async () => {},
+    answer: (pathname: string) => Response = (pathname) =>
+      pathname.endsWith('/access_tokens')
+        ? Response.json({ token: 'ghs_1', expires_at: '2999-01-01T00:00:00Z' })
+        : new Response('down', { status: 502 })
+  ) => {
     const seen: string[] = [];
     const down = Object.assign(
       async (input: string | URL | Request, init?: RequestInit) => {
         const { pathname } = new URL(input.toString());
-        if (pathname.endsWith('/access_tokens'))
-          return Response.json({ token: 'ghs_1', expires_at: '2999-01-01T00:00:00Z' });
-        seen.push(`github ${init?.method ?? 'GET'} ${pathname}`);
-        return new Response('down', { status: 502 });
+        if (!pathname.endsWith('/access_tokens'))
+          seen.push(`github ${init?.method ?? 'GET'} ${pathname}`);
+        return answer(pathname);
       },
       { preconnect: () => {} }
     );
@@ -223,6 +228,20 @@ describe.skipIf(!url)('engine', () => {
       'webhook redelivery failed'
     ])
       expect(seen).toContain(said);
+  });
+
+  test("the next pass waits until GitHub's rate limit resets", async () => {
+    await linkPullRequest(pool, await createTaskInMerging(pool, seeded), 42);
+    const resetAt = Math.ceil(Date.now() / 1000) + 1800;
+    const seen = await firstPass(
+      undefined,
+      () =>
+        new Response('API rate limit exceeded', {
+          status: 403,
+          headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(resetAt) }
+        })
+    );
+    expect(seen).toContain('next pass held');
   });
 
   test('the first pass clears what has expired', async () => {
