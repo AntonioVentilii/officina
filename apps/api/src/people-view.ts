@@ -90,15 +90,10 @@ const waivedWhenPassed = (
   return passed?.type === 'approval_recorded' ? passed.waived : null;
 };
 
-/** Whether the merge waits for a person: handed to them since the task, or its head, got there. */
-const leftToAPerson = (row: BoardTaskRow, events: readonly TaskEventRow[]): boolean => {
-  if (row.stage !== 'merging' || row.autoMergeOn) return false;
-  const gotThere = events.findLastIndex(
-    ({ type, payload }) =>
-      type === 'head_carried' || (type === 'stage_changed' && payload.to === 'merging')
-  );
-  return events.slice(gotThere + 1).some(({ type }) => type === 'awaiting_merge');
-};
+/** Whether a person merges, or merged, whatever the plan said: they went first, or it was left to them. */
+const leftToAPerson = (row: BoardTaskRow): boolean =>
+  row.mergedEarly !== null ||
+  ((row.stage === 'merging' || row.stage === 'done') && row.mergeLeftToPeople);
 
 /**
  * The people of a task: who asked for it, who the approval policy expects at each gate (the
@@ -170,7 +165,7 @@ export const peopleView = (
       ? { by: 'person' as const, reason: byPerson, who: developers }
       : { by: 'agent' as const, reason: null, who: [] },
     merge: {
-      by: leftToAPerson(row, recorded.events)
+      by: leftToAPerson(row)
         ? ('person' as const)
         : mergedBy(row.approvalPlans.verifying, config.ok ? config.config : null),
       who: facts.members.filter((member) => can(member, 'merge')).map((member) => name(member.id))

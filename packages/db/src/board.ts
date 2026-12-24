@@ -1,7 +1,7 @@
 import type { Actor, DomainEvent, ProposedSplit, RunTokens, Task } from '@officina/core';
 import type { Pool, PoolClient } from 'pg';
 import { autoMergeIsOn, wasAutoVerified } from './github';
-import { mergeIsHeld } from './merge-word';
+import { mergeIsHeld, mergeIsLeftToPeople } from './merge-word';
 import { HAND_IN_CLAIM_LIVE } from './hand-in-claims';
 import { learningPullRequestsOf, type LearningPullRequest } from './learning-pull-requests';
 import { RUN_IS_ACTIVE } from './run-status';
@@ -44,6 +44,8 @@ export interface BoardTaskRow {
   readonly autoMergeOn: boolean;
   /** The pull request must not be merged: its branch holds commits nobody verified. */
   readonly mergeHeld: boolean;
+  /** The engine left the merge to a person, whatever was planned. */
+  readonly mergeLeftToPeople: boolean;
   /** The pull requests opened for the task's learnings, which outlive its own merge. */
   readonly learningPullRequests: readonly LearningPullRequest[];
   /** Since when a build is being handed in, while its claim is live (`claimHandIn`). */
@@ -74,6 +76,7 @@ const BOARD_COLUMNS = `
   ${wasAutoVerified('t.id')} as "autoVerified",
   ${autoMergeIsOn('t.id')} as "autoMergeOn",
   ${mergeIsHeld('t.id')} as "mergeHeld",
+  ${mergeIsLeftToPeople('t.id')} as "mergeLeftToPeople",
   ${learningPullRequestsOf('t.id')} as "learningPullRequests",
   case when ${HAND_IN_CLAIM_LIVE} then t.hand_in_claimed_at end as "handingInSince",
   case when ${HAND_IN_CLAIM_LIVE} then t.hand_in_claimed_by end as "handingInBy"`;

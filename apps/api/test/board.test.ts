@@ -368,9 +368,20 @@ describe.skipIf(!url)('board api', () => {
     expect(await mergedBy()).toBe('auto');
     await record('awaiting_merge', { pullRequest: 42 });
     expect(await mergedBy()).toBe('person');
+    await record('github_auto_merge', { pullRequest: 42 });
+    expect(await mergedBy()).toBe('auto');
+    await record('awaiting_merge', { pullRequest: 42 });
     // A new head is handed over again, and may go to GitHub.
     await record('head_carried', { headSha: 'def', from: 'abc' });
     expect(await mergedBy()).toBe('auto');
+    await record('awaiting_merge', { pullRequest: 42 });
+    await applyOrThrow(
+      pool,
+      taskId,
+      { type: 'merged', pullRequest: 42, by: 'octo', at: null },
+      ENGINE
+    );
+    expect(await mergedBy()).toBe('person');
   });
 
   test('a verifier records checks on the board, and the task page shows each with who and how', async () => {
