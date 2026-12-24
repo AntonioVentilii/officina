@@ -4,7 +4,6 @@ import {
   loadRun,
   loadTaskContext,
   predictedPaths,
-  resolveProjectId,
   tasksBuildingSince
 } from '@officina/db';
 import {
@@ -35,6 +34,7 @@ import {
 } from '@officina/runner';
 import type { Pool } from 'pg';
 import { z } from 'zod';
+import { projectNamed } from './task-target';
 import { need, taskNumber } from './cli-flags';
 
 interface TrialBuildInput {
@@ -57,8 +57,7 @@ const taskOf = async (pool: Pool, taskId: string | null, name: string) => {
 };
 
 const trialInput = async (pool: Pool, input: TrialBuildInput) => {
-  const projectId = await resolveProjectId(pool, input.repo);
-  if (!projectId) throw new TrialError('project not found: pass --repo <owner/name>');
+  const projectId = await projectNamed(pool, input.repo);
   const { taskId, context, config } = await taskOf(
     pool,
     await findTaskIdByNumber(pool, projectId, input.number),
