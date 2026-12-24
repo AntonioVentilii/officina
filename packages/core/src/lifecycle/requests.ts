@@ -9,6 +9,9 @@ import type { Task } from './task';
 const isRequestersQuestion = (blocked: Blocked, requesterId: string): boolean =>
   'memberId' in blocked.askedOf && blocked.askedOf.memberId === requesterId;
 
+/** The answer recorded for an interview question that was skipped: nobody wrote one. */
+export const SUBMITTED_AS_IS = '(submitted as is)';
+
 type SubmitFacts = Pick<Task, 'stage' | 'paused' | 'blocked' | 'requesterId'>;
 
 /** Whether a person may send a request on: its requester or someone who triages, who may request. */
@@ -42,7 +45,7 @@ export const submitRequest: Handler<'submit_request'> = (task, _command, actor, 
   // Submitting as is closes an open interview question: triage decides with what is there.
   const [moved, event] = moveTo(task, 'triage', { blocked: null });
   const events: DomainEvent[] = task.blocked
-    ? [{ type: 'unblocked', answer: '(submitted as is)' }, event]
+    ? [{ type: 'unblocked', answer: SUBMITTED_AS_IS }, event]
     : [event];
   return ok(moved, events);
 };

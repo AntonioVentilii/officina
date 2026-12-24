@@ -40,6 +40,18 @@
     );
 </script>
 
+<!-- A maintainer may send a request on over a question only its requester answers. -->
+{#snippet submitAsIs()}
+  {#if actions.can('submit')}
+    <button
+      type="button"
+      class="btn ghost"
+      disabled={actions.busy}
+      onclick={() => actions.submitAsIs()}>Submit as is</button
+    >
+  {/if}
+{/snippet}
+
 <section
   class="action-panel next blocked"
   class:mine={task.waitingOn.me && !task.paused && !actions.busy}
@@ -102,19 +114,14 @@
           ? 'Your own answer, or a note to send with the option you choose'
           : 'Your answer'}></textarea>
       <div class="buttons">
-        {#if actions.can('submit')}
-          <button
-            type="button"
-            class="btn ghost"
-            disabled={actions.busy}
-            onclick={() => actions.submitAsIs()}>Submit as is</button
-          >
-        {/if}
+        {@render submitAsIs()}
         <button class="btn primary" disabled={actions.busy || !actions.written.answer.trim()}
           >Answer</button
         >
       </div>
     </form>
+  {:else if actions.can('submit')}
+    <div class="buttons" class:away={actions.busy}>{@render submitAsIs()}</div>
   {/if}
   {#if actions.can('hand_question')}<QuestionHand {task} {onchanged} busy={actions.busy} />{/if}
 </section>

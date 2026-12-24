@@ -1,4 +1,4 @@
-import type { Blocked } from '@officina/core';
+import { SUBMITTED_AS_IS, type Blocked } from '@officina/core';
 import type { TaskEventRow } from '@officina/db';
 import { actorLabel, viaView } from './actor-view';
 import type { ConfidentialView } from './confidential';
@@ -78,6 +78,10 @@ const payloadFor = (
   return visible;
 };
 
+/** An `unblocked` event says when nobody answered, so the timeline does not credit an answer. */
+const withUnanswered = (payload: Record<string, unknown>): Record<string, unknown> =>
+  payload.answer === SUBMITTED_AS_IS ? { ...payload, unanswered: true } : payload;
+
 /** An event's payload with the name of the member it names, so the timeline can say who. */
 const withMemberName = (
   payload: Record<string, unknown>,
@@ -100,6 +104,8 @@ export const eventView = (
   actorKind: event.actor.kind,
   actorRole: event.actor.kind === 'agent' ? event.actor.role : null,
   via: viaView(event.actor),
-  payload: shown.payload(withMemberName(payloadFor(viewer, event.type, event.payload), names)),
+  payload: shown.payload(
+    withUnanswered(withMemberName(payloadFor(viewer, event.type, event.payload), names))
+  ),
   at: event.createdAt
 });
