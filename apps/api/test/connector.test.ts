@@ -1573,6 +1573,39 @@ describe.skipIf(!url)('connector for Claude', () => {
     expect(hint('comment')).toBe(false);
   });
 
+  test('two projects with one name are told apart by their repository, never guessed', async () => {
+    const token = (await connect()).tokens.access_token;
+    await pool.query(
+      `with twin as (
+         insert into projects (workspace_id, name, github_repo, config)
+         select workspace_id, name, 'Other/vici-app', config from projects returning id
+       )
+       insert into project_roles (project_id, member_id, role) select id, $1, 'owner' from twin`,
+      [seeded.ownerId]
+    );
+    const open = (project?: string) =>
+      tool(token, 'open_request', {
+        title: 'Rename the button',
+        request: 'Call it Send.',
+        ...(project === undefined ? {} : { project })
+      });
+    const guessed = await open('vici-app');
+    expect(guessed.isError).toBe(true);
+    expect(guessed.content[0]!.text).toMatch(
+      /^More than one of your projects is called "vici-app": /
+    );
+    for (const answer of [guessed, await open(), await open('nope')])
+      for (const repo of ['ViciApp/vici-app', 'Other/vici-app'])
+        expect(answer.content[0]!.text).toContain(repo);
+    expect((await pool.query('select 1 from tasks')).rowCount).toBe(0);
+
+    expect((await open('other/vici-app')).content[0]!.text).toContain('Opened task 1');
+    const { rows } = await pool.query<{ repo: string }>(
+      'select p.github_repo as repo from tasks t join projects p on p.id = t.project_id'
+    );
+    expect(rows).toEqual([{ repo: 'Other/vici-app' }]);
+  });
+
   const grants = async (cookie: string) =>
     (await json<GrantsAnswer>(await handle('/api/connector/grants', { headers: { cookie } })))
       .grants;

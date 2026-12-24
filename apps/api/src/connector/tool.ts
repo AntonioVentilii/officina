@@ -41,6 +41,36 @@ export const viewerFor = (context: ToolContext, project: MemberProject): BoardVi
   domains: project.domains
 });
 
+/** Projects as an answer lists them: by name, or by repository where two share the name. */
+const projectNames = (projects: readonly MemberProject[]): string =>
+  projects
+    .map((project) =>
+      projects.filter((other) => other.name === project.name).length > 1
+        ? project.repo
+        : project.name
+    )
+    .join(', ');
+
+/** The project a person named: by id, by repository, or by a name only one of theirs answers to. */
+const namedProject = (context: ToolContext, wanted: string): MemberProject => {
+  const key = wanted.toLowerCase();
+  const exact = context.projects.find(
+    (project) => project.id === wanted || project.repo.toLowerCase() === key
+  );
+  if (exact) return exact;
+  const [match, ...others] = context.projects.filter(
+    (project) =>
+      project.name.toLowerCase() === key || project.repo.toLowerCase().endsWith(`/${key}`)
+  );
+  if (!match)
+    throw new ToolError(`No project called "${wanted}". Yours: ${projectNames(context.projects)}.`);
+  if (others.length)
+    throw new ToolError(
+      `More than one of your projects is called "${wanted}": ${[match, ...others].map((project) => project.repo).join(', ')}. Say which repository.`
+    );
+  return match;
+};
+
 export const projectFor = (context: ToolContext, wanted: string | undefined): MemberProject => {
   if (context.projects.length === 0)
     throw new ToolError(
@@ -49,22 +79,10 @@ export const projectFor = (context: ToolContext, wanted: string | undefined): Me
   if (!wanted) {
     if (context.projects.length === 1) return context.projects[0]!;
     throw new ToolError(
-      `You belong to several projects: ${context.projects.map((project) => project.name).join(', ')}. Say which one.`
+      `You belong to several projects: ${projectNames(context.projects)}. Say which one.`
     );
   }
-  const key = wanted.toLowerCase();
-  const found = context.projects.find(
-    (project) =>
-      project.name.toLowerCase() === key ||
-      project.repo.toLowerCase() === key ||
-      project.repo.toLowerCase().endsWith(`/${key}`) ||
-      project.id === wanted
-  );
-  if (!found)
-    throw new ToolError(
-      `No project called "${wanted}". Yours: ${context.projects.map((project) => project.name).join(', ')}.`
-    );
-  return found;
+  return namedProject(context, wanted);
 };
 
 /** Takes one action on a task of the named project, as the member, through the connector. */
