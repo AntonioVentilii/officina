@@ -183,7 +183,9 @@ export const appendRunEvent = async (pool: Pool, runId: string, type: string, pa
 /**
  * Records how a run ended. A run already ended outside its step (taken over, orphaned, or long past
  * its deadline) keeps that status, so a step that finishes after it cannot undo it: what the step
- * ends with is added to its result, beside the reason, and what its session used is recorded.
+ * ends with is added to its result, beside the reason, and what its session used is recorded. A
+ * caller that does not know what the session used (the check of refs when the engine starts) leaves
+ * what is recorded.
  */
 export const finishRun = async (
   pool: Pool,
@@ -196,8 +198,10 @@ export const finishRun = async (
 ) => {
   const { costCents, tokens } = input.usage;
   await pool.query(
-    `update runs set list_cost_cents = $3, input_tokens = $5, output_tokens = $6,
-       cache_read_tokens = $7, cache_write_tokens = $8,
+    `update runs set list_cost_cents = coalesce($3, list_cost_cents),
+       input_tokens = coalesce($5, input_tokens), output_tokens = coalesce($6, output_tokens),
+       cache_read_tokens = coalesce($7, cache_read_tokens),
+       cache_write_tokens = coalesce($8, cache_write_tokens),
        status = case when status ${RUN_IS_ACTIVE} then $2 else status end,
        result = case when status ${RUN_IS_ACTIVE} then $4::jsonb else coalesce(result, '{}'::jsonb) || $4::jsonb end,
        finished_at = case when status ${RUN_IS_ACTIVE} then now() else finished_at end

@@ -2160,6 +2160,43 @@ describe.skipIf(!url)('engine', () => {
     );
   });
 
+  test('a finished build whose refs are checked only when the engine starts keeps what it cost', async () => {
+    let refused = false;
+    const { taskId, deps, step } = await buildRunning(
+      [
+        async () => {
+          refused = true;
+        },
+        toolUse(RESULTS.builder),
+        idle('end_turn')
+      ],
+      [REFS, MOVED_MAIN],
+      refusingTransactions(() => refused)
+    );
+    await expect(step).rejects.toThrow('connection refused');
+    refused = false;
+    const used = async () =>
+      (
+        await pool.query(
+          `select list_cost_cents, input_tokens::int, output_tokens::int,
+             cache_read_tokens::int, cache_write_tokens::int
+           from runs where id = $1`,
+          [(await lastBuildRun(taskId)).id]
+        )
+      ).rows[0];
+    const recorded = {
+      list_cost_cents: 12,
+      input_tokens: 40,
+      output_tokens: 1_500,
+      cache_read_tokens: 90_000,
+      cache_write_tokens: 12_000
+    };
+    expect(await used()).toEqual(recorded);
+
+    expect(await guardOrphanedBuilds(deps)).toHaveLength(1);
+    expect(await used()).toEqual(recorded);
+  });
+
   test('a start whose check of an orphaned build fails leaves it to the next start', async () => {
     let started!: () => void;
     const inSession = new Promise<void>((resolve) => (started = resolve));
