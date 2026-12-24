@@ -229,6 +229,16 @@ describe.skipIf(!url)('GitHub sign-in', () => {
     ]) {
       expect(await landing(elsewhere)).toBe('/');
     }
+    // The way to it is kept from the start of the sign-in, in a cookie of its own.
+    const began = await app.handle(
+      new Request(
+        `http://localhost/auth/github/start?next=${encodeURIComponent('/connect?request=r1')}`
+      )
+    );
+    const state = new URL(began.headers.get('location')!).searchParams.get('state')!;
+    const cookies = began.headers.getSetCookie().map((cookie) => cookie.split(';')[0]);
+    const landed = await callback(app, state, cookies.join('; '));
+    expect(landed.headers.get('location')).toBe('/connect?request=r1');
   });
 
   test('a state from another browser, or an unknown GitHub account, never signs anyone in', async () => {
