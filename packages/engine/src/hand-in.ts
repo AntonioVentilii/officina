@@ -23,6 +23,7 @@ import {
 import type { GitHubClient } from '@officina/github';
 import type { Pool } from 'pg';
 import { sendBackRedChecks, type HeadSource } from './head-checks';
+import { stopAutoMergeOnLeaving } from './auto-merge';
 import {
   openTaskPullRequest,
   readPush,
@@ -32,7 +33,9 @@ import {
 import { bodyProblems, readPrTemplate } from './pr-template';
 import { titleProblems } from './validators';
 
-export type HandInPort = PullRequestPort & PushFactsPort & Pick<GitHubClient, 'failedChecks'>;
+export type HandInPort = PullRequestPort &
+  PushFactsPort &
+  Pick<GitHubClient, 'failedChecks' | 'cancelAutoMerge'>;
 
 export interface HandIn {
   readonly taskId: string;
@@ -90,11 +93,15 @@ const handInSource = async (pool: Pool, taskId: string) => {
  */
 const stageAfterChecks = async (
   deps: { readonly pool: Pool; readonly github: HandInPort },
-  input: HeadSource,
+  input: HeadSource & { readonly pullRequest: number | null },
   task: Task
 ): Promise<Stage> => {
-  const sentBack = await sendBackRedChecks(deps.pool, deps.github, input, task);
+  const { pullRequest, ...source } = input;
+  const sentBack = await sendBackRedChecks(deps.pool, deps.github, source, task);
   if (!sentBack) return task.stage;
+  // A hand-in repeated while the work was at its merge may be what takes it out of there.
+  if (pullRequest !== null)
+    await stopAutoMergeOnLeaving(deps.pool, deps.github, { ...source, pullRequest }, sentBack);
   if (sentBack.ok) return sentBack.task.stage;
   return (await loadTask(deps.pool, input.taskId))?.task.stage ?? task.stage;
 };
@@ -164,7 +171,8 @@ const handInAgain = async (
   const builder = await loadProjectMember(deps.pool, context.projectId, input.memberId);
   if (!builder || !buildsTask(builder, context.task)) return { ok: false, error: 'not_allowed' };
   const pr = await input.open();
-  const stage = await stageAfterChecks(deps, input.checks, context.task);
+  const { pullRequest } = context;
+  const stage = await stageAfterChecks(deps, { ...input.checks, pullRequest }, context.task);
   return { ok: true, stage, pullRequest: pr?.number ?? context.pullRequest };
 };
 
@@ -221,7 +229,11 @@ const handInClaimed = async (
   });
   if (!applied.ok) return applied;
   const pr = await open();
-  const stage = await stageAfterChecks(deps, checks, applied.task);
+  const stage = await stageAfterChecks(
+    deps,
+    { ...checks, pullRequest: context.pullRequest },
+    applied.task
+  );
   return { ok: true, stage, pullRequest: pr?.number ?? null };
 };
 
