@@ -282,6 +282,8 @@ export const syncChecklistComment = async (
     await record(stored.commentId);
     return 'edited';
   }
+  // A pull request opened for new work gets no comment about a head its task no longer holds.
+  if (headSha !== target.context.task.headSha) return 'none';
   if (!(await claimChecklistComment(pool, taskId, pullRequest))) return 'none';
   const posted = await github.commentOnIssue({ ...ref, issueNumber: pullRequest, body });
   await record(posted.id);

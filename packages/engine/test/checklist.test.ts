@@ -276,6 +276,19 @@ describe.skipIf(!url)('checklist comment on the pull request', () => {
     expect(github.posted).toHaveLength(1);
   });
 
+  test('a pull request opened for new work is not given the checklist of the one closed before', async () => {
+    const taskId = await taskAtVerification();
+    const github = fakeGitHub();
+    expect(await sync(github, taskId)).toBe('posted');
+    // Closed on GitHub, built again, and another one opened for a head nobody checked yet.
+    await pool.query("update tasks set stage = 'reviewing', head_sha = 'def' where id = $1", [
+      taskId
+    ]);
+    await linkPullRequest(pool, taskId, 43);
+    expect(await sync(github, taskId)).toBe('none');
+    expect(github.posted).toHaveLength(1);
+  });
+
   test('an approval given again on the same head counts from its last time', async () => {
     const github = fakeGitHub();
     const taskId = await taskAtVerification();
