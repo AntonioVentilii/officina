@@ -122,7 +122,7 @@ Each role is a versioned prompt in [`agents/`](./agents), synced to Claude Manag
 | Role                                                        | Does                                                                                        |       Can write?        |
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------- | :---------------------: |
 | 🎤 [Interviewer](./agents/interviewer.md)                   | Asks the requester up to `MAX_INTERVIEW_QUESTIONS` questions until the request is specific  |           no            |
-| 📝 [Spec](./agents/spec.md)                                 | Reads the repo and writes a spec with file scope and a predicted lane                       |           no            |
+| 📝 [Spec](./agents/spec.md)                                 | Reads the repo and writes a spec with the files it expects to change                        |           no            |
 | 🔨 [Builder](./agents/builder.md)                           | Implements the approved spec on the task branch and runs the project's checks               |       its branch        |
 | 📏 [Spec reviewer](./agents/reviewer_spec.md)               | Checks the diff does what the spec says, no more                                            |           no            |
 | 🔍 [Correctness reviewer](./agents/reviewer_correctness.md) | Checks correctness and project conventions, independent of how the change was made          |           no            |
@@ -154,7 +154,7 @@ bun run test:db    # database, engine and API against a throwaway Postgres
 
 ## Bring your own repository
 
-1. Create a GitHub App with contents, issues and pull requests read/write, checks, commit statuses and metadata read-only (no Actions, Workflows or Administration), subscribed to `check_suite`, `issue_comment`, `issues`, `pull_request`, `pull_request_review`, `push` and `status`, and install it on the repositories you want.
+1. Create a GitHub App with contents, issues and pull requests read/write, checks, commit statuses and metadata read-only (no Actions, Workflows or Administration), subscribed to `check_suite`, `issue_comment`, `pull_request`, `pull_request_review`, `push` and `status`, and install it on the repositories you want.
 2. Deploy the API (a `Dockerfile` and `fly.toml` are included) with the secrets listed in [docs/deployment.md](./docs/deployment.md).
 3. Add a `.github/officina.yml` to the repository: docs entry point, verify commands and the lanes with their approval policies ([format](./docs/architecture.md#11-project-config)).
 4. Register it and invite your team:
