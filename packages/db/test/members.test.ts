@@ -209,6 +209,24 @@ describe.skipIf(!url)('member activity', () => {
     });
   });
 
+  test('a sign-in racing a fresh invite link waits for it, and the link it replaced signs nobody in', async () => {
+    const tim = await addMember('Tim', 'contributor');
+    const old = await createLoginLink(pool, tim, HOUR_MS);
+    // The two locks `createInviteLink` takes, held in its order while the sign-in starts between them.
+    const minting = await pool.connect();
+    try {
+      await minting.query('begin');
+      await minting.query('select id from members where id = $1 for update', [tim]);
+      const signing = redeemLoginLink(pool, old);
+      await untilWaitingOn(pool, await backendPid(minting));
+      await minting.query('update login_links set expires_at = now() where member_id = $1', [tim]);
+      await minting.query('commit');
+      expect(await signing).toBeNull();
+    } finally {
+      minting.release();
+    }
+  });
+
   test('a fresh invite link needs every project the member is in, and replaces a pending one', async () => {
     const tim = await addMember('Tim', 'contributor');
     const other = (
