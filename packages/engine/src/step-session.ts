@@ -215,19 +215,19 @@ export const buildChecks =
   (
     role: RunnerRole,
     config: ProjectConfig,
-    inputs: Pick<StepInputs, 'prTemplate' | 'githubReviews'>
+    inputs: Pick<StepInputs, 'prTemplate' | 'githubReviews'> & { readonly headSha: string | null }
   ) =>
   (output: AgentOutput<RunnerRole>) => [
     ...titleProblems(config.pullRequest.titlePattern)(output),
     ...bodyProblems(inputs.prTemplate)(output),
     // The onboarder's contract has no review answer, so only the builder is held to one.
-    ...(role === 'builder' ? reviewProblems(inputs.githubReviews)(output) : [])
+    ...(role === 'builder' ? reviewProblems(inputs.githubReviews, inputs.headSha)(output) : [])
   ];
 
 /** The project's checks on a result, beyond its contract; their problems go back to the agent. */
 const validatorFor = (step: Step, inputs: StepInputs) =>
   step.builds
-    ? buildChecks(step.role, step.config, inputs)
+    ? buildChecks(step.role, step.config, { ...inputs, headSha: step.context.task.headSha })
     : readOnlyChecks(step.role, gateOf(step), inputs);
 
 /** The run was failed outside its step before its session started; the session is interrupted. */

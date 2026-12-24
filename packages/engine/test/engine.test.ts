@@ -1305,6 +1305,41 @@ describe.skipIf(!url)('engine', () => {
     ).toBe(true);
   });
 
+  test('a round whose pull request was closed meanwhile cannot finish unchanged', async () => {
+    const github = fakeGitHub();
+    const agents = createFakePort((request) =>
+      request.metadata.role === 'builder'
+        ? [
+            toolUse({ outcome: 'unchanged', why: 'Nothing to do.', reviewReply: 'It is right.' }),
+            idle('requires_action'),
+            toolUse({ ...(RESULTS.builder as object), reviewReply: 'It is right.' }),
+            idle('requires_action'),
+            idle('end_turn')
+          ]
+        : succeed(request)
+    );
+    const deps = { pool, github: github.port, agents, publicUrl: PUBLIC_URL };
+    const taskId = await taskInReady(github);
+    await untilVerifying({ ...deps, agents: createFakePort(succeed) }, taskId);
+    const head = (await loadTask(pool, taskId))!.task.headSha!;
+    const review = {
+      type: 'github_review',
+      headSha: head,
+      by: 'copilot',
+      source: { reviewId: 5 },
+      notes: 'Typo.',
+      overviewOnly: false
+    } as const;
+    await applyOrThrow(pool, taskId, review, { kind: 'engine' });
+    const closed = { type: 'pull_request_closed', pullRequest: 42 } as const;
+    await applyOrThrow(pool, taskId, closed, { kind: 'engine' });
+    await applyOrThrow(pool, taskId, { type: 'answer', text: 'Build it again.' }, seeded.owner);
+
+    await tick(deps, seeded.projectId);
+    expect((await loadTask(pool, taskId))?.task.stage).toBe('reviewing');
+    expect(JSON.stringify(agents.sent)).toContain('and this task has none: submit `pushed`');
+  });
+
   test('the approval chooser plans the spec gate on the default branch with the members in its brief', async () => {
     const taskId = await taskInSpeccing();
     const github = fakeGitHub();

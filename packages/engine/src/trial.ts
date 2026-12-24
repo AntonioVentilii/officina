@@ -250,7 +250,7 @@ export const runTrialBuild = async (
     checkout: { branch: context.defaultBranch, commit: input.base },
     budgetCents: input.budgetCents,
     // A first build has no review to answer.
-    validate: buildChecks('builder', config, { prTemplate, githubReviews: [] })
+    validate: buildChecks('builder', config, { prTemplate, githubReviews: [], headSha: null })
   });
   const after = await github.refSnapshot(ref);
   const otherRefsMoved = [
