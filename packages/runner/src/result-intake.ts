@@ -1,5 +1,6 @@
 import { parseAgentOutput, type AgentOutput } from '@officina/core';
 import { RESULT_TOOL, type RunnerRole } from './definitions';
+import { interruptSession } from './interrupt';
 import type { RunOutcome } from './outcome';
 import type { ManagedAgentsPort, SessionEvent } from './port';
 
@@ -50,8 +51,8 @@ export const createResultIntake = (
       isError: true
     });
     if (attempts < MAX_RESULT_ATTEMPTS) return;
-    await port.send(sessionId, [{ type: 'user.interrupt' }]);
     spentOn = problems;
+    await interruptSession(port, sessionId);
   };
 
   /** How the submissions settled the run, or `null` when none of them did. */
