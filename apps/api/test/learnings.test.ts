@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 import { branchForLearning, type LearningTarget } from '@officina/core';
 import {
   DECISION_LEASE,
+  LEARNINGS_LISTED,
   claimLearningDecision,
   failLearningRewrite,
   insertLearnings,
@@ -164,6 +165,21 @@ describe.skipIf(!url)('learning decisions', () => {
     });
     return (await listLearnings(pool, seeded.projectId))[0]!;
   };
+
+  test('the list keeps a proposed learning older than all it can hold, newest first', async () => {
+    const waiting = await propose('docs');
+    await pool.query(
+      `insert into learnings (project_id, task_id, run_id, title, text, evidence, target, file, proposed_change, status, created_at)
+       select project_id, task_id, run_id, 'decided ' || n, text, evidence, target, file, proposed_change,
+         'rejected', created_at + n * interval '1 second'
+       from learnings, generate_series(1, $1::int) n`,
+      [LEARNINGS_LISTED]
+    );
+    const listed = await listLearnings(pool, seeded.projectId);
+    expect(listed).toHaveLength(LEARNINGS_LISTED);
+    expect(listed[0]!.title).toBe(`decided ${LEARNINGS_LISTED}`);
+    expect(listed.at(-1)!.id).toBe(waiting.id);
+  });
 
   /** Hands a learning back to the learner, as an accept that found its edit stale does. */
   const handBack = async (id: string) => {
