@@ -13,7 +13,9 @@ export const projectNamed = async (pool: Pool, repo: string | undefined): Promis
   const projectId = await resolveProjectId(pool, repo);
   if (!projectId)
     throw new TaskCommandError(
-      repo ? `no project for ${repo}` : 'several projects exist; pass --repo'
+      repo
+        ? `no project for ${repo}`
+        : 'no single project to use: pass --repo when there are several, or register the first with add-project'
     );
   return projectId;
 };
