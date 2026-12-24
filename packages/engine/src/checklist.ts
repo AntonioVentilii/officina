@@ -178,9 +178,15 @@ interface VerdictFacts {
   readonly autoVerified: boolean;
 }
 
-/** Whether the lane let the head through and nobody was asked since: the same head can come back. */
-const passedUnchecked = ({ stage, decisions, autoVerified }: VerdictFacts): boolean =>
-  autoVerified && stage !== 'verifying' && !decisions.length;
+/**
+ * Whether the lane let the head through and nobody was asked since: the same head can come back. One
+ * a person sent back reaches the merge with no approval only when the lane let it through.
+ */
+const passedUnchecked = ({ stage, decisions, autoVerified }: VerdictFacts): boolean => {
+  if (!autoVerified || stage === 'verifying') return false;
+  if (!decisions.length) return true;
+  return (stage === 'merging' || stage === 'done') && decisions.at(-1)?.decision === 'changes';
+};
 
 /** Where the verification of a head stands, from people's decisions on it and the task's stage. */
 export const verdictOf = (input: VerdictFacts): Verdict => {

@@ -137,6 +137,13 @@ describe('checklist comment text', () => {
       by: ['Gio'],
       at: AT
     });
+    const sentBack = { ...gio, decision: 'changes' as const };
+    expect(verdictOf({ stage: 'building', decisions: [sentBack], autoVerified })).toMatchObject({
+      kind: 'sent_back'
+    });
+    expect(verdictOf({ stage: 'merging', decisions: [sentBack], autoVerified })).toEqual({
+      kind: 'auto'
+    });
   });
 
   test('a new head folds the round written last into the earlier rounds', () => {
