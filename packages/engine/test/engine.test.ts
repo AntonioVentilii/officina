@@ -2109,14 +2109,7 @@ describe.skipIf(!url)('engine', () => {
   });
 
   test('a build session that throws and moved nothing still records what it used', async () => {
-    const { taskId, step } = await buildRunning(
-      [
-        async () => {
-          throw new Error('stream lost');
-        }
-      ],
-      [REFS]
-    );
+    const { taskId, step } = await buildRunning(lostStream('stream lost'), [REFS]);
 
     await expect(step).rejects.toThrow('stream lost');
     expect(await lastBuildRun(taskId)).toMatchObject({

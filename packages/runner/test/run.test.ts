@@ -266,12 +266,13 @@ describe('executeRun', () => {
     expect(port.sent.flatMap((send) => send.events)).not.toContainEqual({ type: 'user.interrupt' });
   });
 
-  test('a stream that fails every time ends the run with its error', async () => {
+  test('a stream that fails every time ends the run with its error, its session interrupted', async () => {
     const { port, report } = run([running(), ...lostStream('ECONNRESET')]);
     await expect(report).rejects.toThrow('ECONNRESET');
     expect(port.log.filter((line) => line === 'stream sesn_1')).toHaveLength(
       MAX_STREAM_REOPENS + 1
     );
+    expect(port.sent.at(-1)!.events).toEqual([{ type: 'user.interrupt' }]);
   });
 
   test('a stream that keeps closing before the session stops is given up on, without a result', async () => {
