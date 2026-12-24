@@ -36,7 +36,7 @@ import { createApp } from '../src/app';
 import { describeTask } from '../src/describe-task';
 import { linkTask } from '../src/link-task';
 import { invite, loginLink } from '../src/people';
-import { startRealtime, type BoardEvent } from '../src/realtime';
+import { RECONNECT_MS, startRealtime, type BoardEvent } from '../src/realtime';
 import { createRequest, createRequestAs } from '../src/requests';
 import { logEntries, RUN_LOG_PAGE } from '../src/run-log';
 import { agentsView } from '../src/runs-view';
@@ -2698,7 +2698,7 @@ describe.skipIf(!url)('board api', () => {
       await endListener();
       await until(async () => connections() >= 3 && (await listening()) === 1);
       // Longer than the wait before a connection is opened again, so a second one would show.
-      await Bun.sleep(2_500);
+      await Bun.sleep(RECONNECT_MS + 500);
       expect(connections()).toBe(3);
       expect(await listening()).toBe(1);
     } finally {

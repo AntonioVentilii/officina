@@ -24,7 +24,8 @@ type Notification =
   | { kind: 'run'; runId: string }
   | { kind: 'members'; projectId: string };
 
-const RECONNECT_MS = 2_000;
+/** The wait before a lost connection is opened again. */
+export const RECONNECT_MS = 2_000;
 // Something between the API and Fly Postgres drops a connection idle for 30 minutes, and a client
 // that only listens looks idle. A trivial query every few minutes keeps it open.
 const KEEPALIVE_MS = 5 * 60_000;
