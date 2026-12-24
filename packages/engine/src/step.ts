@@ -20,8 +20,8 @@ import {
 } from '@officina/runner';
 import type { Pool, PoolClient } from 'pg';
 import { claimStep, type ClaimedStep, type SkipReason } from './claim';
+import type { SyncGitHubPort } from './finish-verified';
 import { runLearnerStep } from './learner';
-import type { SyncGitHubPort } from './github-sync';
 import { applyResult, roleOutputOf, sameWork, type StepOutcome } from './step-apply';
 import { withRunToken, type LiveRuns } from './live-runs';
 import { guardRefs, recordStartingRefs } from './step-refs';

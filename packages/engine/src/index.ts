@@ -1,25 +1,20 @@
-export {
-  approveOnGitHub,
-  askCopilotToReview,
-  cancelStaleAutoMerges,
-  finishVerifiedSpecs,
-  requestCopilotReviews,
-  syncSpecStatus,
-  taskLink,
-  type OnBehalf
-} from './github-sync';
+export { approveOnGitHub, type OnBehalf } from './on-behalf';
+export { askCopilotToReview, requestCopilotReviews } from './copilot-review';
+export { finishVerifiedSpecs } from './finish-verified';
+export { syncSpecStatus } from './spec-status';
+export { taskLink } from './task-link';
 export { syncChecklistComment, syncChecklistComments, type ChecklistGitHubPort } from './checklist';
 export { runAgentStep, type EngineDependencies, type GitHubPort } from './step';
 export { createLiveRuns, type LiveRuns } from './live-runs';
 export { guardOrphanedBuilds } from './step-refs';
 export { adoptOutsidePushes, openMissingPullRequests, type AdoptPort } from './pull-request';
-export { holdAutoMerge, stopAutoMergeOnLeaving } from './auto-merge';
+export { cancelStaleAutoMerges, holdAutoMerge, stopAutoMergeOnLeaving } from './auto-merge';
 export { handInBuild, type HandInPort } from './hand-in';
 export { taskPrTemplate } from './pr-template';
 export { collectDueSteps, tick } from './tick';
 export { eachTaskOnItsOwn, type TaskFailure } from './each-task';
-export { fence } from './brief';
-export { learningProblems } from './learner';
+export { fence } from './brief-text';
+export { learningProblems } from './learning-problems';
 export { ensureOnboarding, openOnboardingIn } from './onboarding';
 export {
   COMMENT_SETTLE_SECONDS,

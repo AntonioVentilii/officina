@@ -1,11 +1,8 @@
-import type { ProjectConfig, Requirement } from './config';
-import {
-  effectivePolicy,
-  gateSubject,
-  humanBuildReason,
-  type PlanInput,
-  type Task
-} from './lifecycle';
+import type { ProjectConfig } from './config';
+import type { Requirement } from './config-schema';
+import type { PlanInput } from './lifecycle/approval-plan';
+import { effectivePolicy, gateSubject, humanBuildReason } from './lifecycle/gates';
+import type { Task } from './lifecycle/task';
 import { applicableRequirements, eligibleMembers, type Eligibility } from './policies';
 import { APPROVER_ROLES, type Member } from './roles';
 

@@ -166,6 +166,38 @@ export type AuthorizationProblem =
   | 'unknown_resource'
   | 'unknown_scope';
 
+/** Reads the text fields of a query or a form, `null` for one left out or sent as something else. */
+const textFields =
+  (source: Record<string, unknown>) =>
+  (key: string): string | null => {
+    const value = source[key];
+    return typeof value === 'string' ? value : null;
+  };
+
+/** Where the code goes: the address asked for, or the only one the client registered. */
+const redirectOf = (client: ConnectorClient, requested: string | null): string | null => {
+  const [only, ...others] = client.redirectUris;
+  const redirectUri = requested ?? (others.length ? null : (only ?? null));
+  return redirectUri && redirectMatches(client.redirectUris, redirectUri) ? redirectUri : null;
+};
+
+/** The PKCE challenge a request carries, or `null` when it is missing, malformed or not S256. */
+const challengeIn = (value: (key: string) => string | null): string | null => {
+  const challenge = value('code_challenge');
+  return value('code_challenge_method') === 'S256' &&
+    challenge &&
+    /^[A-Za-z0-9_-]{43,128}$/.test(challenge)
+    ? challenge
+    : null;
+};
+
+/** Whether a `resource` names the connector, the only thing tokens are issued for, or none at all. */
+const namesConnector = (resource: string | null, publicUrl: string): boolean =>
+  resource === null || resource.replace(/\/$/, '') === mcpResource(publicUrl);
+
+const scopeAllowed = (scope: string | null): boolean =>
+  !scope || scope.split(' ').every((item) => item === SCOPE);
+
 /**
  * Checks an authorization request. Every problem is shown to the person on the board, never sent
  * to the redirect: a client registers itself, so its redirect is only trusted once the person has
@@ -178,32 +210,27 @@ export const checkAuthorization = async (
 ): Promise<
   { ok: true; request: AuthorizationRequest } | { ok: false; problem: AuthorizationProblem }
 > => {
-  const value = (key: string) => (typeof query[key] === 'string' ? (query[key] as string) : null);
+  const value = textFields(query);
   const fail = (problem: AuthorizationProblem) => ({ ok: false as const, problem });
   const clientId = value('client_id');
   const client = clientId ? await loadConnectorClient(pool, clientId) : null;
   if (!client) return fail('unknown_client');
-  const requested = value('redirect_uri');
-  const redirectUri =
-    requested ?? (client.redirectUris.length === 1 ? client.redirectUris[0]! : null);
-  if (!redirectUri || !redirectMatches(client.redirectUris, redirectUri))
-    return fail('unregistered_redirect');
-  const state = value('state');
+  const redirectUri = redirectOf(client, value('redirect_uri'));
+  if (!redirectUri) return fail('unregistered_redirect');
   if (value('response_type') !== 'code') return fail('unsupported_response_type');
-  const codeChallenge = value('code_challenge');
-  if (
-    value('code_challenge_method') !== 'S256' ||
-    !codeChallenge ||
-    !/^[A-Za-z0-9_-]{43,128}$/.test(codeChallenge)
-  )
-    return fail('pkce_required');
-  const resource = value('resource') ?? mcpResource(publicUrl);
-  if (resource.replace(/\/$/, '') !== mcpResource(publicUrl)) return fail('unknown_resource');
-  const scope = value('scope');
-  if (scope && !scope.split(' ').every((item) => item === SCOPE)) return fail('unknown_scope');
+  const codeChallenge = challengeIn(value);
+  if (!codeChallenge) return fail('pkce_required');
+  if (!namesConnector(value('resource'), publicUrl)) return fail('unknown_resource');
+  if (!scopeAllowed(value('scope'))) return fail('unknown_scope');
   return {
     ok: true,
-    request: { client, redirectUri, codeChallenge, resource: mcpResource(publicUrl), state }
+    request: {
+      client,
+      redirectUri,
+      codeChallenge,
+      resource: mcpResource(publicUrl),
+      state: value('state')
+    }
   };
 };
 
@@ -247,40 +274,54 @@ const tokenResponse = (tokens: { accessToken: string; refreshToken: string }) =>
   scope: SCOPE
 });
 
+/** What an exchange reads: the form's fields, and the client that sent it, already known. */
+interface TokenRequest {
+  readonly clientId: string;
+  readonly value: (key: string) => string | null;
+}
+
+const TOKEN_TTL = { accessTtlMs: ACCESS_TTL_MS, refreshTtlMs: REFRESH_TTL_MS };
+
+const exchangeCode = async (pool: Pool, { clientId, value }: TokenRequest) => {
+  const code = value('code');
+  const verifier = value('code_verifier');
+  if (!code || !verifier) throw new OAuthError('invalid_request', 'code and code_verifier');
+  const tokens = await redeemConnectorCode(pool, code, {
+    clientId,
+    accepts: (grant) =>
+      grant.codeChallenge === challengeOf(verifier) &&
+      (value('redirect_uri') ?? grant.redirectUri) === grant.redirectUri,
+    ...TOKEN_TTL
+  });
+  if (!tokens) throw new OAuthError('invalid_grant', 'the code is invalid, spent or expired');
+  return tokenResponse(tokens);
+};
+
+const exchangeRefresh = async (pool: Pool, { clientId, value }: TokenRequest) => {
+  const token = value('refresh_token');
+  if (!token) throw new OAuthError('invalid_request', 'refresh_token is required');
+  const tokens = await rotateConnectorRefreshToken(pool, token, { clientId, ...TOKEN_TTL });
+  if (!tokens) throw new OAuthError('invalid_grant', 'the refresh token is invalid or spent');
+  return tokenResponse(tokens);
+};
+
 /** The token endpoint: an authorization code with its PKCE verifier, or a refresh token. */
 export const exchangeToken = async (pool: Pool, publicUrl: string, body: unknown) => {
-  const form = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
-  const value = (key: string) => (typeof form[key] === 'string' ? (form[key] as string) : null);
+  const value = textFields(
+    (body && typeof body === 'object' ? body : {}) as Record<string, unknown>
+  );
   const clientId = value('client_id');
   if (!clientId || !(await loadConnectorClient(pool, clientId)))
     throw new OAuthError('invalid_client', 'unknown client_id', 401);
-  const resource = value('resource');
-  if (resource && resource.replace(/\/$/, '') !== mcpResource(publicUrl))
+  // An empty `resource` counts as none here.
+  if (!namesConnector(value('resource') || null, publicUrl))
     throw new OAuthError('invalid_target', `tokens are only issued for ${mcpResource(publicUrl)}`);
-  const ttl = { accessTtlMs: ACCESS_TTL_MS, refreshTtlMs: REFRESH_TTL_MS };
 
   switch (value('grant_type')) {
-    case 'authorization_code': {
-      const code = value('code');
-      const verifier = value('code_verifier');
-      if (!code || !verifier) throw new OAuthError('invalid_request', 'code and code_verifier');
-      const tokens = await redeemConnectorCode(pool, code, {
-        clientId,
-        accepts: (grant) =>
-          grant.codeChallenge === challengeOf(verifier) &&
-          (value('redirect_uri') ?? grant.redirectUri) === grant.redirectUri,
-        ...ttl
-      });
-      if (!tokens) throw new OAuthError('invalid_grant', 'the code is invalid, spent or expired');
-      return tokenResponse(tokens);
-    }
-    case 'refresh_token': {
-      const token = value('refresh_token');
-      if (!token) throw new OAuthError('invalid_request', 'refresh_token is required');
-      const tokens = await rotateConnectorRefreshToken(pool, token, { clientId, ...ttl });
-      if (!tokens) throw new OAuthError('invalid_grant', 'the refresh token is invalid or spent');
-      return tokenResponse(tokens);
-    }
+    case 'authorization_code':
+      return exchangeCode(pool, { clientId, value });
+    case 'refresh_token':
+      return exchangeRefresh(pool, { clientId, value });
     default:
       throw new OAuthError('unsupported_grant_type', 'authorization_code or refresh_token');
   }

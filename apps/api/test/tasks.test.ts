@@ -3,8 +3,15 @@ import { findTaskIdByNumber } from '@officina/db';
 import type { HandInPort } from '@officina/engine';
 import { GitHubError } from '@officina/github';
 import { Pool } from 'pg';
-import { taskActionFor } from '../src/cli';
+import { taskActionFor } from '../src/cli-decisions';
+import { commentAs } from '../src/comments';
+import { actOnTask } from '../src/decisions';
+import { describeTask, listTasksText } from '../src/describe-task';
+import { handIn } from '../src/hand-in';
+import { linkTask } from '../src/link-task';
 import { invite } from '../src/people';
+import { createRequest, createRequestAs } from '../src/requests';
+import { TaskCommandError } from '../src/task-errors';
 import {
   PLAN,
   applyOrThrow,
@@ -13,17 +20,6 @@ import {
   type Seeded
 } from '../../../packages/db/test/seed';
 import { gitHubWith } from '../../../packages/engine/test/fake-github';
-import {
-  TaskCommandError,
-  actOnTask,
-  commentAs,
-  createRequest,
-  createRequestAs,
-  describeTask,
-  handIn,
-  linkTask,
-  listTasksText
-} from '../src/tasks';
 
 const url = process.env.TEST_DATABASE_URL;
 const COPY = 'src/lib/constants/messages/en.ts';

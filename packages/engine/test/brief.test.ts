@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { buildBrief, fence, listsChangedPaths, type BriefInput } from '../src/brief';
+import { buildBrief, listsChangedPaths, type BriefInput } from '../src/brief';
+import { fence } from '../src/brief-text';
 
 describe('fence', () => {
   test('wraps plain text in a three-backtick text fence', () => {

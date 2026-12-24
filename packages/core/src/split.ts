@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Command } from './lifecycle';
+import type { Command } from './lifecycle/commands';
 import { SPEC_BODY_MAX } from './limits';
 
 /*

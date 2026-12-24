@@ -1,25 +1,11 @@
 import { z } from 'zod';
-import type { CatalogPages } from './catalogs';
-import {
-  BUILD_REASON_MISSING,
-  buildChoice,
-  buildReasonGiven,
-  handoffCommand,
-  needsPersonSchema
-} from './handoffs';
-import {
-  CHECK_DEPTHS,
-  MERGE_MODES,
-  type Blocked,
-  type Command,
-  type ReviewerRole,
-  type Task
-} from './lifecycle';
+import { BUILD_REASON_MISSING, buildChoice, buildReasonGiven, needsPersonSchema } from './handoffs';
+import { CHECK_DEPTHS, MERGE_MODES } from './lifecycle/approval-plan';
 import { redactDeep } from './guards';
 import { CHECKLIST_LIMITS, SPEC_BODY_MAX, pushedFields } from './limits';
 import { questionOptionsSchema } from './questions';
 import { APPROVER_ROLES } from './roles';
-import { postSpecCommand, splitOutputSchema } from './split';
+import { splitOutputSchema } from './split';
 
 /*
  * What each agent role must return. Agent output is untrusted: it is validated here, and anything
@@ -247,132 +233,4 @@ export const parseAgentOutput = <R extends ContractRole>(
       (issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`
     )
   };
-};
-
-/** Facts the engine establishes itself after a builder reports a push, read from GitHub. */
-export interface PushFacts {
-  readonly headSha: string;
-  readonly changedPaths: readonly string[];
-  /** Files the branch adds (new, copied, or renamed to a new path), for the catalog check. */
-  readonly addedPaths: readonly string[];
-  readonly diffLines: number;
-}
-
-const blockCommand = (
-  task: Task,
-  question: string,
-  askedOf: z.infer<typeof askedOfSchema>,
-  options?: Blocked['options']
-): Command => {
-  const target: Blocked['askedOf'] =
-    askedOf === 'requester' ? { memberId: task.requesterId } : { role: askedOf };
-  return { type: 'block', question, askedOf: target, ...(options ? { options } : {}) };
-};
-
-export type RoleOutput =
-  | { readonly role: 'interviewer'; readonly output: AgentOutput<'interviewer'> }
-  | { readonly role: 'spec'; readonly output: AgentOutput<'spec'> }
-  | {
-      readonly role: 'builder';
-      readonly output: AgentOutput<'builder'>;
-      /** The push facts plus the catalog pages the engine read at the pushed head. */
-      readonly facts?: PushFacts & { readonly catalogPages: CatalogPages };
-    }
-  | {
-      readonly role: 'onboarder';
-      readonly output: AgentOutput<'onboarder'>;
-      /** The push facts plus the catalog pages the engine read at the pushed head. */
-      readonly facts?: PushFacts & { readonly catalogPages: CatalogPages };
-    }
-  | {
-      readonly role: ReviewerRole;
-      readonly output: AgentOutput<'reviewer_spec'>;
-    }
-  | { readonly role: 'chooser'; readonly output: AgentOutput<'chooser'> };
-
-export type CommandResult =
-  | { readonly ok: true; readonly command: Command }
-  | { readonly ok: false; readonly error: 'missing_push_facts' };
-
-/** Translates a validated agent output into the lifecycle command the engine applies for it. */
-export const commandForOutput = (task: Task, result: RoleOutput): CommandResult => {
-  switch (result.role) {
-    case 'interviewer': {
-      const output = result.output;
-      if (output.outcome === 'question') {
-        return {
-          ok: true,
-          command: blockCommand(task, output.question, 'requester', output.options)
-        };
-      }
-      if (output.outcome === 'needs_person') return { ok: true, command: handoffCommand(output) };
-      return { ok: true, command: { type: 'submit_request' } };
-    }
-    case 'spec': {
-      const output = result.output;
-      if (output.outcome === 'blocked') {
-        return {
-          ok: true,
-          command: blockCommand(task, output.question, output.askedOf, output.options)
-        };
-      }
-      if (output.outcome === 'needs_person') return { ok: true, command: handoffCommand(output) };
-      return { ok: true, command: postSpecCommand(output) };
-    }
-    case 'builder':
-    case 'onboarder': {
-      const output = result.output;
-      if (output.outcome === 'blocked') {
-        return { ok: true, command: blockCommand(task, output.question, output.askedOf) };
-      }
-      if (output.outcome === 'needs_person') return { ok: true, command: handoffCommand(output) };
-      if (output.outcome === 'failed') {
-        return {
-          ok: true,
-          command: blockCommand(task, `The build failed: ${output.why}`, 'maintainer')
-        };
-      }
-      if (output.outcome === 'unchanged') {
-        return { ok: true, command: { type: 'unchanged', note: output.why } };
-      }
-      if (result.facts === undefined) return { ok: false, error: 'missing_push_facts' };
-      return { ok: true, command: { type: 'push', ...result.facts } };
-    }
-    case 'reviewer_spec':
-    case 'reviewer_correctness': {
-      const output = result.output;
-      if (output.outcome === 'approve') {
-        return { ok: true, command: { type: 'review', verdict: 'approve', notes: output.summary } };
-      }
-      const notes = reviewNotes(output.items);
-      return { ok: true, command: { type: 'review', verdict: 'changes', notes } };
-    }
-    case 'chooser': {
-      const { approval, userVisible } = result.output;
-      const plan = {
-        depth: approval.depth,
-        rationale: approval.rationale,
-        extra: approval.extraApprovals.map(({ reason, ...requirement }) => ({
-          requirement,
-          reason
-        })),
-        verifiers: approval.verifiers,
-        merge: approval.merge,
-        ...(task.stage === 'spec_review' && approval.build === 'person'
-          ? {
-              build: approval.build,
-              ...(approval.buildReason ? { buildReason: approval.buildReason } : {})
-            }
-          : {})
-      };
-      return {
-        ok: true,
-        command: {
-          type: task.stage === 'spec_review' ? 'plan_approval' : 'choose',
-          userVisible,
-          plan
-        }
-      };
-    }
-  }
 };

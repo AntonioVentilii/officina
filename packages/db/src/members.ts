@@ -4,7 +4,7 @@ import { recordAccessEvent } from './access';
 import { announceMemberChange } from './changes';
 import { notifyInviteAccepted } from './notifications';
 import { viewerRolesOver } from './projects';
-import { inTransaction } from './store';
+import { inTransaction } from './transactions';
 
 type Queryable = Pool | PoolClient;
 

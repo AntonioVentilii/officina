@@ -1,5 +1,6 @@
 import { asOneQuestion } from './handoff-routes';
-import type { Decision, Task } from './lifecycle';
+import type { Decision } from './lifecycle/decision';
+import type { Task } from './lifecycle/task';
 import { isAskedOf, takesQuestion } from './permissions';
 import type { Member } from './roles';
 

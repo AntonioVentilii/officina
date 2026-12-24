@@ -16,10 +16,10 @@ import { createTaskInMerging, resetAndSeed, type Seeded } from '../../../package
 import type { GitHubClient } from '@officina/github';
 import { catchUpLearningPullRequests, catchUpLeftAccepts } from '../src/catch-up';
 import { applyEdit, type LearningGitHub } from '../src/learning-pull-request';
-import { learningsView } from '../src/board';
+import { learningsView } from '../src/learnings-view';
 import { decide } from '../src/learnings';
 import { invite } from '../src/people';
-import { TaskCommandError } from '../src/tasks';
+import { TaskCommandError } from '../src/task-errors';
 import { handleWebhookAction } from '../src/webhooks';
 
 const url = process.env.TEST_DATABASE_URL;

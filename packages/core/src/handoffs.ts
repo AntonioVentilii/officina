@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { HANDOFF_NEED_KEYS } from './handoff-needs';
 import { routeHandoff } from './handoff-routes';
-import { BUILD_MODES, type Command } from './lifecycle';
+import { BUILD_MODES } from './lifecycle/approval-plan';
+import type { Command } from './lifecycle/commands';
 
 /**
  * The task needs something agents can neither do nor decide (`HANDOFF_NEEDS`). The engine routes it

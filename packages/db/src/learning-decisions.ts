@@ -1,7 +1,7 @@
 import type { LearningDecision, LearningTarget } from '@officina/core';
 import type { Pool, PoolClient } from 'pg';
 import { DUPLICATE_OF, sameEditAs } from './learning-pull-requests';
-import { inTransaction } from './store';
+import { inTransaction } from './transactions';
 
 type Queryable = Pool | PoolClient;
 

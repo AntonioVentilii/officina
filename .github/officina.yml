@@ -55,8 +55,9 @@ guards:
 # tasks already do.
 models:
   strong_paths:
-    - 'packages/core/src/lifecycle.ts'
+    - 'packages/core/src/lifecycle/**'
     - 'packages/core/src/steps.ts'
+    - 'packages/core/src/branches.ts'
     - 'packages/core/src/policies.ts'
     - 'packages/engine/src/step*.ts'
     - 'packages/engine/src/claim.ts'
@@ -84,7 +85,8 @@ lanes:
       - '**/package.json'
       - 'bun.lock'
       - 'tsconfig.json'
-      # The quality gate (docs/ai/governance.md: limits only tighten)
+      # The quality gate (docs/ai/governance.md: limits only tighten). No suppressions file exists,
+      # and an agent may not add one.
       - 'eslint.config.js'
       - 'eslint-suppressions.json'
       - 'knip.jsonc'

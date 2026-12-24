@@ -87,6 +87,12 @@ export interface SentAction {
   readonly since: string;
 }
 
+/** An action as it is sent, now. */
+export const sentNow = (action: TaskAction): SentAction => ({
+  action,
+  since: new Date().toISOString()
+});
+
 /**
  * The work under way on a task: a hand-in the API says someone is making, which every board shows,
  * or else the action this board sent and is still waiting on. Null when nothing is.
