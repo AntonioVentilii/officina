@@ -1342,6 +1342,11 @@ describe.skipIf(!url)('board api', () => {
       label: 'Dev is building it, then hands it in',
       me: true
     });
+    expect(building.people.build).toEqual({
+      by: 'claimed',
+      reason: 'It needs the hosting set up by hand.',
+      who: ['Dev']
+    });
     expect((await json<TaskAnswer>(await call(owner, path))).actions).not.toContain('hand_in');
 
     // While their hand-in runs, every board shows it at work and nothing waits on them.
