@@ -674,6 +674,12 @@ describe.skipIf(!url)('connector for Claude', () => {
     };
     expect((await task()).proposal).toEqual(waiting);
 
+    // On hold it can be neither confirmed nor discarded, so nobody is asked to.
+    await applyOrThrow(pool, taskId, { type: 'pause' }, seeded.owner);
+    expect((await task()).proposal).toBeNull();
+    await applyOrThrow(pool, taskId, { type: 'resume' }, seeded.owner);
+    expect((await task()).proposal).toEqual(waiting);
+
     // Discarded on the board, it no longer waits; proposed again, it waits again.
     expect((await act({ type: 'discard_proposal' })).status).toBe(200);
     expect((await task()).proposal).toBeNull();
@@ -945,6 +951,7 @@ describe.skipIf(!url)('connector for Claude', () => {
     );
     expect(shown).toContain('close it as done with a reason, on the board');
     expect(shown).not.toContain('answer the open question');
+    expect(shown).not.toContain('Still needs approval from');
   });
 
   test('Claude records what was checked for an item, as the member via Claude, and show_task reads it back', async () => {
@@ -989,7 +996,11 @@ describe.skipIf(!url)('connector for Claude', () => {
       '2. Live check [partly checked, Antonio via Claude: curl answers 200 on both; the page itself not looked at]'
     );
 
+    expect(shown).toContain('How deep to check:');
     await applyOrThrow(pool, taskId, { type: 'approve' }, seeded.owner);
+    // Checked, there is no more to say of how deep to check it.
+    const checkedText = (await tool(token, 'show_task', { number: 1 })).content[0]!.text;
+    expect(checkedText).not.toContain('How deep to check:');
     const late = await tool(token, 'check_item', {
       number: 1,
       item: 1,

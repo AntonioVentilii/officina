@@ -17,7 +17,7 @@ import type { BoardTaskRow } from '@officina/db';
 import type { ProjectFacts } from './project-facts';
 import { viewerMember, type BoardViewer } from './viewer';
 
-type BoardAction =
+export type BoardAction =
   | 'submit'
   | 'accept'
   | 'decline'

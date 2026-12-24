@@ -36,7 +36,7 @@ import { peopleView } from './people-view';
 import { projectFacts, type ProjectFacts } from './project-facts';
 import { blockedView, handoffNeeds, questionFor } from './question-view';
 import { runView } from './runs-view';
-import { actionsFor } from './task-actions';
+import { actionsFor, type BoardAction } from './task-actions';
 import { seesTechnical, viewerMember, type BoardViewer } from './viewer';
 import { waitingOn, type TaskFacts } from './waiting-on';
 
@@ -169,6 +169,27 @@ const conversationView = (
 const pullRequestUrl = (repo: string | undefined, pullRequest: number | null): string | null =>
   repo && pullRequest ? `https://github.com/${repo}/pull/${pullRequest}` : null;
 
+/**
+ * The viewer's own approval that Claude proposed, while they can confirm or discard it: a task on
+ * hold takes neither, and the proposal shows again once the hold ends.
+ */
+const proposalView = (
+  row: BoardTaskRow,
+  viewer: BoardViewer,
+  actions: readonly BoardAction[],
+  history: {
+    readonly proposals: Parameters<typeof openProposals>[1];
+    readonly approvals: Parameters<typeof openProposals>[2];
+  }
+) => {
+  const proposal =
+    actions.includes('approve') &&
+    openProposals(row, history.proposals, history.approvals).find(
+      (open) => open.memberId === viewer.memberId
+    );
+  return proposal ? { gate: proposal.gate, via: appView(proposal.via) } : null;
+};
+
 export const taskView = async (
   pool: Pool,
   viewer: BoardViewer,
@@ -191,10 +212,7 @@ export const taskView = async (
       listProposalHistory(pool, row.id),
       readyWait(pool, row)
     ]);
-  // The viewer's own approval that Claude proposed, waiting for them to confirm or discard it.
-  const proposal = openProposals(row, proposals, approvals).find(
-    (open) => open.memberId === viewer.memberId
-  );
+  const actions = actionsFor(row, viewer, facts, wait);
   const technical = seesTechnical(viewer);
   const shown = confidentialView(row, viewer);
   return {
@@ -230,8 +248,8 @@ export const taskView = async (
       })
     ),
     reviewers: REVIEWER_ROLES.map((role) => ({ role, label: roleLabel(role) })),
-    actions: actionsFor(row, viewer, facts, wait),
-    proposal: proposal ? { gate: proposal.gate, via: appView(proposal.via) } : null
+    actions,
+    proposal: proposalView(row, viewer, actions, { proposals, approvals })
   };
 };
 
