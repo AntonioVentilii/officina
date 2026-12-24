@@ -57,7 +57,7 @@
   };
 
   const PLACEHOLDERS = {
-    changes: 'What should change? The agent works from exactly this.',
+    changes: 'What should change? Whoever builds it works from exactly this.',
     decline: 'Why is this declined? The requester sees it.'
   };
 

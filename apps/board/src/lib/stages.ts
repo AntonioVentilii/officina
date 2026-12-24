@@ -1,5 +1,5 @@
 import { HUES } from './hues';
-import type { Stage } from './types';
+import type { Stage, TaskDetail } from './types';
 
 /** Plain words for every stage, for people who never read a pull request. */
 export const STAGE_LABELS: Record<Stage, string> = {
@@ -91,8 +91,15 @@ export const STAMP_LABELS: Record<Stamp, string> = {
   shipped: 'Shipped'
 };
 
-/** People said yes to the plan, or to the result, or the work shipped. Any other move stamps nothing. */
-export const stampFor = (from: Stage, to: Stage): Stamp | null => {
+/**
+ * People said yes to the plan, or to the result, or the work shipped. Any other move stamps nothing,
+ * nor does closing a task whose pull request was merged before anyone checked it.
+ */
+export const stampFor = (
+  from: Stage,
+  { stage: to, mergedEarly }: Pick<TaskDetail, 'stage' | 'mergedEarly'>
+): Stamp | null => {
+  if (mergedEarly) return null;
   if (from === 'spec_review' && BUILD.includes(to)) return 'approved';
   if (from === 'verifying' && (to === 'merging' || to === 'done')) return 'accepted';
   if (from === 'merging' && to === 'done') return 'shipped';
