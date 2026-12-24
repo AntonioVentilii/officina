@@ -17,7 +17,7 @@ import { RUNNER_ROLES } from '@officina/runner';
 import { Pool } from 'pg';
 import { backendPid, untilWaitingOn } from '../../db/test/locks';
 import { applyOrThrow, createTaskInMerging, resetAndSeed, type Seeded } from '../../db/test/seed';
-import { createFakePort, idle, toolUse } from '../../runner/test/fake-port';
+import { createFakePort, idle, lostStream, toolUse } from '../../runner/test/fake-port';
 import { parseProjectConfig, type AgentOutput } from '@officina/core';
 import { collectDueSteps, learningProblems, runAgentStep } from '../src';
 import { gitHubWith } from './fake-github';
@@ -320,11 +320,7 @@ describe.skipIf(!url)('learner', () => {
 
   test('a rewrite run that throws fails, and the learning stops waiting on it', async () => {
     const { taskId } = await staleLearning();
-    const agents = createFakePort(() => [
-      async () => {
-        throw new Error('the stream broke');
-      }
-    ]);
+    const agents = createFakePort(() => lostStream('the stream broke'));
     const deps = { pool, github: fakeGitHub(), agents, publicUrl: 'x' };
     await expect(runAgentStep(deps, taskId, 'learner')).rejects.toThrow('the stream broke');
     expect(await learnerRunStatus(taskId)).toEqual(['failed']);

@@ -56,7 +56,13 @@ import {
   resetAndSeed,
   type Seeded
 } from '../../db/test/seed';
-import { createFakePort, idle, toolUse, type ScriptItem } from '../../runner/test/fake-port';
+import {
+  createFakePort,
+  idle,
+  lostStream,
+  toolUse,
+  type ScriptItem
+} from '../../runner/test/fake-port';
 import {
   COMMENT_SETTLE_SECONDS,
   adoptOutsidePushes,
@@ -2079,11 +2085,7 @@ describe.skipIf(!url)('engine', () => {
   });
 
   test('a build session that throws still has its refs checked, and blocks on what moved', async () => {
-    const { taskId, step } = await buildRunning([
-      async () => {
-        throw new Error('stream lost');
-      }
-    ]);
+    const { taskId, step } = await buildRunning(lostStream('stream lost'));
 
     expect(await step).toMatchObject({ status: 'blocked' });
     expect((await loadTask(pool, taskId))?.task.blocked?.question).toContain(

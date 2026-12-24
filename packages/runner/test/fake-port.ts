@@ -8,11 +8,12 @@ import type {
   SessionRequest
 } from '../src';
 import type { RunUsage } from '@officina/core';
+import { MAX_STREAM_REOPENS } from '../src';
 
 /**
  * A scripted step: an event to emit, an action to run at that point in the session, `DROP`, where
- * the stream closes as a dropped connection would while the session goes on, or an event sent
- * while it was closed (`whileClosed`), which only the history holds.
+ * the stream ends while the session goes on, or an event sent while it was closed (`whileClosed`),
+ * which only the history holds. An action that throws is a stream failing with its connection.
  */
 export type ScriptItem = SessionEvent | (() => Promise<void>) | typeof DROP | ClosedEvent;
 export const DROP = 'drop';
@@ -20,6 +21,13 @@ interface ClosedEvent {
   readonly whileClosed: SessionEvent;
 }
 export const whileClosed = (event: SessionEvent): ClosedEvent => ({ whileClosed: event });
+
+/** A stream that fails with `message` each time it is opened, until the run gives up on it. */
+export const lostStream = (message: string): ScriptItem[] =>
+  Array<ScriptItem>(MAX_STREAM_REOPENS + 1).fill(async () => {
+    throw new Error(message);
+  });
+
 const isClosed = (item: ScriptItem | undefined): item is ClosedEvent =>
   typeof item === 'object' && !('type' in item);
 

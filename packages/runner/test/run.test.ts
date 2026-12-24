@@ -14,6 +14,7 @@ import {
   DROP,
   FAKE_USAGE,
   idle,
+  lostStream,
   whileClosed,
   running,
   sessionError,
@@ -249,6 +250,28 @@ describe('executeRun', () => {
       }
     });
     expect(seen).toEqual(['session.status_running', 'session.status_idle']);
+  });
+
+  test('a stream that fails with its connection is opened again, and its result counts', async () => {
+    const { port, report } = run([
+      running(),
+      async () => {
+        throw new Error('ECONNRESET');
+      },
+      whileClosed(toolUse(approve)),
+      idle('requires_action'),
+      idle('end_turn')
+    ]);
+    expect((await report).outcome).toEqual({ kind: 'result', output: approve });
+    expect(port.sent.flatMap((send) => send.events)).not.toContainEqual({ type: 'user.interrupt' });
+  });
+
+  test('a stream that fails every time ends the run with its error', async () => {
+    const { port, report } = run([running(), ...lostStream('ECONNRESET')]);
+    await expect(report).rejects.toThrow('ECONNRESET');
+    expect(port.log.filter((line) => line === 'stream sesn_1')).toHaveLength(
+      MAX_STREAM_REOPENS + 1
+    );
   });
 
   test('a stream that keeps closing before the session stops is given up on, without a result', async () => {
