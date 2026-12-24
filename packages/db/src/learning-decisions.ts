@@ -74,10 +74,10 @@ export const holdLearningDecision = async (
 export type AcceptMark = 'marked' | 'remarked' | 'taken_over' | 'repeated';
 
 /**
- * Marks a learning with a new accept attempt, and who made it, under the claim of that accept, once
- * it passed every check and right before its pull request is opened: a pull request it opens without
- * recording is found afterwards (`listAcceptsToCheck`), and an accept refused before then leaves no
- * mark. Refused while another copy of the edit is accepted with its pull request open or merged, or
+ * Marks a learning with a new accept attempt, and who made it, under the claim of that accept, before
+ * its edit is checked and its pull request opened: a pull request it opens without recording is found
+ * afterwards (`listAcceptsToCheck`), an accept refused before then leaves no mark, and one whose edit
+ * no longer applies takes its mark away (`requestLearningRewrite`). Refused while another copy of the edit is accepted with its pull request open or merged, or
  * is marked and still proposed (its accept is opening its pull request, or left one the catch-up has
  * not read yet), so two copies accepted at once never open two identical pull requests. Every copy
  * is locked first, in one order, so two such accepts take turns and the second sees the first mark.
@@ -164,7 +164,8 @@ export const decideLearning = async (
 
 /**
  * Hands a proposed learning whose edit no longer applies back to the learner, ending the accept
- * that found it, under that accept's claim (`claimLearningDecision`). Says whether it did: a claim
+ * that found it, under that accept's claim (`claimLearningDecision`). Its mark goes too, since it
+ * opened nothing: left, it would refuse a copy of the edit as being accepted. Says whether it did: a claim
  * another decision took over meanwhile changes nothing.
  */
 export const requestLearningRewrite = async (
@@ -174,7 +175,8 @@ export const requestLearningRewrite = async (
 ): Promise<boolean> =>
   ((
     await db.query(
-      `update learnings set rewrite = 'requested', ${CLAIM_CLEARED}
+      `update learnings set rewrite = 'requested', accept_attempt = null, accept_attempted_by = null,
+         ${CLAIM_CLEARED}
        where id = $1 and status = 'proposed' and rewrite is null and decision_claim = $2`,
       [id, claim]
     )
