@@ -266,6 +266,24 @@ describe.skipIf(!url)('connector for Claude', () => {
     expect(await json<ErrorAnswer>(consent)).toEqual({ error: 'pkce_required' });
   });
 
+  test('an app refused as it registers is told which field is wrong', async () => {
+    const refused = async (body: Record<string, unknown>) =>
+      json<ErrorAnswer>(
+        await handle('/oauth/register', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ client_name: 'Claude', redirect_uris: [CALLBACK], ...body })
+        })
+      );
+    expect(await refused({ client_name: 'x'.repeat(201) })).toMatchObject({
+      error: 'invalid_client_metadata',
+      error_description: expect.stringMatching(/^client_name: /)
+    });
+    expect(await refused({ redirect_uris: [] })).toMatchObject({
+      error_description: expect.stringMatching(/^redirect_uris: /)
+    });
+  });
+
   test('refresh tokens rotate, and a spent one presented again revokes the grant', async () => {
     const { tokens, clientId } = await connect();
 
