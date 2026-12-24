@@ -18,19 +18,32 @@ import { runsAsOf, upTo } from './as-of';
 import { DATA_NOTICE, closingSections, fence } from './brief-text';
 import { actorNames, runLine, timeBetween, timelineLines } from './learner-timeline';
 
-const isRoundOfChanges = (row: TaskEventRow): boolean => {
+/**
+ * Whether the work went back with this event: to the build, to the plan, or to a maintainer once the
+ * fix rounds ran out. Several reviews may share one round, and red checks start one with no review.
+ */
+const sendsBack = (row: TaskEventRow): boolean => {
   const event = domainEventOf(row);
-  return (
-    event.type === 'changes_requested' ||
-    (event.type === 'review_recorded' && event.verdict === 'changes')
-  );
+  switch (event.type) {
+    case 'stage_changed':
+      return event.to === 'building' && event.from !== 'ready';
+    case 'changes_requested':
+      return event.stage === 'spec_review';
+    case 'guardrail_tripped':
+      return event.guardrail === 'fix_rounds_exhausted';
+    default:
+      return false;
+  }
 };
+
+export const roundsOfChanges = (events: readonly TaskEventRow[]): number =>
+  events.filter(sendsBack).length;
 
 const totalsSection = (events: readonly TaskEventRow[], runs: readonly RunRow[]): string => {
   const first = events[0]?.createdAt;
   const last = events.at(-1)?.createdAt;
   const cost = runs.reduce((sum, run) => sum + (run.costCents ?? 0), 0);
-  return `## Totals\n\n- Lead time: ${first && last ? timeBetween(first, last) : 'unknown'}\n- Agent cost: $${(cost / 100).toFixed(2)} across ${runs.length} runs\n- Rounds of changes: ${events.filter(isRoundOfChanges).length}`;
+  return `## Totals\n\n- Lead time: ${first && last ? timeBetween(first, last) : 'unknown'}\n- Agent cost: $${(cost / 100).toFixed(2)} across ${runs.length} runs\n- Rounds of changes: ${roundsOfChanges(events)}`;
 };
 
 const threadSection = (

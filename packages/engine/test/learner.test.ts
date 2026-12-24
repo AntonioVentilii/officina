@@ -18,8 +18,9 @@ import { Pool } from 'pg';
 import { backendPid, untilWaitingOn } from '../../db/test/locks';
 import { applyOrThrow, createTaskInMerging, resetAndSeed, type Seeded } from '../../db/test/seed';
 import { createFakePort, idle, toolUse } from '../../runner/test/fake-port';
-import { parseProjectConfig, type AgentOutput } from '@officina/core';
+import { ENGINE, parseProjectConfig, type AgentOutput } from '@officina/core';
 import { collectDueSteps, learningProblems, runAgentStep } from '../src';
+import { roundsOfChanges } from '../src/learner-brief';
 import { gitHubWith } from './fake-github';
 
 const url = process.env.TEST_DATABASE_URL;
@@ -41,6 +42,27 @@ const learning = (overrides: Partial<Learning>): Learning => ({
   target: 'docs',
   edit: { file: 'AGENTS.md', find: '## Copy\n', text: '## Copy\n\nUpdate every live locale.\n' },
   ...overrides
+});
+
+test('a round of changes is each time the work went back, however many asked for it', () => {
+  const rounds = (...events: { type: string; [field: string]: unknown }[]) =>
+    roundsOfChanges(
+      events.map(({ type, ...payload }, index) => ({
+        id: String(index),
+        type,
+        actor: ENGINE,
+        payload,
+        createdAt: new Date(index)
+      }))
+    );
+  const review = { type: 'review_recorded', verdict: 'changes' };
+  const back = (from: string) => ({ type: 'stage_changed', from, to: 'building' });
+  expect(rounds({ type: 'stage_changed', from: 'ready', to: 'building' })).toBe(0);
+  expect(rounds(review, review, back('reviewing'))).toBe(1);
+  expect(rounds({ type: 'ci_failed' }, back('reviewing'), back('building'))).toBe(2);
+  expect(rounds({ type: 'changes_requested', stage: 'spec_review' })).toBe(1);
+  expect(rounds({ type: 'changes_requested', stage: 'verifying' }, back('verifying'))).toBe(1);
+  expect(rounds(review, { type: 'guardrail_tripped', guardrail: 'fix_rounds_exhausted' })).toBe(1);
 });
 
 describe.skipIf(!url)('learner', () => {
