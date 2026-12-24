@@ -1,4 +1,5 @@
 import {
+  shortSha,
   BUILD_ROLES,
   ENGINE,
   NO_USAGE,
@@ -64,7 +65,7 @@ const movedRefs = (
       if (to === undefined) return { name, change: `${kind} ${name} was deleted` };
       return {
         name,
-        change: `${kind} ${name} moved from ${from.slice(0, 7)} to ${to.slice(0, 7)}`
+        change: `${kind} ${name} moved from ${shortSha(from)} to ${shortSha(to)}`
       };
     });
 

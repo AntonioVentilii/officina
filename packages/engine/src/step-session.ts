@@ -1,4 +1,5 @@
 import {
+  FORMER_MEMBER,
   repoUrl,
   isReviewerRole,
   laneOf,
@@ -136,8 +137,7 @@ export const chooserContextOf = (
     lanePolicy: config.lanes[lane].approvals[gate],
     previousPlan: task.approvalPlans[gate] ?? null,
     members,
-    requesterName:
-      members.find((member) => member.id === task.requesterId)?.name ?? 'a former member',
+    requesterName: members.find((member) => member.id === task.requesterId)?.name ?? FORMER_MEMBER,
     autoMergeAllowed: config.pullRequest.autoMerge
   };
 };

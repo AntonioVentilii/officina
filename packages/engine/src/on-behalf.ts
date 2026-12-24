@@ -1,4 +1,4 @@
-import { errorText, type Actor } from '@officina/core';
+import { shortSha, errorText, type Actor } from '@officina/core';
 import {
   appendTaskEvent,
   expectedHead,
@@ -123,7 +123,7 @@ export const approveOnGitHub = async (
         type: 'github_approval_failed',
         payload: {
           login: account.login,
-          error: `the pull request head ${pr.head.sha.slice(0, 7)} is not the verified ${expected?.slice(0, 7) ?? 'head'}`,
+          error: `the pull request head ${shortSha(pr.head.sha)} is not the verified ${expected ? shortSha(expected) : 'head'}`,
           expectedHead: expected,
           actualHead: pr.head.sha
         }

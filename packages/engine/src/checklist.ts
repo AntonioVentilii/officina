@@ -1,4 +1,5 @@
 import {
+  shortSha,
   CHECK_CHANNEL_LABELS,
   CHECK_OUTCOME_LABELS,
   checkCounts,
@@ -110,7 +111,7 @@ export const checklistRound = (input: RoundInput): string => {
     ...(counts.unchecked ? [`${counts.unchecked} not checked`] : [])
   ].join(', ');
   return [
-    `Commit \`${input.headSha.slice(0, 7)}\`: ${tally}.`,
+    `Commit \`${shortSha(input.headSha)}\`: ${tally}.`,
     '',
     ...input.items.flatMap((item, index) => [
       `- [${latest[index]?.outcome === 'ok' ? 'x' : ' '}] **${index + 1}.** ${item}`,

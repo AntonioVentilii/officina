@@ -1,4 +1,10 @@
-import { outranks, type AgentRole, type Blocked, type Requirement } from '@officina/core';
+import {
+  FORMER_MEMBER,
+  outranks,
+  type AgentRole,
+  type Blocked,
+  type Requirement
+} from '@officina/core';
 
 const ROLE_LABELS: Record<AgentRole, string> = {
   interviewer: 'Interviewer',
@@ -34,7 +40,7 @@ export const describeRequirement = (requirement: Requirement): string =>
 
 /** A member's name, or what they read as once they left. */
 export const nameOf = (names: ReadonlyMap<string, string>, memberId: string): string =>
-  names.get(memberId) ?? 'a former member';
+  names.get(memberId) ?? FORMER_MEMBER;
 
 /** Who a question is asked of, in words: the member by name, a role, a domain's holders, or several. */
 export const askedOfLabel = (
