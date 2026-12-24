@@ -1,6 +1,7 @@
 <script lang="ts">
   import { post } from '#lib/api.ts';
   import { ago } from '#lib/format.ts';
+  import { session } from '#lib/state/session.svelte.ts';
   import { toasts } from '#lib/state/toasts.svelte.ts';
   import { latestChecks, type ChecklistView } from '#lib/checklist.ts';
   import type { BeforeAfter } from '#lib/types.ts';
@@ -87,7 +88,7 @@
             <input
               class="field"
               bind:value={evidence}
-              maxlength="300"
+              maxlength={session.me?.limits.evidence}
               required
               placeholder="How you checked it, and what is still open"
             />
