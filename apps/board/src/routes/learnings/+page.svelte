@@ -43,7 +43,7 @@
         aria-pressed={filter === item.id}
         onclick={() => (filter = item.id)}
       >
-        {item.label}<span class="count num">{count(item.id)}</span>
+        {item.label}{#if board.loaded}<span class="count num">{count(item.id)}</span>{/if}
       </button>
     {/each}
   </div>
