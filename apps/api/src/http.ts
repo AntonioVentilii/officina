@@ -1,3 +1,4 @@
+import { isTaskNumber } from '@officina/core';
 import { z } from 'zod';
 
 /** A request a route refuses, with the status and the words it answers. */
@@ -24,7 +25,7 @@ export const mutation = (request: Request) => {
 
 export const taskNumber = (raw: string) => {
   const number = Number(raw);
-  if (!Number.isInteger(number) || number < 1) throw new HttpError(404, 'task not found');
+  if (!isTaskNumber(number)) throw new HttpError(404, 'task not found');
   return number;
 };
 

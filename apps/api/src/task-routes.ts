@@ -93,7 +93,7 @@ export const createTaskRoutes = (deps: BoardApiDependencies) => {
         throw new HttpError(404, 'run not found');
       technicalViewer(viewerFor(signed, run.projectId));
       const after = Number(query.after ?? 0);
-      return runLog(pool, run.id, Number.isInteger(after) && after > 0 ? after : 0);
+      return runLog(pool, run.id, Number.isSafeInteger(after) && after > 0 ? after : 0);
     })
     .post('/api/projects/:projectId/tasks', async ({ request, params, body }) => {
       mutation(request);

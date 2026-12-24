@@ -37,6 +37,13 @@ export const INPUT_LIMITS = {
   checks: 30
 } as const;
 
+/** The highest number a task can have: `tasks.number` is a Postgres `integer`. */
+export const TASK_NUMBER_MAX = 2_147_483_647;
+
+/** Whether a number someone names could be a task's, so a query can look for it. */
+export const isTaskNumber = (value: number): boolean =>
+  Number.isInteger(value) && value >= 1 && value <= TASK_NUMBER_MAX;
+
 /** Text cut to `max` characters, saying how many were left out, for a brief or a log to show. */
 export const clip = (text: string, max: number): string =>
   text.length > max ? `${text.slice(0, max)} … (${text.length - max} more characters)` : text;

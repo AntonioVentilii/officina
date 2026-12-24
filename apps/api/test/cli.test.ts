@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { decodeArgs } from '../src/cli';
 import { taskActionFor } from '../src/cli-decisions';
+import { taskNumber } from '../src/cli-flags';
 
 describe('cli arguments', () => {
   test('base64-encoded arguments arrive exactly as typed, spaces, quotes and accents included', () => {
@@ -59,6 +60,12 @@ describe('cli arguments', () => {
     expect(taskActionFor('constructor', {})).toBeNull();
     expect(taskActionFor('release', {})).toBeNull();
     expect(taskActionFor('list', {})).toBeNull();
+  });
+
+  test('a task number is one a task could have', () => {
+    expect(taskNumber('12', 'number')).toBe(12);
+    for (const value of ['0', '1.5', 'one', '99999999999'])
+      expect(() => taskNumber(value, 'parent')).toThrow('--parent must be a task number');
   });
 
   test('an answer is words, or an option picked with the version it was read at', () => {
