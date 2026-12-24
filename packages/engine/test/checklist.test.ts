@@ -15,6 +15,7 @@ import {
   checklistRound,
   foldedEarlier,
   syncChecklistComment,
+  syncChecklistComments,
   verdictOf
 } from '../src/checklist';
 import { gitHubWith } from './fake-github';
@@ -95,6 +96,14 @@ describe('checklist comment text', () => {
         autoVerified: false
       })
     ).toEqual({ kind: 'waiting', approvedBy: ['Gio'] });
+    // Handed in again as it was, a head sent back waits for people once more.
+    expect(
+      verdictOf({
+        stage: 'verifying',
+        decisions: [decision('approve', 'Antonio'), decision('changes', 'Gio', 'Not yet')],
+        autoVerified: false
+      })
+    ).toEqual({ kind: 'waiting', approvedBy: ['Antonio'] });
     expect(
       verdictOf({
         stage: 'merging',
@@ -103,7 +112,38 @@ describe('checklist comment text', () => {
       })
     ).toEqual({ kind: 'verified', by: ['Gio', 'Antonio'], at: AT });
     expect(verdictOf({ stage: 'building', decisions: [], autoVerified: false })).toEqual({
-      kind: 'reopened'
+      kind: 'reopened',
+      approvedBy: []
+    });
+    // Verified, then sent back from merging by a review on GitHub: people did approve it.
+    expect(
+      verdictOf({
+        stage: 'building',
+        decisions: [decision('approve', 'Gio')],
+        autoVerified: false
+      })
+    ).toEqual({ kind: 'reopened', approvedBy: ['Gio'] });
+  });
+
+  test('a head the lane let through once is no longer told as unchecked when people are asked about it', () => {
+    const autoVerified = true;
+    const gio = { memberId: 'gio', name: 'Gio', decision: 'approve' as const, note: null, at: AT };
+    expect(verdictOf({ stage: 'merging', decisions: [], autoVerified })).toEqual({ kind: 'auto' });
+    expect(verdictOf({ stage: 'verifying', decisions: [], autoVerified })).toEqual({
+      kind: 'waiting',
+      approvedBy: []
+    });
+    expect(verdictOf({ stage: 'merging', decisions: [gio], autoVerified })).toEqual({
+      kind: 'verified',
+      by: ['Gio'],
+      at: AT
+    });
+    const sentBack = { ...gio, decision: 'changes' as const };
+    expect(verdictOf({ stage: 'building', decisions: [sentBack], autoVerified })).toMatchObject({
+      kind: 'sent_back'
+    });
+    expect(verdictOf({ stage: 'merging', decisions: [sentBack], autoVerified })).toEqual({
+      kind: 'auto'
     });
   });
 
@@ -113,6 +153,20 @@ describe('checklist comment text', () => {
     expect(foldedEarlier(stored, 'def')).toBe('round abc');
     expect(foldedEarlier({ ...stored, earlier: 'round 000' }, 'def')).toBe(
       'round abc\n\n---\n\nround 000'
+    );
+  });
+
+  test("the table gives the product's text as it reads, tags and marks included", () => {
+    const comment = checklistComment({
+      link: '[Officina task 1](https://officina.example)',
+      round: 'round abc',
+      beforeAfter: [
+        { key: 'a|b', locale: 'pt_BR', before: 'Our <terms>terms</terms>', after: '*New* | <name>' }
+      ],
+      earlier: ''
+    });
+    expect(comment).toContain(
+      '| `a\\|b` | pt\\_BR | Our \\<terms\\>terms\\</terms\\> | \\*New\\* \\| \\<name\\> |'
     );
   });
 
@@ -221,6 +275,78 @@ describe.skipIf(!url)('checklist comment on the pull request', () => {
     expect(github.edited.at(-1)!.body).toContain('**Verified** by Antonio on ');
     expect(github.edited.at(-1)!.body).toContain('- [ ] **2.** Open the page\n  - not checked');
     expect(github.posted).toHaveLength(1);
+  });
+
+  test('a result verified and merged between two passes is told as verified once its task closed', async () => {
+    const taskId = await taskAtVerification();
+    const github = fakeGitHub();
+    await sync(github, taskId);
+    await applyOrThrow(pool, taskId, { type: 'approve' }, seeded.owner);
+    await applyOrThrow(
+      pool,
+      taskId,
+      { type: 'merged', pullRequest: 42, by: 'antonio', at: null },
+      { kind: 'engine' }
+    );
+
+    // Closed, it is no longer among the active tasks a pass starts from.
+    const pass = () =>
+      syncChecklistComments(pool, github.port, {
+        projectId: seeded.projectId,
+        active: [],
+        publicUrl: PUBLIC_URL
+      });
+    expect(await pass()).toEqual([]);
+    expect(await pass()).toEqual([]);
+    expect(github.edited).toHaveLength(1);
+    expect(github.edited[0]?.body).toContain('**Verified** by Antonio');
+  });
+
+  test('a pull request opened for new work is not given the checklist of the one closed before', async () => {
+    const taskId = await taskAtVerification();
+    const github = fakeGitHub();
+    expect(await sync(github, taskId)).toBe('posted');
+    // Closed on GitHub, built again, and another one opened for a head nobody checked yet.
+    await pool.query("update tasks set stage = 'reviewing', head_sha = 'def' where id = $1", [
+      taskId
+    ]);
+    await linkPullRequest(pool, taskId, 43);
+    expect(await sync(github, taskId)).toBe('none');
+    expect(github.posted).toHaveLength(1);
+  });
+
+  test('an approval given again on the same head counts from its last time', async () => {
+    const github = fakeGitHub();
+    const taskId = await taskAtVerification();
+    await applyOrThrow(pool, taskId, { type: 'approve' }, seeded.owner);
+    // The result went back and was approved again: the approval is kept once, its event twice.
+    await pool.query(
+      `insert into approvals (task_id, member_id, gate, subject, decision, note, created_at)
+       values ($1, $2, 'verifying', 'sha:abc', 'changes', 'Not yet', now() + interval '1 day')`,
+      [taskId, seeded.ownerId]
+    );
+    await pool.query(
+      `insert into task_events (task_id, actor, type, payload, created_at)
+       select task_id, actor, type, payload, created_at + interval '2 days' from task_events
+       where task_id = $1 and type = 'approval_recorded'`,
+      [taskId]
+    );
+    const { rows } = await pool.query<{ day: string }>(
+      `select to_char((max(created_at) at time zone 'utc'), 'YYYY-MM-DD') as day from task_events
+       where task_id = $1 and type = 'approval_recorded'`,
+      [taskId]
+    );
+    await sync(github, taskId);
+    expect(github.posted[0]).toContain(`**Verified** by Antonio on ${rows[0]!.day}.`);
+  });
+
+  test('a note cut at an emoji is written once', async () => {
+    const github = fakeGitHub();
+    const taskId = await taskAtVerification();
+    const note = `${'x'.repeat(299)}\u{1F600} and more`;
+    await applyOrThrow(pool, taskId, { type: 'request_changes', note }, seeded.owner);
+    expect(await sync(github, taskId)).toBe('posted');
+    expect(await sync(github, taskId)).toBe('unchanged');
   });
 
   test('sent back, the round says by whom; the next head gets a round of its own above the earlier one', async () => {

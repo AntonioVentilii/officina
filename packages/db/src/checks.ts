@@ -115,7 +115,10 @@ export interface VerifyingDecision {
   readonly at: Date;
 }
 
-/** The decisions people took at the verification of this subject, oldest first. */
+/**
+ * The decisions people took at the verification of this subject, oldest first. An approval given again
+ * on the same subject is stored once, so its last time is the one its latest event has.
+ */
 export const listVerifyingDecisions = async (
   db: Queryable,
   taskId: string,
@@ -124,10 +127,16 @@ export const listVerifyingDecisions = async (
   (
     await db.query<VerifyingDecision>(
       `select a.member_id as "memberId", m.display_name as name, a.decision, a.note,
-              a.created_at as at
+              coalesce(again.at, a.created_at) as at
        from approvals a join members m on m.id = a.member_id
+       left join lateral (
+         select max(e.created_at) as at from task_events e
+         where a.decision = 'approve' and e.task_id = a.task_id and e.type = 'approval_recorded'
+           and e.payload->>'gate' = a.gate and e.payload->>'subject' = a.subject
+           and e.payload->>'memberId' = a.member_id::text
+       ) again on true
        where a.task_id = $1 and a.gate = 'verifying' and a.subject = $2
-       order by a.created_at, a.id`,
+       order by at, a.id`,
       [taskId, subject]
     )
   ).rows;
@@ -176,6 +185,30 @@ export const claimChecklistComment = async (
       [taskId, pullRequest, CHECKLIST_CLAIM_LEASE]
     )
   ).rowCount ?? 0) > 0;
+
+/** How long after a task closed its checklist comment is still brought up to date. */
+const CLOSED_CHECKLIST_WINDOW = '1 day';
+
+/**
+ * The tasks that closed lately with a checklist comment. A pull request is often merged as soon as
+ * its result is verified, before a scheduler pass wrote that on the comment, and a pass looks only
+ * at open tasks. One merged before its verification is left out: nobody verified it.
+ */
+export const listClosedChecklists = async (db: Queryable, projectId: string): Promise<string[]> =>
+  (
+    await db.query<{ id: string }>(
+      `select t.id from tasks t
+       join checklist_comments c on c.task_id = t.id and c.pull_request = t.github_pr
+       where t.project_id = $1 and t.stage = 'done' and t.merged_early is null
+         and c.comment_id is not null
+         and exists (select 1 from task_events e
+                     where e.task_id = t.id and e.type = 'stage_changed'
+                       and e.payload->>'to' = 'done'
+                       and e.created_at > now() - $2::interval)
+       order by t.number`,
+      [projectId, CLOSED_CHECKLIST_WINDOW]
+    )
+  ).rows.map((row) => row.id);
 
 /** What was written to the comment, so the next pass edits it only when its text would change. */
 export const saveChecklistComment = async (

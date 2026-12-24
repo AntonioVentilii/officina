@@ -13,6 +13,7 @@ import {
   hasTaskEvent,
   latestChooserResult,
   listChecks,
+  listClosedChecklists,
   listVerifyingDecisions,
   loadChecklistComment,
   loadTaskContext,
@@ -39,6 +40,9 @@ interface ChooserResult {
 
 const cell = (value: string) => value.replaceAll('|', '\\|').replaceAll('\n', ' ');
 
+/** The product's own text in a cell, as it reads: GitHub would drop a tag and format a `*`. */
+const verbatim = (value: string) => value.replace(/[\\`*_~[\]<>&|]/g, '\\$&').replaceAll('\n', ' ');
+
 const beforeAfterTable = (rows: NonNullable<ChooserResult['beforeAfter']>): string[] =>
   rows.length
     ? [
@@ -46,7 +50,7 @@ const beforeAfterTable = (rows: NonNullable<ChooserResult['beforeAfter']>): stri
         '| --- | --- | --- | --- |',
         ...rows.map(
           (row) =>
-            `| \`${cell(row.key)}\` | ${cell(row.locale)} | ${cell(row.before)} | ${cell(row.after)} |`
+            `| \`${cell(row.key)}\` | ${verbatim(row.locale)} | ${verbatim(row.before)} | ${verbatim(row.after)} |`
         )
       ]
     : [];
@@ -57,7 +61,7 @@ export type Verdict =
   | { readonly kind: 'verified'; readonly by: readonly string[]; readonly at: Date }
   | { readonly kind: 'auto' }
   | { readonly kind: 'sent_back'; readonly by: string; readonly at: Date; readonly note: string }
-  | { readonly kind: 'reopened' };
+  | { readonly kind: 'reopened'; readonly approvedBy: readonly string[] };
 
 const day = (at: Date) => at.toISOString().slice(0, 10);
 
@@ -66,7 +70,9 @@ const names = (list: readonly string[]) =>
 
 const oneLine = (text: string, max: number) => {
   const flat = text.replace(/\s+/g, ' ').trim();
-  return flat.length > max ? `${flat.slice(0, max)}...` : flat;
+  // By character: half an emoji is stored as another one, and the comment would never read as written.
+  const characters = [...flat];
+  return characters.length > max ? `${characters.slice(0, max).join('')}...` : flat;
 };
 
 const VERDICT_TEXT: { [K in Verdict['kind']]: (verdict: Extract<Verdict, { kind: K }>) => string } =
@@ -78,7 +84,10 @@ const VERDICT_TEXT: { [K in Verdict['kind']]: (verdict: Extract<Verdict, { kind:
       "**Auto-verified**: the lane let this result skip a person's check, so nobody checked it.",
     sent_back: (verdict) =>
       `**Sent back** by ${verdict.by} on ${day(verdict.at)}: ${oneLine(verdict.note, 300)}`,
-    reopened: () => 'The work went back to the builder before its verification finished.'
+    reopened: ({ approvedBy }) =>
+      approvedBy.length
+        ? `Approved by ${names(approvedBy)}; then a new round of work started.`
+        : 'A new round of work started before its verification finished.'
   };
 
 const verdictText = (verdict: Verdict): string =>
@@ -164,22 +173,35 @@ export const foldedEarlier = (stored: ChecklistCommentRow | null, headSha: strin
   return stored.earlier ? `${stored.round}${ROUND_SEPARATOR}${stored.earlier}` : stored.round;
 };
 
-/** Where the verification of a head stands, from people's decisions on it and the task's stage. */
-export const verdictOf = (input: {
+interface VerdictFacts {
   readonly stage: Task['stage'];
   readonly decisions: readonly VerifyingDecision[];
   readonly autoVerified: boolean;
-}): Verdict => {
-  if (input.autoVerified) return { kind: 'auto' };
+}
+
+/**
+ * Whether the lane let the head through and nobody was asked since: the same head can come back. One
+ * a person sent back reaches the merge with no approval only when the lane let it through.
+ */
+const passedUnchecked = ({ stage, decisions, autoVerified }: VerdictFacts): boolean => {
+  if (!autoVerified || stage === 'verifying') return false;
+  if (!decisions.length) return true;
+  return (stage === 'merging' || stage === 'done') && decisions.at(-1)?.decision === 'changes';
+};
+
+/** Where the verification of a head stands, from people's decisions on it and the task's stage. */
+export const verdictOf = (input: VerdictFacts): Verdict => {
+  if (passedUnchecked(input)) return { kind: 'auto' };
+  const approvals = input.decisions.filter((decision) => decision.decision === 'approve');
+  const by = [...new Set(approvals.map((decision) => decision.name))];
+  // Before the last decision: a head sent back can be handed in again as it is and wait once more.
+  if (input.stage === 'verifying') return { kind: 'waiting', approvedBy: by };
   const last = input.decisions.at(-1);
   if (last?.decision === 'changes')
     return { kind: 'sent_back', by: last.name, at: last.at, note: last.note ?? '' };
-  const approvals = input.decisions.filter((decision) => decision.decision === 'approve');
-  const by = [...new Set(approvals.map((decision) => decision.name))];
   if ((input.stage === 'merging' || input.stage === 'done') && last)
     return { kind: 'verified', by, at: last.at };
-  if (input.stage === 'verifying') return { kind: 'waiting', approvedBy: by };
-  return { kind: 'reopened' };
+  return { kind: 'reopened', approvedBy: by };
 };
 
 export type ChecklistGitHubPort = Pick<GitHubClient, 'commentOnIssue' | 'editComment'>;
@@ -261,6 +283,8 @@ export const syncChecklistComment = async (
     await record(stored.commentId);
     return 'edited';
   }
+  // A pull request opened for new work gets no comment about a head its task no longer holds.
+  if (headSha !== target.context.task.headSha) return 'none';
   if (!(await claimChecklistComment(pool, taskId, pullRequest))) return 'none';
   const posted = await github.commentOnIssue({ ...ref, issueNumber: pullRequest, body });
   await record(posted.id);
@@ -273,11 +297,22 @@ export const syncChecklistComment = async (
   return 'posted';
 };
 
-/** The checklist comment of each task, each on its own, for a scheduler pass. */
-export const syncChecklistComments = (
+/**
+ * The checklist comment of each active task of a project, and of those that closed since a pass last
+ * wrote it, each on its own, for a scheduler pass.
+ */
+export const syncChecklistComments = async (
   pool: Pool,
   github: ChecklistGitHubPort,
-  taskIds: readonly string[],
-  publicUrl: string
-): Promise<TaskFailure[]> =>
-  eachTaskOnItsOwn(taskIds, (taskId) => syncChecklistComment(pool, github, { taskId, publicUrl }));
+  input: {
+    readonly projectId: string;
+    readonly active: readonly string[];
+    readonly publicUrl: string;
+  }
+): Promise<TaskFailure[]> => {
+  const { projectId, active, publicUrl } = input;
+  const closed = await listClosedChecklists(pool, projectId);
+  return eachTaskOnItsOwn([...active, ...closed], (taskId) =>
+    syncChecklistComment(pool, github, { taskId, publicUrl })
+  );
+};
