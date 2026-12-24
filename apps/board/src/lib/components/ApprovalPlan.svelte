@@ -52,7 +52,7 @@
           >
         </li>
       {/each}
-      <!-- Nor is a name: two members can share one, and the chooser can name a member twice. -->
+      <!-- Keyed by position: two members can share a name, and the chooser can name one twice. -->
       {#each plan.verifiers as verifier, index (index)}
         <li>
           <MemberAvatar name={verifier.name} size={20} />
