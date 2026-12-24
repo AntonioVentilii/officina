@@ -58,11 +58,11 @@ export const unhandledBotComments = async (
          select distinct on (payload->>'commentId') id, created_at,
            payload->>'commentId' as comment_id, payload->>'by' as by, payload->>'body' as body
          from task_events
-         where task_id = $1 and type = 'github_comment_seen' and ${SINCE_LAST_BUILD}
+         where task_id = $1 and type = 'github_comment_seen'
          order by payload->>'commentId',
            (payload->>'updatedAt')::timestamptz desc nulls last, id desc
        ) latest
-       where latest.created_at <= now() - make_interval(secs => $2)
+       where ${SINCE_LAST_BUILD} and latest.created_at <= now() - make_interval(secs => $2)
          and not exists (select 1 from task_events h where h.task_id = $1
            and h.type = 'github_comment_handled' and h.payload->>'commentId' = latest.comment_id
            and h.id > latest.id)
