@@ -1013,6 +1013,8 @@ describe.skipIf(!url)('connector for Claude', () => {
       evidence: 'read in the diff'
     });
     expect(late.content[0]!.text).toBe('the task is not waiting for its result to be checked');
+    const merging = (await tool(token, 'show_task', { number: 1 })).content[0]!.text;
+    expect(merging).not.toContain('What to check');
   });
 
   test('Claude hands in a build the member claimed and pushed, and the pull request opens', async () => {

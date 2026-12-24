@@ -11,6 +11,7 @@ import {
   insertLearnings,
   listChecks,
   listLearnings,
+  createTask,
   lockTaskLinks,
   recordRunModel,
   renameMember,
@@ -18,7 +19,13 @@ import {
   specShapeFor,
   startRun
 } from '@officina/db';
-import { ENGINE, handoffCommand, parseProjectConfig } from '@officina/core';
+import {
+  ENGINE,
+  handoffCommand,
+  parseProjectConfig,
+  type Actor,
+  type Command
+} from '@officina/core';
 import { Pool } from 'pg';
 import {
   applyOrThrow,
@@ -1113,6 +1120,48 @@ describe.skipIf(!url)('board api', () => {
       'I can help.'
     ]);
     expect((await call(tim, `${path}/actions`, pick)).status).toBe(200);
+  });
+
+  test('GitHub is said to merge a result only where the project lets it', async () => {
+    const taskId = await createTaskInVerifying(pool, seeded);
+    const cookie = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
+    await pool.query(
+      `update tasks set approval_plans = jsonb_set(approval_plans, '{verifying,merge}', '"auto"') where id = $1`,
+      [taskId]
+    );
+    const mergedBy = async () =>
+      (await json<TaskAnswer>(await call(cookie, `/api/projects/${seeded.projectId}/tasks/1`)))
+        .people.merge.by;
+    expect(await mergedBy()).toBe('person');
+    await pool.query(
+      `update projects set config = jsonb_set(config, '{pull_request}', coalesce(config->'pull_request', '{}') || '{"auto_merge": true}')`
+    );
+    expect(await mergedBy()).toBe('auto');
+  });
+
+  test('nobody is asked to approve a plan before the chooser has said who does', async () => {
+    const { task } = await createTask(pool, {
+      projectId: seeded.projectId,
+      title: 'Rename settings',
+      requesterId: seeded.ownerId
+    });
+    const apply = (command: Command, actor: Actor) => applyOrThrow(pool, task.id, command, actor);
+    await apply({ type: 'submit_request' }, seeded.owner);
+    await apply({ type: 'accept' }, seeded.owner);
+    await apply(
+      { type: 'post_spec', predictedPaths: ['src/settings.ts'], userVisible: false },
+      { kind: 'agent', role: 'spec', version: 1 }
+    );
+    const cookie = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
+    const seen = async () => {
+      const { waitingOn, actions } = await json<TaskAnswer>(
+        await call(cookie, `/api/projects/${seeded.projectId}/tasks/1`)
+      );
+      return { label: waitingOn.label, approves: actions.includes('approve') };
+    };
+    expect(await seen()).toEqual({ label: 'Deciding who approves', approves: false });
+    await apply({ type: 'plan_approval', userVisible: false, plan: PLAN }, ENGINE);
+    expect(await seen()).toMatchObject({ approves: true });
   });
 
   test('nothing written on a confidential task reaches who may not read it, on the board or the command line', async () => {

@@ -1,10 +1,20 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 import { NO_USAGE } from '@officina/core';
-import { finishRun, saveSpecVersion, startRun } from '@officina/db';
-import type { RoleTrialPlan, RoleTrialReport } from '@officina/engine';
+import { finishRun, loadTaskContext, saveSpecVersion, startRun } from '@officina/db';
+import {
+  trialBranch,
+  type RoleTrialPlan,
+  type RoleTrialReport,
+  type TrialReport
+} from '@officina/engine';
 import { PINNED_MODELS } from '@officina/runner';
 import { Pool } from 'pg';
-import { createTaskInChoosing, resetAndSeed, type Seeded } from '../../../packages/db/test/seed';
+import {
+  createTaskInChoosing,
+  createTaskInReviewing,
+  resetAndSeed,
+  type Seeded
+} from '../../../packages/db/test/seed';
 import { gitHubWith } from '../../../packages/engine/test/fake-github';
 import { createFakePort, idle, toolUse } from '../../../packages/runner/test/fake-port';
 import { trialCommand } from '../src/trial';
@@ -164,5 +174,48 @@ describe.skipIf(!url)('trial-role', () => {
     await expect(
       trialCommand(pool, deps, 'trial-role', { 'run-id': runId, tier: 'gpt' })
     ).rejects.toThrow('--tier is one of haiku, sonnet, opus');
+  });
+
+  test('trial-build names the builds that ran beside it, whose ref check may have held them', async () => {
+    const other = await createTaskInReviewing(pool, seeded);
+    const { number } = (await loadTaskContext(pool, other))!;
+    const branch = trialBranch(1, 1);
+    const besideIt = async () => {
+      const run = await startRun(pool, {
+        taskId: other,
+        stage: 'building',
+        role: 'builder',
+        agentVersion: 1,
+        runner: 'test'
+      });
+      if (!run.ok) throw new Error(run.error);
+    };
+    const pushed = {
+      outcome: 'pushed',
+      branch,
+      prTitle: 'fix(copy): x',
+      verified: [],
+      notVerified: []
+    };
+    const refs = { branches: { main: 'aaa' }, tags: {} };
+    const report = (await trialCommand(
+      pool,
+      {
+        agents: createFakePort(() => [besideIt, toolUse(pushed), idle('end_turn')]),
+        github: () =>
+          gitHubWith({
+            readFile: async () => null,
+            refSnapshot: async () => refs,
+            runToken: async () => 'ghs_run',
+            revokeToken: async () => {}
+          }),
+        models: async () => PINNED_MODELS
+      },
+      'trial-build',
+      { number: '1', base: 'a'.repeat(40), 'budget-usd': '2', run: true }
+    )) as TrialReport;
+    expect(report.problems).toContain(
+      `builds of #${number} ran beside the trial: their ref check may have held them`
+    );
   });
 });
