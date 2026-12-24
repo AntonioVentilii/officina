@@ -138,13 +138,18 @@ const mergedEarlyView = (row: BoardTaskRow, viewer: BoardViewer) => {
   };
 };
 
-/** What people wrote on the task: the request that opened it, then the conversation after it. */
+/**
+ * What people wrote on the task: the request that opened it, then the conversation after it. An
+ * onboarding task opens with no request, so all that is written there is conversation.
+ */
 const conversationView = (
+  { kind }: Pick<BoardTaskRow, 'kind'>,
   comments: Awaited<ReturnType<typeof listTaskComments>>,
   shown: ConfidentialView,
   names: ReadonlyMap<string, string>
 ) => {
-  const [request, ...thread] = comments;
+  const request = kind === 'onboarding' ? undefined : comments[0];
+  const thread = request ? comments.slice(1) : comments;
   return {
     request: request
       ? {
@@ -206,7 +211,7 @@ export const taskView = async (
     headSha: shown.value(row.headSha),
     mergedEarly: mergedEarlyView(row, viewer),
     allowance: allowanceView(row, events, facts.names),
-    ...conversationView(comments, shown, facts.names),
+    ...conversationView(row, comments, shown, facts.names),
     specs: specs.map((spec) => ({
       version: spec.version,
       split: spec.split !== null,
