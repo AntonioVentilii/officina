@@ -800,6 +800,87 @@ describe.skipIf(!url)('engine', () => {
       .filter((text) => text.includes('role: builder'));
     expect(briefs[0]).toContain('First round');
     expect(briefs[1]).toContain('Fix round');
+    expect(briefs[1]).toContain(held.blocked!.question);
+    expect(briefs[1]).toContain('Option (b): Reduce the change');
+  });
+
+  /** The briefs a role was sent, in order. */
+  const briefsFor = (agents: ReturnType<typeof createFakePort>, role: string) =>
+    agents.sent
+      .map((sent) => (sent.events[0] as { text?: string }).text ?? '')
+      .filter((text) => text.includes(`role: ${role}`));
+
+  test('a plan sent back reaches the spec agent with what people asked to change in it', async () => {
+    const taskId = await taskInSpeccing();
+    const agents = createFakePort(succeed);
+    const deps = { pool, github: fakeGitHub().port, agents, publicUrl: PUBLIC_URL };
+    await runAgentStep(deps, taskId, 'spec');
+    await applyOrThrow(
+      pool,
+      taskId,
+      { type: 'request_changes', note: 'Cover Italian too.' },
+      seeded.owner
+    );
+    await runAgentStep(deps, taskId, 'spec');
+    await applyOrThrow(
+      pool,
+      taskId,
+      { type: 'request_changes', note: 'Say Preferences.' },
+      seeded.owner
+    );
+    await runAgentStep(deps, taskId, 'spec');
+
+    const briefs = briefsFor(agents, 'spec');
+    expect(briefs).toHaveLength(3);
+    expect(briefs[0]).not.toContain('sent back');
+    expect(briefs[1]).toContain('Change the settings title.');
+    expect(briefs[1]).toContain('Cover Italian too.');
+    expect(briefs[2]).toContain('version 2');
+    expect(briefs[2]).toContain('Say Preferences.');
+    // The second version answered the first note.
+    expect(briefs[2]).not.toContain('Cover Italian too.');
+  });
+
+  test("the spec agent's question is in the thread its next session reads", async () => {
+    const taskId = await taskInSpeccing();
+    let asked = false;
+    const agents = createFakePort((request) => {
+      if (asked) return succeed(request);
+      asked = true;
+      const question = 'Should archived items stay visible?';
+      return [toolUse({ outcome: 'blocked', question }), idle('end_turn')];
+    });
+    const deps = { pool, github: fakeGitHub().port, agents, publicUrl: PUBLIC_URL };
+    await runAgentStep(deps, taskId, 'spec');
+    await applyOrThrow(pool, taskId, { type: 'answer', text: 'Greyed out.' }, seeded.owner);
+    await runAgentStep(deps, taskId, 'spec');
+    expect(briefsFor(agents, 'spec')[1]).toContain('Should archived items stay visible?');
+  });
+
+  test("the answer to a build's question reaches the next build, and is gone once it pushed", async () => {
+    const github = fakeGitHub();
+    const planned = createFakePort(succeed);
+    const taskId = await taskInReady(github, planned);
+    let asked = false;
+    const agents = createFakePort((request) => {
+      if (asked || request.metadata.role !== 'builder') return succeed(request);
+      asked = true;
+      return [toolUse({ outcome: 'blocked', question: 'Which title?' }), idle('end_turn')];
+    });
+    const deps = { pool, github: github.port, agents, publicUrl: PUBLIC_URL };
+    await tick(deps, seeded.projectId);
+    await applyOrThrow(pool, taskId, { type: 'answer', text: 'Preferences.' }, seeded.owner);
+    await untilVerifying(deps, taskId);
+    const again = { type: 'request_changes', note: 'The button is too small.' } as const;
+    await applyOrThrow(pool, taskId, again, seeded.owner);
+    await runAgentStep(deps, taskId, 'builder');
+
+    const briefs = briefsFor(agents, 'builder');
+    expect(briefs).toHaveLength(3);
+    expect(briefs[1]).toContain('Which title?');
+    expect(briefs[1]).toContain('Preferences.');
+    expect(briefs[2]).toContain('The button is too small.');
+    expect(briefs[2]).not.toContain('Which title?');
   });
 
   test('a checklist GitHub refuses is recorded on the run and neither fails it nor blocks the task', async () => {

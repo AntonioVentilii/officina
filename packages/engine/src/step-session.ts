@@ -7,7 +7,9 @@ import {
   type Task
 } from '@officina/core';
 import {
+  answersToBuild,
   appendRunEvent,
+  changesAskedOfPlan,
   countInterviewQuestions,
   expectedHead,
   feedbackSinceLastPush,
@@ -161,6 +163,32 @@ export const taskBriefFields = (context: StoredTaskContext, config: ProjectConfi
 const briefHeadOf = (head: ReviewHead | null) =>
   head ? { sha: head.sha, pullRequest: head.pullRequest } : undefined;
 
+/**
+ * The thread as the spec agent and the interviewer read it. A plan sent back follows it with what
+ * people asked to change: each session starts anew, and neither is written in the thread.
+ */
+const requestThreadOf = async (step: Step): Promise<string[]> => {
+  const { pool } = step.deps;
+  const { latestSpec, task } = step.context;
+  const comments = (await listTaskComments(pool, step.taskId)).map((comment) => comment.body);
+  const changes = await changesAskedOfPlan(pool, step.taskId);
+  if (!changes.length) return comments;
+  return [
+    ...comments,
+    `The plan people sent back, version ${task.specVersion}:\n\n${latestSpec ?? ''}`,
+    ...changes.map((note) => `What they asked to change in it:\n\n${note}`)
+  ];
+};
+
+/** What a build round starts from: the reviews and checks to answer, and the answers it asked for. */
+const buildNotesOf = async (step: Step, inputs: SessionInputs): Promise<string[]> => [
+  ...inputs.githubReviews.filter((review) => review.carried).map(carriedReviewNotes),
+  ...(await feedbackSinceLastPush(step.deps.pool, step.taskId)),
+  ...(await answersToBuild(step.deps.pool, step.taskId)).map(
+    ({ question, answer }) => `Asked during the build:\n\n${question}\n\nAnswer:\n\n${answer}`
+  )
+];
+
 const briefFor = async (step: Step, inputs: SessionInputs) => {
   const { context, config, role, taskId } = step;
   const { pool } = step.deps;
@@ -168,16 +196,8 @@ const briefFor = async (step: Step, inputs: SessionInputs) => {
     ...taskBriefFields(context, config),
     role,
     taskBranch: step.taskBranch,
-    requestThread:
-      role === 'spec' || role === 'interviewer'
-        ? (await listTaskComments(pool, taskId)).map((comment) => comment.body)
-        : [],
-    feedback: step.builds
-      ? [
-          ...inputs.githubReviews.filter((review) => review.carried).map(carriedReviewNotes),
-          ...(await feedbackSinceLastPush(pool, taskId))
-        ]
-      : [],
+    requestThread: role === 'spec' || role === 'interviewer' ? await requestThreadOf(step) : [],
+    feedback: step.builds ? await buildNotesOf(step, inputs) : [],
     firstRound: !onTaskBranch(step, inputs),
     prTemplate: inputs.prTemplate?.path ?? null,
     changedPaths: listsChangedPaths(role, gateOf(step))

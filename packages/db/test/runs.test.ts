@@ -2,6 +2,9 @@ import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 import { Pool } from 'pg';
 import { NO_USAGE, type Command } from '@officina/core';
 import {
+  addComment,
+  answersToBuild,
+  appendTaskEvent,
   applyCommand,
   createTask,
   feedbackSinceLastPush,
@@ -129,6 +132,30 @@ describe.skipIf(!url)('what a build round has to address', () => {
       seeded.owner
     );
     expect(await feedbackSinceLastPush(pool, built)).toEqual(['The button is too small.']);
+  });
+
+  test('an answer to one part of a handoff comes with its question, from the thread', async () => {
+    const seeded = await resetAndSeed(pool);
+    const taskId = await createTaskInVerifying(pool, seeded);
+    const from = { taskId, actor: seeded.owner };
+    const asked = { question: 'The key and the wording.', askedOf: { role: 'owner' } };
+    await appendTaskEvent(pool, { ...from, type: 'blocked', payload: { blocked: asked } });
+    await addComment(pool, taskId, seeded.owner, 'An unrelated remark.');
+    const client = await pool.connect();
+    try {
+      await client.query('begin');
+      const payload = { needs: ['decision'], memberId: seeded.ownerId };
+      await appendTaskEvent(client, { ...from, type: 'question_part_answered', payload });
+      await addComment(client, taskId, seeded.owner, 'Say Preferences.');
+      await client.query('commit');
+    } finally {
+      client.release();
+    }
+    await appendTaskEvent(pool, { ...from, type: 'unblocked', payload: { answer: 'Key set.' } });
+    expect(await answersToBuild(pool, taskId)).toEqual([
+      { question: asked.question, answer: 'Say Preferences.' },
+      { question: asked.question, answer: 'Key set.' }
+    ]);
   });
 });
 
