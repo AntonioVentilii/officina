@@ -12,7 +12,6 @@ import { createReviewCalls } from './reviews';
 export const createGitHubClient = (options: GitHubClientOptions) => {
   const app = createAppAuth(options);
   return {
-    installationToken: app.installationToken,
     runToken: app.runToken,
     revokeToken: app.revokeToken,
     rateLimitedUntil: app.rateLimitedUntil,

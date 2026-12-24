@@ -186,10 +186,6 @@ const fakeGitHub = (
       calls.push({ method: 'isPullRequestMerge', args });
       return (options.merges ?? []).includes((args[0] as { sha: string }).sha);
     },
-    installationToken: async (...args: unknown[]) => {
-      calls.push({ method: 'installationToken', args });
-      return `token-${(args[1] as { contents: string }).contents}`;
-    },
     runToken: async (...args: unknown[]) => {
       calls.push({ method: 'runToken', args });
       return `token-${(args[1] as { contents: string }).contents}`;
@@ -1847,6 +1843,7 @@ describe.skipIf(!url)('engine', () => {
     const github = fakeGitHub();
     const agents = createFakePort(succeed);
     const taskId = await taskInReady(github, agents);
+    github.calls.length = 0;
     await tick({ pool, github: github.port, agents, publicUrl: PUBLIC_URL }, seeded.projectId);
 
     expect((await loadTask(pool, taskId))?.task.stage).toBe('reviewing');
@@ -1875,6 +1872,7 @@ describe.skipIf(!url)('engine', () => {
     const github = fakeGitHub();
     const agents = createFakePort(succeed);
     const taskId = await taskInBuilding(github);
+    github.calls.length = 0;
     const port = {
       ...github.port,
       refSnapshot: async () => {
@@ -3970,7 +3968,7 @@ describe.skipIf(!url)('engine', () => {
     const taskId = await taskInSpeccing();
     const broken = {
       ...fakeGitHub().port,
-      installationToken: async () => {
+      runToken: async () => {
         throw new Error('connection refused');
       }
     } as GitHubPort;

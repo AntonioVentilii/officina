@@ -82,22 +82,29 @@ describe('GitHub client', () => {
       now: () => nowMs
     });
 
-    const first = await client.installationToken(ref);
-    expect(await client.installationToken(ref)).toBe(first);
-    expect(calls).toHaveLength(1);
-    expect(calls[0]!.body).toEqual({ repositories: ['vici-app'] });
-    expect(calls[0]!.authorization).toStartWith('Bearer ey');
+    const minted = () => calls.filter((call) => call.url.endsWith('/access_tokens'));
+    // Whatever GitHub answers, the token each call went with is what counts here.
+    const comment = async () => {
+      await client.editComment({ ...ref, commentId: 1, body: 'Hi' }).catch(() => {});
+      return calls.at(-1)!.authorization;
+    };
+    const first = await comment();
+    expect(first).toStartWith('Bearer ghs_');
+    expect(await comment()).toBe(first);
+    expect(minted()).toHaveLength(1);
+    expect(minted()[0]!.body).toEqual({ repositories: ['vici-app'] });
+    expect(minted()[0]!.authorization).toStartWith('Bearer ey');
 
-    const readOnly = await client.installationToken(ref, { contents: 'read' });
-    expect(readOnly).not.toBe(first);
-    expect(calls[1]!.body).toEqual({
+    await client.refSnapshot(ref).catch(() => {});
+    expect(calls.at(-1)!.authorization).not.toBe(first);
+    expect(minted()[1]!.body).toEqual({
       repositories: ['vici-app'],
       permissions: { contents: 'read' }
     });
 
     nowMs = Date.parse('2026-09-16T12:56:00Z');
-    expect(await client.installationToken(ref)).not.toBe(first);
-    expect(calls).toHaveLength(3);
+    expect(await comment()).not.toBe(first);
+    expect(minted()).toHaveLength(3);
   });
 
   test('push facts come from the branch head and the compare, counting renames under both names and as added', async () => {
@@ -195,14 +202,19 @@ describe('GitHub client', () => {
       'DELETE /installation/token': () => new Response(null, { status: 204 })
     });
     const client = createGitHubClient({ appId: '1', privateKeyPem, fetch: fetchImpl });
-    const cached = await client.installationToken(ref, { contents: 'write' });
-    const first = await client.runToken(ref, { contents: 'write' });
-    const second = await client.runToken(ref, { contents: 'write' });
-    expect(new Set([cached, first, second]).size).toBe(3);
-    expect(await client.installationToken(ref, { contents: 'write' })).toBe(cached);
-    expect(calls[1]!.body).toEqual({
+    // A call of the client's own, on the token it keeps for reading.
+    const own = async () => {
+      await client.refSnapshot(ref).catch(() => {});
+      return calls.at(-1)!.authorization;
+    };
+    const cached = await own();
+    const first = await client.runToken(ref, { contents: 'read' });
+    const second = await client.runToken(ref, { contents: 'read' });
+    expect(new Set([cached, `Bearer ${first}`, `Bearer ${second}`]).size).toBe(3);
+    expect(await own()).toBe(cached);
+    expect(calls[0]!.body).toEqual({
       repositories: ['vici-app'],
-      permissions: { contents: 'write' }
+      permissions: { contents: 'read' }
     });
 
     await client.revokeToken(first);

@@ -35,7 +35,6 @@ import {
 
 export type GitHubPort = Pick<
   GitHubClient,
-  | 'installationToken'
   | 'runToken'
   | 'revokeToken'
   | 'openPullRequest'

@@ -99,8 +99,8 @@ export const createAppAuth = (options: GitHubClientOptions) => {
 
   /**
    * Installation tokens are scoped to the one repository being worked on, not everything the
-   * app is installed on, optionally narrowed to specific permissions (an agent that only reads gets
-   * a token that cannot push), and reused until shortly before they expire.
+   * app is installed on, optionally narrowed to specific permissions (reading a file takes a
+   * token that cannot write), and reused until shortly before they expire.
    */
   const installationToken = async (
     ref: RepoRef,

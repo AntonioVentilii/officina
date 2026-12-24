@@ -10,7 +10,7 @@ import { gitHubWith } from './fake-github';
 
 const url = process.env.TEST_DATABASE_URL;
 
-const github = gitHubWith({ installationToken: async () => 'token-read' });
+const github = gitHubWith({ runToken: async () => 'token-read' });
 
 describe.skipIf(!url)('interviewer', () => {
   const pool = new Pool({ connectionString: url });
