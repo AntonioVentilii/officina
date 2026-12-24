@@ -168,7 +168,7 @@ describe.skipIf(!url)('task commands', () => {
     expect(described).toContain('Approval plan: check depth test. Ordinary change.');
     expect(described).toContain('Stage: spec_review   Lane: green');
     expect(described).toContain('Approval needed from: the requester, a maintainer');
-    expect(described).toContain('Waived (nobody holds the role yet): a product approver');
+    expect(described).toContain('Waived (nobody could approve it): a product approver');
     expect(described).toContain('Next: read the spec, then: task approve --number 1');
 
     expect(
