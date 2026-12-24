@@ -3,7 +3,7 @@ import { ENGINE, type Actor } from '@officina/core';
 import { inTransaction, loadTask, setTaskLinks } from '@officina/db';
 import { Pool } from 'pg';
 import { PLAN, applyOrThrow, createReadyTask, resetAndSeed, type Seeded } from '../../db/test/seed';
-import { collectDueSteps } from '../src';
+import { TASK_BUDGET_CENTS, collectDueSteps } from '../src';
 
 const url = process.env.TEST_DATABASE_URL;
 const SHARED = 'src/routes/settings/+page.svelte';
@@ -108,6 +108,19 @@ describe.skipIf(!url)('sub-tasks and their order', () => {
     await link(second.id, { parent: parent.id });
 
     expect(await pass()).toEqual([first.id, second.id]);
+  });
+
+  test('a parent that spent its budget is not held for more: no agent will run on it', async () => {
+    const parent = await createReadyTask(pool, seeded, 'Parent', [SHARED]);
+    const child = await createReadyTask(pool, seeded, 'Child', [SHARED]);
+    await link(child.id, { parent: parent.id });
+    await pool.query(
+      `insert into runs (task_id, stage, runner, agent_role, agent_version, status, list_cost_cents)
+       values ($1, 'building', 'managed_agents', 'builder', 1, 'failed', $2)`,
+      [parent.id, TASK_BUDGET_CENTS]
+    );
+    expect(await pass()).toEqual([child.id]);
+    expect((await loadTask(pool, parent.id))?.task.blocked).toBeNull();
   });
 
   test('a parent is never built, and closes on the pass after its last sub-task merged', async () => {
