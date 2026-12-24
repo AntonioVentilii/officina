@@ -324,15 +324,10 @@ describe('webhook events', () => {
     ).toBeNull();
   });
 
-  test('successful, neutral or commit-less check suites and unknown events are ignored', () => {
-    const suite = (conclusion: string, head_sha: string | null = 'abc') => ({
-      action: 'completed',
-      check_suite: { conclusion, head_sha },
-      repository
-    });
-    expect(parseWebhookEvent('check_suite', suite('success'))).toBeNull();
-    expect(parseWebhookEvent('check_suite', suite('neutral'))).toBeNull();
-    expect(parseWebhookEvent('check_suite', suite('failure', null))).toBeNull();
+  test('check suites that did not fail or name no commit, and unknown events are ignored', () => {
+    for (const conclusion of ['success', 'neutral', 'cancelled', 'skipped'])
+      expect(parseWebhookEvent('check_suite', failedSuite({ conclusion }))).toBeNull();
+    expect(parseWebhookEvent('check_suite', failedSuite({ head_sha: null }))).toBeNull();
     expect(parseWebhookEvent('push', { ref: 'refs/tags/v1', repository })).toBeNull();
     expect(parseWebhookEvent('pull_request', 'not an object')).toBeNull();
   });
