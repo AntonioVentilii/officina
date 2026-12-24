@@ -1,5 +1,6 @@
 import { listenForChanges, locateRun, locateTask, pingConnection } from '@officina/db';
 import { Client, type Pool } from 'pg';
+import type { Log } from './log';
 
 export type BoardEvent =
   | { readonly kind: 'task'; readonly projectId: string; readonly number: number }
@@ -34,7 +35,7 @@ const KEEPALIVE_MS = 5 * 60_000;
 export const startRealtime = async (input: {
   connectionString: string;
   pool: Pool;
-  log: (message: string, details?: Record<string, unknown>) => void;
+  log: Log;
   keepaliveMs?: number;
 }): Promise<RealtimeHub> => {
   const listeners = new Set<(event: BoardEvent) => void>();

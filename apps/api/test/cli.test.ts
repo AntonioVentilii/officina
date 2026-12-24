@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { decodeArgs, taskActionFor } from '../src/cli';
+import { decodeArgs } from '../src/cli';
+import { taskActionFor } from '../src/cli-decisions';
 
 describe('cli arguments', () => {
   test('base64-encoded arguments arrive exactly as typed, spaces, quotes and accents included', () => {

@@ -28,8 +28,9 @@ import {
 } from '../../../packages/db/test/seed';
 import { catchUpPullRequests, createApp, type PullRequestReader } from '../src';
 import { MAX_REQUEST_BYTES } from '../src/app';
-import { taskView, type BoardViewer } from '../src/board';
-import { actOnTaskAs } from '../src/tasks';
+import { taskView } from '../src/board';
+import { actOnTaskAs } from '../src/decisions';
+import type { BoardViewer } from '../src/viewer';
 
 const url = process.env.TEST_DATABASE_URL;
 const SECRET = 'test-webhook-secret-with-enough-length';
@@ -443,13 +444,19 @@ describe.skipIf(!url)('api', () => {
     ]);
     const taskId = await createTaskInMerging(pool, seeded);
     await linkPullRequest(pool, taskId, 42);
-    const review = (
-      delivery: string,
-      commitId: string,
+    const review = ({
+      delivery,
+      commitId,
       type = 'Bot',
       state = 'commented',
       association = 'NONE'
-    ) =>
+    }: {
+      delivery: string;
+      commitId: string;
+      type?: string;
+      state?: string;
+      association?: string;
+    }) =>
       deliver(reviewing, {
         event: 'pull_request_review',
         delivery,
@@ -469,16 +476,29 @@ describe.skipIf(!url)('api', () => {
       });
 
     // A collaborator's plain comment asks for nothing.
-    expect(await (await review('r-1', 'abc', 'User', 'commented', 'COLLABORATOR')).json()).toEqual({
+    expect(
+      await (
+        await review({
+          delivery: 'r-1',
+          commitId: 'abc',
+          type: 'User',
+          association: 'COLLABORATOR'
+        })
+      ).json()
+    ).toEqual({
       status: 'applied',
       outcomes: []
     });
     // A stranger asking for changes on a public repository steers nothing.
-    expect(await (await review('r-0', 'abc', 'User', 'changes_requested', 'NONE')).json()).toEqual({
+    expect(
+      await (
+        await review({ delivery: 'r-0', commitId: 'abc', type: 'User', state: 'changes_requested' })
+      ).json()
+    ).toEqual({
       status: 'ignored',
       outcomes: []
     });
-    expect(await (await review('r-2', 'old')).json()).toEqual({
+    expect(await (await review({ delivery: 'r-2', commitId: 'old' })).json()).toEqual({
       status: 'applied',
       outcomes: [{ taskId, ok: false, error: 'stale_head' }]
     });
@@ -488,7 +508,7 @@ describe.skipIf(!url)('api', () => {
        values ($1, '{"kind":"engine"}', 'spec_status_set', '{"status":"In progress","commitSha":"status1"}')`,
       [taskId]
     );
-    expect(await (await review('r-3', 'status1')).json()).toEqual({
+    expect(await (await review({ delivery: 'r-3', commitId: 'status1' })).json()).toEqual({
       status: 'applied',
       outcomes: [{ taskId, ok: true }]
     });

@@ -19,7 +19,8 @@ import {
 import type { Pool } from 'pg';
 import { taskAsOf, upTo, type TaskAsOf } from './as-of';
 import { buildBrief, listsChangedPaths } from './brief';
-import { learnerBrief, learningProblems } from './learner';
+import { learnerBrief } from './learner-brief';
+import { learningProblems } from './learning-problems';
 import { chooseModel, type StepModel } from './model-choice';
 import { chooserContextOf, gateAt, readOnlyChecks, taskBriefFields } from './step-session';
 import { TrialError, repoRefOf, runTrialSession, tokenProblems, type TrialGitHub } from './trial';

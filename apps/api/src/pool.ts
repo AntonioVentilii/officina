@@ -1,4 +1,5 @@
 import { Pool } from 'pg';
+import type { Log } from './log';
 
 /**
  * How long a query may wait for its answer. A connection whose peer vanished without closing it
@@ -17,10 +18,7 @@ const KEEPALIVE_DELAY_MS = 10_000;
  * which opens a new one on its next use, so a database outage never ends the process. A connection
  * that goes silent instead fails its query after `QUERY_TIMEOUT_MS` and is dropped the same way.
  */
-export const createPool = (input: {
-  connectionString: string;
-  log: (message: string, details?: Record<string, unknown>) => void;
-}): Pool => {
+export const createPool = (input: { connectionString: string; log: Log }): Pool => {
   const pool = new Pool({
     connectionString: input.connectionString,
     query_timeout: QUERY_TIMEOUT_MS,

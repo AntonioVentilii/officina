@@ -3,7 +3,7 @@ import type { HandInPort } from '@officina/engine';
 import { Elysia } from 'elysia';
 import type { Pool } from 'pg';
 import { version } from '../../../../package.json';
-import { handleMcp, PROTOCOL_VERSIONS } from './mcp';
+import { handleMcp, readMessage, type McpReply } from './mcp';
 import {
   authorizationServerMetadata,
   checkAuthorization,
@@ -18,6 +18,7 @@ import {
   registerClient,
   SCOPE
 } from './oauth';
+import type { ToolContext } from './tool';
 
 export { checkAuthorization, consentRedirect, LOOPBACK_HOSTS, mcpResource } from './oauth';
 
@@ -31,6 +32,13 @@ const oauthFailure = (error: unknown) => {
   if (error instanceof OAuthError) return json(error.status, error.body());
   throw error;
 };
+
+/** The member a token acts for, and the app acting for them. */
+type TokenHolder = NonNullable<Awaited<ReturnType<typeof memberForConnectorToken>>>;
+
+/** The access token a request carries, if any. */
+const bearerOf = (request: Request): string | undefined =>
+  request.headers.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1];
 
 /**
  * The connector for Claude: OAuth discovery, client registration, the authorization redirect, the
@@ -58,6 +66,26 @@ export const createConnector = (deps: {
       { error: 'invalid_token' },
       { 'www-authenticate': `${challenge}, error="invalid_token"` }
     );
+
+  /** What a tool acts with: the member behind the token, their projects and the app's grant. */
+  const contextFor = async ({ memberId, via }: TokenHolder): Promise<ToolContext> => {
+    const member = await loadSessionMember(pool, memberId);
+    if (!member) throw new Error('the member behind a live token is gone');
+    return {
+      pool,
+      publicUrl,
+      github: deps.github,
+      memberId,
+      via,
+      workspaceId: member.workspaceId,
+      projects: await listMemberProjects(pool, memberId)
+    };
+  };
+
+  const answerMcp = async (request: Request, holder: TokenHolder): Promise<McpReply> => {
+    const read = await readMessage(request);
+    return read.ok ? handleMcp(read.message, () => contextFor(holder), version) : read.reply;
+  };
 
   const methodNotAllowed = () => json(405, { error: 'use POST' }, { allow: 'POST' });
 
@@ -92,56 +120,11 @@ export const createConnector = (deps: {
       .post(
         MCP_PATH,
         async ({ request }) => {
-          const header = request.headers.get('authorization');
-          const token = header?.match(/^Bearer (\S+)$/i)?.[1];
+          const token = bearerOf(request);
           if (!token) return tokenMissing();
           const holder = await memberForConnectorToken(pool, token, resource);
           if (!holder) return tokenInvalid();
-          const { memberId, via } = holder;
-
-          let message: unknown;
-          try {
-            message = JSON.parse(await request.text());
-          } catch {
-            return json(400, {
-              jsonrpc: '2.0',
-              id: null,
-              error: { code: -32700, message: 'invalid JSON' }
-            });
-          }
-          const asked = request.headers.get('mcp-protocol-version');
-          const initializing =
-            Boolean(message) &&
-            typeof message === 'object' &&
-            (message as { method?: unknown }).method === 'initialize';
-          if (asked && !initializing && !(PROTOCOL_VERSIONS as readonly string[]).includes(asked))
-            return json(400, {
-              jsonrpc: '2.0',
-              id: null,
-              error: {
-                code: -32600,
-                message: `unsupported protocol version ${asked}`,
-                data: { supported: PROTOCOL_VERSIONS }
-              }
-            });
-
-          const reply = await handleMcp(
-            message,
-            async () => {
-              const member = await loadSessionMember(pool, memberId);
-              if (!member) throw new Error('the member behind a live token is gone');
-              return {
-                pool,
-                publicUrl,
-                github: deps.github,
-                memberId,
-                via,
-                workspaceId: member.workspaceId,
-                projects: await listMemberProjects(pool, memberId)
-              };
-            },
-            version
-          );
+          const reply = await answerMcp(request, holder);
           return reply.status === 202
             ? new Response(null, { status: 202 })
             : json(reply.status, reply.body);

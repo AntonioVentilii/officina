@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { redactSecrets } from './guards';
-import type { Task } from './lifecycle';
+import type { Task } from './lifecycle/task';
 
 /**
  * What a person found when they checked one item of the verification checklist. `partial` means

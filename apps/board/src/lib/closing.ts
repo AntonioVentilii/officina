@@ -1,6 +1,5 @@
+import type { Sentences } from '#lib/event-sentences.ts';
 import { dateTime } from '#lib/format.ts';
-
-type Payload = Readonly<Record<string, unknown>>;
 
 /** How the timeline says a task was closed, by the stage it was closed to. */
 const CLOSED_AS: Readonly<Record<string, string>> = {
@@ -14,7 +13,7 @@ const CLOSED_AS: Readonly<Record<string, string>> = {
  * reason, and a pull request merged on GitHub before people verified it, with who merged it and
  * when, if GitHub said.
  */
-export const CLOSING_SENTENCES: Readonly<Record<string, (payload: Payload) => string>> = {
+export const CLOSING_SENTENCES: Sentences = {
   closed: (payload) =>
     `${CLOSED_AS[String(payload.stage)] ?? 'closed it'}: ${String(payload.reason)}`,
   pull_request_merged_early: (payload) => {

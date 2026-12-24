@@ -1,5 +1,22 @@
+import type { AgentOutput } from '@officina/core';
 import { z } from 'zod';
-import type { RunOutcome, SessionError } from './run';
+import type { RunnerRole } from './definitions';
+
+/**
+ * The last error a session reported before it stopped, such as the workspace's spend limit: its
+ * type and its message, clipped as every run result records an error.
+ */
+export interface SessionError {
+  readonly type: string;
+  readonly message: string;
+}
+
+export type RunOutcome =
+  | { readonly kind: 'result'; readonly output: AgentOutput<RunnerRole> }
+  | { readonly kind: 'invalid_result'; readonly errors: readonly string[] }
+  | { readonly kind: 'no_result' }
+  | { readonly kind: 'budget_reached' }
+  | { readonly kind: 'failed'; readonly reason: string; readonly error?: SessionError };
 
 /** How a run ended when it left no result to apply. */
 export type UnfinishedOutcome = Exclude<RunOutcome, { kind: 'result' }>;

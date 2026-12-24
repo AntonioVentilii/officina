@@ -1,28 +1,10 @@
 import type { ProjectConfig } from './config';
 import type { Lane } from './lanes';
-import type { Blocked, Task } from './lifecycle';
+import type { AllowanceOffer, Blocked } from './lifecycle/blocked';
+import type { DiffAllowance, Task } from './lifecycle/task';
 import { canAnswer } from './permissions';
 import { optionKey, type QuestionOption } from './questions';
 import type { ApproverRole, Member } from './roles';
-
-/**
- * More lines than its lane allows, granted for one task by a person who looked at it. It holds only
- * in the lane it was granted in: a task that turns stricter is someone else's to allow again.
- */
-export interface DiffAllowance {
-  readonly lines: number;
-  readonly lane: Lane;
-  readonly memberId: string;
-}
-
-/** What the size check's question offers to allow, and the option that allows it. */
-export interface AllowanceOffer {
-  readonly lines: number;
-  readonly lane: Lane;
-  readonly option: string;
-  /** The head the check held, which allowing its size takes in; absent on older questions. */
-  readonly headSha?: string;
-}
 
 /**
  * Who may allow a task more lines than its lane: in red, the lane people always build and the owner

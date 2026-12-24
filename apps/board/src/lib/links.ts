@@ -1,4 +1,4 @@
-type Payload = Readonly<Record<string, unknown>>;
+import type { Payload, Sentences } from '#lib/event-sentences.ts';
 
 /** "task 3" or "tasks 3, 5", from the task numbers an event's payload holds. */
 const tasks = (numbers: unknown): string => {
@@ -17,7 +17,7 @@ const linked = (payload: Payload): string => {
 };
 
 /** The timeline's sentence for a change to a task's links, and for a parent's sub-tasks opened or closed. */
-export const LINK_SENTENCES: Readonly<Record<string, (payload: Payload) => string>> = {
+export const LINK_SENTENCES: Sentences = {
   links_changed: linked,
   subtasks_merged: (payload) =>
     `closed it: no sub-task left open, ${tasks(payload.subtasks)} merged`,

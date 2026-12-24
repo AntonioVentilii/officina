@@ -1,6 +1,6 @@
 import { ENGINE } from '@officina/core';
 import type { Pool, PoolClient } from 'pg';
-import { inTransaction } from './store';
+import { inTransaction } from './transactions';
 import { appendTaskEvent } from './task-history';
 
 /**

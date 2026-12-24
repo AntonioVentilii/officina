@@ -9,7 +9,7 @@ import {
 } from './learning-pull-requests';
 import { RUN_IS_ACTIVE } from './run-status';
 import { startRun, type NewRun, type StartRunRefusal } from './runs';
-import { inTransaction } from './store';
+import { inTransaction } from './transactions';
 
 type Queryable = Pool | PoolClient;
 

@@ -5,7 +5,7 @@ import { recordAccessEvent } from './access';
 import { purgeExpiredOAuthStates } from './github-accounts';
 import { recordFirstSignIn } from './members';
 import { viewerRolesOver } from './projects';
-import { inTransaction } from './store';
+import { inTransaction } from './transactions';
 
 type Queryable = Pool | PoolClient;
 

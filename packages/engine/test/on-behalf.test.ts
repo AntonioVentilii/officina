@@ -57,7 +57,12 @@ describe.skipIf(!url)('approving on GitHub for the verifier', () => {
         approve: async (...args) => {
           calls.push({ method: 'approve', args });
           if (options.fail) throw new Error('Review cannot be requested from the author');
-          reviews.push({ userId: 7, login: 'Antonio', state: 'APPROVED', commitId: args[3] });
+          reviews.push({
+            userId: 7,
+            login: 'Antonio',
+            state: 'APPROVED',
+            commitId: args[3].commitId
+          });
           return {};
         },
         mergeWhenReady: async (...args) => {
@@ -108,8 +113,10 @@ describe.skipIf(!url)('approving on GitHub for the verifier', () => {
       `token-${seeded.ownerId}`,
       'ViciApp/vici-app',
       42,
-      'abc',
-      `Verified in [Officina task 1](https://o.example/tasks/1?project=${seeded.projectId}).`
+      {
+        commitId: 'abc',
+        body: `Verified in [Officina task 1](https://o.example/tasks/1?project=${seeded.projectId}).`
+      }
     ]);
     expect(await events(taskId)).toEqual([
       {
@@ -131,7 +138,7 @@ describe.skipIf(!url)('approving on GitHub for the verifier', () => {
     const { onBehalf, calls } = fake({ head: 'status1' });
     await approveOnGitHub(pool, onBehalf, input(taskId));
     expect(calls.map((call) => call.method)).toEqual(['pullRequest', 'reviews', 'approve']);
-    expect(calls[2]!.args[3]).toBe('status1');
+    expect(calls[2]!.args[3]).toMatchObject({ commitId: 'status1' });
   });
 
   test('an approval whose record was lost is recorded on the next pass, never sent twice', async () => {

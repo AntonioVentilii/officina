@@ -24,7 +24,7 @@ import {
 import type { GitHubClient, RepoRef } from '@officina/github';
 import type { Pool } from 'pg';
 import { eachTaskOnItsOwn, type TaskFailure } from './each-task';
-import { taskLink } from './github-sync';
+import { taskLink } from './task-link';
 
 /** GitHub refuses a comment longer than this. */
 const GITHUB_COMMENT_LIMIT = 65_536;

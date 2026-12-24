@@ -175,31 +175,25 @@ describe('GitHub client', () => {
     expect(calls.some((call) => call.url.endsWith('/compare/release%2F1...head1'))).toBe(true);
   });
 
-  test('a ref snapshot reads every page of branches and of tags', async () => {
-    const page = (kind: string, from: number, count: number) =>
-      Array.from({ length: count }, (_, i) => ({
-        ref: `refs/${kind}/${kind === 'heads' ? 'officina/task-' : 'v'}${from + i}`,
-        object: { sha: `${kind}${from + i}` }
+  test('a ref snapshot holds every branch and tag of a repository with more than 100, read once', async () => {
+    const refs = (kind: string, prefix: string) =>
+      Array.from({ length: 143 }, (_, i) => ({
+        ref: `refs/${kind}/${prefix}${i}`,
+        object: { sha: `${kind}${i}` }
       }));
-    const pages: Record<string, unknown[][]> = {
-      heads: [page('heads', 0, 100), page('heads', 100, 1)],
-      tags: [page('tags', 0, 100), page('tags', 100, 1)]
-    };
     const { fetchImpl, calls } = fakeGitHub({
       'POST /app/installations/99/access_tokens': tokenRoute('2099-01-01T00:00:00Z'),
-      'GET /repos/ViciApp/vici-app/git/matching-refs/heads': () => json(pages.heads!.shift() ?? []),
-      'GET /repos/ViciApp/vici-app/git/matching-refs/tags': () => json(pages.tags!.shift() ?? [])
+      'GET /repos/ViciApp/vici-app/git/matching-refs/heads': () =>
+        json(refs('heads', 'officina/task-')),
+      'GET /repos/ViciApp/vici-app/git/matching-refs/tags': () => json(refs('tags', 'v'))
     });
     const client = createGitHubClient({ appId: '1', privateKeyPem, fetch: fetchImpl });
     const snapshot = await client.refSnapshot(ref);
-    expect(Object.keys(snapshot.branches)).toHaveLength(101);
-    expect(snapshot.branches['officina/task-100']).toBe('heads100');
-    expect(Object.keys(snapshot.tags)).toHaveLength(101);
-    expect(snapshot.tags['v100']).toBe('tags100');
-    expect(calls.filter((call) => call.url.endsWith('/heads')).map((call) => call.query)).toEqual([
-      '?per_page=100&page=1',
-      '?per_page=100&page=2'
-    ]);
+    expect(Object.keys(snapshot.branches)).toHaveLength(143);
+    expect(snapshot.branches['officina/task-142']).toBe('heads142');
+    expect(Object.keys(snapshot.tags)).toHaveLength(143);
+    expect(snapshot.tags['v142']).toBe('tags142');
+    expect(calls.filter((call) => call.url.includes('/matching-refs/'))).toHaveLength(2);
   });
 
   test('a run token is new for every run and is revoked with itself', async () => {
