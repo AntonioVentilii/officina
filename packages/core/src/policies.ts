@@ -98,7 +98,7 @@ const meets = (member: Member, requirement: Requirement, context: Eligibility): 
  */
 export const eligibleMembers = (requirement: Requirement, context: Eligibility): Member[] => {
   const all = context.members.filter((member) => meets(member, requirement, context));
-  if (context.selfApproval || 'requester' in requirement) return all;
+  if (context.selfApproval) return all;
   const others = all.filter((member) => member.id !== context.requesterId);
   return others.length ? others : all;
 };
