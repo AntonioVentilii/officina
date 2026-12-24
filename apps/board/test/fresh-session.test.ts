@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { drawn } from './components';
 import { signedIn } from './fixtures';
 import { serve, type SentRequest } from './served';
+import { LIVE_BURST_MS } from '../src/lib/coalesce';
 import type { LiveEvent } from '../src/lib/live-events';
 import type { Me, Permission } from '../src/lib/types';
 
@@ -45,7 +46,7 @@ beforeEach(async () => {
     tell = async (event) => {
       listener(event);
       // Past the wait that lets a burst of events cost one load.
-      await new Promise((resolve) => setTimeout(resolve, 260));
+      await new Promise((resolve) => setTimeout(resolve, LIVE_BURST_MS + 10));
       await drawn();
     };
     return () => {};
