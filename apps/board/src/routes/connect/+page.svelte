@@ -2,6 +2,7 @@
   import { PlugZap } from '@lucide/svelte';
   import { get, post } from '#lib/api.ts';
   import { ago, wordsFor } from '#lib/format.ts';
+  import { keepFocus } from '#lib/keep-focus.ts';
   import { clock } from '#lib/state/clock.svelte.ts';
   import { toasts } from '#lib/state/toasts.svelte.ts';
   import type { AuthorizationProblem, ConnectedApp, ConnectedAppProblem } from '#lib/types.ts';
@@ -94,7 +95,7 @@
   <header>
     <h1 class="page-title">{asking ? 'Connect an app' : 'Connected apps'}</h1>
   </header>
-  <section>
+  <section {@attach keepFocus}>
     {#if failure}
       <p class="error">{failure}</p>
       {#if asking}<p class="muted">Go back to the app and add Officina again.</p>{/if}

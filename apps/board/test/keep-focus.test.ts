@@ -1,0 +1,194 @@
+/// <reference types="bun" />
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { drawn, mountComponent } from './components';
+import { proposedLearning, signedIn, taskDetail } from './fixtures';
+import { serve, type SentRequest } from './served';
+import type { ConnectedApp } from '../src/lib/types';
+
+const { default: LearningDecide } = await import('../src/lib/components/LearningDecide.svelte');
+const { default: NewRequest } = await import('../src/lib/components/NewRequest.svelte');
+const { default: SidebarAccount } = await import('../src/lib/components/SidebarAccount.svelte');
+const { default: TaskDrawer } = await import('../src/lib/components/TaskDrawer.svelte');
+const { default: Connect } = await import('../src/routes/connect/+page.svelte');
+const { default: Inbox } = await import('../src/routes/inbox/+page.svelte');
+const { board } = await import('../src/lib/state/board.svelte.ts');
+const { session } = await import('../src/lib/state/session.svelte.ts');
+
+type View = Awaited<ReturnType<typeof mountComponent>>;
+
+let task = taskDetail();
+let answer: (request: SentRequest) => unknown;
+let server: ReturnType<typeof serve>;
+
+beforeEach(() => {
+  answer = () => task;
+  server = serve((request) => answer(request));
+  session.me = signedIn();
+  session.projectId = 'p1';
+});
+
+afterEach(() => {
+  server.restore();
+  session.me = null;
+  session.projectId = null;
+});
+
+const app = (id: string, returnsTo: string): ConnectedApp => ({
+  id,
+  connection: `#${id}`,
+  client: 'An app',
+  returnsTo: [returnsTo],
+  renewedAt: '2026-01-01T00:00:00Z'
+});
+
+/** Presses a button as a keyboard does, with the focus on it. */
+const press = async (view: View, words: string) => {
+  view.find('button', words).focus();
+  await view.click(words);
+};
+
+const focused = () => {
+  const { activeElement } = document;
+  return (
+    activeElement?.getAttribute('placeholder') ??
+    activeElement?.getAttribute('aria-label') ??
+    activeElement?.textContent?.trim()
+  );
+};
+
+describe('the focus', () => {
+  test('goes to the form a button of the task opens, and back to the buttons', async () => {
+    task = taskDetail({ stage: 'verifying', actions: ['changes', 'approve', 'cancel'] });
+    const view = await mountComponent(TaskDrawer, { number: 1 });
+    await press(view, 'Ask for changes');
+    expect(focused()).toStartWith('What should change?');
+    await press(view, 'Back');
+    expect(focused()).toBe('Ask for changes');
+    await press(view, 'Cancel this task');
+    expect(focused()).toBe('Why is this cancelled?');
+    await press(view, 'Keep it');
+    expect(focused()).toBe('Cancel this task');
+    await view.close();
+  });
+
+  test('goes to the title of a hand-in, the first thing to write', async () => {
+    task = taskDetail({ stage: 'building', actions: ['hand_in'] });
+    const view = await mountComponent(TaskDrawer, { number: 1 });
+    await press(view, 'Hand in the build');
+    expect(focused()).toStartWith('feat(scope)');
+    await press(view, 'Back');
+    expect(focused()).toBe('Hand in the build');
+    await view.close();
+  });
+
+  test('goes to the note of a rejection, and back to Reject', async () => {
+    const view = await mountComponent(LearningDecide, {
+      learning: proposedLearning(),
+      work: null,
+      opensPullRequest: false,
+      sent: null
+    });
+    await press(view, 'Reject');
+    expect(focused()).toStartWith('Why not?');
+    await press(view, 'Back');
+    expect(focused()).toBe('Reject');
+    await view.close();
+  });
+
+  test('goes back to the item whose check was left', async () => {
+    task = taskDetail({
+      stage: 'verifying',
+      checklist: {
+        checklist: ['Open the page', 'Read the title'],
+        userVisible: true,
+        headSha: 'abc',
+        checks: [],
+        outcomes: [{ value: 'ok', label: 'OK' }],
+        canCheck: true
+      }
+    });
+    const view = await mountComponent(TaskDrawer, { number: 1 });
+    const second = view.page.querySelectorAll<HTMLLIElement>('.checklist li')[1];
+    second?.querySelector('button')?.click();
+    await drawn();
+    await press(view, 'Back');
+    expect(document.activeElement?.closest('li')).toBe(second ?? null);
+    await view.close();
+  });
+
+  test('goes back to the pencil once the name is left as it was', async () => {
+    const view = await mountComponent(SidebarAccount, {
+      theme: 'dark' as const,
+      oncycletheme: () => {},
+      renaming: false
+    });
+    await press(view, "Change Ada's name");
+    expect(focused()).toBe('Name and surname');
+    await press(view, 'Cancel');
+    expect(focused()).toBe("Change Ada's name");
+    await view.close();
+  });
+
+  test('stays where the person put it when the task changes elsewhere', async () => {
+    task = taskDetail({ stage: 'verifying', actions: ['changes', 'approve', 'cancel'] });
+    const view = await mountComponent(TaskDrawer, { number: 1 });
+    await press(view, 'Ask for changes');
+    view.find('button', 'Plan').focus();
+    await view.click('Back');
+    expect(focused()).toBe('Plan');
+    await view.close();
+  });
+
+  /** Presses a row's button, which is off until the answer lands. */
+  const pressAndLand = async (view: View, words: string) => {
+    let land = () => {};
+    answer = () => new Promise((resolve) => (land = () => resolve({})));
+    const button = view.find('button', words);
+    await press(view, words);
+    expect(button.disabled).toBe(true);
+    // Chrome takes the focus from a button as it is switched off; jsdom leaves it there.
+    button.disabled = false;
+    button.blur();
+    button.disabled = true;
+    await drawn();
+    expect(document.activeElement).toBe(document.body);
+    answer = () => ({ grants: [app('g2', 'cursor.com')] });
+    land();
+    await drawn();
+  };
+
+  test('goes to the next notice once one is marked as read', async () => {
+    const at = '2026-01-01T00:00:00Z';
+    board.notices = ['First', 'Second'].map((text) => ({
+      id: text,
+      kind: 'invite_accepted',
+      text,
+      createdAt: at
+    }));
+    const view = await mountComponent(Inbox, {});
+    await pressAndLand(view, 'Mark as read');
+    expect(document.activeElement?.closest('li')?.textContent).toContain('Second');
+    board.notices = [];
+    await view.close();
+  });
+
+  test('goes to the next app once one is revoked', async () => {
+    answer = () => ({ grants: [app('g1', 'claude.ai'), app('g2', 'cursor.com')] });
+    const view = await mountComponent(Connect, {});
+    await pressAndLand(view, 'Revoke');
+    expect(document.activeElement?.closest('li')?.textContent).toContain('cursor.com');
+    await view.close();
+  });
+
+  test('is given back by the dialog itself, which its Cancel closes', async () => {
+    const opener = document.body.appendChild(document.createElement('button'));
+    opener.focus();
+    const view = await mountComponent(NewRequest, { onclose: () => {} });
+    expect(view.page.querySelector('dialog')?.open).toBe(true);
+    await press(view, 'Cancel');
+    expect(view.page.querySelector('dialog')?.open).toBe(false);
+    expect(document.activeElement).toBe(opener);
+    await view.close();
+    opener.remove();
+  });
+});

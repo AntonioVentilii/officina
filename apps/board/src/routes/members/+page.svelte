@@ -5,6 +5,7 @@
   import MemberAvatar from '#lib/components/MemberAvatar.svelte';
   import MemberName from '#lib/components/MemberName.svelte';
   import { ago, dateTime } from '#lib/format.ts';
+  import { keepFocus } from '#lib/keep-focus.ts';
   import { latestOnly } from '#lib/latest.ts';
   import { refreshesProject } from '#lib/live-events.ts';
   import { live } from '#lib/state/live.svelte.ts';
@@ -98,7 +99,7 @@
       <li>
         <div class="row">
           <MemberAvatar name={member.name} size={26} />
-          <div class="who">
+          <div class="who" {@attach keepFocus}>
             <MemberName id={member.id} name={member.name} renamable={member.renamable} />
             <span class="role caps"
               >{member.role}{#if member.domains.length}, {member.domains.join(', ')}{/if}</span
