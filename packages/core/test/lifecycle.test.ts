@@ -690,7 +690,7 @@ lanes:
     expect(task.blocked).toMatchObject({
       askedOf: { role: 'owner' },
       question:
-        'The branch is in the standard lane, where agents may not build. Claim the task or cancel it.'
+        'The branch is in the standard lane, where agents may not build. Answer, then claim the build, or cancel the task.'
     });
     expect(driver.events()).toContainEqual({
       type: 'guardrail_tripped',

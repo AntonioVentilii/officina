@@ -16,7 +16,7 @@ export const backToBuilding = (
   const limit = context.config.lanes[lane].fixRounds;
   if (task.fixRounds >= limit) {
     const blocked: Blocked = {
-      question: `Fix rounds exhausted (${limit}). Re-dispatch, claim the task, or cancel it.`,
+      question: `Fix rounds exhausted (${limit}). Answer to let an agent build it again (you can then claim the build), or cancel the task.`,
       askedOf: { role: 'maintainer' }
     };
     const [moved, stageEvent] = moveTo(task, 'ready', {

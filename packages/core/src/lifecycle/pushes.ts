@@ -51,7 +51,7 @@ const holdFor = (task: Task, head: PushedHead, context: DecideContext, lane: Lan
       guardrail: 'secret_files',
       found: secrets,
       askedOf: 'owner',
-      question: `The branch adds or changes files that hold secrets: ${secrets.join(', ')}. Remove them from the branch and its history, rotate anything exposed, then build again or cancel.`
+      question: `The branch adds or changes files that hold secrets: ${secrets.join(', ')}. Remove them from the branch and its history, rotate anything exposed, then answer to build again, or cancel the task.`
     };
   if (task.assignee?.kind !== 'agent') return null;
   if (!context.config.lanes[lane].agentsBuild) {
@@ -64,7 +64,7 @@ const holdFor = (task: Task, head: PushedHead, context: DecideContext, lane: Lan
       guardrail: 'red_paths',
       found,
       askedOf: 'owner',
-      question: `${why} Claim the task or cancel it.`
+      question: `${why} Answer, then claim the build, or cancel the task.`
     };
   }
   const outside =
@@ -76,7 +76,7 @@ const holdFor = (task: Task, head: PushedHead, context: DecideContext, lane: Lan
     guardrail: 'outside_agent_docs',
     found: outside,
     askedOf: 'maintainer',
-    question: `The branch changes files outside the agent docs: ${outside.join(', ')}. Re-dispatch, claim the task, or cancel it.`
+    question: `The branch changes files outside the agent docs: ${outside.join(', ')}. Answer to let an agent build it again (you can then claim the build), or cancel the task.`
   };
 };
 
