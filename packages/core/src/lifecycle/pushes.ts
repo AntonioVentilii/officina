@@ -56,11 +56,15 @@ const holdFor = (task: Task, head: PushedHead, context: DecideContext, lane: Lan
   if (task.assignee?.kind !== 'agent') return null;
   if (!context.config.lanes[lane].agentsBuild) {
     const touched = redPaths(head.changedPaths, context.config.laneMatcher);
+    // A config may keep agents out of another lane too, which no red path explains.
+    const [found, why] = touched.length
+      ? [touched, `The branch changes paths an agent may not change: ${touched.join(', ')}.`]
+      : [[`${lane} lane`], `The branch is in the ${lane} lane, where agents may not build.`];
     return {
       guardrail: 'red_paths',
-      found: touched,
+      found,
       askedOf: 'owner',
-      question: `The branch changes paths an agent may not change: ${touched.join(', ')}. Claim the task or cancel it.`
+      question: `${why} Claim the task or cancel it.`
     };
   }
   const outside =
