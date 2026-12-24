@@ -996,7 +996,11 @@ describe.skipIf(!url)('connector for Claude', () => {
       '2. Live check [partly checked, Antonio via Claude: curl answers 200 on both; the page itself not looked at]'
     );
 
+    expect(shown).toContain('How deep to check:');
     await applyOrThrow(pool, taskId, { type: 'approve' }, seeded.owner);
+    // Checked, there is no more to say of how deep to check it.
+    const checkedText = (await tool(token, 'show_task', { number: 1 })).content[0]!.text;
+    expect(checkedText).not.toContain('How deep to check:');
     const late = await tool(token, 'check_item', {
       number: 1,
       item: 1,

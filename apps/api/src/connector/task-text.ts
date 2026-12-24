@@ -170,7 +170,8 @@ const gateLines = ({ approval, plan, stage, checklist }: TaskView): string[] => 
   const lines: string[] = [];
   if (approval?.pending.length)
     lines.push('', `Still needs approval from: ${approval.pending.join(', ')}.`);
-  if (plan?.current) lines.push(`How deep to check: ${plan.depthLabel}.`);
+  // Only while a check is still to be made: the plan stays the task's own once it is merged.
+  if (approval && plan?.current) lines.push(`How deep to check: ${plan.depthLabel}.`);
   if (stage === 'verifying' && checklist?.checklist.length)
     lines.push('', ...checklistLines(checklist, 'What to check (record each with check_item):'));
   return lines;
