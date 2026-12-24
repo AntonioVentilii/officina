@@ -49,6 +49,14 @@ export class TaskActions {
       stage = this.#task().stage;
       this.#leaveStage();
     });
+    let question = task().blocked?.question;
+    $effect(() => {
+      const asked = this.#task().blocked?.question;
+      if (!asked || asked === question) return;
+      question = asked;
+      // Written for another question: it would go along as the answer, or the note, to this one.
+      this.written.answer = '';
+    });
   }
 
   /** What was written or confirmed at one stage says nothing at the next; a task cancels at any. */

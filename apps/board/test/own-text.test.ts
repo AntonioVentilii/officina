@@ -53,6 +53,18 @@ describe('words written for one action', () => {
     await view.close();
   });
 
+  test('an answer left unsent is gone once another question is asked', async () => {
+    const view = await panel(asked);
+    await view.write(view.find('textarea', 'Your answer'), 'Call it Preferences');
+    // A comment, or a check, loads the same question again.
+    await view.update({ task: { ...asked } });
+    expect(view.find('textarea', 'Your answer').value).toBe('Call it Preferences');
+    const blocked = { ...asked.blocked!, question: 'Delete old data?', version: 7 };
+    await view.update({ task: { ...asked, blocked } });
+    expect(view.find('textarea', 'Your answer').value).toBe('');
+    await view.close();
+  });
+
   test('changes asked for never show as the reason to cancel, and each is sent as written', async () => {
     const view = await panel(checking);
     await view.click('Ask for changes');
