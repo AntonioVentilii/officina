@@ -13,19 +13,21 @@ export const CONNECTION_TIMEOUT_MS = 30_000;
 /** How soon an idle connection starts sending TCP keepalives, so a dead peer is found and dropped. */
 const KEEPALIVE_DELAY_MS = 10_000;
 
+/** What keeps any connection to the database from waiting forever on a peer that went silent. */
+export const CONNECTION_LIMITS = {
+  query_timeout: QUERY_TIMEOUT_MS,
+  connectionTimeoutMillis: CONNECTION_TIMEOUT_MS,
+  keepAlive: true,
+  keepAliveInitialDelayMillis: KEEPALIVE_DELAY_MS
+} as const;
+
 /**
  * The API's pool. A connection that drops, idle or checked out, is logged and dropped from the pool,
  * which opens a new one on its next use, so a database outage never ends the process. A connection
  * that goes silent instead fails its query after `QUERY_TIMEOUT_MS` and is dropped the same way.
  */
 export const createPool = (input: { connectionString: string; log: Log }): Pool => {
-  const pool = new Pool({
-    connectionString: input.connectionString,
-    query_timeout: QUERY_TIMEOUT_MS,
-    connectionTimeoutMillis: CONNECTION_TIMEOUT_MS,
-    keepAlive: true,
-    keepAliveInitialDelayMillis: KEEPALIVE_DELAY_MS
-  });
+  const pool = new Pool({ ...CONNECTION_LIMITS, connectionString: input.connectionString });
   pool.on('connect', (client) =>
     client.on('error', (error) => input.log('database connection lost', { error: error.message }))
   );

@@ -1,6 +1,7 @@
 import { listenForChanges, locateRun, locateTask, pingConnection } from '@officina/db';
 import { Client, type Pool } from 'pg';
 import type { Log } from './log';
+import { CONNECTION_LIMITS } from './pool';
 
 export type BoardEvent =
   | { readonly kind: 'task'; readonly projectId: string; readonly number: number }
@@ -42,12 +43,15 @@ export const startRealtime = async (input: {
   pool: Pool;
   log: Log;
   keepaliveMs?: number;
+  /** Shorter waits than the pool's, for a test. */
+  limits?: { readonly query_timeout: number; readonly connectionTimeoutMillis: number };
 }): Promise<RealtimeHub> => {
   const listeners = new Set<(event: BoardEvent) => void>();
   const gapListeners = new Set<() => void>();
   const taskPlaces = new Map<string, { projectId: string; number: number } | null>();
   const runPlaces = new Map<string, { projectId: string; number: number } | null>();
-  let client: Client | null = null;
+  /** The connection that listens; `giveUp` drops it and opens the next one. */
+  let current: { readonly client: Client; readonly giveUp: (error: unknown) => void } | null = null;
   let closed = false;
   let retry: ReturnType<typeof setTimeout> | undefined;
 
@@ -82,6 +86,8 @@ export const startRealtime = async (input: {
   const connect = async (): Promise<void> => {
     if (closed) return;
     const next = new Client({
+      ...CONNECTION_LIMITS,
+      ...input.limits,
       connectionString: input.connectionString,
       application_name: 'officina-realtime'
     });
@@ -96,7 +102,7 @@ export const startRealtime = async (input: {
     const drop = (message: string, error: unknown) => {
       if (dropped) return;
       dropped = true;
-      if (client === next) client = null;
+      if (current?.client === next) current = null;
       next.end().catch(() => {});
       if (closed) return;
       input.log(message, { error: (error as Error).message });
@@ -114,15 +120,15 @@ export const startRealtime = async (input: {
       await next.end().catch(() => {});
       return;
     }
-    client = next;
+    current = { client: next, giveUp: (error) => drop('realtime connection silent', error) };
     // Nobody sends again what changed while no connection listened, before the first one included.
     for (const onGap of gapListeners) onGap();
   };
 
   await connect();
-  // A failed ping needs no handling here: a dead connection also emits 'error', which reconnects.
+  // A connection whose peer went silent emits no 'error': only its unanswered ping tells.
   const keepalive = setInterval(
-    () => void (client && pingConnection(client).catch(() => {})),
+    () => void (current && pingConnection(current.client).catch(current.giveUp)),
     input.keepaliveMs ?? KEEPALIVE_MS
   );
 
@@ -140,7 +146,7 @@ export const startRealtime = async (input: {
       clearInterval(keepalive);
       clearTimeout(retry);
       for (const onGap of gapListeners) onGap();
-      await client?.end().catch(() => {});
+      await current?.client.end().catch(() => {});
     }
   };
 };
