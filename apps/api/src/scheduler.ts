@@ -114,7 +114,6 @@ export const startScheduler = (options: SchedulerOptions): Scheduler => {
   };
 
   const loop = async () => {
-    if (stopped) return;
     currentPass = pass()
       .then(() => {
         failedInARow = 0;
