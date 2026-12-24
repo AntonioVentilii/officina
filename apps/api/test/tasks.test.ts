@@ -542,11 +542,13 @@ describe.skipIf(!url)('task commands', () => {
 
   test('a hand-in GitHub cannot read, or on a repository without the App, is refused with why', async () => {
     const taskId = await claimedBuild();
-    const unreadable = gitHubWith({
-      pushFacts: async () => {
-        throw new GitHubError(404, '/repos/ViciApp/vici-app/compare', 'Not Found');
-      }
-    });
+    const missing = (path: string) =>
+      gitHubWith({
+        pushFacts: async () => {
+          throw new GitHubError(404, `/repos/ViciApp/vici-app/${path}`, 'Not Found');
+        }
+      });
+    const unreadable = missing('branches/officina%2Ftask-1');
     const refusal = (github: HandInPort) =>
       handIn(pool, github, handInInput).then(
         () => null,
@@ -568,7 +570,11 @@ describe.skipIf(!url)('task commands', () => {
     expect(notPushed).toMatchObject({
       status: 409,
       message:
-        'could not read the task branch on GitHub; push it first (GitHub 404 on /repos/ViciApp/vici-app/compare: Not Found)'
+        'could not read the task branch on GitHub; push it first (GitHub 404 on /repos/ViciApp/vici-app/branches/officina%2Ftask-1: Not Found)'
+    });
+    // The branch is there and its base is not: pushing again would change nothing.
+    expect(await refusal(missing('compare/main...dev1'))).toMatchObject({
+      message: expect.stringMatching(/^GitHub did not complete it .*hand the build in again/)
     });
     // Nothing was applied: the build is still the member's to hand in.
     const stage = await pool.query<{ stage: string }>('select stage from tasks where id = $1', [

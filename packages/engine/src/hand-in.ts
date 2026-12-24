@@ -182,7 +182,8 @@ const pushOnBranch = async (
   try {
     return { ok: true, facts: await readPush(...args) };
   } catch (error) {
-    if (error instanceof GitHubError && error.status === 404)
+    // Only the branch itself: the compare with the base, or a page read at its head, may miss too.
+    if (error instanceof GitHubError && error.status === 404 && error.path.includes('/branches/'))
       return { ok: false, error: 'not_pushed', why: error.message };
     throw error;
   }
