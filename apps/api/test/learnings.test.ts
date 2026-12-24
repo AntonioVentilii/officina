@@ -641,6 +641,7 @@ describe.skipIf(!url)('learning decisions', () => {
       return github.calls.find((call) => call.method === 'openPullRequest')?.args.title;
     };
     expect(await titleOf('CI runs the locale check')).toBe('docs(ai): CI runs the locale check');
+    expect(await titleOf('GitHub hides old checks')).toBe('docs(ai): GitHub hides old checks');
     expect(await titleOf('A rule for dates')).toBe('docs(ai): a rule for dates');
   });
 

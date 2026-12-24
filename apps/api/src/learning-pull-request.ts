@@ -38,8 +38,8 @@ export const applyEdit = (
 
 /** Agent docs learnings say so in their scope, so they read as changes to `docs/ai` in the history. */
 const titleFor = (learning: LearningRow) => {
-  // A first word such as "CI" or "AGENTS.md" is a name, not a capital that starts a sentence.
-  const name = /^\p{Lu}[\p{Lu}\d]/u.test(learning.title);
+  // A first word such as "CI", "AGENTS.md" or "GitHub" is a name, not a capital that starts a sentence.
+  const name = /^\p{Lu}\S*[\p{Lu}\d]/u.test(learning.title);
   const summary = name
     ? learning.title
     : learning.title.charAt(0).toLowerCase() + learning.title.slice(1);
