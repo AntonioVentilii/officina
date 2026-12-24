@@ -12,21 +12,22 @@ class Live {
   #source: EventSource | null = null;
   #listeners = new Set<Listener>();
   #retry: ReturnType<typeof setTimeout> | null = null;
-  /** Whether the stream opened since the board connected it, so any later open is a reconnect. */
-  #opened = false;
+  /** Whether the stream has opened or failed since the board connected it: its next open follows a gap. */
+  #hadGap = false;
 
   connect() {
     if (this.#source) return;
     const source = new EventSource('/api/stream');
     this.#source = source;
     source.onopen = () => {
-      // After any reconnect, including one the browser makes on its own, anything may have
-      // changed, so every view refreshes once.
-      if (this.#opened) this.#emitAll();
-      this.#opened = true;
+      // Nobody is told what changed during a gap, including one the browser reconnects after on its
+      // own, so every view refreshes once.
+      if (this.#hadGap) this.#emitAll();
+      this.#hadGap = true;
       this.status = 'live';
     };
     source.onerror = () => {
+      this.#hadGap = true;
       if (source.readyState !== EventSource.CLOSED) {
         this.status = 'connecting';
         return;
@@ -61,7 +62,7 @@ class Live {
     this.#retry = null;
     this.#source?.close();
     this.#source = null;
-    this.#opened = false;
+    this.#hadGap = false;
     this.status = 'connecting';
   }
 

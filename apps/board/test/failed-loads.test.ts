@@ -9,7 +9,8 @@ const { default: NewRequest } = await import('../src/lib/components/NewRequest.s
 const { default: RunLog } = await import('../src/lib/components/RunLog.svelte');
 const { default: TaskDrawer } = await import('../src/lib/components/TaskDrawer.svelte');
 const { default: MembersPage } = await import('../src/routes/members/+page.svelte');
-const { live } = await import('../src/lib/state/live.svelte.ts');
+const { default: SignInPage } = await import('../src/routes/signin/+page.svelte');
+const { live: shared } = await import('../src/lib/state/live.svelte.ts');
 const { session } = await import('../src/lib/state/session.svelte.ts');
 
 const refused = (status: number, error: string) => Response.json({ error }, { status });
@@ -89,6 +90,27 @@ describe('a run log that cannot load', () => {
   });
 });
 
+/** What a proxy answers in place of the API over HTTP/2: no JSON, and no status text. */
+const wordless = () => new Response('', { status: 502 });
+
+describe('an answer without words', () => {
+  test('is told as a task that did not load, with a way to try again', async () => {
+    answer = wordless;
+    const view = await mountComponent(TaskDrawer, { number: 1 });
+    expect(view.page.querySelector('[role=alert]')?.textContent).toContain('502');
+    expect(view.find('button', 'Try again')).toBeDefined();
+    await view.close();
+  });
+
+  test('is told as a run log that did not load, not as an empty one', async () => {
+    answer = wordless;
+    const view = await mountComponent(RunLog, { run });
+    expect(view.page.textContent).toContain('502');
+    expect(view.page.textContent).not.toContain('No log for this run');
+    await view.close();
+  });
+});
+
 describe('an access log that cannot load', () => {
   beforeEach(() => {
     const [project] = signedIn().projects;
@@ -159,29 +181,91 @@ describe('a session that cannot be read again', () => {
     await session.load();
     expect(session.status).toBe('error');
   });
+});
 
-  test('is found out when the live stream is refused, so the board does not stay offline', async () => {
-    const { EventSource } = globalThis;
-    const opened: { onerror: (() => void) | null }[] = [];
-    /** A stream the server answers with an error, which closes it for good. */
-    class RefusedStream extends browser.EventTarget {
-      static readonly CLOSED = 2;
-      readonly readyState = RefusedStream.CLOSED;
-      onerror: (() => void) | null = null;
-      constructor() {
-        super();
-        opened.push(this);
-      }
-      close() {}
+describe('a sign-in link', () => {
+  beforeEach(() => {
+    browser.history.replaceState(null, '', '/signin#token');
+  });
+
+  afterEach(() => {
+    browser.history.replaceState(null, '', '/');
+  });
+
+  test('that got no answer from the server can be used again', async () => {
+    answer = wordless;
+    const view = await mountComponent(SignInPage, {});
+    expect(view.page.querySelector('[role=alert]')?.textContent).toContain('502');
+    expect(view.page.textContent).not.toContain('Ask an owner for a new link');
+    answer = () => signedIn();
+    await view.click('Try again');
+    const sent = server.requests.filter(({ path }) => path === '/auth/redeem');
+    expect(sent.map(({ body }) => body)).toEqual([
+      { token: 'token', replace: false },
+      { token: 'token', replace: false }
+    ]);
+    expect(view.page.querySelector('[role=alert]')).toBeNull();
+    await view.close();
+  });
+
+  test('that was already used says to ask for a new one', async () => {
+    answer = () => refused(410, 'this sign-in link was already used or has expired');
+    const view = await mountComponent(SignInPage, {});
+    expect(view.page.textContent).toContain('already used');
+    expect(view.page.textContent).toContain('Ask an owner for a new link');
+    await view.close();
+  });
+});
+
+describe('a live stream the server refuses', () => {
+  const { EventSource } = globalThis;
+  const opened: RefusedStream[] = [];
+  /** The stream under test: one of its own, since views other tests drew may still listen to the page's. */
+  let live: typeof shared;
+  /** A stream the server answers with an error, which closes it for good. */
+  class RefusedStream extends browser.EventTarget {
+    static readonly CLOSED = 2;
+    readonly readyState = RefusedStream.CLOSED;
+    onopen: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    constructor() {
+      super();
+      opened.push(this);
     }
+    close() {}
+  }
+
+  beforeEach(() => {
     Object.assign(globalThis, { EventSource: RefusedStream });
+    live = Reflect.construct(shared.constructor, []);
+  });
+
+  afterEach(() => {
+    live.disconnect();
+    opened.length = 0;
+    Object.assign(globalThis, { EventSource });
+  });
+
+  test('finds out that the session ended, so the board does not stay offline', async () => {
     answer = () => refused(401, 'signed out');
     live.connect();
     opened[0]?.onerror?.();
     await drawn();
     expect(session.status).toBe('signed-out');
-    live.disconnect();
-    Object.assign(globalThis, { EventSource });
+  });
+
+  test('refreshes every view once it opens, though it never had before', async () => {
+    answer = () => refused(503, 'restarting');
+    let refreshes = 0;
+    const unsubscribe = live.subscribe(() => refreshes++);
+    live.connect();
+    opened[0]?.onerror?.();
+    live.connect();
+    opened[1]?.onopen?.();
+    await drawn();
+    unsubscribe();
+    expect(live.status).toBe('live');
+    expect(refreshes).toBe(1);
   });
 });
 
