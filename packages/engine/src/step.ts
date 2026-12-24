@@ -23,7 +23,7 @@ import { claimStep, type ClaimedStep, type SkipReason } from './claim';
 import type { SyncGitHubPort } from './finish-verified';
 import { runLearnerStep } from './learner';
 import { applyResult, roleOutputOf, sameWork, type StepOutcome } from './step-apply';
-import { withRunToken, type LiveRuns } from './live-runs';
+import { withRunToken, type Ended, type LiveRuns } from './live-runs';
 import { guardRefs, recordStartingRefs } from './step-refs';
 import {
   gatherInputs,
@@ -147,6 +147,28 @@ const runClaimed = async (step: Step, reported: (usage: RunUsage) => void): Prom
   return runWithInputs(step, inputs, reported);
 };
 
+type EndedSession = Ended<RunReport>;
+
+/** Applies what the session left, or asks a person when it left nothing usable. */
+const settle = async (step: Step, session: EndedSession, usage: RunUsage): Promise<StepResult> => {
+  // A deploy is no question for a person: the task stays due, and the next boot runs the step again.
+  if (session.stopped && session.value.outcome.kind !== 'result') {
+    const error = 'the engine shut down while this run was in progress';
+    await finishRun(step.deps.pool, step.runId, { status: 'failed', usage, result: { error } });
+    return { status: 'discarded', reason: error };
+  }
+  const outcome = await outcomeOf(step, session.value);
+  if ('reason' in outcome) {
+    return failAndBlock(
+      step,
+      { usage, result: outcome.result },
+      `The ${step.role} agent could not complete its step: ${outcome.reason}.`,
+      outcome.reason
+    );
+  }
+  return applyResult(step, outcome);
+};
+
 /** The session and what follows it, once the step's inputs allow a run. */
 const runWithInputs = async (
   step: Step,
@@ -156,19 +178,19 @@ const runWithInputs = async (
   // Before the token is minted: nothing can push until then, and nothing is left to revoke if
   // reading the refs fails.
   const refsBefore = step.builds ? await recordStartingRefs(step, Date.now()) : null;
-  let report: RunReport;
+  let session: EndedSession;
   let usage: RunUsage = NO_USAGE;
   const onUsage = (used: RunUsage) => {
     usage = used;
     reported(used);
   };
   try {
-    const session = {
+    const sessionInputs = {
       ...inputs,
       taskBranchHead: refsBefore?.refs.branches[step.taskBranch] ?? null
     };
-    report = await withRunToken(step, (token, live) =>
-      runSession(step, session, { token, live, onUsage })
+    session = await withRunToken(step, (token, live) =>
+      runSession(step, sessionInputs, { token, live, onUsage })
     );
   } catch (error) {
     // A session that throws may have pushed somewhere too, and its retry starts from the refs as
@@ -182,20 +204,10 @@ const runWithInputs = async (
   const moved = refsBefore
     ? await guardRefs(step, refsBefore, {
         usage,
-        result: { outcome: report.outcome }
+        result: { outcome: session.value.outcome }
       })
     : null;
-  if (moved) return moved;
-  const outcome = await outcomeOf(step, report);
-  if ('reason' in outcome) {
-    return failAndBlock(
-      step,
-      { usage, result: outcome.result },
-      `The ${step.role} agent could not complete its step: ${outcome.reason}.`,
-      outcome.reason
-    );
-  }
-  return applyResult(step, outcome);
+  return moved ?? settle(step, session, usage);
 };
 
 /** Runs one agent role for one task, from claiming the run to applying (or discarding) its result. */

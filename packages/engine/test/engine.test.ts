@@ -1997,6 +1997,22 @@ describe.skipIf(!url)('engine', () => {
     expect(
       github.calls.filter((call) => call.method === 'revokeToken').map((call) => call.args)
     ).toEqual([['token-write']]);
+    // The deploy asked nothing of anyone: the next boot builds it again, at the same model.
+    expect((await loadTask(pool, taskId))?.task).toMatchObject({
+      stage: 'building',
+      blocked: null
+    });
+    expect((await runStatuses(taskId)).at(-1)).toEqual({ agent_role: 'builder', status: 'failed' });
+    const { rows } = await pool.query(
+      'select result from runs where task_id = $1 and agent_role = $2',
+      [taskId, 'builder']
+    );
+    expect(rows.map(({ result }) => result)).toEqual([
+      { error: 'the engine shut down while this run was in progress' }
+    ]);
+    const next = createFakePort(succeed);
+    const deps = { pool, github: github.port, agents: next, publicUrl: PUBLIC_URL };
+    expect(await runAgentStep(deps, taskId, 'builder')).toEqual({ status: 'applied' });
   });
 
   test('a builder that moves or creates any branch but its own is blocked', async () => {
