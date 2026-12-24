@@ -34,7 +34,8 @@ export const USAGE = `usage (on your machine, prefix with scripts/officina; on t
     task cancel   --number <n> --reason "<why>"
     task force-model --number <n> --tier ${MODEL_CHOICES.join('|')}
                                                with steer: every agent step on the task runs on that
-                                               tier instead of the one the rule picks; ${BY_RULE} gives it back
+                                               tier instead of the one the rule picks, but the code review,
+                                               which never runs below sonnet; ${BY_RULE} gives it back
     task link     --number <n> [--parent <p>] [--after <m> ...]   sets the task's parent and the tasks it waits for, replacing earlier links; with neither, it removes them
 
     Every task command also takes --repo <owner/name> (optional with a single project)

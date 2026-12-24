@@ -48,3 +48,4 @@ export {
   type RoleTrialPlan,
   type RoleTrialReport
 } from './trial-role';
+export { rolesAbove } from './model-choice';

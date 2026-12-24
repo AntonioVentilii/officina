@@ -6,7 +6,7 @@ describe('MODEL_SENTENCES', () => {
   const forced = MODEL_SENTENCES.model_forced!;
 
   test('a forced tier is named, and one given back says the rule picks again', () => {
-    expect(forced({ from: null, to: 'opus' })).toBe('forced every agent step onto opus');
+    expect(forced({ from: null, to: 'opus' })).toBe('forced opus on its agents');
     expect(forced({ from: 'opus', to: null })).toBe('gave the choice of model back to the rule');
   });
 

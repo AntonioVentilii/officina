@@ -10,5 +10,5 @@ export const MODEL_SENTENCES: Sentences = {
       ? 'changed the model its agents run on'
       : payload.to === null
         ? 'gave the choice of model back to the rule'
-        : `forced every agent step onto ${String(payload.to)}`
+        : `forced ${String(payload.to)} on its agents`
 };
