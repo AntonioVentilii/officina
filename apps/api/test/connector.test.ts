@@ -497,6 +497,10 @@ describe.skipIf(!url)('connector for Claude', () => {
       })
     );
     expect(new URL(consent.redirect).searchParams.get('error')).toBe('access_denied');
+    const log = await json<AccessLogAnswer>(
+      await handle(`/api/projects/${seeded.projectId}/access-log`, { headers: { cookie } })
+    );
+    expect(log.events.map((event) => event.text)).toContain('refused Claude');
   });
 
   test('Claude opens a request, sees its inbox and thread, and comments as the member', async () => {

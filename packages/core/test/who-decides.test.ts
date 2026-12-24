@@ -176,6 +176,15 @@ const RULES: Readonly<Record<string, Rule>> = {
     at: IN_REVIEW,
     by: ['engine']
   },
+  'close a task merged early': {
+    command: { type: 'close_merged', reason: 'It is what was asked.' },
+    given: {
+      mergedEarly: { pullRequest: 7, by: null, at: null, stage: 'reviewing' },
+      blocked: asked('maintainer')
+    },
+    at: OPEN,
+    by: STEERS
+  },
   'record a failed check': {
     command: { type: 'ci_failed', headSha: 'abc', details: 'lint' },
     at: IN_REVIEW,
