@@ -757,10 +757,24 @@ describe.skipIf(!url)('board api', () => {
     expect((await json<TaskAnswer>(await call(visitor, path))).waitingOn.me).toBe(false);
 
     // Asked, but no longer allowed to approve a plan: it no longer waits on Gio.
-    await pool.query(`update project_roles set role = 'watcher' where member_id = $1`, [
-      await idOf('gio@example.com')
-    ]);
+    const makeGio = async (role: 'watcher' | 'contributor') =>
+      pool.query('update project_roles set role = $2 where member_id = $1', [
+        await idOf('gio@example.com'),
+        role
+      ]);
+    await makeGio('watcher');
     expect((await json<TaskAnswer>(await call(gio, path))).waitingOn.me).toBe(false);
+
+    // Once Gio has approved, the task waits on the owner alone.
+    await makeGio('contributor');
+    expect((await json<TaskAnswer>(await call(gio, path))).waitingOn.me).toBe(true);
+    await call(gio, `${path}/actions`, { type: 'approve' });
+    expect((await json<TaskAnswer>(await call(gio, path))).waitingOn).toEqual({
+      kind: 'people',
+      label: 'Plan approval by an owner',
+      me: false
+    });
+    expect((await json<TaskAnswer>(await call(owner, path))).waitingOn.me).toBe(true);
   });
 
   test('asking for changes is offered only to the people the gate names, as the lifecycle allows', async () => {

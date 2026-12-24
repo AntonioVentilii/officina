@@ -24,6 +24,8 @@ export interface ApprovalState {
   readonly pending: readonly Requirement[];
   readonly waived: readonly Requirement[];
   readonly approvedBy: readonly string[];
+  /** Every member who approved the subject, whether or not the policy counts it. */
+  readonly approverIds: readonly string[];
   /** The members whose approval would meet a pending requirement. */
   readonly canApprove: readonly string[];
 }
@@ -57,8 +59,17 @@ export const approvalState = async (
   const subject = gateSubject(task, gate);
   // Until the approval chooser has planned this subject, nobody can approve it yet.
   if (!subject || !gatePlanned(task, gate))
-    return { gate, planned: false, pending: [], waived: [], approvedBy: [], canApprove: [] };
+    return {
+      gate,
+      planned: false,
+      pending: [],
+      waived: [],
+      approvedBy: [],
+      approverIds: [],
+      canApprove: []
+    };
   const approvals = await listApprovedSubjects(pool, task.id);
+  const given = approvals.filter((approval) => approval.subject === subject);
   const context = policyContext(config.config, task, gate, { members: facts.members, subject });
   const policy = effectivePolicy(config.config, task, gate);
   const result = evaluatePolicy(policy, approvals, context);
@@ -74,9 +85,10 @@ export const approvalState = async (
     planned: true,
     pending: result.pending,
     waived: result.waived,
-    approvedBy: approvals
-      .filter((approval) => approval.subject === subject && counting.has(approval.memberId))
+    approvedBy: given
+      .filter((approval) => counting.has(approval.memberId))
       .map((approval) => facts.names.get(approval.memberId) ?? 'a former member'),
+    approverIds: given.map((approval) => approval.memberId),
     canApprove: [
       ...new Set(
         result.pending.flatMap((requirement) =>
