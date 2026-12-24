@@ -176,16 +176,23 @@ const gateLines = ({ approval, plan, stage, checklist }: TaskView): string[] => 
   return lines;
 };
 
-const conversationLines = ({ comments }: TaskView): string[] =>
-  comments.length
-    ? [
-        '',
-        'Conversation:',
-        ...comments
-          .slice(-20)
-          .flatMap((comment) => [`- ${comment.author}:`, fence(clip(comment.body, 1_500))])
-      ]
-    : [];
+/** How much of a task's conversation one reply quotes: its last comments, and characters of each. */
+const CONVERSATION_LIMITS = { comments: 20, comment: 1_500 } as const;
+
+const conversationLines = ({ comments }: TaskView): string[] => {
+  if (!comments.length) return [];
+  const shown = comments.slice(-CONVERSATION_LIMITS.comments);
+  const hidden = comments.length - shown.length;
+  return [
+    '',
+    'Conversation:',
+    ...(hidden ? [`(${hidden} earlier ${hidden === 1 ? 'comment' : 'comments'} not shown.)`] : []),
+    ...shown.flatMap((comment) => [
+      `- ${comment.author}:`,
+      fence(clip(comment.body, CONVERSATION_LIMITS.comment))
+    ])
+  ];
+};
 
 const actionLines = (task: TaskView): string[] => {
   const actions = task.actions.map((action) => WHAT_TO_DO[action]).filter(Boolean);
