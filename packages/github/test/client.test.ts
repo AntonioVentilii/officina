@@ -787,6 +787,7 @@ describe('GitHub client', () => {
 
   test("reads a review's comments on every page, at the original line when the line is gone", async () => {
     const comments = Array.from({ length: 101 }, (_, index) => ({
+      pull_request_review_id: index === 50 ? 8 : 7,
       path: `src/${index}.ts`,
       line: index === 100 ? null : index + 1,
       original_line: index === 100 ? 7 : null,
@@ -794,7 +795,7 @@ describe('GitHub client', () => {
     }));
     const { fetchImpl, calls } = fakeGitHub({
       'POST /app/installations/99/access_tokens': tokenRoute('2099-01-01T00:00:00Z'),
-      'GET /repos/ViciApp/vici-app/pulls/42/reviews/7/comments': () => {
+      'GET /repos/ViciApp/vici-app/pulls/42/comments': () => {
         const query = new URLSearchParams(calls.at(-1)!.query);
         expect(query.get('per_page')).toBe('100');
         const page = Number(query.get('page'));
@@ -804,9 +805,10 @@ describe('GitHub client', () => {
     const client = createGitHubClient({ appId: '1', privateKeyPem, fetch: fetchImpl });
 
     const read = await client.reviewComments({ ...ref, pullRequest: 42, reviewId: 7 });
-    expect(read).toHaveLength(101);
+    expect(read).toHaveLength(100);
+    expect(read.map((comment) => comment.path)).not.toContain('src/50.ts');
     expect(read[0]).toEqual({ path: 'src/0.ts', line: 1, body: 'Comment 0' });
-    expect(read[100]).toEqual({ path: 'src/100.ts', line: 7, body: 'Comment 100' });
+    expect(read.at(-1)).toEqual({ path: 'src/100.ts', line: 7, body: 'Comment 100' });
     expect(calls.slice(1).map((call) => new URLSearchParams(call.query).get('page'))).toEqual([
       '1',
       '2'

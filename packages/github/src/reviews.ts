@@ -1,6 +1,14 @@
 import type { AppAuth, RepoRef } from './app-auth';
 import { GitHubError, everyPage } from './http';
 
+interface PullRequestComment {
+  readonly pull_request_review_id: number | null;
+  readonly path: string;
+  readonly line: number | null;
+  readonly original_line: number | null;
+  readonly body: string;
+}
+
 interface ReviewThread {
   readonly id: string;
   readonly isResolved: boolean;
@@ -30,18 +38,21 @@ export const createReviewCalls = ({ request, installationToken, graphql }: AppAu
     ref: RepoRef & { readonly pullRequest: number; readonly reviewId: number }
   ): Promise<{ path: string; line: number | null; body: string }[]> => {
     const token = await installationToken(ref, { pull_requests: 'read' });
+    // The pull request's own comments: GitHub's list of one review's comments leaves out their lines.
     // Every page: a fix round that misses some of the comments would only be sent back again.
     const comments = await everyPage((query) =>
-      request<{ path: string; line: number | null; original_line: number | null; body: string }[]>(
-        `/repos/${ref.repo}/pulls/${ref.pullRequest}/reviews/${ref.reviewId}/comments?${query}`,
+      request<PullRequestComment[]>(
+        `/repos/${ref.repo}/pulls/${ref.pullRequest}/comments?${query}`,
         { token }
       )
     );
-    return comments.map((comment) => ({
-      path: comment.path,
-      line: comment.line ?? comment.original_line,
-      body: comment.body
-    }));
+    return comments
+      .filter((comment) => comment.pull_request_review_id === ref.reviewId)
+      .map((comment) => ({
+        path: comment.path,
+        line: comment.line ?? comment.original_line,
+        body: comment.body
+      }));
   };
 
   /** Every review thread of a pull request, page by page, with the review its first comment is from. */
