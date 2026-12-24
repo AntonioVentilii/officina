@@ -74,6 +74,8 @@
     );
 
   const start = () => {
+    // Also when nothing is loaded in its place: a request that came with an error only shows it.
+    latest();
     request = null;
     apps = null;
     failure = '';

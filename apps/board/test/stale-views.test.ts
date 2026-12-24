@@ -246,6 +246,19 @@ describe('the connect page', () => {
     await view.close();
   });
 
+  test('keeps the error a request came with when the list left behind answers', async () => {
+    page.url = new URL('http://localhost/connect');
+    let list = () => {};
+    answer = () => new Promise((resolve) => (list = () => resolve({ grants: [] })));
+    const view = await mountComponent(ConnectPage, {});
+    page.url = new URL('http://localhost/connect?error=unknown_client');
+    await drawn();
+    list();
+    await drawn();
+    expect(view.page.querySelector('[role=alert]')?.textContent).toContain('not registered');
+    await view.close();
+  });
+
   test('tries again when the API was away, never when the app asked for something wrong', async () => {
     page.url = new URL('http://localhost/connect');
     answer = () => Response.json({ error: 'the database is away' }, { status: 503 });
