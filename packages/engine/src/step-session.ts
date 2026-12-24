@@ -21,7 +21,8 @@ import {
   type UnansweredGitHubReview
 } from '@officina/db';
 import { executeRun, type RunnerRole } from '@officina/runner';
-import { buildBrief, listsChangedPaths, type ChooserContext } from './brief';
+import { buildBrief, listsChangedPaths } from './brief';
+import type { ChooserContext } from './brief-chooser';
 import { carriedReviewNotes } from './github-feedback';
 import { runBudgetCents } from './spend';
 import type { LiveRun } from './live-runs';

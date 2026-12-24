@@ -1,0 +1,192 @@
+/* The sections of a task's action panel (ActionPanel.svelte): one is drawn at a time, each by its
+   own component, and these are the rules they share. Every rule sits under .action-panel, and a
+   part of the head is reached through it, so the components a section holds (the options, the
+   status line, the hand-in form) keep their own .label and .grow. */
+.action-panel.next {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+
+/* Waiting on you: the whole block turns yellow, so it cannot be missed or mistaken. */
+.action-panel.next.mine {
+  padding: 16px 18px;
+  border: 0;
+  background: var(--accent);
+  color: var(--accent-text);
+  --mine-tint: rgba(17, 17, 17, 0.1);
+}
+
+/* A question for you is yellow too, so its text takes the yellow's ink in both themes.
+   The rules below reach into child components on purpose (the options, the hand-on form), which
+   would otherwise stay in the theme's own colours.
+   They start from `.next.mine` so they outweigh each look's own `.btn` and `.field` rules in app.css. */
+.action-panel.mine .kicker,
+.action-panel.mine .md {
+  color: var(--accent-text);
+}
+
+/* Code in the question sits on the yellow, not on the theme's dark tint; previews keep theirs.
+   A fenced block takes the tint once, on its pre; its code keeps Markdown's own background: none. */
+.action-panel.mine > .head .md :not(pre) > code,
+.action-panel.mine > .head .md pre {
+  background: var(--mine-tint);
+}
+
+.action-panel.mine > .head .md pre {
+  border-left-color: var(--accent-text);
+}
+
+.action-panel.mine .approval {
+  color: var(--accent-text);
+  opacity: 0.75;
+}
+
+.action-panel.next.mine .btn {
+  border-color: var(--accent-text);
+  color: var(--accent-text);
+}
+
+.action-panel.next.mine .btn.primary {
+  background: var(--accent-text);
+  color: var(--accent);
+}
+
+.action-panel.next.mine .btn:hover:not(:disabled) {
+  background: var(--mine-tint);
+  border-color: var(--accent-text);
+}
+
+.action-panel.next.mine .btn.primary:hover:not(:disabled) {
+  background: var(--accent-text);
+  text-decoration: underline;
+}
+
+.action-panel.next.mine .btn.ghost {
+  border-color: transparent;
+}
+
+.action-panel.next.mine .field {
+  background: rgba(255, 255, 255, 0.55);
+  border-bottom-color: var(--accent-text);
+  color: var(--accent-text);
+}
+
+.action-panel .you-word {
+  flex: none;
+  font-size: 22px;
+  font-weight: 800;
+  font-stretch: 75%;
+  line-height: 1;
+}
+
+/* Tecnica: every panel is a ruled box, and waiting on you is a yellow tag, not a yellow field. */
+[data-look='tecnica'] .action-panel.next {
+  padding: 14px 16px;
+  border: 1.5px solid var(--rule);
+  background: var(--panel);
+  color: var(--text);
+}
+
+[data-look='tecnica'] .action-panel.mine .kicker,
+[data-look='tecnica'] .action-panel.mine .md {
+  color: var(--text);
+}
+
+[data-look='tecnica'] .action-panel.mine > .head .md :not(pre) > code {
+  background: var(--tint);
+}
+
+[data-look='tecnica'] .action-panel.mine > .head .md pre {
+  background: var(--code-bg);
+  border-left-color: var(--rule);
+}
+
+[data-look='tecnica'] .action-panel.mine .approval {
+  color: var(--text-3);
+  opacity: 1;
+}
+
+[data-look='tecnica'] .action-panel.next.mine .btn {
+  border-color: var(--rule);
+  color: var(--text);
+}
+
+[data-look='tecnica'] .action-panel.next.mine .btn.primary {
+  background: var(--rule);
+  color: var(--on-ink);
+}
+
+/* Hover keeps the panel's rule: the yellow's ink would vanish on the dark panel. */
+[data-look='tecnica'] .action-panel.next.mine .btn:hover:not(:disabled) {
+  background: var(--hover);
+  border-color: var(--rule);
+  text-decoration: none;
+}
+
+[data-look='tecnica'] .action-panel.next.mine .btn.primary:hover:not(:disabled) {
+  background: var(--text-2);
+  border-color: var(--text-2);
+}
+
+[data-look='tecnica'] .action-panel.next.mine .btn.ghost,
+[data-look='tecnica'] .action-panel.next.mine .btn.ghost:hover:not(:disabled) {
+  border-color: transparent;
+}
+
+[data-look='tecnica'] .action-panel.next.mine .field {
+  background: var(--panel);
+  border-color: var(--rule);
+  color: var(--text);
+}
+
+[data-look='tecnica'] .action-panel .you-word {
+  padding: 2px 7px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  font-stretch: normal;
+  letter-spacing: 0.04em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.action-panel > .head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.action-panel > .head > svg {
+  flex: none;
+}
+
+.action-panel > .head > .grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.action-panel .kicker {
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.action-panel > .head .label {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+[data-look='tecnica'] .action-panel > .head .label {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.action-panel .approval {
+  font-size: 12.5px;
+  margin-top: 2px;
+}

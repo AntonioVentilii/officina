@@ -1,4 +1,4 @@
-import { STAGES, TERMINAL_STAGES, WITH_PULL_REQUEST, type Stage } from './lifecycle';
+import { STAGES, TERMINAL_STAGES, WITH_PULL_REQUEST, type Stage } from './lifecycle/stages';
 
 /** A task another one is linked to: its parent, one of its sub-tasks, or a task it waits for. */
 export interface LinkedTask {

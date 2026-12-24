@@ -1,7 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 import { recordAccessEvent } from './access';
 import { hashToken } from './auth';
-import { inTransaction } from './store';
+import { inTransaction } from './transactions';
 
 type Queryable = Pool | PoolClient;
 

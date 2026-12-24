@@ -15,8 +15,8 @@ import {
 } from '@officina/db';
 import type { Pool } from 'pg';
 import { z } from 'zod';
-import type { ProjectActor } from './tasks';
-import { TaskCommandError } from './tasks';
+import { TaskCommandError } from './task-errors';
+import type { ProjectActor } from './task-target';
 
 const NOT_CHECKING = 'the task is not waiting for its result to be checked';
 

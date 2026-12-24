@@ -41,7 +41,7 @@ describe('approving as a person', () => {
       return Response.json({});
     }) as typeof fetch;
     const asUser = createGitHubAsUser({ fetch: fetchFake });
-    await asUser.approve('t', 'o/r', 5, 'verified', 'Verified.');
+    await asUser.approve('t', 'o/r', 5, { commitId: 'verified', body: 'Verified.' });
     expect(calls).toEqual(['POST /repos/o/r/pulls/5/reviews']);
     expect(bodies).toEqual([{ event: 'APPROVE', commit_id: 'verified', body: 'Verified.' }]);
   });

@@ -1,5 +1,4 @@
 import { migrate } from '@officina/db';
-import type { LiveRuns } from '@officina/engine';
 import { createGitHubAsUser, createGitHubClient, createGitHubUserAuth } from '@officina/github';
 import { PROMPTS_DIR, anthropicAuthFrom, createModelResolver } from '@officina/runner';
 import { join } from 'node:path';
@@ -8,9 +7,10 @@ import { createApp } from './app';
 import { LOOPBACK_HOSTS } from './connector';
 import { createAgentsPort, startEngine } from './engine';
 import { createGitHubAccounts } from './github-accounts';
+import type { Log } from './log';
 import { createPool } from './pool';
 import { startRealtime } from './realtime';
-import type { Scheduler } from './scheduler';
+import { stopOnSignals } from './shutdown';
 import { createTokenBox } from './token-box';
 
 const env = z
@@ -48,7 +48,7 @@ const env = z
   })
   .parse(process.env);
 
-const log = (message: string, details?: Record<string, unknown>) =>
+const log: Log = (message, details) =>
   console.log(JSON.stringify({ at: new Date().toISOString(), message, ...details }));
 
 const pool = createPool({ connectionString: env.DATABASE_URL, log });
@@ -119,29 +119,11 @@ const server = createApp({
 });
 log('api listening', { port: env.PORT, engine: Boolean(github && agents) });
 
-let engine: { scheduler: Scheduler; liveRuns: LiveRuns } | undefined;
-
-// Fly kills the machine 5 seconds after the signal (its default `kill_timeout`), and a build's token
-// and session must be stopped before that.
-const STOP_RUNS_DEADLINE_MS = 4_000;
-
-const shutdown = async (signal: string) => {
-  log('shutting down', { signal });
-  // First: the pass the scheduler waits for can take longer than the platform does.
-  if (engine && !(await engine.liveRuns.stopAll(STOP_RUNS_DEADLINE_MS)))
-    log('live runs not all stopped before the deadline');
-  await engine?.scheduler.stop();
-  await server.stop();
-  await realtime.close();
-  await pool.end();
-  process.exit(0);
-};
-process.on('SIGTERM', () => void shutdown('SIGTERM'));
-process.on('SIGINT', () => void shutdown('SIGINT'));
+const shutdown = stopOnSignals({ server, realtime, pool, log });
 
 // Started after the server listens: the boot sync talks to Anthropic, and an outage there must
 // not take the health check and the board down with it.
-engine =
+const engine =
   github && agents
     ? await startEngine({
         pool,
@@ -167,6 +149,7 @@ engine =
     : undefined;
 
 if (engine) {
+  shutdown.watch(engine);
   log('anthropic credentials', { mode: anthropicAuth?.kind });
 } else {
   const missing = [

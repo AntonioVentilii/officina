@@ -29,6 +29,28 @@ import {
 import { gitHubWith } from '../../../packages/engine/test/fake-github';
 import { createApp } from '../src/app';
 import { accessLogView, invite, loginLink } from '../src/people';
+import { json, present, type AccessLogAnswer, type ErrorAnswer, type TaskAnswer } from './http';
+
+/** What the tests read of a tool's definition, of a grant and of what `/mcp` answers. */
+type ToolAnswer = {
+  name: string;
+  inputSchema: { required: string[] };
+  annotations: { readOnlyHint: boolean; destructiveHint: boolean };
+};
+type ToolsAnswer = { result: { tools: ToolAnswer[] } };
+type GrantsAnswer = {
+  grants: {
+    id: string;
+    connection: string;
+    client: string;
+    returnsTo: string[];
+    renewedAt: string;
+  }[];
+};
+
+/** What registering a client and exchanging a code or a refresh token answer. */
+type ClientAnswer = { client_id: string };
+type TokenAnswer = { access_token: string; refresh_token: string };
 
 const url = process.env.TEST_DATABASE_URL;
 const PUBLIC_URL = 'https://officina.example';
@@ -65,9 +87,6 @@ describe.skipIf(!url)('connector for Claude', () => {
   afterAll(async () => {
     await pool.end();
   });
-
-  // Response bodies are checked field by field below, so their shape stays loose here.
-  const json = async (response: Response): Promise<any> => response.json();
 
   const handle = (path: string, init?: RequestInit) =>
     app.handle(new Request(`http://local${path}`, init));
@@ -124,7 +143,7 @@ describe.skipIf(!url)('connector for Claude', () => {
       await handle(`/api/connector/authorization?${query}`, { headers: { cookie } })
     );
     expect(info).toMatchObject({ client: 'Claude', returnsTo: 'claude.ai' });
-    const consent = await json(
+    const consent = await json<{ redirect: string }>(
       await handle('/api/connector/authorization', {
         method: 'POST',
         headers: { cookie, 'content-type': 'application/json', 'x-officina-request': '1' },
@@ -150,10 +169,10 @@ describe.skipIf(!url)('connector for Claude', () => {
 
   /** The whole dance Claude does: register, authorize, consent on the board, exchange the code. */
   const connect = async (email?: string) => {
-    const client = await json(await register());
+    const client = await json<ClientAnswer>(await register());
     const { code, verifier } = await authorizeCode(client.client_id, email);
     const exchange = codeExchange(client.client_id, code, verifier);
-    const tokens = await json(await form(exchange));
+    const tokens = await json<TokenAnswer>(await form(exchange));
     expect(tokens).toMatchObject({ token_type: 'Bearer', expires_in: 3600, scope: 'officina' });
     return { tokens, clientId: client.client_id as string, exchange };
   };
@@ -171,8 +190,10 @@ describe.skipIf(!url)('connector for Claude', () => {
     });
 
   const tool = async (token: string, name: string, args: Record<string, unknown> = {}) => {
-    const response = await json(await rpc(token, 'tools/call', { name, arguments: args }));
-    return response.result as { content: { text: string }[]; isError: boolean };
+    const { result } = await json<{ result: { content: { text: string }[]; isError: boolean } }>(
+      await rpc(token, 'tools/call', { name, arguments: args })
+    );
+    return result;
   };
 
   test('publishes the metadata Claude discovers the server with', async () => {
@@ -194,13 +215,13 @@ describe.skipIf(!url)('connector for Claude', () => {
     expect(anonymous.headers.get('www-authenticate')).toBe(
       `Bearer resource_metadata="${PUBLIC_URL}/.well-known/oauth-protected-resource/mcp", scope="officina"`
     );
-    expect(await json(anonymous)).toEqual({ error: 'unauthorized' });
+    expect(await json<ErrorAnswer>(anonymous)).toEqual({ error: 'unauthorized' });
     const forged = await rpc('forged', 'tools/list');
     expect(forged.status).toBe(401);
     expect(forged.headers.get('www-authenticate')).toBe(
       `Bearer resource_metadata="${PUBLIC_URL}/.well-known/oauth-protected-resource/mcp", scope="officina", error="invalid_token"`
     );
-    expect(await json(forged)).toEqual({ error: 'invalid_token' });
+    expect(await json<ErrorAnswer>(forged)).toEqual({ error: 'invalid_token' });
     expect((await handle('/mcp')).status).toBe(405);
   });
 
@@ -213,7 +234,7 @@ describe.skipIf(!url)('connector for Claude', () => {
   });
 
   test('a request with any problem is shown on the board, never sent to the redirect', async () => {
-    const client = await json(await register());
+    const client = await json<ClientAnswer>(await register());
     // The consent page gets a code it words itself, never text to show as it is.
     const unknown = await handle('/oauth/authorize?client_id=nope&response_type=code');
     expect(unknown.headers.get('location')).toBe(`${PUBLIC_URL}/connect?error=unknown_client`);
@@ -239,10 +260,10 @@ describe.skipIf(!url)('connector for Claude', () => {
       headers: { cookie }
     });
     expect(signedIn.status).toBe(400);
-    expect(await json(signedIn)).toEqual({ error: 'unknown_client' });
+    expect(await json<ErrorAnswer>(signedIn)).toEqual({ error: 'unknown_client' });
     const consent = await handle(`/api/connector/authorization?${noPkce}`, { headers: { cookie } });
     expect(consent.status).toBe(400);
-    expect(await json(consent)).toEqual({ error: 'pkce_required' });
+    expect(await json<ErrorAnswer>(consent)).toEqual({ error: 'pkce_required' });
   });
 
   test('refresh tokens rotate, and a spent one presented again revokes the grant', async () => {
@@ -253,16 +274,17 @@ describe.skipIf(!url)('connector for Claude', () => {
       refresh_token: tokens.refresh_token,
       client_id: clientId
     };
-    const rotated = await json(await form(refresh));
+    const rotated = await json<TokenAnswer>(await form(refresh));
     expect(rotated.access_token).toBeString();
     expect(rotated.refresh_token).not.toBe(tokens.refresh_token);
     expect((await rpc(rotated.access_token, 'tools/list')).status).toBe(200);
 
     // Replaying a spent refresh token revokes the whole grant.
-    expect((await json(await form(refresh))).error).toBe('invalid_grant');
+    expect((await json<ErrorAnswer>(await form(refresh))).error).toBe('invalid_grant');
     expect((await rpc(rotated.access_token, 'tools/list')).status).toBe(401);
     expect(
-      (await json(await form({ ...refresh, refresh_token: rotated.refresh_token }))).error
+      (await json<ErrorAnswer>(await form({ ...refresh, refresh_token: rotated.refresh_token })))
+        .error
     ).toBe('invalid_grant');
 
     // The spent code is kept until it expires, then purged; a second purge finds nothing more.
@@ -284,7 +306,7 @@ describe.skipIf(!url)('connector for Claude', () => {
 
     const refused = await register();
     expect(refused.status).toBe(503);
-    expect((await json(refused)).error).toBe('temporarily_unavailable');
+    expect((await json<ErrorAnswer>(refused)).error).toBe('temporarily_unavailable');
 
     await pool.query(
       `update connector_clients set created_at = now() - $1::interval - interval '1 minute'`,
@@ -297,17 +319,20 @@ describe.skipIf(!url)('connector for Claude', () => {
   test('a code works once, and presented again it revokes the grant it opened', async () => {
     const { tokens, clientId, exchange } = await connect();
     const refresh = { grant_type: 'refresh_token', client_id: clientId };
-    const rotated = await json(await form({ ...refresh, refresh_token: tokens.refresh_token }));
+    const rotated = await json<TokenAnswer>(
+      await form({ ...refresh, refresh_token: tokens.refresh_token })
+    );
     expect((await rpc(rotated.access_token, 'tools/list')).status).toBe(200);
 
     const again = await form(exchange);
     expect(again.status).toBe(400);
-    expect((await json(again)).error).toBe('invalid_grant');
+    expect((await json<ErrorAnswer>(again)).error).toBe('invalid_grant');
     // Every token of the grant stops working, those refreshed since included.
     expect((await rpc(tokens.access_token, 'tools/list')).status).toBe(401);
     expect((await rpc(rotated.access_token, 'tools/list')).status).toBe(401);
     expect(
-      (await json(await form({ ...refresh, refresh_token: rotated.refresh_token }))).error
+      (await json<ErrorAnswer>(await form({ ...refresh, refresh_token: rotated.refresh_token })))
+        .error
     ).toBe('invalid_grant');
     const log = await accessLogView(pool, seeded.projectId);
     expect(
@@ -317,7 +342,7 @@ describe.skipIf(!url)('connector for Claude', () => {
     ]);
 
     // Presented a third time, there is nothing left to revoke and nothing more to record.
-    expect((await json(await form(exchange))).error).toBe('invalid_grant');
+    expect((await json<ErrorAnswer>(await form(exchange))).error).toBe('invalid_grant');
     expect(
       (await accessLogView(pool, seeded.projectId)).filter(
         (event) => event.type === 'connector_revoked'
@@ -326,18 +351,18 @@ describe.skipIf(!url)('connector for Claude', () => {
   });
 
   test('two concurrent uses of one code never both get tokens', async () => {
-    const client = await json(await register());
+    const client = await json<ClientAnswer>(await register());
     const { code, verifier } = await authorizeCode(client.client_id);
     const exchange = codeExchange(client.client_id, code, verifier);
     const answers = await Promise.all([form(exchange), form(exchange)]);
     expect(answers.map((answer) => answer.status).sort()).toEqual([200, 400]);
     // The second use is a replay: the grant the first one opened is revoked.
-    const issued = await json(answers.find((answer) => answer.status === 200)!);
+    const issued = await json<TokenAnswer>(answers.find((answer) => answer.status === 200)!);
     expect((await rpc(issued.access_token, 'tools/list')).status).toBe(401);
   });
 
   test('a loopback redirect may use any port, and nothing else about it may differ', async () => {
-    const client = await json(await register(['http://127.0.0.1:1234/cb']));
+    const client = await json<ClientAnswer>(await register(['http://127.0.0.1:1234/cb']));
     const authorize = async (redirectUri: string) => {
       const { query } = authorizationRequest(client.client_id, redirectUri);
       const response = await handle(`/oauth/authorize?${query}`);
@@ -356,13 +381,15 @@ describe.skipIf(!url)('connector for Claude', () => {
   });
 
   test('a code and a refresh token work only for the client they were issued to', async () => {
-    const a = (await json(await register())).client_id as string;
-    const b = (await json(await register())).client_id as string;
+    const a = (await json<ClientAnswer>(await register())).client_id;
+    const b = (await json<ClientAnswer>(await register())).client_id;
     const { code, verifier } = await authorizeCode(a);
 
     // Another client cannot spend the code, so it stays usable by its own.
-    expect((await json(await form(codeExchange(b, code, verifier)))).error).toBe('invalid_grant');
-    const tokens = await json(await form(codeExchange(a, code, verifier)));
+    expect((await json<ErrorAnswer>(await form(codeExchange(b, code, verifier)))).error).toBe(
+      'invalid_grant'
+    );
+    const tokens = await json<TokenAnswer>(await form(codeExchange(a, code, verifier)));
     expect(tokens.access_token).toBeString();
 
     const refresh = (clientId: string) =>
@@ -371,18 +398,18 @@ describe.skipIf(!url)('connector for Claude', () => {
         refresh_token: tokens.refresh_token,
         client_id: clientId
       });
-    expect((await json(await refresh(b))).error).toBe('invalid_grant');
-    expect((await json(await refresh(a))).access_token).toBeString();
+    expect((await json<ErrorAnswer>(await refresh(b))).error).toBe('invalid_grant');
+    expect((await json<TokenAnswer>(await refresh(a))).access_token).toBeString();
   });
 
   test('a code is refused for another redirect or another resource', async () => {
-    const clientId = (await json(await register())).client_id as string;
+    const clientId = (await json<ClientAnswer>(await register())).client_id;
     const first = await authorizeCode(clientId);
     const elsewhere = await form({
       ...codeExchange(clientId, first.code, first.verifier),
       redirect_uri: 'https://claude.ai/other'
     });
-    expect((await json(elsewhere)).error).toBe('invalid_grant');
+    expect((await json<ErrorAnswer>(elsewhere)).error).toBe('invalid_grant');
 
     const second = await authorizeCode(clientId);
     const otherResource = await form({
@@ -390,7 +417,7 @@ describe.skipIf(!url)('connector for Claude', () => {
       resource: 'https://other.example/mcp'
     });
     expect(otherResource.status).toBe(400);
-    expect((await json(otherResource)).error).toBe('invalid_target');
+    expect((await json<ErrorAnswer>(otherResource)).error).toBe('invalid_target');
   });
 
   test('two concurrent uses of one refresh token never both rotate it', async () => {
@@ -403,13 +430,13 @@ describe.skipIf(!url)('connector for Claude', () => {
     const answers = await Promise.all([form(refresh), form(refresh)]);
     expect(answers.map((answer) => answer.status).sort()).toEqual([200, 400]);
     // The second use is a replay: the grant is revoked, tokens issued a moment before included.
-    const issued = await json(answers.find((answer) => answer.status === 200)!);
+    const issued = await json<TokenAnswer>(answers.find((answer) => answer.status === 200)!);
     expect((await rpc(issued.access_token, 'tools/list')).status).toBe(401);
     expect((await rpc(tokens.access_token, 'tools/list')).status).toBe(401);
   });
 
   test('a wrong verifier gets no token', async () => {
-    const client = await json(await register());
+    const client = await json<ClientAnswer>(await register());
     const verifier = randomBytes(32).toString('base64url');
     const query = new URLSearchParams({
       response_type: 'code',
@@ -419,7 +446,7 @@ describe.skipIf(!url)('connector for Claude', () => {
       code_challenge_method: 'S256'
     });
     const cookie = await signIn();
-    const consent = await json(
+    const consent = await json<{ redirect: string }>(
       await handle('/api/connector/authorization', {
         method: 'POST',
         headers: { cookie, 'content-type': 'application/json', 'x-officina-request': '1' },
@@ -434,13 +461,13 @@ describe.skipIf(!url)('connector for Claude', () => {
       client_id: client.client_id
     });
     expect(response.status).toBe(400);
-    expect((await json(response)).error).toBe('invalid_grant');
+    expect((await json<ErrorAnswer>(response)).error).toBe('invalid_grant');
   });
 
   test('refusing sends the person back with access_denied', async () => {
-    const client = await json(await register());
+    const client = await json<ClientAnswer>(await register());
     const cookie = await signIn();
-    const consent = await json(
+    const consent = await json<{ redirect: string }>(
       await handle('/api/connector/authorization', {
         method: 'POST',
         headers: { cookie, 'content-type': 'application/json', 'x-officina-request': '1' },
@@ -464,7 +491,9 @@ describe.skipIf(!url)('connector for Claude', () => {
     const { tokens } = await connect();
     const token = tokens.access_token as string;
 
-    const init = await json(await rpc(token, 'initialize', { protocolVersion: '2025-06-18' }));
+    const init = await json<{ result: { instructions: string } }>(
+      await rpc(token, 'initialize', { protocolVersion: '2025-06-18' })
+    );
     expect(init.result).toMatchObject({
       protocolVersion: '2025-06-18',
       capabilities: { tools: {} },
@@ -478,8 +507,8 @@ describe.skipIf(!url)('connector for Claude', () => {
     });
     expect(notified.status).toBe(202);
 
-    const list = await json(await rpc(token, 'tools/list'));
-    expect(list.result.tools.map((tool: { name: string }) => tool.name)).toEqual([
+    const list = await json<ToolsAnswer>(await rpc(token, 'tools/list'));
+    expect(list.result.tools.map((tool) => tool.name)).toEqual([
       'list_projects',
       'open_request',
       'whats_waiting_on_me',
@@ -497,9 +526,9 @@ describe.skipIf(!url)('connector for Claude', () => {
       'force_model',
       'hand_question'
     ]);
-    const open = list.result.tools.find((tool: { name: string }) => tool.name === 'open_request');
-    expect(open.inputSchema.required).toEqual(['title', 'request']);
-    expect(open.annotations.readOnlyHint).toBe(false);
+    const open = list.result.tools.find((tool) => tool.name === 'open_request');
+    expect(open?.inputSchema.required).toEqual(['title', 'request']);
+    expect(open?.annotations.readOnlyHint).toBe(false);
 
     expect((await tool(token, 'list_projects')).content[0]!.text).toContain(
       'vici-app (ViciApp/vici-app): your role is owner, so you can see every task in the project, its thread and every decision; open requests;'
@@ -629,17 +658,18 @@ describe.skipIf(!url)('connector for Claude', () => {
 
     const cookie = await signIn();
     const task = async () =>
-      json(await handle(`/api/projects/${seeded.projectId}/tasks/1`, { headers: { cookie } }));
+      json<TaskAnswer>(
+        await handle(`/api/projects/${seeded.projectId}/tasks/1`, { headers: { cookie } })
+      );
     const act = (body: unknown) =>
       handle(`/api/projects/${seeded.projectId}/tasks/1/actions`, {
         method: 'POST',
         headers: { cookie, 'content-type': 'application/json', 'x-officina-request': '1' },
         body: JSON.stringify(body)
       });
-    const [grant] = (await json(await handle('/api/connector/grants', { headers: { cookie } })))
-      .grants;
+    const grant = present((await grants(cookie))[0]);
     const waiting = {
-      gate: 'spec_review',
+      gate: 'spec_review' as const,
       via: { id: grant.id, label: 'via Claude', client: 'Claude', connection: grant.connection }
     };
     expect((await task()).proposal).toEqual(waiting);
@@ -1466,12 +1496,10 @@ describe.skipIf(!url)('connector for Claude', () => {
       headers: { cookie: owner, 'x-officina-request': '1' }
     });
     const cookie = await signIn();
-    const log = await json(
+    const log = await json<AccessLogAnswer>(
       await handle(`/api/projects/${seeded.projectId}/access-log`, { headers: { cookie } })
     );
-    const lines = (log.events as { member: string; text: string }[])
-      .map((event) => `${event.member} ${event.text}`)
-      .reverse();
+    const lines = log.events.map((event) => `${event.member} ${event.text}`).reverse();
     expect(lines).toEqual([
       'Gio was invited to ViciApp/vici-app as contributor from the server CLI',
       'Gio was sent a sign-in link from the server CLI',
@@ -1538,16 +1566,16 @@ describe.skipIf(!url)('connector for Claude', () => {
     expect(shown).toContain('```text\nIt should say Prediction.\n```');
     expect(shown).toContain(`- Antonio:\n\`\`\`\`text\n${sneaky}\n\`\`\`\``);
 
-    const list = await json(await rpc(token, 'tools/list'));
+    const list = await json<ToolsAnswer>(await rpc(token, 'tools/list'));
     const hint = (name: string) =>
-      list.result.tools.find((tool: { name: string }) => tool.name === name).annotations
-        .destructiveHint;
+      list.result.tools.find((tool) => tool.name === name)?.annotations.destructiveHint;
     expect(hint('review')).toBe(true);
     expect(hint('comment')).toBe(false);
   });
 
   const grants = async (cookie: string) =>
-    (await json(await handle('/api/connector/grants', { headers: { cookie } }))).grants;
+    (await json<GrantsAnswer>(await handle('/api/connector/grants', { headers: { cookie } })))
+      .grants;
 
   const revoke = (cookie: string, id: string) =>
     handle(`/api/connector/grants/${id}/revoke`, {
@@ -1569,6 +1597,8 @@ describe.skipIf(!url)('connector for Claude', () => {
       }
     ]);
 
+    const { id } = present(listed[0]);
+
     // Someone else cannot revoke it, nor can a request the board did not send.
     await invite(pool, {
       publicUrl: PUBLIC_URL,
@@ -1577,18 +1607,20 @@ describe.skipIf(!url)('connector for Claude', () => {
       role: 'contributor',
       domains: []
     });
-    const notTims = await revoke(await signIn('tim@example.com'), listed[0].id);
+    const notTims = await revoke(await signIn('tim@example.com'), id);
     expect(notTims.status).toBe(404);
-    expect(await json(notTims)).toEqual({ error: 'unknown_grant' });
-    expect(await json(await revoke(cookie, 'not-a-grant'))).toEqual({ error: 'unknown_grant' });
-    const forged = await handle(`/api/connector/grants/${listed[0].id}/revoke`, {
+    expect(await json<ErrorAnswer>(notTims)).toEqual({ error: 'unknown_grant' });
+    expect(await json<ErrorAnswer>(await revoke(cookie, 'not-a-grant'))).toEqual({
+      error: 'unknown_grant'
+    });
+    const forged = await handle(`/api/connector/grants/${id}/revoke`, {
       method: 'POST',
       headers: { cookie }
     });
     expect(forged.status).toBe(403);
     expect((await rpc(tokens.access_token, 'tools/list')).status).toBe(200);
 
-    expect((await revoke(cookie, listed[0].id)).status).toBe(200);
+    expect((await revoke(cookie, id)).status).toBe(200);
     expect((await rpc(tokens.access_token, 'tools/list')).status).toBe(401);
     const log = await accessLogView(pool, seeded.projectId);
     expect(
@@ -1599,7 +1631,7 @@ describe.skipIf(!url)('connector for Claude', () => {
       refresh_token: tokens.refresh_token,
       client_id: clientId
     };
-    expect((await json(await form(refresh))).error).toBe('invalid_grant');
+    expect((await json<ErrorAnswer>(await form(refresh))).error).toBe('invalid_grant');
     expect(await grants(cookie)).toEqual([]);
   });
 
@@ -1614,11 +1646,11 @@ describe.skipIf(!url)('connector for Claude', () => {
     await tool(token, 'comment', { number: 1, text: 'Also in German.' });
 
     const cookie = await signIn();
-    const [grant] = await grants(cookie);
+    const grant = present((await grants(cookie))[0]);
     // A second app under the same name is told apart by its connection.
     const other = (await connect()).tokens.access_token as string;
     await tool(other, 'comment', { number: 1, text: 'And in Spanish.' });
-    const second = (await grants(cookie)).find((listed: { id: string }) => listed.id !== grant.id);
+    const second = present((await grants(cookie)).find((listed) => listed.id !== grant.id));
     expect(second.connection).not.toBe(grant.connection);
     const onBoard = (path: string, body: unknown) =>
       handle(`/api/projects/${seeded.projectId}/tasks/1/${path}`, {
@@ -1642,30 +1674,22 @@ describe.skipIf(!url)('connector for Claude', () => {
     // Revoked, and its client purged: the history still says which app it was.
     expect((await revoke(cookie, grant.id)).status).toBe(200);
     await pool.query('delete from connector_clients where id = $1', [clientId]);
-    const task = await json(
+    const task = await json<TaskAnswer>(
       await handle(`/api/projects/${seeded.projectId}/tasks/1`, { headers: { cookie } })
     );
     const via = (connection: string) => ({
-      id: [grant, second].find((listed) => listed.connection === connection).id,
+      id: [grant, second].find((listed) => listed.connection === connection)?.id ?? 'no such grant',
       label: 'via Claude',
       client: 'Claude',
       connection
     });
     expect(task.request).toMatchObject({ author: 'Antonio', via: via(grant.connection) });
-    expect(
-      task.comments.map((comment: { body: string; via: unknown }) => [comment.body, comment.via])
-    ).toEqual([
+    expect(task.comments.map((comment) => [comment.body, comment.via])).toEqual([
       ['Also in German.', via(grant.connection)],
       ['And in Spanish.', via(second.connection)],
       ['Thanks!', null]
     ]);
-    expect(
-      task.events.map((event: { type: string; actor: string; via: unknown }) => [
-        event.type,
-        event.actor,
-        event.via
-      ])
-    ).toEqual([
+    expect(task.events.map((event) => [event.type, event.actor, event.via])).toEqual([
       ['created', 'Antonio', via(grant.connection)],
       ['stage_changed', 'Antonio', via(grant.connection)],
       ['stage_changed', 'Antonio', null]

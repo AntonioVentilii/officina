@@ -2,8 +2,8 @@ import svelte from 'eslint-plugin-svelte';
 import tseslint from 'typescript-eslint';
 
 /**
- * The quality gate. Limits are the standard's (rule 9, no god files or functions); code that was
- * over them when the gate came in is listed in `eslint-suppressions.json`, which only shrinks.
+ * The quality gate. Limits are the standard's (rule 9, no god files or functions), and no file is
+ * excused from them.
  * Import boundaries are those of `docs/ai/structure.md`.
  */
 

@@ -88,13 +88,57 @@ const planByRule = async (
   return result.ok ? result.task : null;
 };
 
+/** Hands a ready task to the builder agent within its lane's limit; the task as dispatched, or `null`. */
+const dispatchReady = async (
+  pool: Pool,
+  taskId: string,
+  { task, projectId, rawConfig }: StoredTaskContext
+): Promise<Task | null> => {
+  if (!task.lane || task.blocked || task.paused) return null;
+  const config = parseProjectConfig(rawConfig);
+  // A task a person must build waits for a maintainer to claim it.
+  if (!config.ok || humanBuildReason(config.config, task) !== null) return null;
+  if (await heldForSpend(pool, taskId)) return null;
+  const result = await applyCommand(pool, {
+    taskId,
+    command: {
+      type: 'dispatch',
+      assignee: { kind: 'agent', role: buildRoleFor(task.kind) },
+      openInLane: await countOpenAgentWork(pool, projectId, task.lane)
+    },
+    actor: ENGINE
+  });
+  return result.ok ? result.task : null;
+};
+
+/** The roles due on a task past dispatch, once a spec a rule settles is planned. */
+const rolesDue = async (
+  pool: Pool,
+  taskId: string,
+  context: StoredTaskContext
+): Promise<readonly string[]> => {
+  // A plan made by rule runs no session, so it needs no spend allowance.
+  const roles = nextAgentRoles((await planByRule(pool, taskId, context)) ?? context.task);
+  // A task whose runs spent its budget starts none until a maintainer lets them go on.
+  return roles.length > 0 && (await heldForSpend(pool, taskId)) ? [] : roles;
+};
+
+/** The done tasks to look back at, and those with a learning whose edit waits to be rewritten. */
+const learnerDue = async (pool: Pool, projectId: string): Promise<DueStep[]> => {
+  const learning = new Set([
+    ...(await listTasksAwaitingLearning(pool, projectId)),
+    ...(await listTasksAwaitingRewrite(pool, projectId))
+  ]);
+  return [...learning].map((taskId) => ({ taskId, role: 'learner' }));
+};
+
 /**
  * Closes parents whose sub-tasks have merged, then hands ready tasks to the builder agent within
  * lane limits, plans the specs a rule settles, and lists every agent step now due. Starting the
  * steps is left to the caller, so a scheduler can run long sessions without blocking.
  */
 export const collectDueSteps = async (
-  deps: Pick<EngineDependencies, 'pool'>,
+  { pool }: Pick<EngineDependencies, 'pool'>,
   projectId: string
 ): Promise<{ dispatched: string[]; due: DueStep[] }> => {
   const dispatched: string[] = [];
@@ -102,46 +146,21 @@ export const collectDueSteps = async (
   const dueFor = (taskId: string, roles: readonly string[]) =>
     due.push(...roles.filter(isRunnerRole).map((role) => ({ taskId, role })));
 
-  await closeMergedParents(deps.pool, projectId);
+  await closeMergedParents(pool, projectId);
 
-  for (const taskId of await listActiveTaskIds(deps.pool, projectId)) {
-    const context = await loadTaskContext(deps.pool, taskId);
+  for (const taskId of await listActiveTaskIds(pool, projectId)) {
+    const context = await loadTaskContext(pool, taskId);
     if (!context) continue;
-    const { task } = context;
-
-    if (task.stage === 'ready' && task.lane && !task.blocked && !task.paused) {
-      const config = parseProjectConfig(context.rawConfig);
-      // A task a person must build waits for a maintainer to claim it.
-      if (config.ok && humanBuildReason(config.config, task) === null) {
-        if (await heldForSpend(deps.pool, taskId)) continue;
-        const result = await applyCommand(deps.pool, {
-          taskId,
-          command: {
-            type: 'dispatch',
-            assignee: { kind: 'agent', role: buildRoleFor(task.kind) },
-            openInLane: await countOpenAgentWork(deps.pool, projectId, task.lane)
-          },
-          actor: ENGINE
-        });
-        if (result.ok) {
-          dispatched.push(taskId);
-          dueFor(taskId, nextAgentRoles(result.task));
-        }
-      }
+    if (context.task.stage !== 'ready') {
+      dueFor(taskId, await rolesDue(pool, taskId, context));
       continue;
     }
-
-    // A plan made by rule runs no session, so it needs no spend allowance.
-    const roles = nextAgentRoles((await planByRule(deps.pool, taskId, context)) ?? task);
-    // A task whose runs spent its budget starts none until a maintainer lets them go on.
-    if (roles.length > 0 && (await heldForSpend(deps.pool, taskId))) continue;
-    dueFor(taskId, roles);
+    const task = await dispatchReady(pool, taskId, context);
+    if (!task) continue;
+    dispatched.push(taskId);
+    dueFor(taskId, nextAgentRoles(task));
   }
-  const learning = new Set([
-    ...(await listTasksAwaitingLearning(deps.pool, projectId)),
-    ...(await listTasksAwaitingRewrite(deps.pool, projectId))
-  ]);
-  for (const taskId of learning) due.push({ taskId, role: 'learner' });
+  due.push(...(await learnerDue(pool, projectId)));
   return { dispatched, due };
 };
 

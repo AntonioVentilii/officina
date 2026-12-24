@@ -1,4 +1,4 @@
-import type { Actor, ProposedSplit, SpecShape } from '@officina/core';
+import type { Actor, DomainEvent, ProposedSplit, SpecShape } from '@officina/core';
 import type { Pool, PoolClient } from 'pg';
 
 type Queryable = Pool | PoolClient;
@@ -12,6 +12,17 @@ export const appendTaskEvent = async (
     'insert into task_events (task_id, actor, type, payload) values ($1, $2, $3, $4)',
     [input.taskId, JSON.stringify(input.actor), input.type, JSON.stringify(input.payload)]
   );
+};
+
+/** Records an event `decide` returned: its type in the column, the rest as the payload. */
+export const insertEvent = (
+  client: PoolClient,
+  taskId: string,
+  actor: Actor,
+  event: DomainEvent
+) => {
+  const { type, ...payload } = event;
+  return appendTaskEvent(client, { taskId, actor, type, payload });
 };
 
 /** Stores one version of a task's spec; every write to `spec_versions` goes through here. */

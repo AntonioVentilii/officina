@@ -1,6 +1,6 @@
 import type { Gate } from './config';
 import type { Guard } from './guards';
-import type { Blocked } from './lifecycle';
+import type { Blocked } from './lifecycle/blocked';
 import { hasRole, type Member, type Role } from './roles';
 
 /**

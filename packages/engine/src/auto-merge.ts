@@ -1,5 +1,5 @@
 import { ENGINE } from '@officina/core';
-import { appendTaskEvent, type ApplyResult } from '@officina/db';
+import { appendTaskEvent, listStaleAutoMerges, type ApplyResult } from '@officina/db';
 import type { GitHubClient, RepoRef } from '@officina/github';
 import type { Pool } from 'pg';
 
@@ -23,6 +23,30 @@ export const cancelTaskAutoMerge = async (
     type: 'github_auto_merge_cancelled',
     payload: { pullRequest: task.pullRequest }
   });
+};
+
+/**
+ * Turns auto-merge off, until GitHub confirms it, on every task of a project whose trail may have
+ * it on (turned on, or an attempt with an unknown outcome) when it must not be: the task left
+ * merging (sent back to building, or cancelled), the attempt failed, or the pull request was held
+ * for commits nobody verified. The webhook that moved a task already tried once; this makes it
+ * stick when that call failed.
+ */
+export const cancelStaleAutoMerges = async (
+  pool: Pool,
+  github: Pick<GitHubClient, 'cancelAutoMerge'>,
+  projectId: string
+) => {
+  const stale = await listStaleAutoMerges(pool, projectId);
+  const failures: string[] = [];
+  for (const task of stale) {
+    try {
+      await cancelTaskAutoMerge(pool, github, task);
+    } catch (error) {
+      failures.push(`${task.repo}#${task.pullRequest}: ${(error as Error).message}`);
+    }
+  }
+  if (failures.length) throw new Error(`auto-merge still on: ${failures.join('; ')}`);
 };
 
 /**
