@@ -13,7 +13,7 @@ const handTarget = (
 ): { readonly id: string; readonly name: string } => {
   if (!task.blocked || !task.actions.includes('hand_question'))
     throw new ToolError(
-      `Task ${task.number} has no question an owner can hand on: only an owner hands one, and only while it waits for an answer.`
+      `Task ${task.number} has no question an owner can hand on: only an owner hands one, while it waits for an answer, and to someone else who can take it.`
     );
   const wanted = name.toLocaleLowerCase();
   const matches = task.blocked.handTo.filter(
@@ -23,9 +23,7 @@ const handTarget = (
   if (match && matches.length === 1) return match;
   const who = task.blocked.handTo.map((member) => member.name).join(', ');
   throw new ToolError(
-    who
-      ? `"${name}" does not name one member who can take it. It can be handed to: ${who}.`
-      : 'Nobody else in the project can take this question.'
+    `"${name}" does not name one member who can take it. It can be handed to: ${who}.`
   );
 };
 

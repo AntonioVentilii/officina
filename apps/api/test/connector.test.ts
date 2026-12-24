@@ -801,6 +801,21 @@ describe.skipIf(!url)('connector for Claude', () => {
     expect(inbox).toContain('needs Tim for');
   });
 
+  test('a question nobody else can take is not offered to hand on, and the refusal says why', async () => {
+    const token = (await connect()).tokens.access_token as string;
+    const taskId = await taskInSpecReview(token);
+    await pool.query('update tasks set blocked = $1 where id = $2', [
+      JSON.stringify({ question: 'Which plan?', askedOf: { role: 'owner' } }),
+      taskId
+    ]);
+    const shown = (await tool(token, 'show_task', { number: 1 })).content[0]!.text;
+    expect(shown).toContain('Which plan?');
+    expect(shown).not.toContain('hand_question');
+    const refused = await tool(token, 'hand_question', { number: 1, member: 'Gio' });
+    expect(refused.isError).toBe(true);
+    expect(refused.content[0]!.text).toContain('to someone else who can take it');
+  });
+
   test("Claude pauses and resumes a task for whoever may steer, and a paused question is nobody's turn", async () => {
     await invite(pool, {
       publicUrl: PUBLIC_URL,
