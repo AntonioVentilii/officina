@@ -87,34 +87,6 @@ export const recordOwnStatusCommit = async (
 };
 
 /**
- * Records the status on a branch whose head is not the expected one. Officina's own status commit,
- * written by an earlier pass whose record was lost, stands for the task's head like any other.
- * Anything else holds commits nobody verified, and a status commit on top of them must not stand
- * for the task's head: recorded once, so the approval that follows sees the mismatch and skips.
- */
-const recordUnexpectedHead = async (
-  pool: Pool,
-  github: SpecStatusPort,
-  input: {
-    taskId: string;
-    ref: RepoRef;
-    status: string;
-    head: string;
-    expected: string | null;
-    path: string | null;
-  }
-): Promise<'updated' | 'moved'> => {
-  const { taskId, status, head, expected, path } = input;
-  const own =
-    expected !== null &&
-    path !== null &&
-    (await recordOwnStatusCommit(pool, github, { ...input, expected, path }));
-  if (own) return 'updated';
-  await recordSpecStatus(pool, taskId, { status, path: null, commitSha: null, branchMoved: head });
-  return 'moved';
-};
-
-/**
  * Commits the spec's new text. A push between reading the branch and writing would put the commit
  * on top of it instead of the `expected` head: such a commit is `unverified`.
  */
@@ -167,7 +139,19 @@ const writeSpecStatus = async (
   const expected = await expectedHead(pool, input.taskId);
   const path = specPathIn(facts, input.specDir);
   if (facts.headSha !== expected) {
-    return recordUnexpectedHead(pool, github, { ...input, head: facts.headSha, expected, path });
+    // Any head but Officina's own status commit holds commits nobody verified, and a status commit
+    // on top of them must not stand for the task's head. Nothing is recorded either, so the status
+    // is still set once that head is taken in and verified.
+    const own =
+      expected !== null &&
+      path !== null &&
+      (await recordOwnStatusCommit(pool, github, {
+        ...input,
+        head: facts.headSha,
+        expected,
+        path
+      }));
+    return own ? 'updated' : 'moved';
   }
   if (!path) return 'no_spec';
   const file = await github.readFile({ ...input.ref, path, branch: input.branch });
