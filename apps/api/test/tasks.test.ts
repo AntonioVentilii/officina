@@ -1,9 +1,12 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
+import { INPUT_LIMITS } from '@officina/core';
 import { findTaskIdByNumber } from '@officina/db';
 import type { HandInPort } from '@officina/engine';
 import { GitHubError } from '@officina/github';
 import { Pool } from 'pg';
 import { taskActionFor } from '../src/cli-decisions';
+import { taskCommand } from '../src/cli-tasks';
+import type { CommandFlags } from '../src/cli-flags';
 import { commentAs } from '../src/comments';
 import { actOnTask } from '../src/decisions';
 import { describeTask, listTasksText } from '../src/describe-task';
@@ -575,5 +578,20 @@ describe.skipIf(!url)('task commands', () => {
       taskId
     ]);
     expect(stage.rows[0]!.stage).toBe('building');
+  });
+
+  test('the CLI holds a request and a hand-in to the limits the board does', async () => {
+    const run = (subcommand: string, flags: CommandFlags) =>
+      taskCommand({ pool, flags }, subcommand);
+    const long = 'x'.repeat(INPUT_LIMITS.title.max + 1);
+    await expect(run('create', { title: long, request: 'Say Send.' })).rejects.toThrow('--title: ');
+    await expect(run('create', { title: 'Rename it', request: ' ' })).rejects.toThrow(
+      '--request: '
+    );
+    expect((await pool.query('select 1 from tasks')).rowCount).toBe(0);
+    // Refused before anything asks for the GitHub App's settings.
+    await expect(
+      run('hand-in', { number: '1', title: 'fix(copy): wording', body: ' ', checked: [''] })
+    ).rejects.toThrow(/^--body: .+\n--checked: /);
   });
 });

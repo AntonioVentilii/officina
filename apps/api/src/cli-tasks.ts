@@ -1,13 +1,13 @@
 import type { Pool } from 'pg';
 import { githubClient, required } from './cli-clients';
 import { taskActionFor } from './cli-decisions';
-import { need, taskNumber, type CommandFlags } from './cli-flags';
+import { checked, need, taskNumber, type CommandFlags } from './cli-flags';
 import { USAGE } from './cli-usage';
 import { actOnTask } from './decisions';
 import { describeTask, listTasksText } from './describe-task';
-import { handIn } from './hand-in';
+import { handIn, handInSchema } from './hand-in';
 import { linkTask } from './link-task';
-import { createRequest } from './requests';
+import { createRequest, requestTextSchema } from './requests';
 import { TaskCommandError } from './task-errors';
 
 /** What a command of the CLI runs with. */
@@ -35,8 +35,11 @@ const showTask = async ({ pool, flags }: CommandInput) =>
 const createTask = async ({ pool, flags }: CommandInput) => {
   const { number, stage } = await createRequest(pool, {
     ...targetOf(flags),
-    title: need(flags.title, 'title'),
-    request: need(flags.request, 'request'),
+    ...checked(
+      requestTextSchema,
+      { title: need(flags.title, 'title'), request: need(flags.request, 'request') },
+      { title: 'title', request: 'request' }
+    ),
     skipInterview: flags['skip-interview'] || (flags.interview ? false : undefined)
   });
   console.log(
@@ -57,13 +60,15 @@ const linkTasks = async ({ pool, flags }: CommandInput) =>
   );
 
 const handInTask = async ({ pool, flags }: CommandInput) => {
+  const written = checked(
+    handInSchema,
+    { prTitle: need(flags.title, 'title'), prBody: flags.body, verified: flags.checked },
+    { prTitle: 'title', prBody: 'body', verified: 'checked' }
+  );
   const { stage, pullRequest } = await handIn(pool, githubClient(), {
     ...targetOf(flags),
     number: numberOf(flags),
-    prTitle: need(flags.title, 'title'),
-    prBody: flags.body,
-    verified: flags.checked ?? [],
-    notVerified: [],
+    ...written,
     publicUrl: required('OFFICINA_PUBLIC_URL')
   });
   console.log(

@@ -1,4 +1,4 @@
-import { INPUT_LIMITS, MODEL_TIERS, checksSchema } from '@officina/core';
+import { INPUT_LIMITS, MODEL_TIERS } from '@officina/core';
 import { loadRun } from '@officina/db';
 import { Elysia } from 'elysia';
 import { z } from 'zod';
@@ -7,10 +7,10 @@ import { boardView, taskView } from './board';
 import { checklistCheckSchema, recordCheckAs } from './checks';
 import { commentAs } from './comments';
 import { actOnTaskAs, type TaskAction } from './decisions';
-import { handInAs } from './hand-in';
+import { handInAs, handInSchema } from './hand-in';
 import { HttpError, mutation, parse, taskNumber } from './http';
 import { roleLabels } from './labels';
-import { createRequestAs } from './requests';
+import { createRequestAs, requestTextSchema } from './requests';
 import { runLog } from './run-log';
 import { agentsView, runsView } from './runs-view';
 import { projectViewer, signedIn, technicalViewer, viewerFor } from './session-viewer';
@@ -49,16 +49,7 @@ const actionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('hand_question'), memberId: z.uuid() })
 ]);
 
-const handInSchema = z.strictObject({
-  prTitle: z.string().trim().min(INPUT_LIMITS.prTitle.min).max(INPUT_LIMITS.prTitle.max),
-  prBody: z.string().trim().min(1).max(INPUT_LIMITS.prBody).optional(),
-  verified: checksSchema.default([]),
-  notVerified: checksSchema.default([])
-});
-
-const requestSchema = z.strictObject({
-  title: z.string().trim().min(INPUT_LIMITS.title.min).max(INPUT_LIMITS.title.max),
-  request: z.string().trim().min(1).max(INPUT_LIMITS.request),
+const requestSchema = requestTextSchema.extend({
   interview: z.boolean().optional(),
   requestId: z.string().trim().min(1).max(INPUT_LIMITS.requestId).optional()
 });

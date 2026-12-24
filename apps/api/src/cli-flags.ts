@@ -1,4 +1,5 @@
 import { parseArgs } from 'node:util';
+import type { z } from 'zod';
 import { USAGE } from './cli-usage';
 import { TaskCommandError } from './task-errors';
 
@@ -55,4 +56,19 @@ export const taskNumber = (value: string, flag: string): number => {
   if (!Number.isInteger(parsed) || parsed < 1)
     throw new TaskCommandError(`--${flag} must be a task number`);
   return parsed;
+};
+
+/** What the flags say, held to the limits of `schema`; `flagOf` names the flag of each field. */
+export const checked = <T>(
+  schema: z.ZodType<T>,
+  value: unknown,
+  flagOf: Readonly<Record<string, string>>
+): T => {
+  const parsed = schema.safeParse(value);
+  if (parsed.success) return parsed.data;
+  throw new TaskCommandError(
+    parsed.error.issues
+      .map((issue) => `--${flagOf[String(issue.path[0])]}: ${issue.message}`)
+      .join('\n')
+  );
 };

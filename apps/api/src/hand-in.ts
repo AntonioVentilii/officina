@@ -1,9 +1,19 @@
+import { INPUT_LIMITS, checksSchema } from '@officina/core';
 import { findTaskIdByNumber } from '@officina/db';
 import { handInBuild, type HandInPort } from '@officina/engine';
 import { GitHubError } from '@officina/github';
 import type { Pool } from 'pg';
+import { z } from 'zod';
 import { ERROR_TEXT, TaskCommandError } from './task-errors';
 import { resolveTarget, type ProjectActor, type Target } from './task-target';
+
+/** What a developer writes to hand a build in, held to the same limits from the board and the CLI. */
+export const handInSchema = z.strictObject({
+  prTitle: z.string().trim().min(INPUT_LIMITS.prTitle.min).max(INPUT_LIMITS.prTitle.max),
+  prBody: z.string().trim().min(1).max(INPUT_LIMITS.prBody).optional(),
+  verified: checksSchema.default([]),
+  notVerified: checksSchema.default([])
+});
 
 /** What a developer hands in with the build they pushed. */
 interface HandInInput {
