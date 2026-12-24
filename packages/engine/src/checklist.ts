@@ -13,6 +13,7 @@ import {
   hasTaskEvent,
   latestChooserResult,
   listChecks,
+  listClosedChecklists,
   listVerifyingDecisions,
   loadChecklistComment,
   loadTaskContext,
@@ -296,11 +297,22 @@ export const syncChecklistComment = async (
   return 'posted';
 };
 
-/** The checklist comment of each task, each on its own, for a scheduler pass. */
-export const syncChecklistComments = (
+/**
+ * The checklist comment of each active task of a project, and of those that closed since a pass last
+ * wrote it, each on its own, for a scheduler pass.
+ */
+export const syncChecklistComments = async (
   pool: Pool,
   github: ChecklistGitHubPort,
-  taskIds: readonly string[],
-  publicUrl: string
-): Promise<TaskFailure[]> =>
-  eachTaskOnItsOwn(taskIds, (taskId) => syncChecklistComment(pool, github, { taskId, publicUrl }));
+  input: {
+    readonly projectId: string;
+    readonly active: readonly string[];
+    readonly publicUrl: string;
+  }
+): Promise<TaskFailure[]> => {
+  const { projectId, active, publicUrl } = input;
+  const closed = await listClosedChecklists(pool, projectId);
+  return eachTaskOnItsOwn([...active, ...closed], (taskId) =>
+    syncChecklistComment(pool, github, { taskId, publicUrl })
+  );
+};

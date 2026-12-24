@@ -76,8 +76,7 @@ const AFTER_DUE_STEPS: readonly PassStep[] = [
   // After the verifications above, so a result verified in this pass already says so.
   {
     failed: 'checklist comment update failed',
-    run: ({ pool, github, active, publicUrl }) =>
-      syncChecklistComments(pool, github, active, publicUrl)
+    run: ({ pool, github, ...pass }) => syncChecklistComments(pool, github, pass)
   },
   // After the step that may merge a pull request straight away, so that merge reaches its task in
   // the same pass.

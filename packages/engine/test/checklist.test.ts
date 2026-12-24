@@ -15,6 +15,7 @@ import {
   checklistRound,
   foldedEarlier,
   syncChecklistComment,
+  syncChecklistComments,
   verdictOf
 } from '../src/checklist';
 import { gitHubWith } from './fake-github';
@@ -274,6 +275,31 @@ describe.skipIf(!url)('checklist comment on the pull request', () => {
     expect(github.edited.at(-1)!.body).toContain('**Verified** by Antonio on ');
     expect(github.edited.at(-1)!.body).toContain('- [ ] **2.** Open the page\n  - not checked');
     expect(github.posted).toHaveLength(1);
+  });
+
+  test('a result verified and merged between two passes is told as verified once its task closed', async () => {
+    const taskId = await taskAtVerification();
+    const github = fakeGitHub();
+    await sync(github, taskId);
+    await applyOrThrow(pool, taskId, { type: 'approve' }, seeded.owner);
+    await applyOrThrow(
+      pool,
+      taskId,
+      { type: 'merged', pullRequest: 42, by: 'antonio', at: null },
+      { kind: 'engine' }
+    );
+
+    // Closed, it is no longer among the active tasks a pass starts from.
+    const pass = () =>
+      syncChecklistComments(pool, github.port, {
+        projectId: seeded.projectId,
+        active: [],
+        publicUrl: PUBLIC_URL
+      });
+    expect(await pass()).toEqual([]);
+    expect(await pass()).toEqual([]);
+    expect(github.edited).toHaveLength(1);
+    expect(github.edited[0]?.body).toContain('**Verified** by Antonio');
   });
 
   test('a pull request opened for new work is not given the checklist of the one closed before', async () => {

@@ -186,6 +186,30 @@ export const claimChecklistComment = async (
     )
   ).rowCount ?? 0) > 0;
 
+/** How long after a task closed its checklist comment is still brought up to date. */
+const CLOSED_CHECKLIST_WINDOW = '1 day';
+
+/**
+ * The tasks that closed lately with a checklist comment. A pull request is often merged as soon as
+ * its result is verified, before a scheduler pass wrote that on the comment, and a pass looks only
+ * at open tasks. One merged before its verification is left out: nobody verified it.
+ */
+export const listClosedChecklists = async (db: Queryable, projectId: string): Promise<string[]> =>
+  (
+    await db.query<{ id: string }>(
+      `select t.id from tasks t
+       join checklist_comments c on c.task_id = t.id and c.pull_request = t.github_pr
+       where t.project_id = $1 and t.stage = 'done' and t.merged_early is null
+         and c.comment_id is not null
+         and exists (select 1 from task_events e
+                     where e.task_id = t.id and e.type = 'stage_changed'
+                       and e.payload->>'to' = 'done'
+                       and e.created_at > now() - $2::interval)
+       order by t.number`,
+      [projectId, CLOSED_CHECKLIST_WINDOW]
+    )
+  ).rows.map((row) => row.id);
+
 /** What was written to the comment, so the next pass edits it only when its text would change. */
 export const saveChecklistComment = async (
   db: Queryable,
