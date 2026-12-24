@@ -111,6 +111,19 @@
     color: initial;
   }
 
+  /* A field or a button drawn on the sidebar takes its ground and its ink, not the page's: the
+     sidebar stays dark in a light theme. */
+  .project,
+  .sidebar :global(.rename) {
+    --text: var(--nav-text);
+    --text-2: var(--nav-text-2);
+    --rule: var(--nav-text-2);
+    --border: var(--nav-text-2);
+    --panel: transparent;
+    --tint: transparent;
+    --hover: color-mix(in srgb, var(--nav-text) 12%, transparent);
+  }
+
   .project-name {
     padding: 0 24px 20px;
     font-size: 12px;

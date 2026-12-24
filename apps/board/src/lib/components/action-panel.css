@@ -31,6 +31,12 @@
   color: var(--accent-text);
 }
 
+/* So do its quotations and its rules, which Markdown draws with the theme's tokens. */
+.action-panel.mine > .head .md {
+  --text-2: var(--accent-text);
+  --rule: var(--accent-text);
+}
+
 /* Code in the question sits on the yellow, not on the theme's dark tint; previews keep theirs.
    A fenced block takes the tint once, on its pre; its code keeps Markdown's own background: none. */
 .action-panel.mine > .head .md :not(pre) > code,
@@ -96,6 +102,11 @@
 [data-look='tecnica'] .action-panel.mine .kicker,
 [data-look='tecnica'] .action-panel.mine .md {
   color: var(--text);
+}
+
+[data-look='tecnica'] .action-panel.mine > .head .md {
+  --text-2: inherit;
+  --rule: inherit;
 }
 
 [data-look='tecnica'] .action-panel.mine .confirm {
