@@ -156,8 +156,8 @@ export const chooserOutputSchema = z.strictObject({
     })
     .refine(buildReasonGiven, BUILD_REASON_MISSING),
   /**
-   * Required at verification, where the engine checks it is not empty. With the before/after table
-   * it is posted as one comment, so together they stay under GitHub's limit at any size.
+   * Required at verification, where the engine checks it is not empty. It is posted as one comment,
+   * with the before/after table when both fit under GitHub's limit.
    */
   checklist: z.array(text.max(CHECKLIST_LIMITS.item)).max(CHECKLIST_LIMITS.items).default([]),
   beforeAfter: z.array(beforeAfterSchema).max(CHECKLIST_LIMITS.rows).default([])
