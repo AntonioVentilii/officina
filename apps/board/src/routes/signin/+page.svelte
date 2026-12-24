@@ -68,6 +68,8 @@
           status = 'confirm';
           return;
         }
+        // Whoever opens their old link again may still be signed in, and needs no new one.
+        await session.load().catch(() => {});
         status = 'link-failed';
         message = error.message;
       });
@@ -106,6 +108,10 @@
   {/if}
 {/snippet}
 
+{#snippet backToTheBoard()}
+  <a class="btn github" href={next}>Back to the board</a>
+{/snippet}
+
 <div class="page">
   <div class="card">
     <Logo size={48} />
@@ -123,12 +129,16 @@
       </div>
     {:else if status === 'link-failed'}
       <p class="error">{message}</p>
-      <p class="muted">Ask an owner for a new link.</p>
-      {@render signInWithGitHub()}
+      {#if session.me}
+        {@render backToTheBoard()}
+      {:else}
+        <p class="muted">Ask an owner for a new link.</p>
+        {@render signInWithGitHub()}
+      {/if}
     {:else if status === 'github-failed'}
       <p class="error">{message}</p>
       {#if session.me}
-        <a class="btn github" href={next}>Back to the board</a>
+        {@render backToTheBoard()}
       {:else if session.status !== 'loading'}
         {@render signInWithGitHub()}
       {/if}

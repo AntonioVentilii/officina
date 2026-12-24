@@ -60,6 +60,15 @@ test('a link already used is still answered with who gives a new one', async () 
   await close();
 });
 
+test('a member still signed in who opens their old link again is shown the way to the board', async () => {
+  member = signedIn();
+  const { says, links, close } = await arriveAt('/signin#token');
+  expect(says).toContain('already used');
+  expect(says).not.toContain('Ask an owner');
+  expect(links).toEqual(['/']);
+  await close();
+});
+
 test('someone who signed in in another tab goes on to what waits here, once they come back', async () => {
   member = null;
   visited.length = 0;
