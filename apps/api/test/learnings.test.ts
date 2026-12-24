@@ -1,8 +1,8 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 import { branchForLearning, type LearningTarget } from '@officina/core';
 import {
+  DECIDED_LEARNINGS_LISTED,
   DECISION_LEASE,
-  LEARNINGS_LISTED,
   claimLearningDecision,
   failLearningRewrite,
   insertLearnings,
@@ -166,18 +166,26 @@ describe.skipIf(!url)('learning decisions', () => {
     return (await listLearnings(pool, seeded.projectId))[0]!;
   };
 
-  test('the list keeps a proposed learning older than all it can hold, newest first', async () => {
+  test('the list holds every proposed learning, and only the newest decided ones, newest first', async () => {
     const waiting = await propose('docs');
-    await pool.query(
-      `insert into learnings (project_id, task_id, run_id, title, text, evidence, target, file, proposed_change, status, created_at)
-       select project_id, task_id, run_id, 'decided ' || n, text, evidence, target, file, proposed_change,
-         'rejected', created_at + n * interval '1 second'
-       from learnings, generate_series(1, $1::int) n`,
-      [LEARNINGS_LISTED]
-    );
+    /** Copies the proposed learning once per second after it, so each is newer than the last. */
+    const copies = (status: 'proposed' | 'rejected', from: number, count: number) =>
+      pool.query(
+        `insert into learnings (project_id, task_id, run_id, title, text, evidence, target, file, proposed_change, status, created_at)
+         select project_id, task_id, run_id, $2 || ' ' || n, text, evidence, target, file, proposed_change,
+           $2, created_at + n * interval '1 second'
+         from learnings, generate_series($3::int, $4::int) n where id = $1`,
+        [waiting.id, status, from, from + count - 1]
+      );
+    const extra = 5;
+    await copies('proposed', 1, DECIDED_LEARNINGS_LISTED);
+    await copies('rejected', DECIDED_LEARNINGS_LISTED + 1, DECIDED_LEARNINGS_LISTED + extra);
     const listed = await listLearnings(pool, seeded.projectId);
-    expect(listed).toHaveLength(LEARNINGS_LISTED);
-    expect(listed[0]!.title).toBe(`decided ${LEARNINGS_LISTED}`);
+    const titles = (status: string) =>
+      listed.filter((each) => each.status === status).map((each) => each.title);
+    expect(titles('proposed')).toHaveLength(DECIDED_LEARNINGS_LISTED + 1);
+    expect(titles('rejected')).toHaveLength(DECIDED_LEARNINGS_LISTED);
+    expect(listed[0]!.title).toBe(`rejected ${2 * DECIDED_LEARNINGS_LISTED + extra}`);
     expect(listed.at(-1)!.id).toBe(waiting.id);
   });
 

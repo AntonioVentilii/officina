@@ -101,22 +101,22 @@ export const insertLearnings = async (
   }
 };
 
-/** How many learnings a project's list holds. */
-export const LEARNINGS_LISTED = 200;
+/** How many decided learnings a project's list holds. */
+export const DECIDED_LEARNINGS_LISTED = 200;
 
 /**
- * A project's learnings, newest first. Past `LEARNINGS_LISTED` the oldest decided ones are left out
- * before any still waiting for a decision, which could not be decided if nobody saw it.
+ * A project's learnings, newest first: every one still waiting for a decision, since the list is
+ * where people decide them, and the newest `DECIDED_LEARNINGS_LISTED` of the others.
  */
 export const listLearnings = async (db: Queryable, projectId: string): Promise<LearningRow[]> =>
   (
     await db.query<LearningRow>(
       `select ${COLUMNS} from learnings l left join tasks t on t.id = l.task_id
-       where l.id in (
-         select id from learnings where project_id = $1
-         order by (status = 'proposed') desc, created_at desc limit $2)
+       where l.project_id = $1 and (l.status = 'proposed' or l.id in (
+         select id from learnings where project_id = $1 and status <> 'proposed'
+         order by created_at desc limit $2))
        order by l.created_at desc`,
-      [projectId, LEARNINGS_LISTED]
+      [projectId, DECIDED_LEARNINGS_LISTED]
     )
   ).rows;
 
