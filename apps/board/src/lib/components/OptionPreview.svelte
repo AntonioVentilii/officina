@@ -107,6 +107,7 @@
     overflow: auto;
     padding: 10px 12px;
     background: var(--panel);
+    --focus: var(--text);
     border: 1px solid var(--border);
   }
 

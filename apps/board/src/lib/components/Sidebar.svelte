@@ -81,6 +81,7 @@
     padding: 28px 0 16px;
     background: var(--nav-bg);
     color: var(--nav-text);
+    --focus: var(--nav-text);
     border-right: 1px solid var(--nav-rule);
   }
 
