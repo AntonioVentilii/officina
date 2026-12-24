@@ -96,6 +96,9 @@ describe('a task that comes round to merging again', () => {
     const again = [MERGING, ['merge_held'], SENT_BACK, MERGING] as const;
     expect(await saysAfter(again, { autoMergeOn: true })).toContain('Auto-merge is on');
     expect(await saysAfter([...again, ['merge_held']])).toContain('Do not merge yet');
+    // The stray commit gone, GitHub merges it after all.
+    const handedOver = [...again, ['merge_held'], ['github_auto_merge']] as const;
+    expect(await saysAfter(handedOver, { autoMergeOn: true })).toContain('Auto-merge is on');
   });
 
   test('a head carried from an update is approved anew', async () => {

@@ -32,8 +32,11 @@
   const githubFailed = $derived(
     latest('github_approval_failed')?.payload as { login: string; error?: string } | undefined
   );
-  // The engine's latest word on merging: waiting for a person, or held for unverified commits.
-  const held = $derived(latest('awaiting_merge', 'merge_held')?.type === 'merge_held');
+  // The engine's latest word on merging: waiting for a person, handed to GitHub, or held for
+  // unverified commits.
+  const held = $derived(
+    latest('awaiting_merge', 'github_auto_merge', 'merge_held')?.type === 'merge_held'
+  );
   // The engine approves as whoever passed the verification, never as whoever looks at the panel,
   // and has given up on it once it leaves the merge to a person.
   const approvesAsViewer = $derived(
