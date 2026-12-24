@@ -3864,12 +3864,12 @@ describe.skipIf(!url)('engine', () => {
 
   test('an unexpected failure blocks the task instead of being retried forever', async () => {
     const taskId = await taskInSpeccing();
-    const broken = {
+    const broken: GitHubPort = {
       ...fakeGitHub().port,
       installationToken: async () => {
         throw new Error('connection refused');
       }
-    } as GitHubPort;
+    };
     const deps = { pool, github: broken, agents: createFakePort(succeed), publicUrl: PUBLIC_URL };
 
     await expect(runAgentStep(deps, taskId, 'spec')).rejects.toThrow('connection refused');
