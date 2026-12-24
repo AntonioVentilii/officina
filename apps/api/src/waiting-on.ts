@@ -158,10 +158,17 @@ const buildingWait = (input: StageInput): WaitingOn => {
   };
 };
 
-const mergingWait = ({ row, viewer }: StageInput): WaitingOn =>
-  row.autoMergeOn
+const mergingWait = ({ row, viewer }: StageInput): WaitingOn => {
+  if (row.mergeHeld)
+    return {
+      kind: 'github',
+      label: 'Do not merge yet: the branch holds commits nobody verified',
+      me: false
+    };
+  return row.autoMergeOn
     ? { kind: 'github', label: 'Merging once GitHub checks pass', me: false }
     : { kind: 'github', label: 'Merge on GitHub', me: can(viewerMember(viewer), 'merge') };
+};
 
 /** What a task that nothing holds waits on at each stage; a finished one is `afterTheTask`'s. */
 const STAGE_WAITS: Partial<Record<Stage, (input: StageInput) => WaitingOn>> = {

@@ -927,6 +927,11 @@ describe.skipIf(!url)('connector for Claude', () => {
       "Check the result: skipped: a low-risk change the agents and GitHub's checks reviewed."
     );
     expect(shown).toContain('Approve the plan: the requester');
+
+    // Sent back from merging and built again: nobody has let this head skip anything.
+    await pool.query("update tasks set stage = 'reviewing', head_sha = 'next' where number = 1");
+    const again = (await tool(token, 'show_task', { number: 1 })).content[0]!.text;
+    expect(again).not.toContain('skipped: a low-risk change');
   });
 
   test('show_task says a pull request merged before verification, by whom and when', async () => {

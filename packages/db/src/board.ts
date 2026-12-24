@@ -1,6 +1,6 @@
 import type { Actor, DomainEvent, ProposedSplit, RunTokens, Task } from '@officina/core';
 import type { Pool, PoolClient } from 'pg';
-import { autoMergeIsOn, wasAutoVerified } from './github';
+import { autoMergeIsOn, sinceHandoff, wasAutoVerified } from './github';
 import { HAND_IN_CLAIM_LIVE } from './hand-in-claims';
 import { learningPullRequestsOf, type LearningPullRequest } from './learning-pull-requests';
 import { RUN_IS_ACTIVE } from './run-status';
@@ -41,6 +41,8 @@ export interface BoardTaskRow {
   readonly autoVerified: boolean;
   /** GitHub may merge the pull request on its own, as the engine reads it (`handedToGitHub`). */
   readonly autoMergeOn: boolean;
+  /** The pull request must not be merged: its branch holds commits nobody verified. */
+  readonly mergeHeld: boolean;
   /** The pull requests opened for the task's learnings, which outlive its own merge. */
   readonly learningPullRequests: readonly LearningPullRequest[];
   /** Since when a build is being handed in, while its claim is live (`claimHandIn`). */
@@ -48,6 +50,15 @@ export interface BoardTaskRow {
   /** Who is handing it in, while the claim is live. */
   readonly handingInBy: string | null;
 }
+
+/**
+ * Whether the engine's latest word on the merge of a task `t` is to hold it: the branch then has
+ * commits nobody verified.
+ */
+const mergeIsHeld = (task: string): string =>
+  `coalesce((select mh.type = 'merge_held' from task_events mh where mh.task_id = ${task}
+    and mh.type in ('awaiting_merge', 'merge_held') and mh.id > ${sinceHandoff(task)}
+    order by mh.id desc limit 1), false)`;
 
 const BOARD_COLUMNS = `
   t.id, t.kind, t.number, t.title, t.stage, t.lane, t.blocked, t.version, t.paused,
@@ -70,6 +81,7 @@ const BOARD_COLUMNS = `
   ) as "stageSince",
   ${wasAutoVerified('t.id')} as "autoVerified",
   ${autoMergeIsOn('t.id')} as "autoMergeOn",
+  ${mergeIsHeld('t.id')} as "mergeHeld",
   ${learningPullRequestsOf('t.id')} as "learningPullRequests",
   case when ${HAND_IN_CLAIM_LIVE} then t.hand_in_claimed_at end as "handingInSince",
   case when ${HAND_IN_CLAIM_LIVE} then t.hand_in_claimed_by end as "handingInBy"`;

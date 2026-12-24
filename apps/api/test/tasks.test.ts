@@ -342,6 +342,18 @@ describe.skipIf(!url)('task commands', () => {
     expect(await nextFor({ number: 1 })).toBe('Merging once GitHub checks pass');
   });
 
+  test('a merge held for commits nobody verified is asked of nobody, anywhere', async () => {
+    const taskId = await createTaskInMerging(pool, seeded);
+    const says = (type: string) =>
+      appendTaskEvent(pool, { taskId, actor: ENGINE, type, payload: { pullRequest: 7 } });
+    await says('merge_held');
+    expect(await nextFor({ number: 1 })).toBe(
+      'Do not merge yet: the branch holds commits nobody verified'
+    );
+    await says('awaiting_merge');
+    expect(await nextFor({ number: 1 })).toStartWith('Merge on GitHub');
+  });
+
   test('mistakes come back as readable errors', async () => {
     await createRequest(pool, request);
     await expect(actOnTask(pool, { number: 9, action: { type: 'accept' } })).rejects.toThrow(
