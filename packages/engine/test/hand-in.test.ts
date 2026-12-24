@@ -226,6 +226,43 @@ describe.skipIf(!url)('a developer hands in a build', () => {
     expect(await shown()).toMatchObject({ handingInBy: null, handingInSince: null });
   });
 
+  test('a hand-in that starts as another ends reads the task that one left', async () => {
+    const taskId = await waitingForDeveloper();
+    const dev = await developer('dev@example.com', 'Dev');
+    await applyOrThrow(pool, taskId, { type: 'claim' }, dev);
+    const github = fakeGitHub();
+    const input = {
+      taskId,
+      memberId: dev.memberId,
+      prTitle: 'feat(room): port the design',
+      verified: [],
+      notVerified: []
+    };
+    const deps = { pool, github: github.port, publicUrl: PUBLIC_URL };
+    // The other hand-in runs whole between this one's first read of the task and its claim.
+    let raced = false;
+    const racing = new Proxy(pool, {
+      get: (target, key) => {
+        if (key === 'query')
+          return async (text: string, values?: unknown[]) => {
+            if (!raced && text.includes('set hand_in_claim = gen_random_uuid()')) {
+              raced = true;
+              await handInBuild(deps, input);
+            }
+            return target.query(text, values);
+          };
+        const value: unknown = Reflect.get(target, key);
+        return typeof value === 'function' ? value.bind(target) : value;
+      }
+    });
+    expect(await handInBuild({ ...deps, pool: racing }, input)).toEqual({
+      ok: true,
+      stage: 'reviewing',
+      pullRequest: 7
+    });
+    expect(github.calls.filter((call) => call.startsWith('openPullRequest'))).toHaveLength(1);
+  });
+
   test('a hand-in whose lease ran out mid-way stops once another took it over', async () => {
     const taskId = await waitingForDeveloper();
     const dev = await developer('dev@example.com', 'Dev');

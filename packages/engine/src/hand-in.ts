@@ -249,7 +249,10 @@ export const handInBuild = async (
   const claim = await claimHandIn(deps.pool, input.taskId, input.memberId);
   if (!claim) return { ok: false, error: 'handing_in' };
   try {
-    return await handInClaimed(deps, input, source, () =>
+    // Read again under the claim: a hand-in that ended in between has moved the task on.
+    const claimed = await handInSource(deps.pool, input.taskId);
+    if (!claimed.ok) return claimed;
+    return await handInClaimed(deps, input, claimed, () =>
       holdHandIn(deps.pool, input.taskId, claim)
     );
   } finally {
