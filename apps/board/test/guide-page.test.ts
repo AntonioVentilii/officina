@@ -28,8 +28,10 @@ test('the guide waits until the consent page a sign-in leads to is left', async 
   const children = createRawSnippet(() => ({ render: () => '<p></p>' }));
   page.url = new URL('http://localhost/signin?next=%2Fconnect%3Fclient_id%3Dc1');
   const { close } = await mountComponent(Layout, { children });
-  // No project: the board has nothing to load, and only the guide is in question.
-  Object.assign(session, { me: signedIn({ projects: [] }), projectId: null, status: 'ready' });
+  // Someone no other test closed the guide for, with no project for the board to load.
+  const member = { ...signedIn().member, id: 'new-here' };
+  const me = signedIn({ member, projects: [] });
+  Object.assign(session, { me, projectId: null, status: 'ready' });
   await drawn();
   expect(guide.open).toBe(false);
   page.url = new URL('http://localhost/connect?client_id=c1');
