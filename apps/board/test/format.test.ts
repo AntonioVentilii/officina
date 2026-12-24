@@ -30,6 +30,7 @@ describe('initials', () => {
     expect(initials('Ana Maria dos Santos')).toBe('AS');
     expect(initials('Gabriel García Márquez')).toBe('GM');
     expect(initials('  antonio   de luca ')).toBe('AL');
+    expect(initials('🦊 Fox')).toBe('🦊F');
   });
 
   test('a one-word name gives one letter, and no name none', () => {
