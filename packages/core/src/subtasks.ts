@@ -134,7 +134,8 @@ const problemWithParent = (
 ): LinkProblem | null => {
   if (!notStarted(parent.stage)) return 'parent_started';
   if (parent.hasParent || task.hasSubtasks) return 'nested';
-  return task.splitProposed ? 'split_proposed' : null;
+  // Sent back, the split is decided, though its flag stays until the next version of the spec.
+  return task.splitProposed && task.stage !== 'speccing' ? 'split_proposed' : null;
 };
 
 /**

@@ -147,6 +147,11 @@ describe('linkProblem', () => {
     expect(linkProblem({ ...valid, task, parent: null })).toBeNull();
   });
 
+  test('a task whose proposed split people sent back can get a parent', () => {
+    const task = { ...valid.task, stage: 'speccing' as const, splitProposed: true };
+    expect(linkProblem({ ...valid, task })).toBeNull();
+  });
+
   test('a task cannot wait for a task already cancelled or declined', () => {
     expect(linkProblem({ ...valid, after: [{ number: 3, stage: 'declined' }] })).toBe(
       'dependency_closed'
