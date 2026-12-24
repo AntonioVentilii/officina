@@ -93,6 +93,7 @@ export interface TaskSummary {
   readonly stage: Task['stage'];
   readonly lane: Task['lane'];
   readonly blocked: Task['blocked'];
+  readonly paused: boolean;
   readonly pullRequest: number | null;
 }
 
@@ -104,9 +105,10 @@ export const listTaskSummaries = async (db: Queryable, projectId: string): Promi
       stage: Task['stage'];
       lane: Task['lane'];
       blocked: Task['blocked'];
+      paused: boolean;
       github_pr: number | null;
     }>(
-      'select number, title, stage, lane, blocked, github_pr from tasks where project_id = $1 order by number',
+      'select number, title, stage, lane, blocked, paused, github_pr from tasks where project_id = $1 order by number',
       [projectId]
     )
   ).rows.map((row) => ({
@@ -115,6 +117,7 @@ export const listTaskSummaries = async (db: Queryable, projectId: string): Promi
     stage: row.stage,
     lane: row.lane,
     blocked: row.blocked,
+    paused: row.paused,
     pullRequest: row.github_pr
   }));
 

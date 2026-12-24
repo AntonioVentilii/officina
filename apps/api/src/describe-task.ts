@@ -265,8 +265,11 @@ const nextStep = (
   approval: ApprovalState | null,
   waiting: ReturnType<typeof waitingOn>
 ): string => {
-  if (task.blocked) return task.mergedEarly ? CLOSE_MERGED_HINT : answerHint(task.blocked, version);
-  if (task.paused) return 'the task is paused';
+  const held =
+    task.blocked && (task.mergedEarly ? CLOSE_MERGED_HINT : answerHint(task.blocked, version));
+  // A paused task can still have its question answered.
+  if (task.paused) return ['the task is paused', held].filter(Boolean).join('; ');
+  if (held) return held;
   if (sentBack) return SENT_BACK;
   const turn = TURN_STEP[task.stage];
   if (turn) return waiting.me ? `${waiting.label}   (${turn})` : waiting.label;
@@ -330,7 +333,7 @@ export const listTasksText = async (pool: Pool, target: Target): Promise<string>
   return tasks
     .map(
       (task) =>
-        `#${String(task.number).padEnd(4)} ${task.stage.padEnd(12)} ${(task.lane ?? '-').padEnd(9)} ${task.blocked ? 'BLOCKED ' : ''}${task.title}`
+        `#${String(task.number).padEnd(4)} ${task.stage.padEnd(12)} ${(task.lane ?? '-').padEnd(9)} ${task.paused ? 'PAUSED ' : ''}${task.blocked ? 'BLOCKED ' : ''}${task.title}`
     )
     .join('\n');
 };
