@@ -55,8 +55,9 @@ guards:
 # tasks already do.
 models:
   strong_paths:
-    - 'packages/core/src/lifecycle.ts'
+    - 'packages/core/src/lifecycle/**'
     - 'packages/core/src/steps.ts'
+    - 'packages/core/src/branches.ts'
     - 'packages/core/src/policies.ts'
     - 'packages/engine/src/step*.ts'
     - 'packages/engine/src/claim.ts'

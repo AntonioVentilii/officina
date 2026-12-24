@@ -6,7 +6,7 @@ import {
   type Task
 } from '@officina/core';
 import type { PoolClient } from 'pg';
-import { insertTask } from './store';
+import { insertTask } from './new-tasks';
 import { appendTaskEvent } from './task-history';
 import { setTaskLinks } from './task-links';
 import { addComment } from './tasks';

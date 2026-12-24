@@ -3,7 +3,7 @@ import type { ConnectedApp } from '@officina/core';
 import type { Pool, PoolClient } from 'pg';
 import { hashToken, newToken } from './auth';
 import { recordAccessEvent, recordConnectorUse } from './access';
-import { inTransaction } from './store';
+import { inTransaction } from './transactions';
 
 type Queryable = Pool | PoolClient;
 

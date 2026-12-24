@@ -1,4 +1,5 @@
-import type { Gate, Policy, ProjectConfig, Requirement } from './config';
+import type { Gate, Policy, ProjectConfig } from './config';
+import type { Requirement } from './config-schema';
 import type { Guard } from './guards';
 import { GATE_ACTIONS, can, readsTask } from './permissions';
 import { hasRole, type Member } from './roles';

@@ -54,3 +54,7 @@ export const toStored = (row: TaskRow): StoredTask => ({
     forcedModel: row.forced_model
   }
 });
+
+/** A nullable `jsonb` column's value as it is written: null stays SQL's null, not JSON's. */
+export const json = (value: unknown): string | null =>
+  value === null ? null : JSON.stringify(value);

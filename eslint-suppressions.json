@@ -112,37 +112,6 @@
       "count": 1
     }
   },
-  "packages/core/src/config.ts": {
-    "complexity": {
-      "count": 2
-    }
-  },
-  "packages/core/src/contracts.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "packages/core/src/lifecycle.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 1
-    }
-  },
-  "packages/core/src/steps.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "packages/db/src/store.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "packages/engine/src/brief.ts": {
     "complexity": {
       "count": 1

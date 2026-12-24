@@ -22,7 +22,7 @@ Officina: a collaborative agent workshop. The design lives in [`docs/architectur
 
 ## Layout
 
-- `packages/core`: pure domain logic (config, lanes, approval policies, task lifecycle). No I/O; every stage change goes through `decide()`.
+- `packages/core`: pure domain logic (config, lanes, approval policies, task lifecycle). No I/O; every stage change goes through `decide()`, in `src/lifecycle/`.
 - `packages/db`: SQL migrations, the migration runner and the task store (`applyCommand` applies one command atomically with its audit events). Stage, lane and role values must match `packages/core`; a DB test enforces it.
 - `packages/github`: GitHub App authentication (repository-scoped installation tokens), push facts read from the real diff, pull requests and comments, webhook signature verification and event parsing. Tests use a fake `fetch`, never the network.
 - `packages/runner`: runs one agent role in one Managed Agents session. `credentials.ts` and `fly-oidc.ts` authenticate by workload identity federation on Fly (no stored key), with an API key as the local-development fallback. Role definitions (tools per role, the `submit_result` tool built from the output contract, each role's own model and explicit effort (`ROLE_MODELS`), the code standard appended to every prompt by `standard.ts`), agent sync, `executeRun`, and `models.ts`, the only place that names model ids (each tier, Haiku, Sonnet and Opus, resolves to the newest of its family listed at boot). Only `src/sdk.ts` touches the SDK; everything else uses `ManagedAgentsPort`, which tests fake.

@@ -1,14 +1,8 @@
 import { HANDOFF_NEEDS, type HandoffNeed } from './handoff-needs';
-import type { Blocked, QuestionTarget, Task } from './lifecycle';
+import type { Blocked, HandoffPart, QuestionTarget } from './lifecycle/blocked';
+import type { Task } from './lifecycle/task';
 import { isAskedOf, takesQuestion } from './permissions';
 import { hasRole, type ApproverRole, type Member } from './roles';
-
-/** The needs of a handoff that go to one target, and who answered them once someone has. */
-export interface HandoffPart {
-  readonly askedOf: QuestionTarget;
-  readonly needs: readonly HandoffNeed[];
-  readonly answeredBy?: string;
-}
 
 /** Whether someone in the project could take a question asked of a domain's holders. */
 type HoldsDomain = (domain: string) => boolean;

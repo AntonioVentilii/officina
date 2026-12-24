@@ -1,6 +1,8 @@
 export { migrate } from './migrate';
+export * from './transactions';
+export * from './new-tasks';
 export * from './store';
-export * from './task-history';
+export { appendTaskEvent, predictedPaths, saveSpecVersion, specShapeFor } from './task-history';
 export * from './task-links';
 export * from './split-subtasks';
 export * from './github';
