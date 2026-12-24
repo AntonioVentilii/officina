@@ -90,9 +90,8 @@ export interface LinkPlan {
 
 const READY = STAGES.indexOf('ready');
 
-/** At or before `ready`, and still open: nothing has been built yet. */
-const notStarted = (stage: Stage): boolean =>
-  !TERMINAL_STAGES.has(stage) && STAGES.indexOf(stage) <= READY;
+/** At or before `ready`: still open, since the closed stages come last, and not built yet. */
+const notStarted = (stage: Stage): boolean => STAGES.indexOf(stage) <= READY;
 
 /** Whether `target` can be reached from any of `from` along the edges. */
 const reaches = (

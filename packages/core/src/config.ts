@@ -122,7 +122,7 @@ const normalizeLane = (lane: Lane, raw: RawLane): LaneSettings => {
     // Red is the lane where agents never build; config cannot switch that off.
     agentsBuild: lane === 'red' ? false : (raw.agents_build ?? defaults.agentsBuild),
     ...normalizeLimits(raw, defaults),
-    autoVerify: lane === 'green' && (raw.auto_verify ?? defaults.autoVerify),
+    autoVerify: raw.auto_verify ?? defaults.autoVerify,
     approvals: normalizeApprovals(raw.approvals)
   };
 };
