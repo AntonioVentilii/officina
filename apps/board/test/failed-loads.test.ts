@@ -89,6 +89,27 @@ describe('a run log that cannot load', () => {
   });
 });
 
+/** What a proxy answers in place of the API over HTTP/2: no JSON, and no status text. */
+const wordless = () => new Response('', { status: 502 });
+
+describe('an answer without words', () => {
+  test('is told as a task that did not load, with a way to try again', async () => {
+    answer = wordless;
+    const view = await mountComponent(TaskDrawer, { number: 1 });
+    expect(view.page.querySelector('[role=alert]')?.textContent).toContain('502');
+    expect(view.find('button', 'Try again')).toBeDefined();
+    await view.close();
+  });
+
+  test('is told as a run log that did not load, not as an empty one', async () => {
+    answer = wordless;
+    const view = await mountComponent(RunLog, { run });
+    expect(view.page.textContent).toContain('502');
+    expect(view.page.textContent).not.toContain('No log for this run');
+    await view.close();
+  });
+});
+
 describe('an access log that cannot load', () => {
   beforeEach(() => {
     const [project] = signedIn().projects;
