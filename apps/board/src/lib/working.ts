@@ -68,7 +68,7 @@ const TASK_WORK = {
   keep_whole: { label: 'Sending back', detail: 'to be planned as one task' },
   approve: { label: 'Approving', detail: 'recording your approval' },
   submit: { label: 'Submitting', detail: 'to triage as it is' },
-  answer: { label: 'Answering', detail: 'the step runs again next' },
+  answer: { label: 'Answering', detail: 'recording your answer' },
   cancel: { label: 'Cancelling', detail: 'the task' },
   close_merged: { label: 'Closing', detail: 'as done, with your reason' },
   discard_proposal: { label: 'Discarding', detail: 'the approval Claude proposed' },

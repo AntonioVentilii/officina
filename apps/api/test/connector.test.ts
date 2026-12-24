@@ -701,7 +701,9 @@ describe.skipIf(!url)('connector for Claude', () => {
       note: 'Cover Italian too.'
     });
     expect(changes.isError).toBe(false);
-    expect(changes.content[0]!.text).toStartWith('Changes requested; the agents work on it again.');
+    expect(changes.content[0]!.text).toStartWith(
+      'Changes requested: the task goes back with your note.'
+    );
     expect(await stageOf(taskId)).toBe('speccing');
     const requested = await pool.query(
       `select note from approvals where task_id = $1 and gate = 'spec_review' and decision = 'changes'`,
@@ -1417,6 +1419,7 @@ describe.skipIf(!url)('connector for Claude', () => {
       answer: 'Keep it short.',
       version
     });
+    expect(answered.content[0]!.text).toStartWith('Your answer on task 1 is recorded: ');
     expect(answered.isError).toBe(false);
     expect((await tool(token, 'show_task', { number: 1 })).content[0]!.text).toContain(
       '- Antonio:\n```text\nOption (b): Lead with evidence\n\nKeep it short.\n```'
