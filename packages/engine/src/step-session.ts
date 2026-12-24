@@ -195,11 +195,15 @@ const buildNotesOf = async (step: Step, inputs: SessionInputs): Promise<string[]
   const { pool } = step.deps;
   const onBranch = onTaskBranch(step, inputs);
   const answers = await answersToBuild(pool, step.taskId, onBranch ? 'last_build' : 'plan');
+  const unread = inputs.githubReviews.filter((review) => !review.carried);
   return [
     ...inputs.githubReviews.filter((review) => review.carried).map(carriedReviewNotes),
     ...(onBranch
       ? await feedbackSinceLastPush(pool, step.taskId)
-      : await changesAskedOfPlan(pool, step.taskId)),
+      : [
+          ...(await changesAskedOfPlan(pool, step.taskId)),
+          ...unread.map((review) => review.notes)
+        ]),
     ...answers.map(askedDuringBuild)
   ];
 };

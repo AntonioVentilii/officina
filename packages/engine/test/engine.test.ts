@@ -884,6 +884,29 @@ describe.skipIf(!url)('engine', () => {
     expect(brief).toContain('Which title?');
   });
 
+  test('it also reads the review on GitHub that sent it back, which it has to answer', async () => {
+    const github = fakeGitHub();
+    const agents = createFakePort(succeed);
+    const deps = { pool, github: github.port, agents, publicUrl: PUBLIC_URL };
+    const taskId = await taskInReady(github, createFakePort(succeed));
+    await untilVerifying(deps, taskId);
+    const review = {
+      type: 'github_review',
+      headSha: (await loadTask(pool, taskId))!.task.headSha!,
+      by: 'copilot',
+      source: { reviewId: 5 },
+      notes: 'Rename the flag.',
+      overviewOnly: false
+    } as const;
+    await applyOrThrow(pool, taskId, review, ENGINE);
+    // The pull request was closed and its branch deleted before any builder read the review.
+    await pool.query('update tasks set head_sha = null where id = $1', [taskId]);
+    await runAgentStep(deps, taskId, 'builder');
+    const brief = briefsFor(agents, 'builder').at(-1);
+    expect(brief).toContain('First round');
+    expect(brief).toContain('Rename the flag.');
+  });
+
   test('a build started again from the default branch reads all people asked since the plan', async () => {
     const { taskId, agents, deps } = await askedAndSentBack(fakeGitHub());
     await runAgentStep(deps, taskId, 'builder');
