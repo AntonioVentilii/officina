@@ -93,13 +93,17 @@ export const learnerRun = async (
     });
     return { status: 'applied' };
   } catch (error) {
-    // Finished first: a run left in progress keeps the role claimed for hours.
-    await finishRun(pool, runId, {
-      status: 'failed',
-      usage,
-      result: { error: errorText(error) }
-    });
-    await input.lose();
+    // `lose` comes first, or a pass in between could claim the same work again; whatever becomes of
+    // it the run is finished, since one left in progress keeps the role claimed for hours.
+    try {
+      await input.lose();
+    } finally {
+      await finishRun(pool, runId, {
+        status: 'failed',
+        usage,
+        result: { error: errorText(error) }
+      });
+    }
     throw error;
   } finally {
     live?.end();
