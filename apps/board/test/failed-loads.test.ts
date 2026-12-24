@@ -13,6 +13,7 @@ const { page } = await import('./app.svelte.ts');
 const { default: Layout } = await import('../src/routes/+layout.svelte');
 const { default: MembersPage } = await import('../src/routes/members/+page.svelte');
 const { default: SignInPage } = await import('../src/routes/signin/+page.svelte');
+const { board } = await import('../src/lib/state/board.svelte.ts');
 const { guide } = await import('../src/lib/state/guide.svelte.ts');
 const { live: shared } = await import('../src/lib/state/live.svelte.ts');
 const { session } = await import('../src/lib/state/session.svelte.ts');
@@ -177,6 +178,9 @@ describe('a session that ended', () => {
         close() {}
       }
     });
+    // The page's board stays as it is: once started, it would go on reading in the tests after.
+    const { start } = board;
+    board.start = () => {};
     answer = ({ path }) => (path === '/api/me' ? signedIn() : new Promise(() => {}));
     guide.open = true;
     const view = await mountComponent(Layout, {
@@ -191,6 +195,7 @@ describe('a session that ended', () => {
     expect(view.page.querySelector('dialog')).toBeNull();
     await view.close();
     page.url = new URL('http://localhost/');
+    board.start = start;
     Object.assign(globalThis, { EventSource });
   });
 });
