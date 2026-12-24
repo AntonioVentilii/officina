@@ -206,7 +206,7 @@ export const finishRun = async (
     `update runs set list_cost_cents = $3, input_tokens = $5, output_tokens = $6,
        cache_read_tokens = $7, cache_write_tokens = $8,
        status = case when status ${RUN_IS_ACTIVE} then $2 else status end,
-       result = case when status ${RUN_IS_ACTIVE} then $4::jsonb else coalesce(result, '{}'::jsonb) || $4::jsonb end,
+       result = case when status ${RUN_IS_ACTIVE} then $4::jsonb else $4::jsonb || coalesce(result, '{}'::jsonb) end,
        finished_at = case when status ${RUN_IS_ACTIVE} then now() else finished_at end
      where id = $1`,
     [
