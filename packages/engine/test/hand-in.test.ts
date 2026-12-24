@@ -255,7 +255,9 @@ describe.skipIf(!url)('a developer hands in a build', () => {
         return typeof value === 'function' ? value.bind(target) : value;
       }
     });
-    expect(await handInBuild({ ...deps, pool: racing }, input)).toEqual({
+    const second = await handInBuild({ ...deps, pool: racing }, input);
+    expect(raced).toBe(true);
+    expect(second).toEqual({
       ok: true,
       stage: 'reviewing',
       pullRequest: 7
