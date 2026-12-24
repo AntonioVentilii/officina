@@ -96,7 +96,7 @@
               placeholder="How you checked it, and what is still open"
             />
             <div class="buttons">
-              <button type="button" class="btn ghost" onclick={() => (open = null)}>Back</button>
+              <button type="button" class="btn ghost" onclick={() => (asked = null)}>Back</button>
               <button class="btn primary" disabled={busy || !evidence.trim()}>Record</button>
             </div>
           </form>
