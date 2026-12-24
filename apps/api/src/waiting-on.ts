@@ -105,12 +105,16 @@ const gateNoun = (row: BoardTaskRow, gate: Gate): string => {
   return row.splitProposed ? 'Approval of the proposed split' : 'Plan approval';
 };
 
-/** Whether the viewer was asked by the chooser's plan to check at this gate, may, and has not yet. */
+/**
+ * Whether the viewer was asked by the chooser's plan to check at this gate, may, and has not yet. One
+ * who may not read a confidential task cannot check it, whatever the plan says.
+ */
 const askedAtGate = ({ row, viewer, task }: StageInput, gate: Gate): boolean =>
   Boolean(
     currentPlan(row, gate)?.verifiers.some((verifier) => verifier.memberId === viewer.memberId)
   ) &&
   !task.approval?.approverIds.includes(viewer.memberId) &&
+  readsTask(viewer, row) &&
   can(viewerMember(viewer), GATE_ACTIONS[gate]);
 
 const gateWait =

@@ -283,6 +283,21 @@ describe.skipIf(!url)('task commands', () => {
   const nextFor = async (input: Parameters<typeof describeTask>[1]) =>
     (await describeTask(pool, input)).split('\nNext: ')[1];
 
+  test('a paused task reads as paused, in the list and in full, its question still to answer', async () => {
+    const { id } = await createReadyTask(pool, seeded, 'Title', ['src/a.ts']);
+    const ask = { type: 'block', question: 'Which name?', askedOf: { role: 'owner' } } as const;
+    await applyOrThrow(pool, id, ask, ENGINE);
+    await applyOrThrow(pool, id, { type: 'pause' }, seeded.owner);
+    expect(await nextFor({ number: 1 })).toStartWith('the task is paused; task answer --number 1');
+    expect(await listTasksText(pool, {})).toEndWith('PAUSED BLOCKED Title');
+    await applyOrThrow(pool, id, { type: 'answer', text: 'Preferences' }, seeded.owner);
+    expect(await nextFor({ number: 1 })).toBe('the task is paused');
+    // Closed while paused, it waits for nobody to resume it.
+    await applyOrThrow(pool, id, { type: 'cancel', reason: 'Not needed.' }, seeded.owner);
+    expect(await nextFor({ number: 1 })).not.toContain('paused');
+    expect(await listTasksText(pool, {})).not.toContain('PAUSED');
+  });
+
   test('task show tells a developer to claim a build agents may not do, and says why', async () => {
     await createReadyTask(pool, seeded, 'Title', ['src/a.ts']);
     expect(await nextFor({ number: 1 })).toBe('Waiting for a build slot');
@@ -605,8 +620,9 @@ describe.skipIf(!url)('task commands', () => {
         `    1. ${COPY}:4 Wager is still there.`
       ].join('\n')
     );
+    // Whose turn it is stays in the line, with the command for the member who has the build.
     expect(shown).toEndWith(
-      'Next: the reviewers sent the latest build back with changes; what to fix is under Reviews'
+      'Next: Antonio is building it, then hands it in   (push it, then: task hand-in --number 1 --title "<pull request title>"); the reviewers sent the latest build back with changes; what to fix is under Reviews'
     );
     const asWatcher = await describeTask(pool, { number: 1, asEmail: 'visitor@example.com' });
     expect(asWatcher).not.toContain('Reviews of build');

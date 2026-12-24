@@ -134,9 +134,9 @@ export const peopleView = (
               waived
             };
           }),
-          asked: (currentPlan(row, gate)?.verifiers ?? []).map((verifier) =>
-            name(verifier.memberId)
-          )
+          asked: skipped
+            ? []
+            : (currentPlan(row, gate)?.verifiers ?? []).map((verifier) => name(verifier.memberId))
         };
       })
     : [];

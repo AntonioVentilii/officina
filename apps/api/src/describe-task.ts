@@ -1,6 +1,7 @@
 import {
   currentPlan,
   can,
+  isOnHold,
   mergedEarlyText,
   parseProjectConfig,
   readsTask,
@@ -153,7 +154,7 @@ interface Described {
 
 const headerLines = ({ number, title, task }: TaskContext): string[] => [
   `Task #${number}: ${title}`,
-  `Stage: ${task.stage}   Lane: ${task.lane ?? 'not set yet'}   User-visible: ${task.userVisible ? 'yes' : 'no'}${task.paused ? '   PAUSED' : ''}`
+  `Stage: ${task.stage}   Lane: ${task.lane ?? 'not set yet'}   User-visible: ${task.userVisible ? 'yes' : 'no'}${isOnHold(task) ? '   PAUSED' : ''}`
 ];
 
 /** What holds the task: an early merge on GitHub, or an open question. */
@@ -266,12 +267,15 @@ const nextStep = (
   approval: ApprovalState | null,
   waiting: ReturnType<typeof waitingOn>
 ): string => {
-  if (task.blocked) return task.mergedEarly ? CLOSE_MERGED_HINT : answerHint(task.blocked, version);
-  if (task.paused) return 'the task is paused';
-  if (sentBack) return SENT_BACK;
+  const held =
+    task.blocked && (task.mergedEarly ? CLOSE_MERGED_HINT : answerHint(task.blocked, version));
+  // A paused task can still have its question answered.
+  if (isOnHold(task)) return ['the task is paused', held].filter(Boolean).join('; ');
+  if (held) return held;
   const turn = TURN_STEP[task.stage];
-  if (turn) return waiting.me ? `${waiting.label}   (${turn})` : waiting.label;
-  return stageStep(task, approval);
+  if (!turn) return stageStep(task, approval);
+  const next = waiting.me ? `${waiting.label}   (${turn})` : waiting.label;
+  return sentBack ? `${next}; ${SENT_BACK}` : next;
 };
 
 /** A human-readable status of one task: where it is, what it waits for, and what to do next. */
@@ -331,7 +335,7 @@ export const listTasksText = async (pool: Pool, target: Target): Promise<string>
   return tasks
     .map(
       (task) =>
-        `#${String(task.number).padEnd(4)} ${task.stage.padEnd(12)} ${(task.lane ?? '-').padEnd(9)} ${task.blocked ? 'BLOCKED ' : ''}${task.title}`
+        `#${String(task.number).padEnd(4)} ${task.stage.padEnd(12)} ${(task.lane ?? '-').padEnd(9)} ${isOnHold(task) ? 'PAUSED ' : ''}${task.blocked ? 'BLOCKED ' : ''}${task.title}`
     )
     .join('\n');
 };
