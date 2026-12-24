@@ -32,11 +32,28 @@ import {
 } from '../../../packages/db/test/seed';
 import { backendPid, untilWaitingOn } from '../../../packages/db/test/locks';
 import { createApp } from '../src/app';
-import { agentsView, logEntries, RUN_LOG_PAGE } from '../src/board';
+import { describeTask } from '../src/describe-task';
+import { linkTask } from '../src/link-task';
 import { invite, loginLink } from '../src/people';
 import { startRealtime, type BoardEvent } from '../src/realtime';
-import { createRequest, createRequestAs, describeTask, linkTask } from '../src/tasks';
+import { createRequest, createRequestAs } from '../src/requests';
+import { logEntries, RUN_LOG_PAGE } from '../src/run-log';
+import { agentsView } from '../src/runs-view';
 import { handleWebhookAction } from '../src/webhooks';
+import {
+  json,
+  present,
+  type AccessLogAnswer,
+  type BoardAnswer,
+  type ErrorAnswer,
+  type LearningsAnswer,
+  type MeAnswer,
+  type MembersAnswer,
+  type NotificationsAnswer,
+  type RunLogAnswer,
+  type RunsAnswer,
+  type TaskAnswer
+} from './http';
 
 const url = process.env.TEST_DATABASE_URL;
 const PUBLIC_URL = 'https://officina.example';
@@ -157,9 +174,6 @@ describe.skipIf(!url)('board api', () => {
     await pool.end();
   });
 
-  // Response bodies are checked field by field below, so their shape stays loose here.
-  const json = async (response: Response): Promise<any> => response.json();
-
   const tokenFrom = (link: string) => link.slice(link.indexOf('#') + 1);
 
   const signIn = async (link: string) => {
@@ -196,8 +210,9 @@ describe.skipIf(!url)('board api', () => {
     await createRequest(pool, { title: 'Rename settings', request: 'Call it Preferences.' });
     await pool.query("update tasks set stage = 'ready', lane = 'standard'");
     const board = async () =>
-      (await json(await call(cookie, `/api/projects/${seeded.projectId}/board`))).tasks;
-    expect((await board())[0].waitingOn.label).toBe('Waiting for a build slot');
+      (await json<BoardAnswer>(await call(cookie, `/api/projects/${seeded.projectId}/board`)))
+        .tasks;
+    expect((await board())[0]?.waitingOn.label).toBe('Waiting for a build slot');
 
     const { rows } = await pool.query<{ config: unknown }>('select config from projects');
     const config = parseProjectConfig(rows[0]!.config);
@@ -212,7 +227,7 @@ describe.skipIf(!url)('board api', () => {
     });
     const tasks = await board();
     const request = tasks.find((task: { number: number }) => task.number === 1);
-    expect(request.waitingOn).toEqual({
+    expect(request?.waitingOn).toEqual({
       kind: 'agent',
       label: 'Builds once the agent docs of task 2 are merged',
       me: false
@@ -223,7 +238,7 @@ describe.skipIf(!url)('board api', () => {
     const cookie = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
     await createTaskWithSplit(pool, seeded);
     const path = `/api/projects/${seeded.projectId}/tasks`;
-    const task = await json(await call(cookie, `${path}/1`));
+    const task = await json<TaskAnswer>(await call(cookie, `${path}/1`));
     expect(task.specs).toEqual([
       expect.objectContaining({
         version: 1,
@@ -250,10 +265,10 @@ describe.skipIf(!url)('board api', () => {
       { number: 2, stage: 'speccing', parent: 1 },
       { number: 3, stage: 'speccing', parent: 1 }
     ]);
-    const second = await json(await call(cookie, `${path}/3`));
-    expect(second.request.body).toContain('Sub-task 2 of 2 of task 1, from its approved split.');
+    const second = await json<TaskAnswer>(await call(cookie, `${path}/3`));
+    expect(second.request?.body).toContain('Sub-task 2 of 2 of task 1, from its approved split.');
     expect(second.events.map((event: { type: string }) => event.type)).toContain('links_changed');
-    const parent = await json(await call(cookie, `${path}/1`));
+    const parent = await json<TaskAnswer>(await call(cookie, `${path}/1`));
     expect(parent.waitingOn.label).toBe('Built through its sub-tasks: task 2 and task 3');
     expect(parent.events.map((event: { type: string }) => event.type)).toEqual(
       expect.arrayContaining(['split_approved', 'subtasks_opened'])
@@ -304,23 +319,31 @@ describe.skipIf(!url)('board api', () => {
       ENGINE
     );
 
-    const tasks = (await json(await call(cookie, `/api/projects/${seeded.projectId}/board`))).tasks;
+    const tasks = (
+      await json<BoardAnswer>(await call(cookie, `/api/projects/${seeded.projectId}/board`))
+    ).tasks;
     const label = (number: number) =>
-      tasks.find((task: { number: number }) => task.number === number).waitingOn.label;
+      tasks.find((task: { number: number }) => task.number === number)?.waitingOn.label;
     expect(label(1)).toBe('Built through its sub-tasks: task 2 and task 3');
     expect(label(3)).toBe('Builds once task 2 is merged: they change the same files');
     expect(label(4)).toBe('Builds once task 2 and task 3 are merged');
     for (const number of [1, 3, 4]) {
-      const task = await json(
+      const task = await json<TaskAnswer>(
         await call(cookie, `/api/projects/${seeded.projectId}/tasks/${number}`)
       );
-      expect(task.waitingOn).toEqual({ kind: 'agent', label: label(number), me: false });
+      expect(task.waitingOn).toEqual({
+        kind: 'agent',
+        label: label(number) ?? 'not on the board',
+        me: false
+      });
       expect(task.actions).not.toContain('claim');
     }
 
     for (const { id } of [first, second])
       await applyOrThrow(pool, id, { type: 'cancel', reason: 'Dropped' }, seeded.owner);
-    const parent = await json(await call(cookie, `/api/projects/${seeded.projectId}/tasks/1`));
+    const parent = await json<TaskAnswer>(
+      await call(cookie, `/api/projects/${seeded.projectId}/tasks/1`)
+    );
     expect(parent.waitingOn.label).toBe(
       'Never built itself: its sub-tasks (task 2 and task 3) are closed'
     );
@@ -342,9 +365,9 @@ describe.skipIf(!url)('board api', () => {
       outcome: 'problem',
       evidence: 'the page\nanswers 404'
     });
-    expect(await json(sent)).toEqual({ recorded: true });
+    expect(await json<{ recorded: boolean }>(sent)).toEqual({ recorded: true });
 
-    const { checklist } = await json(await call(cookie, path));
+    const { checklist } = await json<TaskAnswer>(await call(cookie, path));
     expect(checklist).toMatchObject({
       checklist: ['Read the title', 'Open the page'],
       headSha: 'abc',
@@ -355,7 +378,7 @@ describe.skipIf(!url)('board api', () => {
         { value: 'partial', label: 'partly checked' }
       ]
     });
-    expect(checklist.checks).toMatchObject([
+    expect(checklist?.checks).toMatchObject([
       {
         item: 1,
         outcome: 'problem',
@@ -376,7 +399,7 @@ describe.skipIf(!url)('board api', () => {
     expect(link.startsWith(`${PUBLIC_URL}/signin#`)).toBe(true);
     const cookie = await signIn(link);
 
-    const me = await json(await call(cookie, '/api/me'));
+    const me = await json<MeAnswer>(await call(cookie, '/api/me'));
     expect(me.member.name).toBe('Antonio');
     expect(me.projects).toEqual([
       expect.objectContaining({
@@ -406,7 +429,9 @@ describe.skipIf(!url)('board api', () => {
       skipInterview: true
     });
 
-    const board = await json(await call(cookie, `/api/projects/${seeded.projectId}/board`));
+    const board = await json<BoardAnswer>(
+      await call(cookie, `/api/projects/${seeded.projectId}/board`)
+    );
     expect(board.tasks).toEqual([
       expect.objectContaining({
         number: 1,
@@ -435,7 +460,9 @@ describe.skipIf(!url)('board api', () => {
     expect(conflict.status).toBe(409);
 
     await call(cookie, `/api/projects/${seeded.projectId}/tasks/1/comments`, { body: 'Thanks!' });
-    const task = await json(await call(cookie, `/api/projects/${seeded.projectId}/tasks/1`));
+    const task = await json<TaskAnswer>(
+      await call(cookie, `/api/projects/${seeded.projectId}/tasks/1`)
+    );
     expect(task.request).toMatchObject({ author: 'Antonio', body: 'Call it Preferences.' });
     expect(task.comments).toEqual([
       expect.objectContaining({ author: 'Antonio', body: 'Thanks!' })
@@ -471,12 +498,14 @@ describe.skipIf(!url)('board api', () => {
     );
 
     for (const cookie of [tim, watcher]) {
-      const board = await json(await call(cookie, `/api/projects/${seeded.projectId}/board`));
+      const board = await json<BoardAnswer>(
+        await call(cookie, `/api/projects/${seeded.projectId}/board`)
+      );
       expect(board.tasks).toEqual([expect.objectContaining({ number: 1, requester: 'Antonio' })]);
     }
 
-    const me = await json(await call(tim, '/api/me'));
-    expect(me.projects[0].can).toEqual([
+    const me = await json<MeAnswer>(await call(tim, '/api/me'));
+    expect(me.projects[0]?.can).toEqual([
       'see',
       'request',
       'comment',
@@ -484,15 +513,19 @@ describe.skipIf(!url)('board api', () => {
       'approve_spec',
       'verify_result'
     ]);
-    expect(me.projects[0].interviews).toBe(true);
+    expect(me.projects[0]?.interviews).toBe(true);
     await pool.query(
       `update projects set config = jsonb_set(config, '{intake}', '{"interview": false}') where id = $1`,
       [seeded.projectId]
     );
-    expect((await json(await call(tim, '/api/me'))).projects[0].interviews).toBeNull();
-    expect((await json(await call(watcher, '/api/me'))).projects[0].can).toEqual(['see']);
+    expect((await json<MeAnswer>(await call(tim, '/api/me'))).projects[0]?.interviews).toBeNull();
+    expect((await json<MeAnswer>(await call(watcher, '/api/me'))).projects[0]?.can).toEqual([
+      'see'
+    ]);
 
-    const task = await json(await call(tim, `/api/projects/${seeded.projectId}/tasks/1`));
+    const task = await json<TaskAnswer>(
+      await call(tim, `/api/projects/${seeded.projectId}/tasks/1`)
+    );
     expect(task.people).toEqual({
       requester: 'Antonio',
       gates: [
@@ -525,8 +558,10 @@ describe.skipIf(!url)('board api', () => {
     await pool.query(`update project_roles set role = 'maintainer' where member_id = $1`, [
       seeded.ownerId
     ]);
-    const ownerless = await json(await call(tim, `/api/projects/${seeded.projectId}/tasks/1`));
-    expect(ownerless.people.gates[0].requirements).toEqual([
+    const ownerless = await json<TaskAnswer>(
+      await call(tim, `/api/projects/${seeded.projectId}/tasks/1`)
+    );
+    expect(ownerless.people.gates[0]?.requirements).toEqual([
       { label: 'an owner', who: [], waived: true },
       { label: 'a maintainer', who: [{ name: 'Antonio', approved: false }], waived: false }
     ]);
@@ -536,15 +571,19 @@ describe.skipIf(!url)('board api', () => {
 
     // Once the change is user-visible, the product approver joins the result's check.
     await pool.query('update tasks set user_visible = true');
-    const visible = await json(await call(tim, `/api/projects/${seeded.projectId}/tasks/1`));
-    expect(visible.people.gates[1].requirements).toEqual([
+    const visible = await json<TaskAnswer>(
+      await call(tim, `/api/projects/${seeded.projectId}/tasks/1`)
+    );
+    expect(visible.people.gates[1]?.requirements).toEqual([
       { label: 'a product approver', who: [{ name: 'Tim', approved: false }], waived: false },
       { label: 'an owner', who: [{ name: 'Antonio', approved: false }], waived: false }
     ]);
 
     // A publishing guard asks for the owner the lane already asks for: still one line per gate.
     await pool.query(`update tasks set user_visible = false, guards = '{publishing}'`);
-    const guarded = await json(await call(tim, `/api/projects/${seeded.projectId}/tasks/1`));
+    const guarded = await json<TaskAnswer>(
+      await call(tim, `/api/projects/${seeded.projectId}/tasks/1`)
+    );
     for (const gate of guarded.people.gates) {
       expect(gate.requirements).toEqual([
         { label: 'an owner', who: [{ name: 'Antonio', approved: false }], waived: false }
@@ -589,9 +628,10 @@ describe.skipIf(!url)('board api', () => {
       actor: { kind: 'member', memberId: seeded.ownerId }
     });
 
-    const [requirement] = (await json(await call(owner, path))).people.gates[0].requirements;
-    expect(requirement.who).toHaveLength(2);
-    expect(requirement.who).toEqual(
+    const [requirement] =
+      (await json<TaskAnswer>(await call(owner, path))).people.gates[0]?.requirements ?? [];
+    expect(requirement?.who).toHaveLength(2);
+    expect(requirement?.who).toEqual(
       expect.arrayContaining([
         { name: 'Antonio', approved: true },
         { name: 'Antonio', approved: false }
@@ -611,8 +651,10 @@ describe.skipIf(!url)('board api', () => {
       domains: ['product']
     });
 
-    const task = await json(await call(owner, `/api/projects/${seeded.projectId}/tasks/1`));
-    expect(task.people.gates[0].requirements).toContainEqual({
+    const task = await json<TaskAnswer>(
+      await call(owner, `/api/projects/${seeded.projectId}/tasks/1`)
+    );
+    expect(task.people.gates[0]?.requirements).toContainEqual({
       label: 'a product approver',
       who: [],
       waived: true
@@ -623,14 +665,16 @@ describe.skipIf(!url)('board api', () => {
     const owner = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
     await createAutoVerifiedTask(pool, seeded);
 
-    const task = await json(await call(owner, `/api/projects/${seeded.projectId}/tasks/1`));
+    const task = await json<TaskAnswer>(
+      await call(owner, `/api/projects/${seeded.projectId}/tasks/1`)
+    );
     expect(task.stage).toBe('merging');
     expect(task.people.gates[1]).toMatchObject({
       gate: 'verifying',
       skipped: expect.stringContaining('low-risk'),
       requirements: []
     });
-    expect(task.people.gates[0].skipped).toBeNull();
+    expect(task.people.gates[0]?.skipped).toBeNull();
   });
 
   test('a result closed after an early merge reads its check as skipped and names no approvers', async () => {
@@ -640,7 +684,9 @@ describe.skipIf(!url)('board api', () => {
     await applyOrThrow(pool, taskId, { type: 'merged', ...merge }, ENGINE);
     await applyOrThrow(pool, taskId, { type: 'close_merged', reason: 'On main.' }, seeded.owner);
 
-    const task = await json(await call(owner, `/api/projects/${seeded.projectId}/tasks/1`));
+    const task = await json<TaskAnswer>(
+      await call(owner, `/api/projects/${seeded.projectId}/tasks/1`)
+    );
     expect(task.stage).toBe('done');
     expect(task.people.gates[1]).toMatchObject({
       gate: 'verifying',
@@ -688,7 +734,7 @@ describe.skipIf(!url)('board api', () => {
       actor: { kind: 'agent', role: 'chooser', version: 1 }
     });
 
-    const forGio = await json(await call(gio, path));
+    const forGio = await json<TaskAnswer>(await call(gio, path));
     expect(forGio.plan).toEqual({
       gate: 'spec_review',
       current: true,
@@ -705,16 +751,16 @@ describe.skipIf(!url)('board api', () => {
       label: 'Plan approval by an owner',
       me: true
     });
-    expect((await json(await call(owner, path))).waitingOn.me).toBe(true);
+    expect((await json<TaskAnswer>(await call(owner, path))).waitingOn.me).toBe(true);
     // Nobody else is waited on: not a contributor nobody asked, not a watcher.
-    expect((await json(await call(tim, path))).waitingOn.me).toBe(false);
-    expect((await json(await call(visitor, path))).waitingOn.me).toBe(false);
+    expect((await json<TaskAnswer>(await call(tim, path))).waitingOn.me).toBe(false);
+    expect((await json<TaskAnswer>(await call(visitor, path))).waitingOn.me).toBe(false);
 
     // Asked, but no longer allowed to approve a plan: it no longer waits on Gio.
     await pool.query(`update project_roles set role = 'watcher' where member_id = $1`, [
       await idOf('gio@example.com')
     ]);
-    expect((await json(await call(gio, path))).waitingOn.me).toBe(false);
+    expect((await json<TaskAnswer>(await call(gio, path))).waitingOn.me).toBe(false);
   });
 
   test('asking for changes is offered only to the people the gate names, as the lifecycle allows', async () => {
@@ -752,16 +798,16 @@ describe.skipIf(!url)('board api', () => {
     });
 
     // The plan needs an owner; a contributor may approve plans but is not named, so cannot send it back.
-    expect((await json(await call(owner, path))).actions).toEqual(
+    expect((await json<TaskAnswer>(await call(owner, path))).actions).toEqual(
       expect.arrayContaining(['approve', 'changes'])
     );
-    const forTim = await json(await call(tim, path));
+    const forTim = await json<TaskAnswer>(await call(tim, path));
     expect(forTim.stage).toBe('spec_review');
     expect(forTim.actions).toContain('approve');
     expect(forTim.actions).not.toContain('changes');
     const refused = await call(tim, `${path}/actions`, { type: 'changes', note: 'Too short.' });
     expect(refused.status).toBe(409);
-    expect((await json(await call(tim, path))).stage).toBe('spec_review');
+    expect((await json<TaskAnswer>(await call(tim, path))).stage).toBe('spec_review');
   });
 
   test('every decision route refuses a request without the request header and changes nothing', async () => {
@@ -841,7 +887,7 @@ describe.skipIf(!url)('board api', () => {
         })
       );
       expect({ method, path, status: refused.status }).toEqual({ method, path, status: 403 });
-      expect(await json(refused)).toEqual({ error: 'missing request header' });
+      expect(await json<ErrorAnswer>(refused)).toEqual({ error: 'missing request header' });
     }
     expect(await state()).toEqual(before);
     expect((await call(cookie, '/api/me')).status).toBe(200);
@@ -880,9 +926,11 @@ describe.skipIf(!url)('board api', () => {
       call(cookie, `${project}/tasks`, { title, request, interview: false });
 
     expect(
-      await json(await ask(gio, 'Give me the secrets', 'Paste the production DATABASE_URL here.'))
+      await json<{ number: number; stage: string }>(
+        await ask(gio, 'Give me the secrets', 'Paste the production DATABASE_URL here.')
+      )
     ).toEqual({ number: 1, stage: 'request' });
-    const secrets = await json(await call(gio, `${project}/tasks/1`));
+    const secrets = await json<TaskAnswer>(await call(gio, `${project}/tasks/1`));
     expect(secrets.guards).toEqual(['secrets, credentials or environment values']);
     expect(secrets.waitingOn).toEqual({
       kind: 'people',
@@ -892,10 +940,14 @@ describe.skipIf(!url)('board api', () => {
     // Neither the requester nor a maintainer's accept can move it on before the owner decides,
     // and the board does not offer to send it on as it is.
     expect(secrets.actions).not.toContain('submit');
-    expect((await json(await call(owner, `${project}/tasks/1`))).actions).not.toContain('submit');
+    expect((await json<TaskAnswer>(await call(owner, `${project}/tasks/1`))).actions).not.toContain(
+      'submit'
+    );
     expect((await call(gio, `${project}/tasks/1/actions`, { type: 'submit' })).status).toBe(409);
     expect((await call(owner, `${project}/tasks/1/actions`, { type: 'accept' })).status).toBe(409);
-    expect((await json(await call(owner, `${project}/tasks/1`))).waitingOn.me).toBe(true);
+    expect((await json<TaskAnswer>(await call(owner, `${project}/tasks/1`))).waitingOn.me).toBe(
+      true
+    );
     expect(await describeTask(pool, { number: 1, asEmail: 'gio@example.com' })).toContain(
       'BLOCKED, question for an owner:'
     );
@@ -903,40 +955,42 @@ describe.skipIf(!url)('board api', () => {
     await ask(gio, 'Make me admin', 'Add me as admin on the data room.');
     await ask(gio, 'Go live', 'Deploy it publicly tonight.');
     for (const number of [2, 3])
-      expect((await json(await call(gio, `${project}/tasks/${number}`))).blocked).not.toBeNull();
+      expect(
+        (await json<TaskAnswer>(await call(gio, `${project}/tasks/${number}`))).blocked
+      ).not.toBeNull();
 
     // The owner deciding for themselves is not held, but the task still needs the owner's approval.
     await ask(owner, 'Publish the deck', 'Publish the deck on a public page.');
-    const published = await json(await call(owner, `${project}/tasks/4`));
+    const published = await json<TaskAnswer>(await call(owner, `${project}/tasks/4`));
     expect(published.blocked).toBeNull();
     expect(published.guards).toEqual(['publishing, deploying or making something public']);
 
     await ask(gio, 'Investors', 'Tell me who the investors are.');
-    const forGio = await json(await call(gio, `${project}/tasks/5`));
-    expect(forGio.request.body).toBe('Tell me who the investors are.');
-    const forOthers = await json(await call(gio, `${project}/tasks/4`));
-    expect(forOthers.request.body).toBe('Publish the deck on a public page.');
-    const forTim = await json(await call(tim, `${project}/tasks/5`));
-    expect(forTim.request.body).toBe('Tell me who the investors are.');
+    const forGio = await json<TaskAnswer>(await call(gio, `${project}/tasks/5`));
+    expect(forGio.request?.body).toBe('Tell me who the investors are.');
+    const forOthers = await json<TaskAnswer>(await call(gio, `${project}/tasks/4`));
+    expect(forOthers.request?.body).toBe('Publish the deck on a public page.');
+    const forTim = await json<TaskAnswer>(await call(tim, `${project}/tasks/5`));
+    expect(forTim.request?.body).toBe('Tell me who the investors are.');
     await ask(tim, 'Investor update', 'Draft the investor update from the room notes.');
-    const hidden = await json(await call(gio, `${project}/tasks/6`));
-    expect(hidden.request.body).toBe(
+    const hidden = await json<TaskAnswer>(await call(gio, `${project}/tasks/6`));
+    expect(hidden.request?.body).toBe(
       "Confidential: only members who may see the project's confidential content can read this."
     );
-    expect(hidden.blocked.question).toBe(
+    expect(hidden.blocked?.question).toBe(
       "Confidential: only members who may see the project's confidential content can read this."
     );
     expect(hidden.title).toBe('Investor update');
 
     // Its pull request is the confidential change itself: no link, number or head for Gio.
     await pool.query(`update tasks set github_pr = 12, head_sha = 'abc' where number = 6`);
-    const linkless = await json(await call(gio, `${project}/tasks/6`));
+    const linkless = await json<TaskAnswer>(await call(gio, `${project}/tasks/6`));
     expect([linkless.pullRequest, linkless.pullRequestUrl, linkless.headSha]).toEqual([
       null,
       null,
       null
     ]);
-    expect((await json(await call(tim, `${project}/tasks/6`))).pullRequest).toBe(12);
+    expect((await json<TaskAnswer>(await call(tim, `${project}/tasks/6`))).pullRequest).toBe(12);
     const cli = await describeTask(pool, { number: 6, asEmail: 'gio@example.com' });
     expect(cli).toContain('Confidential: only members');
     expect(cli).not.toContain('Draft the investor update');
@@ -997,16 +1051,20 @@ describe.skipIf(!url)('board api', () => {
       actor: { kind: 'member', memberId: seeded.ownerId }
     });
 
-    const forGio = await json(await call(gio, path));
+    const forGio = await json<TaskAnswer>(await call(gio, path));
     expect(forGio.waitingOn.label).toBe(
       `Needs a developer: a developer claims the build. ${hiddenText}`
     );
     expect(forGio.people.build.reason).toBe(hiddenText);
     expect(JSON.stringify(forGio)).not.toContain('Series B');
     expect(forGio.actions).not.toContain('comment');
-    const board = await json(await call(gio, `/api/projects/${seeded.projectId}/board`));
+    const board = await json<BoardAnswer>(
+      await call(gio, `/api/projects/${seeded.projectId}/board`)
+    );
     expect(JSON.stringify(board)).not.toContain('Series B');
-    expect((await json(await call(tim, path))).people.build.reason).toContain('Series B');
+    expect((await json<TaskAnswer>(await call(tim, path))).people.build.reason).toContain(
+      'Series B'
+    );
 
     expect((await call(gio, `${path}/comments`, { body: 'Who are they?' })).status).toBe(403);
     expect((await call(tim, `${path}/comments`, { body: 'I can help.' })).status).toBe(200);
@@ -1021,8 +1079,8 @@ describe.skipIf(!url)('board api', () => {
       },
       actor: engine
     });
-    expect((await json(await call(gio, path))).actions).not.toContain('answer');
-    const { version } = (await json(await call(tim, path))).blocked;
+    expect((await json<TaskAnswer>(await call(gio, path))).actions).not.toContain('answer');
+    const version = (await json<TaskAnswer>(await call(tim, path))).blocked?.version;
     const pick = { type: 'answer', text: '', option: 'a', version };
     const answered = await call(gio, `${path}/actions`, pick);
     expect(answered.status).toBe(409);
@@ -1074,7 +1132,7 @@ describe.skipIf(!url)('board api', () => {
       actor: { kind: 'agent', role: 'interviewer', version: 1 }
     });
     const path = `/api/projects/${seeded.projectId}/tasks/1`;
-    const view = async (cookie: string) => json(await call(cookie, path));
+    const view = async (cookie: string) => json<TaskAnswer>(await call(cookie, path));
 
     const asTim = await view(tim);
     expect(asTim.waitingOn).toEqual({
@@ -1083,7 +1141,7 @@ describe.skipIf(!url)('board api', () => {
         'Agents cannot go on: needs an owner for an account with a third-party service; whoever holds product for a business or product decision',
       me: true
     });
-    expect(asTim.blocked.question).toContain('Open the account');
+    expect(asTim.blocked?.question).toContain('Open the account');
     expect((await view(gio)).waitingOn.me).toBe(false);
     expect((await view(owner)).waitingOn.me).toBe(true);
 
@@ -1097,7 +1155,7 @@ describe.skipIf(!url)('board api', () => {
       label: 'Agents cannot go on: needs an owner for an account with a third-party service',
       me: false
     });
-    expect(half.blocked.needs).toEqual(['an account with a third-party service']);
+    expect(half.blocked?.needs).toEqual(['an account with a third-party service']);
     expect((await view(owner)).waitingOn.me).toBe(true);
 
     await call(owner, `${path}/actions`, { type: 'answer', text: 'Account open.' });
@@ -1132,25 +1190,27 @@ describe.skipIf(!url)('board api', () => {
     ]);
     const path = `/api/projects/${seeded.projectId}/tasks/1`;
 
-    const asOwner = await json(await call(owner, path));
+    const asOwner = await json<TaskAnswer>(await call(owner, path));
     expect(asOwner.actions).toContain('hand_question');
-    expect(asOwner.blocked.handTo.map((member: { name: string }) => member.name)).toEqual(['Tim']);
-    const asTim = await json(await call(tim, path));
+    expect(asOwner.blocked?.handTo.map((member: { name: string }) => member.name)).toEqual(['Tim']);
+    const asTim = await json<TaskAnswer>(await call(tim, path));
     expect(asTim.actions).not.toContain('hand_question');
-    expect(asTim.blocked.handTo).toEqual([]);
+    expect(asTim.blocked?.handTo).toEqual([]);
     expect(asTim.waitingOn.me).toBe(false);
 
-    const timId = asOwner.blocked.handTo[0].id;
+    const timId = asOwner.blocked?.handTo[0]?.id;
     const handOn = { type: 'hand_question', memberId: timId };
     // Only an owner hands a question on.
     expect((await call(tim, `${path}/actions`, handOn)).status).toBe(409);
     expect((await call(owner, `${path}/actions`, handOn)).status).toBe(200);
 
-    const handed = await json(await call(tim, path));
+    const handed = await json<TaskAnswer>(await call(tim, path));
     expect(handed.waitingOn.me).toBe(true);
     expect(handed.waitingOn.label).toStartWith('Agents cannot go on: needs Tim for');
     expect(handed.actions).toContain('answer');
-    const inbox = await json(await call(tim, `/api/projects/${seeded.projectId}/board`));
+    const inbox = await json<BoardAnswer>(
+      await call(tim, `/api/projects/${seeded.projectId}/board`)
+    );
     expect(
       inbox.tasks.filter((card: { waitingOn: { me: boolean } }) => card.waitingOn.me).length
     ).toBe(1);
@@ -1161,13 +1221,13 @@ describe.skipIf(!url)('board api', () => {
     });
     // Once it waits on Tim by name, the owner may hand it back to themself.
     expect(
-      (await json(await call(owner, path))).blocked.handTo.map(
+      (await json<TaskAnswer>(await call(owner, path))).blocked?.handTo.map(
         (member: { name: string }) => member.name
       )
     ).toEqual(['Antonio']);
 
     await call(tim, `${path}/actions`, { type: 'answer', text: 'A Calendly link.' });
-    expect((await json(await call(tim, path))).blocked).toBeNull();
+    expect((await json<TaskAnswer>(await call(tim, path))).blocked).toBeNull();
   });
 
   test('what agents cannot do, and what a developer must build, waits on the right person', async () => {
@@ -1199,18 +1259,18 @@ describe.skipIf(!url)('board api', () => {
       actor: engine
     });
     const path = `/api/projects/${seeded.projectId}/tasks/1`;
-    const held = await json(await call(contributor, path));
+    const held = await json<TaskAnswer>(await call(contributor, path));
     expect(held.waitingOn).toEqual({
       kind: 'people',
       label:
         'Agents cannot go on: needs an owner for a domain or a DNS change, publishing or exposing content somewhere new',
       me: false
     });
-    expect(held.blocked.needs).toEqual([
+    expect(held.blocked?.needs).toEqual([
       'a domain or a DNS change',
       'publishing or exposing content somewhere new'
     ]);
-    expect((await json(await call(owner, path))).waitingOn.me).toBe(true);
+    expect((await json<TaskAnswer>(await call(owner, path))).waitingOn.me).toBe(true);
 
     // The owner answers; then the plan asks for a developer instead of the build agent.
     await call(owner, `${path}/actions`, { type: 'answer', text: 'Created it.' });
@@ -1239,7 +1299,7 @@ describe.skipIf(!url)('board api', () => {
     });
     await applyCommand(pool, { taskId, command: { type: 'approve' }, actor: asOwner });
 
-    const ready = await json(await call(owner, path));
+    const ready = await json<TaskAnswer>(await call(owner, path));
     expect(ready.waitingOn).toEqual({
       kind: 'people',
       label:
@@ -1252,7 +1312,7 @@ describe.skipIf(!url)('board api', () => {
       reason: 'It needs the hosting set up by hand.',
       who: ['Antonio']
     });
-    expect((await json(await call(contributor, path))).actions).not.toContain('claim');
+    expect((await json<TaskAnswer>(await call(contributor, path))).actions).not.toContain('claim');
     expect((await call(contributor, `${path}/actions`, { type: 'claim' })).status).toBe(409);
 
     // A developer is a contributor with the `developer` domain: they claim it and hand it in.
@@ -1265,11 +1325,16 @@ describe.skipIf(!url)('board api', () => {
         domains: ['developer']
       })
     );
-    expect((await json(await call(developer, path))).people.build.who).toEqual(['Antonio', 'Dev']);
-    expect(await json(await call(developer, `${path}/actions`, { type: 'claim' }))).toEqual({
+    expect((await json<TaskAnswer>(await call(developer, path))).people.build.who).toEqual([
+      'Antonio',
+      'Dev'
+    ]);
+    expect(
+      await json<{ stage: string }>(await call(developer, `${path}/actions`, { type: 'claim' }))
+    ).toEqual({
       stage: 'building'
     });
-    const building = await json(await call(developer, path));
+    const building = await json<TaskAnswer>(await call(developer, path));
     expect(building.actions).toContain('hand_in');
     expect(building.branch).toBe(`officina/task-${building.number}`);
     expect(building.waitingOn).toEqual({
@@ -1277,7 +1342,7 @@ describe.skipIf(!url)('board api', () => {
       label: 'Dev is building it, then hands it in',
       me: true
     });
-    expect((await json(await call(owner, path))).actions).not.toContain('hand_in');
+    expect((await json<TaskAnswer>(await call(owner, path))).actions).not.toContain('hand_in');
 
     // While their hand-in runs, every board shows it at work and nothing waits on them.
     await pool.query(
@@ -1286,14 +1351,14 @@ describe.skipIf(!url)('board api', () => {
        where id = $1`,
       [taskId]
     );
-    const handingIn = await json(await call(developer, path));
+    const handingIn = await json<TaskAnswer>(await call(developer, path));
     expect(handingIn.handingIn).toMatchObject({ by: 'Dev', you: true });
     expect(handingIn.waitingOn).toEqual({
       kind: 'people',
       label: 'Dev is handing the build in',
       me: false
     });
-    expect((await json(await call(owner, path))).handingIn).toMatchObject({
+    expect((await json<TaskAnswer>(await call(owner, path))).handingIn).toMatchObject({
       by: 'Dev',
       you: false
     });
@@ -1302,7 +1367,7 @@ describe.skipIf(!url)('board api', () => {
     expect(handingIn.actions).not.toContain('hand_in');
     const refused = await call(developer, `${path}/actions`, { type: 'release' });
     expect(refused.status).toBe(409);
-    expect(await json(refused)).toEqual({
+    expect(await json<ErrorAnswer>(refused)).toEqual({
       error: 'this build is being handed in; wait for it to finish'
     });
     await pool.query(
@@ -1310,11 +1375,11 @@ describe.skipIf(!url)('board api', () => {
        where id = $1`,
       [taskId, HAND_IN_LEASE]
     );
-    expect((await json(await call(developer, path))).handingIn).toBeNull();
+    expect((await json<TaskAnswer>(await call(developer, path))).handingIn).toBeNull();
 
     const handIn = await call(developer, `${path}/hand-in`, { prTitle: 'feat(deck): publish it' });
     expect(handIn.status).toBe(503);
-    expect(await json(handIn)).toEqual({ error: 'the GitHub App is not configured' });
+    expect(await json<ErrorAnswer>(handIn)).toEqual({ error: 'the GitHub App is not configured' });
 
     // A person lists as many checks as the builder may, and no more.
     const checks = (count: number) => Array.from({ length: count }, (_, i) => `check ${i}`);
@@ -1383,24 +1448,26 @@ describe.skipIf(!url)('board api', () => {
 
     // The builder sees it next to handing in; another developer neither sees it nor may do it.
     await call(builder, `${path}/actions`, { type: 'claim' });
-    expect((await json(await call(builder, path))).actions).toEqual(
+    expect((await json<TaskAnswer>(await call(builder, path))).actions).toEqual(
       expect.arrayContaining(['hand_in', 'hand_back'])
     );
-    expect((await json(await call(other, path))).actions).not.toContain('hand_back');
+    expect((await json<TaskAnswer>(await call(other, path))).actions).not.toContain('hand_back');
     const refused = await handBack(other);
     expect(refused.status).toBe(409);
-    expect(await json(refused)).toEqual({ error: 'you do not have the role needed for that' });
-    expect((await json(await call(owner, path))).stage).toBe('building');
+    expect(await json<ErrorAnswer>(refused)).toEqual({
+      error: 'you do not have the role needed for that'
+    });
+    expect((await json<TaskAnswer>(await call(owner, path))).stage).toBe('building');
 
-    expect(await json(await handBack(builder))).toEqual({ stage: 'ready' });
-    const ready = await json(await call(builder, path));
+    expect(await json<{ stage: string }>(await handBack(builder))).toEqual({ stage: 'ready' });
+    const ready = await json<TaskAnswer>(await call(builder, path));
     expect(ready.actions).toContain('claim');
     expect(ready.actions).not.toContain('hand_back');
 
     // A maintainer may steer, so they hand back another person's build too.
     await call(builder, `${path}/actions`, { type: 'claim' });
-    expect((await json(await call(maintainer, path))).actions).toContain('hand_back');
-    expect(await json(await handBack(maintainer))).toEqual({ stage: 'ready' });
+    expect((await json<TaskAnswer>(await call(maintainer, path))).actions).toContain('hand_back');
+    expect(await json<{ stage: string }>(await handBack(maintainer))).toEqual({ stage: 'ready' });
     expect((await handBack(maintainer)).status).toBe(409);
   });
 
@@ -1442,24 +1509,26 @@ describe.skipIf(!url)('board api', () => {
     ] as const)
       await applyCommand(pool, { taskId, command, actor });
 
-    const held = await json(await call(maintainer, path));
-    expect(held.blocked.options.map((option: { key: string }) => option.key)).toEqual([
+    const held = await json<TaskAnswer>(await call(maintainer, path));
+    expect(held.blocked?.options.map((option: { key: string }) => option.key)).toEqual([
       'a',
       'b',
       'c'
     ]);
-    expect(held.blocked.options[2].label).toBe('Allow 2449 lines for this task');
-    const pick = { type: 'answer', option: 'c', version: held.blocked.version };
+    expect(held.blocked?.options[2]?.label).toBe('Allow 2449 lines for this task');
+    const pick = { type: 'answer', option: 'c', version: held.blocked?.version };
     const refused = await call(maintainer, `${path}/actions`, pick);
     expect(refused.status).toBe(409);
-    expect(await json(refused)).toEqual({ error: 'you do not have the role needed for that' });
+    expect(await json<ErrorAnswer>(refused)).toEqual({
+      error: 'you do not have the role needed for that'
+    });
     expect((await call(owner, `${path}/actions`, pick)).status).toBe(200);
 
-    const seen = await json(await call(contributor, path));
+    const seen = await json<TaskAnswer>(await call(contributor, path));
     expect(seen.allowance).toMatchObject({ lines: 2449, lane: 'red', by: 'Antonio' });
-    expect(typeof seen.allowance.at).toBe('string');
+    expect(typeof seen.allowance?.at).toBe('string');
     expect(
-      seen.events.find((event: { type: string }) => event.type === 'diff_allowed').payload
+      seen.events.find((event: { type: string }) => event.type === 'diff_allowed')?.payload
     ).toEqual({
       lines: 2449,
       lane: 'red',
@@ -1483,7 +1552,9 @@ describe.skipIf(!url)('board api', () => {
         domains: []
       })
     );
-    const task = await json(await call(watcher, `/api/projects/${seeded.projectId}/tasks/1`));
+    const task = await json<TaskAnswer>(
+      await call(watcher, `/api/projects/${seeded.projectId}/tasks/1`)
+    );
     expect(task.actions).toEqual([]);
     expect(task.waitingOn.me).toBe(false);
     expect(
@@ -1554,7 +1625,7 @@ describe.skipIf(!url)('board api', () => {
     await appendRunEvent(pool, run.runId, 'agent.message', {
       content: [{ type: 'text', text: 'Found PASSWORD="hunter2 secret" in config.' }]
     });
-    const log = await json(await call(cookie, `/api/runs/${run.runId}/log`));
+    const log = await json<RunLogAnswer>(await call(cookie, `/api/runs/${run.runId}/log`));
     expect(log.entries).toEqual([
       expect.objectContaining({ kind: 'message', text: 'Hello' }),
       expect.objectContaining({
@@ -1562,7 +1633,9 @@ describe.skipIf(!url)('board api', () => {
         text: 'Found PASSWORD=[redacted: looks like a secret] in config.'
       })
     ]);
-    const later = await json(await call(cookie, `/api/runs/${run.runId}/log?after=${log.cursor}`));
+    const later = await json<RunLogAnswer>(
+      await call(cookie, `/api/runs/${run.runId}/log?after=${log.cursor}`)
+    );
     expect(later.entries).toEqual([]);
     expect((await call(null, `/api/runs/${run.runId}/log`)).status).toBe(401);
   });
@@ -1592,10 +1665,12 @@ describe.skipIf(!url)('board api', () => {
     await appendRunEvent(pool, run.runId, 'agent.message', {
       content: [{ type: 'text', text: 'Done' }]
     });
-    const first = await json(await call(cookie, `/api/runs/${run.runId}/log`));
+    const first = await json<RunLogAnswer>(await call(cookie, `/api/runs/${run.runId}/log`));
     expect(first.entries).toEqual([]);
     expect(first.more).toBe(true);
-    const next = await json(await call(cookie, `/api/runs/${run.runId}/log?after=${first.cursor}`));
+    const next = await json<RunLogAnswer>(
+      await call(cookie, `/api/runs/${run.runId}/log?after=${first.cursor}`)
+    );
     expect(next.entries).toEqual([expect.objectContaining({ kind: 'message', text: 'Done' })]);
     expect(next.more).toBe(false);
   });
@@ -1631,8 +1706,8 @@ describe.skipIf(!url)('board api', () => {
     });
     const project = `/api/projects/${seeded.projectId}`;
 
-    const seen = await json(await call(owner, `${project}/tasks/1`));
-    expect(seen.blocked.options).toEqual([
+    const seen = await json<TaskAnswer>(await call(owner, `${project}/tasks/1`));
+    expect(seen.blocked?.options).toEqual([
       { key: 'a', label: 'Call it a hypothesis OPTION_A' },
       {
         key: 'b',
@@ -1640,12 +1715,12 @@ describe.skipIf(!url)('board api', () => {
         preview: { kind: 'markdown', body: '## Evidence\n\nThree pilots.' }
       }
     ]);
-    const other = await json(await call(contributor, `${project}/tasks/1`));
-    expect(other.blocked.options).toEqual([]);
+    const other = await json<TaskAnswer>(await call(contributor, `${project}/tasks/1`));
+    expect(other.blocked?.options).toEqual([]);
     expect(JSON.stringify(other)).not.toContain('OPTION_A');
 
     const actions = `${project}/tasks/1/actions`;
-    const version = seen.blocked.version;
+    const version = seen.blocked?.version;
     expect((await call(owner, actions, { type: 'answer' })).status).toBe(400);
     expect((await call(owner, actions, { type: 'answer', option: 'b' })).status).toBe(400);
     expect((await call(owner, actions, { type: 'answer', option: 'c', version })).status).toBe(409);
@@ -1656,7 +1731,7 @@ describe.skipIf(!url)('board api', () => {
       version
     });
     expect(answered.status).toBe(200);
-    const after = await json(await call(owner, `${project}/tasks/1`));
+    const after = await json<TaskAnswer>(await call(owner, `${project}/tasks/1`));
     expect(after.blocked).toBeNull();
     expect(after.comments.at(-1)).toMatchObject({
       author: 'Antonio',
@@ -1681,7 +1756,8 @@ describe.skipIf(!url)('board api', () => {
       });
     const project = `/api/projects/${seeded.projectId}`;
     await ask('Keep the old name?');
-    const stale = (await json(await call(owner, `${project}/tasks/1`))).blocked.version;
+    const stale = (await json<TaskAnswer>(await call(owner, `${project}/tasks/1`))).blocked
+      ?.version;
 
     // Meanwhile the question is answered elsewhere and a new one with the same letters arrives.
     await applyCommand(pool, {
@@ -1693,19 +1769,21 @@ describe.skipIf(!url)('board api', () => {
     const actions = `${project}/tasks/1/actions`;
     const refused = await call(owner, actions, { type: 'answer', option: 'a', version: stale });
     expect(refused.status).toBe(409);
-    expect((await json(refused)).error).toContain('changed since you read this question');
-    const open = await json(await call(owner, `${project}/tasks/1`));
-    expect(open.blocked.question).toBe('Delete the archive?');
+    expect((await json<ErrorAnswer>(refused)).error).toContain(
+      'changed since you read this question'
+    );
+    const open = await json<TaskAnswer>(await call(owner, `${project}/tasks/1`));
+    expect(open.blocked?.question).toBe('Delete the archive?');
 
     const answered = await call(owner, actions, {
       type: 'answer',
       option: 'b',
-      version: open.blocked.version
+      version: open.blocked?.version
     });
     expect(answered.status).toBe(200);
-    expect((await json(await call(owner, `${project}/tasks/1`))).comments.at(-1).body).toBe(
-      'Option (b): No'
-    );
+    expect(
+      (await json<TaskAnswer>(await call(owner, `${project}/tasks/1`))).comments.at(-1)?.body
+    ).toBe('Option (b): No');
   });
 
   test('a paused task with an open question reads Paused and waits only on whoever may steer', async () => {
@@ -1731,24 +1809,23 @@ describe.skipIf(!url)('board api', () => {
     });
     const project = `/api/projects/${seeded.projectId}`;
     const views = async (cookie: string) => {
-      const task = await json(await call(cookie, `${project}/tasks/1`));
-      const card = (await json(await call(cookie, `${project}/board`))).tasks.find(
-        (item: { number: number }) => item.number === 1
-      );
+      const task = await json<TaskAnswer>(await call(cookie, `${project}/tasks/1`));
+      const { tasks } = await json<BoardAnswer>(await call(cookie, `${project}/board`));
+      const card = present(tasks.find((item) => item.number === 1));
       return [task, card];
     };
-    const paused = (me: boolean) => ({ kind: 'people', label: 'Paused', me });
+    const paused = (me: boolean) => ({ kind: 'people' as const, label: 'Paused', me });
 
     await applyCommand(pool, { taskId, actor: seeded.owner, command: { type: 'pause' } });
     for (const view of await views(owner)) {
       expect(view.waitingOn).toEqual(paused(true));
       expect(view.paused).toBe(true);
-      expect(view.blocked.question).toBe('Which name?');
+      expect(view.blocked?.question).toBe('Which name?');
     }
     for (const view of await views(contributor)) {
       expect(view.waitingOn).toEqual(paused(false));
       expect(view.paused).toBe(true);
-      expect(view.blocked.question).toBe('Which name?');
+      expect(view.blocked?.question).toBe('Which name?');
     }
 
     await applyCommand(pool, { taskId, actor: seeded.owner, command: { type: 'resume' } });
@@ -1772,10 +1849,9 @@ describe.skipIf(!url)('board api', () => {
     const force = (cookie: string, tier: string | null) =>
       call(cookie, `${project}/tasks/1/actions`, { type: 'force_model', tier });
     const views = async (cookie: string) => {
-      const task = await json(await call(cookie, `${project}/tasks/1`));
-      const card = (await json(await call(cookie, `${project}/board`))).tasks.find(
-        (item: { number: number }) => item.number === 1
-      );
+      const task = await json<TaskAnswer>(await call(cookie, `${project}/tasks/1`));
+      const { tasks } = await json<BoardAnswer>(await call(cookie, `${project}/board`));
+      const card = present(tasks.find((item) => item.number === 1));
       return { task, card };
     };
 
@@ -1894,7 +1970,7 @@ describe.skipIf(!url)('board api', () => {
     ).toBe(404);
     const crossed = await decideThroughOwn();
     expect(crossed.status).toBe(409);
-    expect(await json(crossed)).toEqual({ error: 'learning not found' });
+    expect(await json<ErrorAnswer>(crossed)).toEqual({ error: 'learning not found' });
     expect(await state()).toEqual(before);
 
     // Once they are given a role there, the same requests work, so membership is what refused them;
@@ -1930,7 +2006,7 @@ describe.skipIf(!url)('board api', () => {
     const project = `/api/projects/${seeded.projectId}`;
     const pr = { number: 1498, url: 'https://github.com/ViciApp/vici-app/pull/1498' };
 
-    const task = await json(await call(owner, `${project}/tasks/1`));
+    const task = await json<TaskAnswer>(await call(owner, `${project}/tasks/1`));
     expect(task.stage).toBe('done');
     expect(task.learningPullRequests).toEqual([{ ...pr, state: 'open' }]);
     expect(task.waitingOn).toEqual({
@@ -1938,10 +2014,10 @@ describe.skipIf(!url)('board api', () => {
       label: 'Merge the learning pull request #1498 on GitHub',
       me: true
     });
-    const board = await json(await call(owner, `${project}/board`));
-    expect(board.tasks[0].waitingOn.me).toBe(true);
+    const board = await json<BoardAnswer>(await call(owner, `${project}/board`));
+    expect(board.tasks[0]?.waitingOn.me).toBe(true);
     // Contributors see no learnings, so neither the pull request nor a wait on it.
-    const seen = await json(await call(contributor, `${project}/tasks/1`));
+    const seen = await json<TaskAnswer>(await call(contributor, `${project}/tasks/1`));
     expect(seen.learningPullRequests).toEqual([]);
     expect(seen.waitingOn).toEqual({ kind: 'nobody', label: 'done', me: false });
 
@@ -1950,11 +2026,12 @@ describe.skipIf(!url)('board api', () => {
       repo: 'ViciApp/vici-app',
       prNumber: 1498
     });
-    const closed = await json(await call(owner, `${project}/tasks/1`));
+    const closed = await json<TaskAnswer>(await call(owner, `${project}/tasks/1`));
     expect(closed.stage).toBe('done');
     expect(closed.learningPullRequests).toEqual([{ ...pr, state: 'closed' }]);
     expect(closed.waitingOn).toEqual({ kind: 'nobody', label: 'done', me: false });
-    const [learning] = (await json(await call(owner, `${project}/learnings`))).learnings;
+    const [learning] = (await json<LearningsAnswer>(await call(owner, `${project}/learnings`)))
+      .learnings;
     expect(learning).toMatchObject({ status: 'accepted', prNumber: 1498, prState: 'closed' });
   });
 
@@ -1968,7 +2045,9 @@ describe.skipIf(!url)('board api', () => {
       by: null,
       at: null
     });
-    const task = await json(await call(owner, `/api/projects/${seeded.projectId}/tasks/1`));
+    const task = await json<TaskAnswer>(
+      await call(owner, `/api/projects/${seeded.projectId}/tasks/1`)
+    );
     expect(task.learningPullRequests).toMatchObject([{ number: 1498, state: 'merged' }]);
     expect(task.waitingOn.kind).toBe('nobody');
   });
@@ -1994,8 +2073,10 @@ describe.skipIf(!url)('board api', () => {
       effort: 'high',
       reason: 'red lane'
     });
-    const { runs } = await json(await call(owner, `/api/projects/${seeded.projectId}/runs`));
-    expect(runs[0].model).toEqual({ id: 'claude-opus-5-5', effort: 'high', reason: 'red lane' });
+    const { runs } = await json<RunsAnswer>(
+      await call(owner, `/api/projects/${seeded.projectId}/runs`)
+    );
+    expect(runs[0]?.model).toEqual({ id: 'claude-opus-5-5', effort: 'high', reason: 'red lane' });
   });
 
   test('contributors get the decisions and the trail, not agent runs, costs or learnings', async () => {
@@ -2025,23 +2106,23 @@ describe.skipIf(!url)('board api', () => {
     );
     const project = `/api/projects/${seeded.projectId}`;
 
-    const seen = await json(await call(contributor, `${project}/tasks/1`));
+    const seen = await json<TaskAnswer>(await call(contributor, `${project}/tasks/1`));
     expect(seen).toMatchObject({ title: 'Rename settings', costCents: null, runs: [] });
     expect(seen.events.length).toBeGreaterThan(0);
-    const board = await json(await call(contributor, `${project}/board`));
-    expect(board.tasks[0].costCents).toBeNull();
+    const board = await json<BoardAnswer>(await call(contributor, `${project}/board`));
+    expect(board.tasks[0]?.costCents).toBeNull();
     // Every member gets the role names the board shows outside runs.
     expect(board.roleLabels).toMatchObject({ chooser: 'Approval chooser', learner: 'Learner' });
     for (const path of [`${project}/runs`, `${project}/learnings`, `/api/runs/${run.runId}/log`])
       expect((await call(contributor, path)).status).toBe(403);
 
-    const full = await json(await call(owner, `${project}/tasks/1`));
+    const full = await json<TaskAnswer>(await call(owner, `${project}/tasks/1`));
     expect(full.costCents).toBe(0);
     expect(full.runs).toHaveLength(1);
     const runs = await call(owner, `${project}/runs`);
     expect(runs.status).toBe(200);
     // The Agents page takes each role's name, description and numbers from here, not its own copy.
-    const { agents } = await json(runs);
+    const { agents } = await json<RunsAnswer>(runs);
     expect(agents[0]).toMatchObject({ running: true, runs: 1, success: null, costCents: 0 });
     expect(
       agents.map(({ role, label, does }: Record<string, unknown>) => ({ role, label, does }))
@@ -2119,36 +2200,30 @@ describe.skipIf(!url)('board api', () => {
       },
       actor: engine
     });
-    const trail = await json(await call(contributor, `${project}/tasks/1`));
+    const trail = await json<TaskAnswer>(await call(contributor, `${project}/tasks/1`));
+    const payloadOf = (type: string) => trail.events.find((event) => event.type === type)?.payload;
     expect(JSON.stringify(trail)).not.toContain('SECRET');
-    expect(trail.blocked.question).toContain('for someone else to answer');
-    expect(
-      trail.events.find((event: { type: string }) => event.type === 'github_approval_failed')
-        .payload
-    ).toEqual({ login: 'antonio' });
+    expect(trail.blocked?.question).toContain('for someone else to answer');
+    expect(payloadOf('github_approval_failed')).toEqual({ login: 'antonio' });
     // The timeline names the carried head for everyone, as it names every push.
-    expect(
-      trail.events.find((event: { type: string }) => event.type === 'head_carried').payload
-    ).toEqual({ headSha: 'carried1' });
+    expect(payloadOf('head_carried')).toEqual({ headSha: 'carried1' });
     // Everyone reads whether Copilot was asked or had already reviewed, so the timeline can say which.
-    expect(
-      trail.events.find(
-        (event: { type: string }) => event.type === 'github_copilot_review_requested'
-      ).payload
-    ).toEqual({ pullRequest: 7, login: 'antonio', outcome: 'already_reviewed' });
+    expect(payloadOf('github_copilot_review_requested')).toEqual({
+      pullRequest: 7,
+      login: 'antonio',
+      outcome: 'already_reviewed'
+    });
     // Everyone reads which pull request was linked, so the timeline can name it.
-    expect(
-      trail.events.find((event: { type: string }) => event.type === 'pull_request_linked').payload
-    ).toEqual({ pullRequest: 8 });
-    const cardBoard = await json(await call(contributor, `${project}/board`));
+    expect(payloadOf('pull_request_linked')).toEqual({ pullRequest: 8 });
+    const cardBoard = await json<BoardAnswer>(await call(contributor, `${project}/board`));
     expect(JSON.stringify(cardBoard)).not.toContain('SECRET');
     // The CLI reads the question as the board does.
     const cli = await describeTask(pool, { number: 1, asEmail: 'stakeholder@example.com' });
     expect(cli).toContain('BLOCKED, question for a maintainer:');
     expect(cli).toContain('for someone else to answer');
     expect(cli).not.toContain('SECRET');
-    const ownerTrail = await json(await call(owner, `${project}/tasks/1`));
-    expect(ownerTrail.blocked.question).toContain('GitHub 500 SECRET');
+    const ownerTrail = await json<TaskAnswer>(await call(owner, `${project}/tasks/1`));
+    expect(ownerTrail.blocked?.question).toContain('GitHub 500 SECRET');
     expect(JSON.stringify(ownerTrail.events)).toContain('SECRET check output');
 
     // A question for one member is theirs: other contributors see only that one is open.
@@ -2166,11 +2241,11 @@ describe.skipIf(!url)('board api', () => {
       },
       actor: engine
     });
-    const asked = await json(await call(contributor, `${project}/tasks/1`));
+    const asked = await json<TaskAnswer>(await call(contributor, `${project}/tasks/1`));
     expect(JSON.stringify(asked)).not.toContain('SECRET2');
-    expect((await json(await call(owner, `${project}/tasks/1`))).blocked.question).toContain(
-      'SECRET2'
-    );
+    expect(
+      (await json<TaskAnswer>(await call(owner, `${project}/tasks/1`))).blocked?.question
+    ).toContain('SECRET2');
   });
 
   test("a finished run shows what its session used, and its role's totals add it up", async () => {
@@ -2196,7 +2271,9 @@ describe.skipIf(!url)('board api', () => {
       result: {}
     });
 
-    const view = await json(await call(owner, `/api/projects/${seeded.projectId}/runs`));
+    const view = await json<RunsAnswer>(
+      await call(owner, `/api/projects/${seeded.projectId}/runs`)
+    );
     expect(view.runs).toMatchObject([{ costCents: 556, tokens }]);
     expect(view.agents[0]).toMatchObject({ role: 'spec', costCents: 556, tokens });
   });
@@ -2223,7 +2300,7 @@ describe.skipIf(!url)('board api', () => {
       invitable: boolean;
     }
     const members = async (cookie: string): Promise<Listed[]> =>
-      (await json(await call(cookie, `${project}/members`))).members;
+      (await json<MembersAnswer>(await call(cookie, `${project}/members`))).members;
 
     const listed = await members(owner);
     expect(listed.map((member) => [member.name, member.link?.state, member.invitable])).toEqual([
@@ -2244,13 +2321,13 @@ describe.skipIf(!url)('board api', () => {
     expect((await call(owner, link, {}, false)).status).toBe(403);
     const fresh = await call(owner, link, {});
     expect(fresh.status).toBe(200);
-    const { url: freshUrl, validDays } = await json(fresh);
+    const { url: freshUrl, validDays } = await json<{ url: string; validDays: number }>(fresh);
     expect(freshUrl).toStartWith(`${PUBLIC_URL}/signin#`);
     expect(validDays).toBe(7);
     await signIn(freshUrl);
     const again = await call(owner, link, {});
     expect(again.status).toBe(409);
-    expect((await json(again)).error).toBe('Tim has already signed in');
+    expect((await json<ErrorAnswer>(again)).error).toBe('Tim has already signed in');
   });
 
   test('a fresh link is only for a member whose every project the owner owns', async () => {
@@ -2273,11 +2350,11 @@ describe.skipIf(!url)('board api', () => {
       [seeded.projectId, tim]
     );
     const project = `/api/projects/${seeded.projectId}`;
-    const listed = (await json(await call(owner, `${project}/members`))).members;
-    expect(listed.find((member: { name: string }) => member.name === 'Tim').invitable).toBe(false);
+    const listed = (await json<MembersAnswer>(await call(owner, `${project}/members`))).members;
+    expect(listed.find((member: { name: string }) => member.name === 'Tim')?.invitable).toBe(false);
     const refused = await call(owner, `${project}/members/${tim}/link`, {});
     expect(refused.status).toBe(403);
-    expect((await json(refused)).error).toContain('also in a project you do not own');
+    expect((await json<ErrorAnswer>(refused)).error).toContain('also in a project you do not own');
   });
 
   test('a member renames themselves; an owner renames the members they manage everywhere', async () => {
@@ -2307,10 +2384,9 @@ describe.skipIf(!url)('board api', () => {
     const nameOf = (id: string) => `${project}/members/${id}/name`;
 
     const listed = async (cookie: string) =>
-      ((await json(await call(cookie, `${project}/members`))).members as Listed[]).map((member) => [
-        member.name,
-        member.renamable
-      ]);
+      (
+        (await json<MembersAnswer>(await call(cookie, `${project}/members`))).members as Listed[]
+      ).map((member) => [member.name, member.renamable]);
     expect(await listed(owner)).toEqual([
       ['Antonio', true],
       ['Mia', true],
@@ -2325,7 +2401,7 @@ describe.skipIf(!url)('board api', () => {
     // A contributor has no Members page, but their own name is still theirs to change.
     const self = await call(contributor, nameOf(ids.Carla!), { name: ' Carla Bianchi ' });
     expect(self.status).toBe(200);
-    expect(await json(self)).toEqual({ name: 'Carla Bianchi' });
+    expect(await json<{ name: string }>(self)).toEqual({ name: 'Carla Bianchi' });
     expect((await call(contributor, nameOf(ids.Mia!), { name: 'Mia Verdi' })).status).toBe(403);
     expect((await call(maintainer, nameOf(ids.Carla!), { name: 'Carla Verdi' })).status).toBe(403);
     expect((await call(owner, nameOf(ids.Mia!), { name: 'Mia Verdi' }, false)).status).toBe(403);
@@ -2336,11 +2412,11 @@ describe.skipIf(!url)('board api', () => {
     expect((await call(owner, nameOf(ids.Mia!), { name: 'Mia Verdi' })).status).toBe(200);
     expect((await call(owner, nameOf(ids.Mia!), { name: 'Mia Verdi' })).status).toBe(200);
 
-    const me = await json(await call(maintainer, '/api/me'));
+    const me = await json<MeAnswer>(await call(maintainer, '/api/me'));
     expect(me.member.name).toBe('Mia Verdi');
-    const log = (await json(await call(owner, `${project}/access-log`))).events.filter(
-      (event: { text: string }) => event.text.startsWith('was renamed')
-    );
+    const log = (
+      await json<AccessLogAnswer>(await call(owner, `${project}/access-log`))
+    ).events.filter((event: { text: string }) => event.text.startsWith('was renamed'));
     expect(
       log.map((event: { member: string; text: string }) => [event.member, event.text])
     ).toEqual([
@@ -2352,7 +2428,9 @@ describe.skipIf(!url)('board api', () => {
   test('an accepted invite reaches the owner Inbox and leaves it once read', async () => {
     const owner = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
     const project = `/api/projects/${seeded.projectId}`;
-    expect((await json(await call(owner, `${project}/notifications`))).notifications).toEqual([]);
+    expect(
+      (await json<NotificationsAnswer>(await call(owner, `${project}/notifications`))).notifications
+    ).toEqual([]);
     const tim = await signIn(
       await invite(pool, {
         publicUrl: PUBLIC_URL,
@@ -2363,18 +2441,24 @@ describe.skipIf(!url)('board api', () => {
       })
     );
 
-    const [notice] = (await json(await call(owner, `${project}/notifications`))).notifications;
+    const [notice] = (
+      await json<NotificationsAnswer>(await call(owner, `${project}/notifications`))
+    ).notifications;
     expect(notice).toMatchObject({
       kind: 'invite_accepted',
       text: 'Tim accepted the invite to vici-app'
     });
-    expect((await json(await call(tim, `${project}/notifications`))).notifications).toEqual([]);
+    expect(
+      (await json<NotificationsAnswer>(await call(tim, `${project}/notifications`))).notifications
+    ).toEqual([]);
 
-    const read = `/api/notifications/${notice.id}/read`;
+    const read = `/api/notifications/${notice?.id}/read`;
     expect((await call(owner, read, {}, false)).status).toBe(403);
     expect((await call(tim, read, {})).status).toBe(404);
     expect((await call(owner, read, {})).status).toBe(200);
-    expect((await json(await call(owner, `${project}/notifications`))).notifications).toEqual([]);
+    expect(
+      (await json<NotificationsAnswer>(await call(owner, `${project}/notifications`))).notifications
+    ).toEqual([]);
   });
 
   /** Opens the stream on a hub the test fires by hand; `read` reads until `enough` holds or it ends. */

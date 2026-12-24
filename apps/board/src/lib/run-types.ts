@@ -1,6 +1,6 @@
 /**
  * The agent runs of a project as the API sends them (`runsView` and the task views in
- * `apps/api/src/board.ts`), each role's numbers on the Agents page and a run log's entries.
+ * `apps/api/src`), each role's numbers on the Agents page and a run log's entries.
  * `types.ts` re-exports them.
  */
 

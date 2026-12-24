@@ -1,7 +1,7 @@
 import { MODEL_TIERS, ROLES, branchForTask } from '@officina/core';
 import { TRIAL_ROLES } from '@officina/engine';
+import { BY_RULE, MODEL_CHOICES } from './forced-model';
 import { INVITE_TTL_DAYS, SIGN_IN_TTL_MINUTES } from './people';
-import { BY_RULE, MODEL_CHOICES } from './tasks';
 import { ROLE_TRIAL_BUDGET_CENTS } from './trial';
 
 /** What the CLI takes, printed with `--help` and with every mistake in its arguments. */

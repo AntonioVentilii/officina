@@ -2,7 +2,8 @@ import { claimDelivery, markDeliveryHandled, releaseDelivery } from '@officina/d
 import { parseWebhookEvent, verifyWebhookSignature } from '@officina/github';
 import { Elysia } from 'elysia';
 import type { Pool } from 'pg';
-import { createBoardApi, type BoardApiDependencies } from './api';
+import { createBoardApi } from './api';
+import type { BoardApiDependencies } from './api-dependencies';
 import { createConnector } from './connector';
 import { createBoardServer } from './static';
 import { handleWebhookAction, type ConfigReader } from './webhooks';

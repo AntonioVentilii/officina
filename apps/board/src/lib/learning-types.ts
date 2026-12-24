@@ -1,6 +1,6 @@
 /**
  * The learnings of a project and the pull requests accepting them opened, as the API sends them
- * (`learningsView` and the task views in `apps/api/src/board.ts`). `types.ts` re-exports them.
+ * (`learningsView` and the task views in `apps/api/src`). `types.ts` re-exports them.
  */
 
 /** Where a learning's pull request stands on GitHub. */
