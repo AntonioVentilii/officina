@@ -1,6 +1,7 @@
 import { NO_USAGE, type RunUsage } from '@officina/core';
 import type { RunnerRole } from './definitions';
 import { sessionEvents, untilDeadline } from './event-stream';
+import { interruptSession } from './interrupt';
 import type { RunOutcome, SessionError } from './outcome';
 import type { ManagedAgentsPort, SessionEvent, SessionRequest } from './port';
 import { createResultIntake, type ResultCheck } from './result-intake';
@@ -57,10 +58,6 @@ interface RunInput {
   readonly deadlineMs?: number;
 }
 
-/** Best-effort: the run ends the same whether the session took it or not. */
-const interrupt = (port: ManagedAgentsPort, sessionId: string): Promise<void> =>
-  port.send(sessionId, [{ type: 'user.interrupt' }]).catch(() => {});
-
 /** Sends the brief, takes in the session's events until it stops, and says how the run ended. */
 const converse = async (
   port: ManagedAgentsPort,
@@ -68,17 +65,27 @@ const converse = async (
   input: RunInput
 ): Promise<RunOutcome> => {
   const stream = await port.openStream(sessionId);
-  await port.send(sessionId, [{ type: 'user.message', text: input.brief }]);
+  try {
+    await port.send(sessionId, [{ type: 'user.message', text: input.brief }]);
+  } catch (error) {
+    // Nobody reads the stream then, so nobody else would close it.
+    await stream[Symbol.asyncIterator]().return?.();
+    throw error;
+  }
 
   const intake = createResultIntake(port, sessionId, input);
   const bounded = untilDeadline(
     sessionEvents(port, sessionId, stream),
     input.deadlineMs ?? SESSION_DEADLINE_MS
   );
-  const stopped = await listen(bounded.events, intake, input.onEvent);
-  // Past the deadline, or with a stream that kept closing: nobody listens any more, so the
+  const stopped = await listen(bounded.events, intake, input.onEvent).catch((error: unknown) => {
+    // What the session submitted has settled the run already: losing touch with it changes nothing.
+    if (intake.outcome()) return null;
+    throw error;
+  });
+  // Past the deadline, or with a stream that kept closing or failing: nobody listens any more, so the
   // session must not go on spending, nor pushing with a token about to be revoked.
-  if (!stopped) await interrupt(port, sessionId);
+  if (!stopped) await interruptSession(port, sessionId);
   return intake.outcome() ?? stopped ?? (bounded.passed() ? PAST_DEADLINE : NO_RESULT);
 };
 
@@ -89,7 +96,7 @@ const converse = async (
  * when it runs past its deadline (`SESSION_DEADLINE_MS` unless `deadlineMs` says otherwise), which
  * interrupts it and fails the run unless a result was already accepted. A run that fails because
  * the session gave up carries the last error the session reported, so its cause is not lost. When
- * anything throws once the session exists, the session is interrupted before the error goes on.
+ * anything throws before a result settled the run, the session is interrupted and the error goes on.
  */
 export const executeRun = async (port: ManagedAgentsPort, input: RunInput): Promise<RunReport> => {
   const { id: sessionId } = await port.createSession(input.session);
@@ -103,7 +110,7 @@ export const executeRun = async (port: ManagedAgentsPort, input: RunInput): Prom
     const outcome = await converse(port, sessionId, input);
     return { sessionId, usage: await readUsage(), outcome };
   } catch (error) {
-    await interrupt(port, sessionId);
+    await interruptSession(port, sessionId);
     await readUsage();
     throw error;
   }

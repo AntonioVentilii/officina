@@ -1,5 +1,5 @@
 import { appendRunEvent } from '@officina/db';
-import type { ManagedAgentsPort } from '@officina/runner';
+import { interruptSession, type ManagedAgentsPort } from '@officina/runner';
 import type { GitHubPort, Step } from './step';
 
 /** How many times a run's token is revoked before giving up, and the wait that grows between. */
@@ -56,8 +56,7 @@ export const createLiveRuns = (ports: {
   const runs = new Set<Run>();
   let closing = false;
   // Best-effort, as at boot for orphaned runs: the token is what stops a push.
-  const interrupt = (sessionId: string) =>
-    ports.agents.send(sessionId, [{ type: 'user.interrupt' }]).catch(() => {});
+  const interrupt = (sessionId: string) => interruptSession(ports.agents, sessionId);
   const stop = (run: Run) =>
     Promise.all([
       run.sessionId ? interrupt(run.sessionId) : null,

@@ -19,6 +19,7 @@ import {
   SESSION_DEADLINE_MS,
   createAnthropicClient,
   createSdkPort,
+  interruptSession,
   resolveTiers,
   type AnthropicAuth,
   type ManagedAgentsPort,
@@ -50,9 +51,7 @@ const interruptSessions = async (
 ) => {
   for (const run of runs) {
     log(message, run);
-    if (run.externalId) {
-      await agents.send(run.externalId, [{ type: 'user.interrupt' }]).catch(() => {});
-    }
+    if (run.externalId) await interruptSession(agents, run.externalId);
   }
 };
 

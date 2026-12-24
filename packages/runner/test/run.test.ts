@@ -5,6 +5,7 @@ import {
   executeRun,
   MAX_STREAM_REOPENS,
   unfinishedOutcomeSchema,
+  type ManagedAgentsPort,
   type OutboundEvent,
   type RunOutcome,
   type SessionRequest
@@ -307,6 +308,55 @@ describe('executeRun', () => {
       MAX_STREAM_REOPENS + 1
     );
     expect(port.sent.at(-1)!.events).toEqual([{ type: 'user.interrupt' }]);
+  });
+
+  test('a result accepted stands when every stream after it fails', async () => {
+    const { port, report } = run([running(), toolUse(approve), ...lostStream('ECONNRESET')]);
+    expect((await report).outcome).toEqual({ kind: 'result', output: approve });
+    expect(port.sent.at(-1)!.events).toEqual([{ type: 'user.interrupt' }]);
+  });
+
+  /** The fake port, which cannot send `type`. */
+  const without = (port: ManagedAgentsPort, type: OutboundEvent['type']): ManagedAgentsPort => ({
+    ...port,
+    send: async (sessionId, events) => {
+      if (events.some((event) => event.type === type)) throw new Error('unreachable');
+      await port.send(sessionId, events);
+    }
+  });
+  const input = { role: 'reviewer_spec', session, brief: 'Review it.' } as const;
+
+  test('a result accepted stands when the session cannot be told so', async () => {
+    const port = createFakePort(() => [running(), toolUse(approve), idle('end_turn')]);
+    const report = await executeRun(without(port, 'user.custom_tool_result'), input);
+    expect(report.outcome).toEqual({ kind: 'result', output: approve });
+    expect(port.sent.at(-1)!.events).toEqual([{ type: 'user.interrupt' }]);
+  });
+
+  test('why the last result was refused stays when the session cannot be interrupted', async () => {
+    const port = createFakePort(() => [toolUse({}), toolUse({}), toolUse({}), idle('end_turn')]);
+    const report = await executeRun(without(port, 'user.interrupt'), input);
+    expect(report.outcome.kind).toBe('invalid_result');
+  });
+
+  test('the stream is closed when the brief cannot be sent', async () => {
+    let closed = false;
+    const events = {
+      next: () => new Promise<never>(() => {}),
+      return: async () => {
+        closed = true;
+        return { done: true as const, value: undefined };
+      }
+    };
+    const port: ManagedAgentsPort = {
+      ...without(
+        createFakePort(() => []),
+        'user.message'
+      ),
+      openStream: async () => ({ [Symbol.asyncIterator]: () => events })
+    };
+    await expect(executeRun(port, input)).rejects.toThrow('unreachable');
+    expect(closed).toBe(true);
   });
 
   test('a stream that keeps closing before the session stops is given up on, without a result', async () => {
