@@ -354,7 +354,11 @@ const adoptOutsidePush = async (pool: Pool, github: AdoptPort, taskId: string) =
   const prHead = (await github.pullRequest({ ...ref, pullRequest: context.pullRequest })).head.sha;
   if (!expected || prHead === expected) return;
   const base = context.defaultBranch;
-  if (await sameChange(github, ref, { base, verified: expected, head: prHead })) {
+  // A branch put back on the task's own head, without Officina's status commit, brings nothing new.
+  if (
+    prHead === task.headSha ||
+    (await sameChange(github, ref, { base, verified: expected, head: prHead }))
+  ) {
     await carryHead(pool, github, { context, ref, headSha: prHead, from: expected });
     return;
   }

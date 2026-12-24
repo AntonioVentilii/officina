@@ -37,7 +37,8 @@ import {
   specShapeFor,
   startRun,
   taskSpendCents,
-  unansweredGitHubReviews
+  unansweredGitHubReviews,
+  recordSpecStatus
 } from '@officina/db';
 import { GitHubError, type RefSnapshot } from '@officina/github';
 import {
@@ -53,6 +54,7 @@ import {
   PLAN,
   applyOrThrow,
   createTaskInMerging,
+  createTaskInReviewing,
   resetAndSeed,
   type Seeded
 } from '../../db/test/seed';
@@ -3279,6 +3281,28 @@ describe.skipIf(!url)('engine', () => {
     const failures = await forwardSettledComments(pool, fakeGitHub().port, ['not-a-task', taskId]);
     expect(failures.map((failure) => failure.taskId)).toEqual(['not-a-task']);
     expect((await loadTask(pool, taskId))?.task.stage).toBe('building');
+  });
+
+  test('a branch put back on the head people reviewed, without the status commit, stands as reviewed', async () => {
+    for (const create of [createTaskInReviewing, createTaskInMerging]) {
+      seeded = await resetAndSeed(pool);
+      await pool.query('update projects set github_installation_id = 99 where id = $1', [
+        seeded.projectId
+      ]);
+      const taskId = await create(pool, seeded);
+      const stage = (await loadTask(pool, taskId))?.task.stage;
+      await linkPullRequest(pool, taskId, 42);
+      await recordSpecStatus(pool, taskId, {
+        status: 'In progress (#42)',
+        path: 'docs/specs/x.md',
+        commitSha: 'status1'
+      });
+      expect(await expectedHead(pool, taskId)).toBe('status1');
+      const reset = fakeGitHub({ branchHead: 'abc' });
+      expect(await adoptOutsidePushes(pool, reset.port, [taskId])).toEqual([]);
+      expect(await expectedHead(pool, taskId)).toBe('abc');
+      expect((await loadTask(pool, taskId))?.task).toMatchObject({ stage, headSha: 'abc' });
+    }
   });
 
   test('an update from the default branch with the same change keeps the verification, and merges as the new head', async () => {
