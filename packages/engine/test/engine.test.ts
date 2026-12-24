@@ -31,6 +31,7 @@ import {
   finishRun,
   heldGitHubReviews,
   linkPullRequest,
+  loadBoardTask,
   loadTask,
   reviewsAnsweredAtMerging,
   saveAgentVersion,
@@ -3145,6 +3146,15 @@ describe.skipIf(!url)('engine', () => {
     await finishVerifiedSpecs(pool, foreign.port, [moved]);
     await finishVerifiedSpecs(pool, foreign.port, [moved]);
     expect(await mergeEvents(moved)).toEqual(['merge_held']);
+    // The stray commit goes, and the merge waits for a person again; it comes back, and is held again.
+    const verified = fakeGitHub({ branchHead: 'abc' });
+    await finishVerifiedSpecs(pool, verified.port, [moved]);
+    await finishVerifiedSpecs(pool, verified.port, [moved]);
+    const waits = async () => (await loadBoardTask(pool, seeded.projectId, 1))?.mergeHeld;
+    expect(await waits()).toBe(false);
+    await finishVerifiedSpecs(pool, foreign.port, [moved]);
+    expect(await waits()).toBe(true);
+    expect(await mergeEvents(moved)).toEqual(['merge_held', 'awaiting_merge', 'merge_held']);
 
     // A push raced Officina's own status commit: the branch still holds an unverified commit.
     const raced = await createTaskInMerging(pool, seeded);
