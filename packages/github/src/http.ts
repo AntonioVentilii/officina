@@ -15,7 +15,10 @@ export class GitHubError extends Error {
   }
 }
 
-/** A call that never reached GitHub: the connection was refused, dropped or not resolved. */
+/**
+ * A call whose answer never arrived whole: the connection was refused, not resolved, or dropped, so
+ * GitHub may have done what it asked.
+ */
 export class GitHubUnreachableError extends Error {
   constructor(path: string, cause: Error) {
     super(`GitHub could not be reached on ${path}: ${cause.message}`, { cause });
@@ -90,6 +93,9 @@ export const githubRequestPage = async <T>(
     readonly exactDigits?: ReadonlySet<string> | undefined;
   } = {}
 ): Promise<{ body: T; next: string | null }> => {
+  const notAnswered = (error: Error): never => {
+    throw error.name === 'TimeoutError' ? error : new GitHubUnreachableError(path, error);
+  };
   const response = await http(`${API}${path}`, {
     method: init.method ?? 'GET',
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -100,10 +106,8 @@ export const githubRequestPage = async <T>(
       ...(init.body === undefined ? {} : { 'content-type': 'application/json' })
     },
     ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) })
-  }).catch((error: Error) => {
-    throw error.name === 'TimeoutError' ? error : new GitHubUnreachableError(path, error);
-  });
-  const text = await response.text();
+  }).catch(notAnswered);
+  const text = await response.text().catch(notAnswered);
   if (!response.ok)
     throw new GitHubError(
       response.status,

@@ -52,6 +52,22 @@ describe('one GitHub request', () => {
     await expect(failingWith(late)).rejects.toBe(late);
   });
 
+  test('a connection dropped while the answer is read is named too', async () => {
+    const reading = (error: Error) => {
+      const body = new ReadableStream({ pull: (controller) => controller.error(error) });
+      return githubRequest<unknown>(
+        answering(() => new Response(body)),
+        't',
+        '/user'
+      );
+    };
+    await expect(reading(new TypeError('ECONNRESET'))).rejects.toBeInstanceOf(
+      GitHubUnreachableError
+    );
+    const late = new DOMException('The operation timed out.', 'TimeoutError');
+    await expect(reading(late)).rejects.toBe(late);
+  });
+
   test('a call a rate limit refused says when the limit resets, and a missing right does not', async () => {
     const limited = githubRequest<unknown>(
       answering(
