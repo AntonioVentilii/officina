@@ -342,6 +342,21 @@ export const countInterviewQuestions = async (pool: Pool, taskId: string): Promi
     ).rows[0]!.count
   );
 
+/** Which of these events a task recorded last with this payload, if any. */
+export const lastTaskEventOf = async (
+  pool: Pool,
+  taskId: string,
+  types: readonly string[],
+  payload: unknown
+): Promise<string | null> =>
+  (
+    await pool.query<{ type: string }>(
+      `select type from task_events where task_id = $1 and type = any($2) and payload @> $3::jsonb
+       order by id desc limit 1`,
+      [taskId, types, JSON.stringify(payload)]
+    )
+  ).rows[0]?.type ?? null;
+
 export const hasTaskEvent = async (pool: Pool, taskId: string, type: string, payload: unknown) =>
   ((
     await pool.query(

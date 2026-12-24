@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 import { linkPullRequest, loadTask } from '@officina/db';
 import { Pool } from 'pg';
-import { createTaskInMerging, resetAndSeed, type Seeded } from '../../db/test/seed';
+import { applyOrThrow, createTaskInMerging, resetAndSeed, type Seeded } from '../../db/test/seed';
 import { adoptOutsidePushes } from '../src';
 import { sendBackRedChecks } from '../src/head-checks';
 import { gitHubWith } from './fake-github';
@@ -105,5 +105,23 @@ describe.skipIf(!url)('checks already red on a head just taken in', () => {
       [taskId]
     );
     expect(rows.map((row) => row.type)).toEqual(['checks_unread', 'checks_read']);
+  });
+
+  test('are read again after the hold when the task was paused as they were read', async () => {
+    const taskId = await merging();
+    const { port } = github({ reads: [['CI: failure']] });
+    const pausing: typeof port = {
+      ...port,
+      failedChecks: async () => {
+        await applyOrThrow(pool, taskId, { type: 'pause' }, seeded.owner);
+        return ['CI: failure'];
+      }
+    };
+    await adoptOutsidePushes(pool, pausing, [taskId]);
+    await applyOrThrow(pool, taskId, { type: 'resume' }, seeded.owner);
+    expect(await stageOf(taskId)).toBe('reviewing');
+
+    await adoptOutsidePushes(pool, port, [taskId]);
+    expect(await stageOf(taskId)).toBe('building');
   });
 });

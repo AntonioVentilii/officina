@@ -12,6 +12,7 @@ export { cancelStaleAutoMerges, holdAutoMerge, stopAutoMergeOnLeaving } from './
 export { handInBuild, type HandInPort } from './hand-in';
 export { taskPrTemplate } from './pr-template';
 export { collectDueSteps, tick } from './tick';
+export { keepHeldChecks } from './head-checks';
 export { eachTaskOnItsOwn, type TaskFailure } from './each-task';
 export { fence } from './brief-text';
 export { learningProblems } from './learning-problems';

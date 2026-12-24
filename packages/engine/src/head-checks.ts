@@ -1,7 +1,8 @@
 import { ENGINE, type Task } from '@officina/core';
-import { appendTaskEvent, applyCommand, hasTaskEvent, type ApplyResult } from '@officina/db';
+import { appendTaskEvent, applyCommand, lastTaskEventOf, type ApplyResult } from '@officina/db';
 import type { GitHubClient, RepoRef } from '@officina/github';
 import type { Pool } from 'pg';
+import { HELD } from './github-feedback';
 
 type ChecksPort = Pick<GitHubClient, 'failedChecks'>;
 
@@ -12,10 +13,10 @@ export interface HeadSource {
   readonly branch: string;
 }
 
-/** Whether an earlier read of the checks on this commit failed and none has answered since. */
+/** Whether the checks on this commit were left to read and no read has answered since. */
 const isUnread = async (pool: Pool, taskId: string, headSha: string): Promise<boolean> =>
-  (await hasTaskEvent(pool, taskId, 'checks_unread', { headSha })) &&
-  !(await hasTaskEvent(pool, taskId, 'checks_read', { headSha }));
+  (await lastTaskEventOf(pool, taskId, ['checks_unread', 'checks_read'], { headSha })) ===
+  'checks_unread';
 
 const recordRead = (
   pool: Pool,
@@ -24,11 +25,30 @@ const recordRead = (
   headSha: string
 ) => appendTaskEvent(pool, { taskId, actor: ENGINE, type, payload: { headSha } });
 
+const markUnread = async (pool: Pool, taskId: string, headSha: string) => {
+  if (!(await isUnread(pool, taskId, headSha)))
+    await recordRead(pool, taskId, 'checks_unread', headSha);
+};
+
+/**
+ * Leaves the checks that failed on `headSha` to read when the task was held as they came and
+ * refused them: GitHub will not report them again, so `sendBackUnreadChecks` reads them once the
+ * hold is over.
+ */
+export const keepHeldChecks = async (
+  pool: Pool,
+  taskId: string,
+  headSha: string,
+  sentBack: ApplyResult
+) => {
+  if (!sentBack.ok && HELD.has(sentBack.error)) await markUnread(pool, taskId, headSha);
+};
+
 /**
  * Sends the work back when checks already failed on `sha`: the task's head, or the commit that
  * stands for it. `null` when nothing failed. GitHub reported those checks before the task held the
- * commit and will not report them again, so a read that fails is recorded on the task, for
- * `sendBackUnreadChecks` to do.
+ * commit and will not report them again, so a read that fails, or that a held task refuses, is
+ * recorded on the task, for `sendBackUnreadChecks` to do.
  */
 export const sendBackIfRed = async (
   pool: Pool,
@@ -40,8 +60,7 @@ export const sendBackIfRed = async (
   try {
     failures = await github.failedChecks({ ...source.ref, sha: head.sha, branch: source.branch });
   } catch (error) {
-    if (!(await hasTaskEvent(pool, source.taskId, 'checks_unread', { headSha: head.sha })))
-      await recordRead(pool, source.taskId, 'checks_unread', head.sha);
+    await markUnread(pool, source.taskId, head.sha);
     throw error;
   }
   const sentBack = failures.length
@@ -51,6 +70,7 @@ export const sendBackIfRed = async (
         actor: ENGINE
       })
     : null;
+  if (sentBack) await keepHeldChecks(pool, source.taskId, head.sha, sentBack);
   // Whoever repeated the read, an earlier one that failed is made up for.
   if (sentBack?.ok !== false && (await isUnread(pool, source.taskId, head.sha)))
     await recordRead(pool, source.taskId, 'checks_read', head.sha);
