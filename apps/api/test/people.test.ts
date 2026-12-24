@@ -140,7 +140,7 @@ describe.skipIf(!url)('members command', () => {
     ]);
   });
 
-  test('an invite that cannot be recorded changes nothing', async () => {
+  test('an invite or a link that cannot be recorded changes nothing', async () => {
     await inviteAs('Tim', 'contributor');
     const state = async () =>
       (
@@ -153,6 +153,16 @@ describe.skipIf(!url)('members command', () => {
     await pool.query('alter table access_events rename to access_events_away');
     await expect(inviteAs('Tim', 'maintainer')).rejects.toThrow('access_events');
     await expect(inviteAs('Mia', 'contributor')).rejects.toThrow('access_events');
+    await expect(loginLink(pool, { publicUrl: PUBLIC_URL })).rejects.toThrow('access_events');
+    await expect(
+      inviteAgain(pool, {
+        publicUrl: PUBLIC_URL,
+        projectId: seeded.projectId,
+        viewerRole: 'owner',
+        viewerId: seeded.ownerId,
+        memberId: await memberId('Tim')
+      })
+    ).rejects.toThrow('access_events');
     expect(await state()).toEqual(before);
   });
 

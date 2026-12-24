@@ -38,7 +38,8 @@ export type InviteLinkResult =
  * A new sign-in link for a project member who has never signed in, made by a viewer who may manage
  * them in every project they belong to, since the link signs in as them in each. The member's row
  * is locked while the link is written, so a sign-in racing it either lands first, and no link is
- * made, or after. The new link replaces any the member still had pending.
+ * made, or after. The new link replaces any the member still had pending, and lands with its line in
+ * the access log.
  */
 export const createInviteLink = (
   pool: Pool,
@@ -62,7 +63,14 @@ export const createInviteLink = (
        where member_id = $1 and used_at is null and expires_at > now()`,
       [input.memberId]
     );
-    return { ok: true, token: await createLoginLink(client, input.memberId, input.ttlMs) };
+    const token = await createLoginLink(client, input.memberId, input.ttlMs);
+    await recordAccessEvent(client, {
+      memberId: input.memberId,
+      projectId: input.projectId,
+      type: 'sign_in_link_created',
+      actor: { memberId: input.viewerId }
+    });
+    return { ok: true, token };
   });
 
 /** The member a sign-in link signs in as, while it can still be used; it is not spent. */

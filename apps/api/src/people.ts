@@ -40,22 +40,28 @@ const projectFor = async (pool: Pool, repo: string | undefined) => {
   return { projectId, workspaceId: (await loadProject(pool, projectId))!.workspaceId };
 };
 
+/** The member a CLI link is for: by email, or the owner of the project. */
+const linkedMember = async (
+  pool: Pool,
+  input: { email?: string | undefined; repo?: string | undefined }
+): Promise<string | null> => {
+  if (input.email) return (await findMemberByEmail(pool, input.email))?.id ?? null;
+  const { projectId } = await projectFor(pool, input.repo);
+  return resolveProjectMember(pool, projectId);
+};
+
 /** A one-time sign-in link for an existing member (the project owner by default). */
 export const loginLink = async (
   pool: Pool,
   input: { publicUrl: string; email?: string | undefined; repo?: string | undefined }
 ): Promise<string> => {
-  let memberId: string | null;
-  if (input.email) {
-    memberId = (await findMemberByEmail(pool, input.email))?.id ?? null;
-  } else {
-    const { projectId } = await projectFor(pool, input.repo);
-    memberId = await resolveProjectMember(pool, projectId);
-  }
+  const memberId = await linkedMember(pool, input);
   if (!memberId) throw new TaskCommandError(`${input.email ?? 'the owner'} is not a member`);
-  const token = await createLoginLink(pool, memberId, SIGN_IN_TTL_MS);
-  // Only the CLI on the server mints these: it is how someone who can reach the server gets in.
-  await recordAccessEvent(pool, { memberId, type: 'sign_in_link_created', actor: 'cli' });
+  const token = await inTransaction(pool, async (client) => {
+    // Only the CLI on the server mints these: it is how someone who can reach the server gets in.
+    await recordAccessEvent(client, { memberId, type: 'sign_in_link_created', actor: 'cli' });
+    return createLoginLink(client, memberId, SIGN_IN_TTL_MS);
+  });
   return signInUrl(input.publicUrl, token);
 };
 
@@ -166,15 +172,7 @@ export const inviteAgain = async (
   if (!can({ role: input.viewerRole }, 'manage_members'))
     throw new TaskCommandError('only owners send invite links', 403);
   const result = await createInviteLink(pool, { ...input, ttlMs: INVITE_TTL_MS });
-  if (result.ok) {
-    await recordAccessEvent(pool, {
-      memberId: input.memberId,
-      projectId: input.projectId,
-      type: 'sign_in_link_created',
-      actor: { memberId: input.viewerId }
-    });
-    return signInUrl(input.publicUrl, result.token);
-  }
+  if (result.ok) return signInUrl(input.publicUrl, result.token);
   if (result.error === 'not_member') throw new TaskCommandError('member not found', 404);
   if (result.error === 'other_projects')
     throw new TaskCommandError(
