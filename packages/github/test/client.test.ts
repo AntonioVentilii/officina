@@ -434,7 +434,7 @@ describe('GitHub client', () => {
       'POST /app/installations/99/access_tokens': tokenRoute('2099-01-01T00:00:00Z'),
       'POST /repos/ViciApp/vici-app/pulls': () =>
         json({ number: 5, html_url: 'https://github.com/ViciApp/vici-app/pull/5' }, 201),
-      'POST /repos/ViciApp/vici-app/issues/3/comments': () => json({ message: 'nope' }, 403)
+      'PATCH /repos/ViciApp/vici-app/issues/comments/3': () => json({ message: 'nope' }, 403)
     });
     const client = createGitHubClient({ appId: '1', privateKeyPem, fetch: fetchImpl });
     expect(
@@ -453,27 +453,59 @@ describe('GitHub client', () => {
       body: 'Closes #3'
     });
 
-    const failure = client.commentOnIssue({ ...ref, issueNumber: 3, body: 'hi' });
+    const failure = client.editComment({ ...ref, commentId: 3, body: 'hi' });
     await expect(failure).rejects.toBeInstanceOf(GitHubError);
     await expect(failure).rejects.toThrow('GitHub 403');
   });
 
-  test('posts a comment, answers its id, and edits that comment later', async () => {
+  /** A pull request whose conversation holds `comments`, by whom and what they say. */
+  const conversation = (comments: { login: string; body: string }[]) => {
+    const held = comments.map(({ login, body }, index) => ({
+      id: index + 1,
+      user: { login },
+      body
+    }));
+    const pages = [held.slice(0, 100), held.slice(100)];
     const { fetchImpl, calls } = fakeGitHub({
       'POST /app/installations/99/access_tokens': tokenRoute('2099-01-01T00:00:00Z'),
+      'GET /app': () => json({ slug: 'officina' }),
+      'GET /repos/ViciApp/vici-app/issues/42/comments': () => json(pages.shift() ?? []),
       'POST /repos/ViciApp/vici-app/issues/42/comments': () => json({ id: 777 }, 201),
-      'PATCH /repos/ViciApp/vici-app/issues/comments/777': () => json({ id: 777 })
+      'PATCH /repos/ViciApp/vici-app/issues/comments/101': () => json({ id: 101 })
     });
     const client = createGitHubClient({ appId: '1', privateKeyPem, fetch: fetchImpl });
-    expect(await client.commentOnIssue({ ...ref, issueNumber: 42, body: 'first' })).toEqual({
-      id: 777
+    const writes = () =>
+      calls
+        .filter((call) => call.method !== 'GET' && call.url.includes('/issues/'))
+        .map((call) => [call.method, call.url.split('/issues/')[1], call.body]);
+    return { client, writes };
+  };
+
+  test("posts a comment when only others' comments say the same, and answers its id", async () => {
+    const { client, writes } = conversation([{ login: 'gio', body: 'first' }]);
+    expect(
+      await client.commentOnIssue({ ...ref, issueNumber: 42, body: 'first', opening: 'first' })
+    ).toEqual({ id: 777 });
+    expect(writes()).toEqual([['POST', '42/comments', { body: 'first' }]]);
+  });
+
+  test('a comment an earlier attempt landed is taken, wherever it is, and brought to its text', async () => {
+    const landed = [
+      ...Array.from({ length: 100 }, () => ({ login: 'gio', body: 'Looks good.' })),
+      { login: 'officina[bot]', body: '### Checklist\n\nold' }
+    ];
+    const comment = { ...ref, issueNumber: 42, opening: '### Checklist' };
+    const same = conversation(landed);
+    expect(await same.client.commentOnIssue({ ...comment, body: '### Checklist\n\nold' })).toEqual({
+      id: 101
     });
-    await client.editComment({ ...ref, commentId: 777, body: 'second' });
-    expect(calls.at(-1)).toMatchObject({
-      method: 'PATCH',
-      url: '/repos/ViciApp/vici-app/issues/comments/777',
-      body: { body: 'second' }
-    });
+    expect(same.writes()).toEqual([]);
+
+    const changed = conversation(landed);
+    expect(
+      await changed.client.commentOnIssue({ ...comment, body: '### Checklist\n\nnew' })
+    ).toEqual({ id: 101 });
+    expect(changed.writes()).toEqual([['PATCH', 'comments/101', { body: '### Checklist\n\nnew' }]]);
   });
 
   test('remembers until when a rate limit refuses the App, and forgets it once that time passes', async () => {
@@ -481,12 +513,12 @@ describe('GitHub client', () => {
     const resetAt = Date.parse('2026-09-16T12:10:00Z');
     const { fetchImpl } = fakeGitHub({
       'POST /app/installations/99/access_tokens': tokenRoute('2099-01-01T00:00:00Z'),
-      'POST /repos/ViciApp/vici-app/issues/3/comments': () =>
+      'PATCH /repos/ViciApp/vici-app/issues/comments/3': () =>
         new Response('API rate limit exceeded', {
           status: 403,
           headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(resetAt / 1000) }
         }),
-      'POST /repos/ViciApp/vici-app/issues/4/comments': () => json({ message: 'nope' }, 403)
+      'PATCH /repos/ViciApp/vici-app/issues/comments/4': () => json({ message: 'nope' }, 403)
     });
     const client = createGitHubClient({
       appId: '1',
@@ -497,14 +529,14 @@ describe('GitHub client', () => {
     expect(client.rateLimitedUntil()).toBeNull();
 
     // A refusal for a missing right is no rate limit.
-    await expect(client.commentOnIssue({ ...ref, issueNumber: 4, body: 'hi' })).rejects.toThrow(
+    await expect(client.editComment({ ...ref, commentId: 4, body: 'hi' })).rejects.toThrow(
       'GitHub 403'
     );
     expect(client.rateLimitedUntil()).toBeNull();
 
-    await expect(
-      client.commentOnIssue({ ...ref, issueNumber: 3, body: 'hi' })
-    ).rejects.toMatchObject({ resetAt });
+    await expect(client.editComment({ ...ref, commentId: 3, body: 'hi' })).rejects.toMatchObject({
+      resetAt
+    });
     expect(client.rateLimitedUntil()).toBe(resetAt);
     nowMs = resetAt;
     expect(client.rateLimitedUntil()).toBeNull();
@@ -514,7 +546,7 @@ describe('GitHub client', () => {
     const nowMs = Date.parse('2026-09-16T12:00:00Z');
     const { fetchImpl } = fakeGitHub({
       'POST /app/installations/99/access_tokens': tokenRoute('2099-01-01T00:00:00Z'),
-      'POST /repos/ViciApp/vici-app/issues/3/comments': () =>
+      'PATCH /repos/ViciApp/vici-app/issues/comments/3': () =>
         new Response('You have exceeded a secondary rate limit', {
           status: 403,
           headers: { 'retry-after': '60' }
@@ -526,9 +558,9 @@ describe('GitHub client', () => {
       fetch: fetchImpl,
       now: () => nowMs
     });
-    await expect(
-      client.commentOnIssue({ ...ref, issueNumber: 3, body: 'hi' })
-    ).rejects.toMatchObject({ resetAt: nowMs + 60_000 });
+    await expect(client.editComment({ ...ref, commentId: 3, body: 'hi' })).rejects.toMatchObject({
+      resetAt: nowMs + 60_000
+    });
     expect(client.rateLimitedUntil()).toBe(nowMs + 60_000);
   });
 

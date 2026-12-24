@@ -124,6 +124,9 @@ export const checklistRound = (input: RoundInput): string => {
   ].join('\n');
 };
 
+/** The comment's first line, which tells it from Officina's others on the pull request. */
+const checklistHeading = (link: string) => `### Verification checklist for ${link}`;
+
 /** The whole comment: the current round, its before/after table, and the earlier rounds folded. */
 export const checklistComment = (input: {
   readonly link: string;
@@ -132,7 +135,7 @@ export const checklistComment = (input: {
   readonly earlier: string;
 }): string => {
   const head = [
-    `### Verification checklist for ${input.link}`,
+    checklistHeading(input.link),
     '',
     `Checks are recorded in ${input.link}, on the board or through Claude; this comment follows them.`,
     '',
@@ -223,20 +226,22 @@ const checklistWanted = async (
     verdict: verdictOf({ stage: context.task.stage, decisions, autoVerified })
   });
   const earlier = foldedEarlier(stored, headSha);
+  const link = taskLink(publicUrl, context.projectId, context.number);
   const body = checklistComment({
-    link: taskLink(publicUrl, context.projectId, context.number),
+    link,
     round,
     beforeAfter: target.beforeAfter,
     earlier
   });
-  return { stored, round, earlier, body };
+  return { stored, round, earlier, body, opening: checklistHeading(link) };
 };
 
 /**
  * Brings the checklist comment on a task's pull request in line with what is recorded: the chooser's
  * items for the head under verification, each one's latest check and where the verification
  * stands. Writes only when the text would change, so a second run with nothing new calls GitHub not
- * at all; the first post is claimed, so two writers never post two comments.
+ * at all; the first post is claimed, so two writers never post two comments, and one that landed
+ * but was never recorded is taken up instead of posted again.
  */
 export const syncChecklistComment = async (
   pool: Pool,
@@ -247,7 +252,7 @@ export const syncChecklistComment = async (
   if (!target) return 'none';
   const { taskId } = input;
   const { pullRequest, ref, headSha } = target;
-  const { stored, round, earlier, body } = await checklistWanted(
+  const { stored, round, earlier, body, opening } = await checklistWanted(
     pool,
     taskId,
     input.publicUrl,
@@ -262,7 +267,7 @@ export const syncChecklistComment = async (
     return 'edited';
   }
   if (!(await claimChecklistComment(pool, taskId, pullRequest))) return 'none';
-  const posted = await github.commentOnIssue({ ...ref, issueNumber: pullRequest, body });
+  const posted = await github.commentOnIssue({ ...ref, issueNumber: pullRequest, body, opening });
   await record(posted.id);
   await appendTaskEvent(pool, {
     taskId,

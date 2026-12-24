@@ -68,7 +68,12 @@ const answerForwardedReviews = async (
       (review) => review.reviewId === null || !inThreads.includes(review.reviewId)
     );
     if (commented)
-      await github.commentOnIssue({ ...input.ref, issueNumber: input.pullRequest, body });
+      await github.commentOnIssue({
+        ...input.ref,
+        issueNumber: input.pullRequest,
+        body,
+        opening: body
+      });
   }
   await appendTaskEvent(pool, {
     taskId: input.taskId,

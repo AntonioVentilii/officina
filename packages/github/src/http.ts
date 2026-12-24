@@ -108,6 +108,19 @@ export const githubRequestPage = async <T>(
   };
 };
 
+/** The most items GitHub lists per page. */
+const PAGE_SIZE = 100;
+
+/** Every item of a listing GitHub pages by number: `read` gets each page by its query. */
+export const everyPage = async <T>(read: (query: string) => Promise<T[]>): Promise<T[]> => {
+  const all: T[] = [];
+  for (let page = 1; ; page++) {
+    const batch = await read(`per_page=${PAGE_SIZE}&page=${page}`);
+    all.push(...batch);
+    if (batch.length < PAGE_SIZE) return all;
+  }
+};
+
 /** One call to GitHub, as `githubRequestPage`, read for its body only. */
 export const githubRequest = async <T>(
   http: typeof fetch,
