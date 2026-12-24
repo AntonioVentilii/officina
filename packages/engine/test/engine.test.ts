@@ -586,6 +586,23 @@ describe.skipIf(!url)('engine', () => {
     expect(failed.rows.map((row) => row.details)).toEqual(['CI: failure']);
   });
 
+  test('checks GitHub did not answer for after a build push are read again on the next pass', async () => {
+    const github = fakeGitHub({ failed: ['CI: failure'] });
+    const agents = createFakePort(succeed);
+    const taskId = await taskInReady(github, agents);
+    const port: GitHubPort = {
+      ...github.port,
+      failedChecks: async () => {
+        throw new Error('GitHub 502 on /check-suites');
+      }
+    };
+    await tick({ pool, github: port, agents, publicUrl: PUBLIC_URL }, seeded.projectId);
+    expect((await loadTask(pool, taskId))?.task.stage).toBe('reviewing');
+
+    await adoptOutsidePushes(pool, github.port, [taskId]);
+    expect((await loadTask(pool, taskId))?.task.stage).toBe('building');
+  });
+
   test('checks already red on a build push whose pull request failed to open wait in review for the catch-up', async () => {
     const github = fakeGitHub({ failed: ['CI: failure'], openFails: 1 });
     const agents = createFakePort(succeed);

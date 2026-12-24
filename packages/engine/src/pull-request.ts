@@ -29,6 +29,12 @@ import { cancelTaskAutoMerge, stopAutoMergeOnLeaving } from './auto-merge';
 import { eachTaskOnItsOwn, type TaskFailure } from './each-task';
 import type { SyncGitHubPort } from './finish-verified';
 import {
+  sendBackIfRed,
+  sendBackRedChecks,
+  sendBackUnreadChecks,
+  type HeadSource
+} from './head-checks';
+import {
   implementedStatus,
   recordOwnStatusCommit,
   specPathIn,
@@ -206,40 +212,30 @@ export type AdoptPort = PushFactsPort &
   >;
 
 /**
- * Sends a head that just reached review back to the builder when its checks are already red:
- * GitHub reported them before any task held that commit (a push from outside, a hand-in, or a
- * build whose checks failed before its push was applied), and nothing will report them again.
- * `null` when the head did not reach review or nothing failed on it.
- */
-export const sendBackRedChecks = async (
-  pool: Pool,
-  github: Pick<GitHubClient, 'failedChecks'>,
-  input: { readonly taskId: string; readonly ref: RepoRef; readonly branch: string },
-  task: Task
-): Promise<ApplyResult | null> => {
-  if (task.stage !== 'reviewing' || !task.headSha) return null;
-  const headSha = task.headSha;
-  const failures = await github.failedChecks({ ...input.ref, sha: headSha, branch: input.branch });
-  if (failures.length === 0) return null;
-  return applyCommand(pool, {
-    taskId: input.taskId,
-    command: { type: 'ci_failed', headSha, details: failures.join('; ') },
-    actor: ENGINE
-  });
-};
-
-/**
  * What follows a head taken in: auto-merge off if the task left `merging`, since GitHub would land
  * the new head once its checks pass, and the checks already red on it sent to the builder.
  */
 const afterAdoption = async (
   pool: Pool,
   github: AdoptPort,
-  input: { taskId: string; ref: RepoRef; pullRequest: number; branch: string },
+  input: HeadSource & { readonly pullRequest: number },
   adopted: ApplyResult
 ) => {
   await stopAutoMergeOnLeaving(pool, github, input, adopted);
   if (adopted.ok) await sendBackRedChecks(pool, github, input, adopted.task);
+};
+
+/** The head is the expected one: only checks an earlier pass could not read are left to look at. */
+const readMissedChecks = async (
+  pool: Pool,
+  github: AdoptPort,
+  source: HeadSource & { readonly pullRequest: number },
+  { task, expected }: { readonly task: Task; readonly expected: string }
+) => {
+  if (!task.headSha) return;
+  const heads = { taskHead: task.headSha, standing: expected };
+  const sentBack = await sendBackUnreadChecks(pool, github, source, heads);
+  if (sentBack) await stopAutoMergeOnLeaving(pool, github, source, sentBack);
 };
 
 /**
@@ -271,13 +267,13 @@ const carryHead = async (
   input: { context: MovableContext; ref: RepoRef; headSha: string; from: string }
 ) => {
   const { context, ref } = input;
-  const { task } = context;
+  const { task, pullRequest } = context;
   if (!task.headSha) return;
   if (task.stage === 'merging') {
     const off = await cancelTaskAutoMerge(pool, github, {
       id: task.id,
       ...ref,
-      pullRequest: context.pullRequest
+      pullRequest
     }).then(
       () => true,
       () => false
@@ -292,23 +288,12 @@ const carryHead = async (
     headSha: input.headSha
   });
   if (!carried) return;
-  const failures = await github.failedChecks({
-    ...ref,
+  const source = { taskId: task.id, ref, branch: branchForTask(context.number) };
+  const sentBack = await sendBackIfRed(pool, github, source, {
     sha: input.headSha,
-    branch: branchForTask(context.number)
+    taskHead: task.headSha
   });
-  if (failures.length === 0) return;
-  const result = await applyCommand(pool, {
-    taskId: task.id,
-    command: { type: 'ci_failed', headSha: task.headSha, details: failures.join('; ') },
-    actor: ENGINE
-  });
-  await stopAutoMergeOnLeaving(
-    pool,
-    github,
-    { taskId: task.id, ref, pullRequest: context.pullRequest },
-    result
-  );
+  if (sentBack) await stopAutoMergeOnLeaving(pool, github, { ...source, pullRequest }, sentBack);
 };
 
 /**
@@ -352,7 +337,10 @@ const adoptOutsidePush = async (pool: Pool, github: AdoptPort, taskId: string) =
   const ref = { installationId: context.installationId, repo: context.repo };
   const expected = await expectedHead(pool, taskId);
   const prHead = (await github.pullRequest({ ...ref, pullRequest: context.pullRequest })).head.sha;
-  if (!expected || prHead === expected) return;
+  if (!expected) return;
+  const branch = branchForTask(context.number);
+  const source = { taskId, ref, branch, pullRequest: context.pullRequest };
+  if (prHead === expected) return readMissedChecks(pool, github, source, { task, expected });
   const base = context.defaultBranch;
   if (await sameChange(github, ref, { base, verified: expected, head: prHead })) {
     await carryHead(pool, github, { context, ref, headSha: prHead, from: expected });
@@ -362,19 +350,13 @@ const adoptOutsidePush = async (pool: Pool, github: AdoptPort, taskId: string) =
   if (!config.ok) return;
   const head = await outsideHead(pool, github, { context, ref, expected, config: config.config });
   if (!head) return;
-  const branch = branchForTask(context.number);
   const adopted = await applyCommand(pool, {
     taskId,
     command: { type: 'outside_push', ...head },
     actor: ENGINE,
     guard: (current) => current.stage === task.stage && current.headSha === task.headSha
   });
-  await afterAdoption(
-    pool,
-    github,
-    { taskId, ref, pullRequest: context.pullRequest, branch },
-    adopted
-  );
+  await afterAdoption(pool, github, source, adopted);
 };
 
 /** Each task on its own; the failures are returned for the log and tried again on the next pass. */

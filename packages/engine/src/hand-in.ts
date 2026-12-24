@@ -22,10 +22,10 @@ import {
 } from '@officina/db';
 import type { GitHubClient } from '@officina/github';
 import type { Pool } from 'pg';
+import { sendBackRedChecks, type HeadSource } from './head-checks';
 import {
   openTaskPullRequest,
   readPush,
-  sendBackRedChecks,
   type PullRequestPort,
   type PushFactsPort
 } from './pull-request';
@@ -68,8 +68,6 @@ const theirs = (task: Task, memberId: string): boolean =>
 const handedIn = (task: Task, memberId: string): boolean =>
   task.stage !== 'building' && theirs(task, memberId);
 
-type ChecksInput = Parameters<typeof sendBackRedChecks>[2];
-
 /** Where a hand-in reads from, or why it cannot. */
 const handInSource = async (pool: Pool, taskId: string) => {
   const context = await loadTaskContext(pool, taskId);
@@ -92,7 +90,7 @@ const handInSource = async (pool: Pool, taskId: string) => {
  */
 const stageAfterChecks = async (
   deps: { readonly pool: Pool; readonly github: HandInPort },
-  input: ChecksInput,
+  input: HeadSource,
   task: Task
 ): Promise<Stage> => {
   const sentBack = await sendBackRedChecks(deps.pool, deps.github, input, task);
@@ -108,7 +106,7 @@ const stageAfterChecks = async (
  */
 const sentBackRed = async (
   github: HandInPort,
-  input: ChecksInput & { readonly task: Task; readonly memberId: string; readonly head: string }
+  input: HeadSource & { readonly task: Task; readonly memberId: string; readonly head: string }
 ): Promise<boolean> =>
   input.task.stage === 'building' &&
   theirs(input.task, input.memberId) &&
@@ -158,7 +156,7 @@ const handInAgain = async (
   input: {
     readonly context: Pick<StoredTaskContext, 'projectId' | 'task' | 'pullRequest'>;
     readonly memberId: string;
-    readonly checks: ChecksInput;
+    readonly checks: HeadSource;
     readonly open: () => ReturnType<typeof openTaskPullRequest>;
   }
 ): Promise<HandInResult> => {

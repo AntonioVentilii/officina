@@ -30,6 +30,8 @@ export const BUILD_SENTENCES: Sentences = {
       : `stopped it: ${p.details ?? String(p.guardrail).replaceAll('_', ' ')}`,
   diff_allowed: (p) => `allowed this task up to ${p.lines} lines, over the ${p.lane} lane limit`,
   ci_failed: () => 'reported failing checks',
+  checks_unread: () => 'could not read the checks of the new head, so will try again',
+  checks_read: () => 'read the checks it could not read before',
   checklist_posted: (p) => `posted the checklist on pull request #${p.pullRequest}`,
   checklist_checked: (p) => `checked item ${Number(p.item) + 1} of the checklist: ${p.outcome}`
 };

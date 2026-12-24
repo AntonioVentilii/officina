@@ -23,7 +23,8 @@ import {
 import type { RunnerRole } from '@officina/runner';
 import type { PoolClient } from 'pg';
 import { syncChecklistComment } from './checklist';
-import { openTaskPullRequest, readPush, sendBackRedChecks, type PushedBuild } from './pull-request';
+import { sendBackRedChecks } from './head-checks';
+import { openTaskPullRequest, readPush, type PushedBuild } from './pull-request';
 import type { Step, StepResult } from './step';
 
 const sameAssignee = (a: Task['assignee'], b: Task['assignee']): boolean => {
