@@ -128,8 +128,11 @@ const recordEvents = async (
     if (event.type === 'paused') await markRunsPaused(client, before.id);
     if (event.type === 'approval_recorded') {
       await client.query(
+        // Given again once nobody else is missing, it passes the gate but is still one approval.
         `insert into approvals (task_id, member_id, gate, subject, decision)
-           values ($1, $2, $3, $4, 'approve')`,
+           select $1, $2, $3, $4, 'approve' where not exists (select 1 from approvals
+             where task_id = $1 and member_id = $2 and gate = $3 and subject = $4
+               and decision = 'approve')`,
         [before.id, event.memberId, event.gate, event.subject]
       );
     }

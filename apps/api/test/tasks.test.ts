@@ -250,6 +250,13 @@ describe.skipIf(!url)('task commands', () => {
       [taskId]
     );
     expect(events.rowCount).toBe(1);
+    // Nobody is missing any more: the same approval now passes the gate, and is still one.
+    await pool.query(
+      "delete from project_roles where member_id = (select id from members where email = 'gio@example.com')"
+    );
+    expect(await approve()).toEqual({ stage: 'ready', satisfied: true });
+    const kept = await pool.query('select 1 from approvals where task_id = $1', [taskId]);
+    expect(kept.rowCount).toBe(1);
   });
 
   test('a maintainer links tasks once, and a contributor may not link them', async () => {
