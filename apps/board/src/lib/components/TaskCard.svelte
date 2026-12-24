@@ -273,7 +273,6 @@
     line-height: 1.3;
   }
 
-  :global([data-look='tecnica']) .you,
   .waiting.at-work {
     --loader-size: 12px;
     color: var(--text);
