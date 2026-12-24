@@ -51,18 +51,23 @@ export const titleProblems = (pattern: string | null) => (output: AgentOutput<Ru
 };
 
 /**
- * A build round may end `unchanged` only when a GitHub review sent it back. A round with a GitHub
+ * A build round may end `unchanged` only when a GitHub review sent it back and the task still holds
+ * the head it would keep, which a pull request closed meanwhile takes away. A round with a GitHub
  * review to answer, one carried from a round the agent reviewers sent back included, must say what
  * it checked and changed (`reviewReply`), even when nothing did: the engine posts that answer on the
  * pull request once the fixes are verified.
  */
 export const reviewProblems =
-  (reviews: readonly Pick<UnansweredGitHubReview, 'carried'>[]) =>
+  (reviews: readonly Pick<UnansweredGitHubReview, 'carried'>[], headSha: string | null) =>
   (output: AgentOutput<RunnerRole>): string[] => {
     const built = output as AgentOutput<'builder' | 'onboarder'>;
     const problems: string[] = [];
     if (built.outcome === 'unchanged' && reviews.every((review) => review.carried)) {
       problems.push('`unchanged` only answers a GitHub review, and this round has none');
+    } else if (built.outcome === 'unchanged' && headSha === null) {
+      problems.push(
+        '`unchanged` keeps the head under review, and this task has none: submit `pushed` for the work on the task branch'
+      );
     }
     const answers = built.outcome === 'pushed' || built.outcome === 'unchanged';
     if (answers && reviews.length > 0 && !('reviewReply' in built && built.reviewReply)) {
