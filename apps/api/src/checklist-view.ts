@@ -4,33 +4,12 @@ import {
   CHECK_OUTCOME_LABELS,
   CHECK_OUTCOMES,
   checklistHead,
+  type ChosenChecklist,
   type Member,
   type Task
 } from '@officina/core';
-import { latestChooserResult, listChecks } from '@officina/db';
+import { listChecks } from '@officina/db';
 import type { Pool } from 'pg';
-import { z } from 'zod';
-
-/**
- * What a chooser's stored result holds for people. Looser than the contract it was accepted by, which
- * limits sizes: a result stored before a limit changed is still shown.
- */
-const chosenChecklistSchema = z.object({
-  userVisible: z.boolean(),
-  checklist: z.array(z.string()).default([]),
-  beforeAfter: z
-    .array(z.object({ key: z.string(), locale: z.string(), before: z.string(), after: z.string() }))
-    .default([])
-});
-
-type ChosenChecklist = z.infer<typeof chosenChecklistSchema>;
-
-/** The checklist of the task's latest chooser result; `null` when it has none to read. */
-export const chosenChecklist = async (
-  pool: Pool,
-  taskId: string
-): Promise<ChosenChecklist | null> =>
-  chosenChecklistSchema.safeParse(await latestChooserResult(pool, taskId)).data ?? null;
 
 /**
  * The verification checklist as a task page shows it: the chooser's items, every check recorded

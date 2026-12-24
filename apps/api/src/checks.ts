@@ -6,10 +6,15 @@ import {
   readsTask,
   type CheckOutcome
 } from '@officina/core';
-import { findTaskIdByNumber, loadProjectMember, loadTask, recordCheck } from '@officina/db';
+import {
+  findTaskIdByNumber,
+  latestChosenChecklist,
+  loadProjectMember,
+  loadTask,
+  recordCheck
+} from '@officina/db';
 import type { Pool } from 'pg';
 import { z } from 'zod';
-import { chosenChecklist } from './checklist-view';
 import { TaskCommandError } from './task-errors';
 import type { ProjectActor } from './task-target';
 
@@ -46,7 +51,7 @@ const checkableTask = async (pool: Pool, input: ProjectActor & { readonly number
   const headSha = checklistHead(task);
   if (task.stage !== 'verifying' || !headSha || headSha !== task.headSha)
     throw new TaskCommandError(NOT_CHECKING);
-  const chosen = await chosenChecklist(pool, taskId);
+  const chosen = await latestChosenChecklist(pool, taskId);
   return { taskId, headSha, items: chosen?.checklist.length ?? 0 };
 };
 
