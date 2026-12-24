@@ -21,8 +21,10 @@
 
   const working = $derived(card.running.length > 0);
   const tecnica = $derived(look.current === 'tecnica');
-  // The card shows its agents at work only when nothing else (a question, a pause, a hand-in) is first.
-  const atWork = $derived(working && !card.blocked && !card.handingIn && !card.paused);
+  // The card shows its agents at work only when nothing else (a question, a pause, a hand-in, the viewer's turn) is first.
+  const atWork = $derived(
+    working && !card.blocked && !card.handingIn && !card.paused && !card.waitingOn.me
+  );
   // Fucina tints the card in its column's hue, or in its agent's while one works.
   const lead = $derived(atWork ? card.running[0] : undefined);
   const hue = $derived(lead ? roleHue(lead.role) : stageHue(card.stage));
@@ -55,7 +57,9 @@
 
   {#if card.blocked && !card.paused && card.waitingOn.me}
     <div class="you">
-      {#if tecnica}<strong>Question</strong><span>Your answer is needed</span>{:else}<strong
+      {#if card.mergedEarlyHold}<strong>{tecnica ? 'Your turn' : 'You'}</strong><span
+          >{card.waitingOn.label}</span
+        >{:else if tecnica}<strong>Question</strong><span>Your answer is needed</span>{:else}<strong
           >You</strong
         ><span>answer the question</span>{/if}
     </div>
@@ -70,14 +74,19 @@
     </div>
   {:else if card.paused}
     <div class="waiting"><Pause size={14} /><span>Paused</span></div>
-  {:else if working}
+  {:else if atWork}
     <div class="waiting">
       <span class="agents">
         {#each card.running as agent (agent.role)}
           <AgentAvatar role={agent.role} label={agent.label} running size={18} />
         {/each}
       </span>
-      <span>{card.waitingOn.label}</span>
+      <!-- A finished task waits on nobody while the learner looks back at it. -->
+      <span
+        >{card.waitingOn.kind === 'nobody'
+          ? `${card.running.map(({ label }) => label).join(', ')} at work`
+          : card.waitingOn.label}</span
+      >
     </div>
   {:else if card.waitingOn.me}
     <div class="you">
