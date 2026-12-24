@@ -79,9 +79,14 @@
     });
   });
 
+  let lastTop = 0;
+
+  /** Only going back up stops the following: a smooth scroll to the end passes far from it too. */
   const onScroll = () => {
     if (!scroller) return;
-    follow = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 60;
+    const { scrollTop, scrollHeight, clientHeight } = scroller;
+    follow = scrollHeight - scrollTop - clientHeight < 60 || (follow && scrollTop >= lastTop);
+    lastTop = scrollTop;
   };
 </script>
 
