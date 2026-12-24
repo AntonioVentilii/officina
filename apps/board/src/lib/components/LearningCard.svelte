@@ -2,6 +2,7 @@
   import { ExternalLink, GitPullRequest } from '@lucide/svelte';
   import { fade } from 'svelte/transition';
   import { ago } from '#lib/format.ts';
+  import { motionMs } from '#lib/reduced-motion.ts';
   import { board } from '#lib/state/board.svelte.ts';
   import { clock } from '#lib/state/clock.svelte.ts';
   import type { Learning } from '#lib/types.ts';
@@ -53,7 +54,7 @@
       </div>
     </div>
     {#if work}
-      <span class="pill at-work" in:fade={{ duration: 300 }}><Loader />Working</span>
+      <span class="pill at-work" in:fade={{ duration: motionMs(300) }}><Loader />Working</span>
     {:else}
       <span class="pill {STATUS[learning.status].tone}">{STATUS[learning.status].label}</span>
     {/if}
@@ -93,7 +94,7 @@
   {#if work || (learning.status === 'proposed' && learning.canDecide)}
     <LearningDecide {learning} {work} {opensPullRequest} bind:sent />
   {:else if learning.status !== 'proposed'}
-    <div class="decided faint" in:fade={{ duration: 350 }}>
+    <div class="decided faint" in:fade={{ duration: motionMs(350) }}>
       {learning.status === 'rejected' ? 'Rejected' : 'Accepted'} by {learning.decidedBy ??
         'someone'}
       {ago(learning.decidedAt, clock.now)}{#if learning.decisionNote}: “{learning.decisionNote}”{/if}

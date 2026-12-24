@@ -6,6 +6,7 @@
   import { Check, X } from '@lucide/svelte';
   import { fly } from 'svelte/transition';
   import { post } from '#lib/api.ts';
+  import { motionMs } from '#lib/reduced-motion.ts';
   import { board } from '#lib/state/board.svelte.ts';
   import { session } from '#lib/state/session.svelte.ts';
   import { toasts } from '#lib/state/toasts.svelte.ts';
@@ -77,7 +78,7 @@
   {#if work}
     <Working {work} />
   {:else if rejecting}
-    <div class="reject" out:fly={{ y: 6, duration: 220 }}>
+    <div class="reject" out:fly={{ y: 6, duration: motionMs(220) }}>
       <input
         class="field"
         bind:value={note}
@@ -87,7 +88,7 @@
       <button class="btn" onclick={() => decide('reject')}><X size={14} />Reject</button>
     </div>
   {:else}
-    <div class="actions" out:fly={{ y: 6, duration: 220 }}>
+    <div class="actions" out:fly={{ y: 6, duration: motionMs(220) }}>
       <button class="btn ghost" onclick={() => (rejecting = true)}>Reject</button>
       <!-- A repeat of an edit already accepted with its pull request can only be rejected. -->
       {#if !learning.duplicateOf}

@@ -1,13 +1,13 @@
 import { backOut, cubicOut } from 'svelte/easing';
 import { crossfade, type TransitionConfig } from 'svelte/transition';
-import { look } from './state/look.svelte';
+import { lessMotion } from '#lib/reduced-motion.ts';
+import { look } from '#lib/state/look.svelte.ts';
 
 /**
- * How cards move on the board. Only Fucina moves them; the other looks change in place, so every
- * duration is 0 there. The global reduced-motion rule in app.css shortens these too, since Svelte
- * runs them as CSS animations.
+ * How cards move on the board. Only Fucina moves them, and never for someone who asked for less
+ * motion; everywhere else they change in place, so every duration is 0.
  */
-const moves = () => look.current === 'fucina';
+const moves = () => look.current === 'fucina' && !lessMotion();
 
 // The board's first load fills every column at once: those cards appear, they do not arrive.
 let settled = false;
