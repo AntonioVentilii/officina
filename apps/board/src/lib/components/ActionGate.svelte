@@ -61,6 +61,9 @@
     decline: 'Why is this declined? The requester sees it.'
   };
 
+  /** A paused task asks nothing of anyone until it is resumed, as its card says too. */
+  const yourTurn = $derived(task.waitingOn.me && !task.paused && !actions.busy);
+
   /** The form open in place of the buttons, if it is one of this section's. */
   const writing = $derived(
     actions.mode === 'changes' || actions.mode === 'decline' ? actions.mode : null
@@ -76,9 +79,9 @@
   };
 </script>
 
-<section class="action-panel next people" class:mine={task.waitingOn.me && !actions.busy}>
+<section class="action-panel next people" class:mine={yourTurn}>
   <div class="head">
-    {#if task.waitingOn.me && !actions.busy}<strong class="you-word"
+    {#if yourTurn}<strong class="you-word"
         >{look.current === 'tecnica' ? 'Your turn' : 'You'}</strong
       >{:else}<UserRound size={18} />{/if}
     <div class="grow">
