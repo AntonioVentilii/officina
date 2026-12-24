@@ -25,7 +25,7 @@
     if (!session.projectId || sending || !to) return;
     sending = true;
     try {
-      await post(`/api/projects/${session.projectId}/tasks/${task.number}/actions`, {
+      await post(`${session.taskPath(task.number)}/actions`, {
         type: 'hand_question',
         memberId: to.id
       });

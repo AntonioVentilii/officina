@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { goto } from '$app/navigation';
   import { Copy, Link, Plug } from '@lucide/svelte';
   import { get, post } from '#lib/api.ts';
   import MemberAvatar from '#lib/components/MemberAvatar.svelte';
@@ -9,6 +8,7 @@
   import { refreshesProject } from '#lib/live-events.ts';
   import { live } from '#lib/state/live.svelte.ts';
   import { board } from '#lib/state/board.svelte.ts';
+  import { maintainersOnly } from '#lib/state/maintainers-only.svelte.ts';
   import { clock } from '#lib/state/clock.svelte.ts';
   import { session } from '#lib/state/session.svelte.ts';
   import { toasts } from '#lib/state/toasts.svelte.ts';
@@ -76,10 +76,7 @@
       });
   });
 
-  // Maintainers' page: the API refuses its data to anyone else.
-  $effect(() => {
-    if (session.project && !session.technical) void goto('/', { replace: true });
-  });
+  maintainersOnly();
 </script>
 
 <div class="page">

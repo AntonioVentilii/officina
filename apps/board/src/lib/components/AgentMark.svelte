@@ -1,7 +1,7 @@
 <script lang="ts">
   import { ANVIL } from '#lib/anvil.ts';
   import './agent-mark.css';
-  import { roleHue } from './roles';
+  import { roleHue } from '#lib/components/roles.ts';
 
   interface Props {
     role: string;

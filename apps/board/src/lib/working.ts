@@ -1,5 +1,5 @@
-import type { Learning, LearningDecision } from './learning-types';
-import type { Card } from './types';
+import type { Learning, LearningDecision } from '#lib/learning-types.ts';
+import type { Card } from '#lib/types.ts';
 
 /** Work under way on something on the board, as its status line words it. */
 export interface Work {

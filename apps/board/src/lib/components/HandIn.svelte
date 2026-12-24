@@ -30,7 +30,7 @@
     if (!session.projectId || !ready) return;
     // What was written stays when the hand-in fails, to send again once fixed.
     const taken = await send(async () => {
-      await post(`/api/projects/${session.projectId}/tasks/${number}/hand-in`, {
+      await post(`${session.taskPath(number)}/hand-in`, {
         prTitle: title.trim(),
         ...(body.trim() ? { prBody: body.trim() } : {}),
         verified: lines(checked)

@@ -1,6 +1,7 @@
 import { flushSync } from 'svelte';
 import type { Look } from '#lib/types.ts';
-import { session } from './session.svelte';
+import { session } from '#lib/state/session.svelte.ts';
+import { store, stored } from '#lib/storage.ts';
 
 /** Read before first paint by the script in app.html too, so keep the key in step with it. */
 export const LOOK_KEY = 'officina.look';
@@ -18,12 +19,8 @@ export const LOOKS = [
 const isLook = (value: unknown): value is Look => LOOKS.some((option) => option.id === value);
 
 const read = (): Look | null => {
-  try {
-    const value = localStorage.getItem(LOOK_KEY);
-    return isLook(value) ? value : null;
-  } catch {
-    return null;
-  }
+  const value = stored(LOOK_KEY);
+  return isLook(value) ? value : null;
 };
 
 /** The member's own pick wins; until they make one, the project's default from its config. */
@@ -54,11 +51,7 @@ class LookState {
       // The view transition snapshots the page right after this returns, so every component and
       // the layout's data-look effect must already show the new look.
       flushSync(() => (this.chosen = look));
-      try {
-        localStorage.setItem(LOOK_KEY, look);
-      } catch {
-        // The look then lasts for this visit only.
-      }
+      store(LOOK_KEY, look);
     };
     const root = document.documentElement;
     if (

@@ -3,16 +3,12 @@
   import { session } from '#lib/state/session.svelte.ts';
   import { toasts } from '#lib/state/toasts.svelte.ts';
   import Modal from './Modal.svelte';
-
-  interface Draft {
-    readonly title: string;
-    readonly request: string;
-  }
+  import type { RequestDraft } from './NewRequest.svelte';
 
   interface Props {
     onclose: () => void;
     /** Opens a new request filled in with an example, for the person to complete. */
-    onexample: (draft: Draft) => void;
+    onexample: (draft: RequestDraft) => void;
   }
 
   let { onclose, onexample }: Props = $props();

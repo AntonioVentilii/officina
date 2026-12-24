@@ -33,4 +33,4 @@
   <ActionGate {task} {actions} />
 {/if}
 
-<CancelTask {task} {actions} />
+<CancelTask {actions} />

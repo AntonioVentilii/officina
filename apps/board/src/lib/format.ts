@@ -1,4 +1,4 @@
-import type { RunTokens } from './types';
+import type { RunTokens } from '#lib/types.ts';
 
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ['day', 86_400_000],

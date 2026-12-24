@@ -1,5 +1,5 @@
-import { HUES } from './hues';
-import type { Stage } from './types';
+import { HUES } from '#lib/hues.ts';
+import type { Stage } from '#lib/types.ts';
 
 /** Plain words for every stage, for people who never read a pull request. */
 export const STAGE_LABELS: Record<Stage, string> = {
