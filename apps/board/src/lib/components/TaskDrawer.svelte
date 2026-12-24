@@ -169,7 +169,7 @@
 
         <div class="content">
           {#if tab === 'overview'}
-            <TaskOverview {task} onchecked={() => void load()} />
+            <TaskOverview {task} onchecked={load} />
           {:else if tab === 'spec'}
             <TaskPlan specs={task.specs} bind:version={specVersion} />
           {:else if tab === 'agents'}

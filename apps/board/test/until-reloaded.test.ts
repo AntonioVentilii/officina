@@ -5,7 +5,9 @@ import { proposedLearning, signedIn, taskDetail } from './fixtures';
 import { serve } from './served';
 
 const { default: ActionPanel } = await import('../src/lib/components/ActionPanel.svelte');
+const { default: Checklist } = await import('../src/lib/components/Checklist.svelte');
 const { default: LearningCard } = await import('../src/lib/components/LearningCard.svelte');
+const { default: ModelForce } = await import('../src/lib/components/ModelForce.svelte');
 const { board } = await import('../src/lib/state/board.svelte.ts');
 const { session } = await import('../src/lib/state/session.svelte.ts');
 
@@ -83,6 +85,80 @@ describe('an action shown at work until a reload lands', () => {
     expect(workingOn(view)?.textContent).toContain('Submitting');
     await view.update({ task: triaged });
     expect(workingOn(view)).toBeNull();
+    await view.close();
+  });
+
+  test('a question being handed on is not answered too, even when the reload failed', async () => {
+    const view = await mountComponent(ActionPanel, {
+      task: taskDetail({
+        blocked: {
+          question: 'Which name?',
+          askedOf: 'you',
+          needs: [],
+          options: [],
+          version: 3,
+          handTo: [{ id: 'gio', name: 'Gio' }]
+        },
+        actions: ['answer', 'hand_question']
+      }),
+      onchanged: reload,
+      onwatch: () => {}
+    });
+    const select = view.page.querySelector('select')!;
+    select.value = 'gio';
+    select.dispatchEvent(new document.defaultView!.Event('change', { bubbles: true }));
+    await drawn();
+    await view.click('Hand on');
+    end(false);
+    await drawn();
+    expect(workingOn(view)?.textContent).toContain('Handing on');
+    expect(server.requests.map(({ body }) => body)).toEqual([
+      { type: 'hand_question', memberId: 'gio' }
+    ]);
+    await view.close();
+  });
+
+  test('a model just forced cannot be picked again until a reload shows it', async () => {
+    const task = taskDetail({
+      actions: ['force_model'],
+      modelTiers: [{ tier: 'opus', label: 'Opus' }]
+    });
+    const view = await mountComponent(ModelForce, { task, onchanged: reload });
+    const select = view.page.querySelector('select')!;
+    select.value = 'opus';
+    select.dispatchEvent(new document.defaultView!.Event('change', { bubbles: true }));
+    await drawn();
+    end(false);
+    await drawn();
+    expect(select.disabled).toBe(true);
+    await view.update({ task: { ...task, forcedModel: { tier: 'opus', label: 'Opus' } } });
+    expect(select.disabled).toBe(false);
+    await view.close();
+  });
+
+  test('a check just recorded keeps its form until a reload shows it', async () => {
+    const checklist = {
+      checklist: ['Open the page'],
+      userVisible: true,
+      headSha: 'abc',
+      checks: [],
+      outcomes: [{ value: 'ok', label: 'Works' }],
+      canCheck: true
+    };
+    const view = await mountComponent(Checklist, {
+      view: checklist,
+      beforeAfter: [],
+      path: '/checks',
+      onchanged: reload
+    });
+    await view.click('Check');
+    await view.write(view.page.querySelector<HTMLInputElement>('input.field')!, 'It opens');
+    await view.click('Record');
+    end(false);
+    await drawn();
+    expect(view.find('button', 'Record').disabled).toBe(true);
+    await view.update({ view: { ...checklist } });
+    expect(view.page.querySelector('form')).toBeNull();
     await view.close();
   });
 });

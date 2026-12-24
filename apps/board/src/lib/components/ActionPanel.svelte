@@ -24,7 +24,7 @@
 </script>
 
 {#if task.blocked}
-  <ActionQuestion {task} blocked={task.blocked} {actions} {onchanged} />
+  <ActionQuestion {task} blocked={task.blocked} {actions} />
 {:else if task.waitingOn.kind === 'agent'}
   <ActionAgents {task} {actions} {onwatch} />
 {:else if task.waitingOn.kind === 'github'}
