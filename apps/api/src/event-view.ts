@@ -1,4 +1,4 @@
-import type { Blocked } from '@officina/core';
+import { CHECK_OUTCOMES, CHECK_OUTCOME_LABELS, type Blocked } from '@officina/core';
 import type { TaskEventRow } from '@officina/db';
 import { actorLabel, viaView } from './actor-view';
 import type { ConfidentialView } from './confidential';
@@ -87,6 +87,16 @@ const withMemberName = (
     ? { ...payload, memberName: names.get(payload.memberId) }
     : payload;
 
+/** A check's event with its outcome in words, as the checklist words it. */
+const withOutcomeLabel = (
+  type: string,
+  payload: Record<string, unknown>
+): Record<string, unknown> => {
+  if (type !== 'checklist_checked') return payload;
+  const outcome = CHECK_OUTCOMES.find((value) => value === payload.outcome);
+  return outcome ? { ...payload, outcomeLabel: CHECK_OUTCOME_LABELS[outcome] } : payload;
+};
+
 /** One event of the timeline, with who did it and what this viewer may read of its payload. */
 export const eventView = (
   event: TaskEventRow,
@@ -100,6 +110,11 @@ export const eventView = (
   actorKind: event.actor.kind,
   actorRole: event.actor.kind === 'agent' ? event.actor.role : null,
   via: viaView(event.actor),
-  payload: shown.payload(withMemberName(payloadFor(viewer, event.type, event.payload), names)),
+  payload: shown.payload(
+    withOutcomeLabel(
+      event.type,
+      withMemberName(payloadFor(viewer, event.type, event.payload), names)
+    )
+  ),
   at: event.createdAt
 });

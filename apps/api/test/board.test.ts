@@ -383,7 +383,10 @@ describe.skipIf(!url)('board api', () => {
     });
     expect(await json<{ recorded: boolean }>(sent)).toEqual({ recorded: true });
 
-    const { checklist } = await json<TaskAnswer>(await call(cookie, path));
+    const { checklist, events } = await json<TaskAnswer>(await call(cookie, path));
+    expect(events.find(({ type }) => type === 'checklist_checked')?.payload).toMatchObject({
+      outcomeLabel: 'problem'
+    });
     expect(checklist).toMatchObject({
       checklist: ['Read the title', 'Open the page'],
       headSha: 'abc',

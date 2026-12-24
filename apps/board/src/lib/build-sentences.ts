@@ -30,5 +30,5 @@ export const BUILD_SENTENCES: Sentences = {
   diff_allowed: (p) => `allowed this task up to ${p.lines} lines, over the ${p.lane} lane limit`,
   ci_failed: () => 'reported failing checks',
   checklist_posted: (p) => `posted the checklist on pull request #${p.pullRequest}`,
-  checklist_checked: (p) => `checked item ${Number(p.item) + 1} of the checklist: ${p.outcome}`
+  checklist_checked: (p) => `checked item ${Number(p.item) + 1} of the checklist: ${p.outcomeLabel}`
 };

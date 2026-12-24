@@ -128,7 +128,6 @@ export interface Card {
   readonly lane: Lane | null;
   readonly blocked: {
     readonly question: string;
-    readonly askedOf?: string;
     /** What agents need from a person to go on; empty for an ordinary question. */
     readonly needs: readonly string[];
   } | null;
@@ -208,6 +207,8 @@ export interface QuestionOption {
 export interface TaskDetail extends Card {
   readonly blocked:
     | (NonNullable<Card['blocked']> & {
+        /** Whom the question is for, in words. */
+        readonly askedOf: string;
         readonly options: readonly QuestionOption[];
         /** The task version the question was read at; a picked option sends it back. */
         readonly version: number;
