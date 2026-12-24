@@ -65,7 +65,7 @@
     <Checklist
       view={task.checklist}
       beforeAfter={task.checklist.beforeAfter ?? []}
-      path="/api/projects/{session.projectId}/tasks/{task.number}/checks"
+      path="{session.taskPath(task.number)}/checks"
       onchanged={onchecked}
     />
   </section>

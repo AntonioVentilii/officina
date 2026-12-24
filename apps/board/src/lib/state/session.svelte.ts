@@ -46,7 +46,7 @@ class Session {
     store(PROJECT_KEY, id);
   }
 
-  /** Where the API takes what is done on a task of the selected project. */
+  /** Where the API has a task of the selected project, and takes what is done on it. */
   taskPath(number: number): string {
     return `/api/projects/${this.projectId}/tasks/${number}`;
   }
