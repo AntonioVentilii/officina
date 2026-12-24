@@ -85,7 +85,7 @@ The chooser decided this text change needs the requester and one maintainer, at 
   <img src="./docs/assets/task-plan.png" alt="A sensitive task waiting for plan approval by an owner" width="880" />
 </div>
 
-A change touching sensitive paths needs an owner's approval of the exact spec version. Asking for changes sends it back to the spec agent with your comments.
+A change is approved for the exact spec version, by whoever the project's config names for its lane; secrets, access and publishing always need an owner. Asking for changes sends it back to the spec agent with your comments.
 
 <table>
 <tr>

@@ -53,7 +53,7 @@ The Claude connector needs nothing more: it lives at `OFFICINA_PUBLIC_URL` + `/m
 
 ## Releases and deploys
 
-Merges to `main` do not deploy. `.github/workflows/release-please.yml` keeps a standing release PR, titled `chore(release): vX.Y.Z`, with the version bump and `CHANGELOG.md` built from the merged PR titles. Merging it cuts the `vX.Y.Z` tag, and `.github/workflows/deploy.yml` ships that tag to `vici-officina` with `flyctl deploy --remote-only --ha=false`. Merge the release PR when a restart is acceptable: runs in flight are failed and their sessions interrupted on boot.
+Merges to `main` do not deploy. `.github/workflows/release-please.yml` keeps a standing release PR, titled `chore(release): vX.Y.Z`, with the version bump and `CHANGELOG.md` built from the merged PR titles. Merging it cuts the `vX.Y.Z` tag, and `.github/workflows/deploy.yml` ships that tag to `vici-officina` with `flyctl deploy --remote-only --ha=false`. Merge the release PR when a restart is acceptable: runs in flight are stopped as the process shuts down, or on boot if it could not, and their steps run again.
 
 | Setting                   | Where                                  | Value                                                                                                                      |
 | ------------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
