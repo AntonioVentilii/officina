@@ -1,8 +1,8 @@
-import { ACTION_LABELS, INPUT_LIMITS, allowedActions, heldForOwner, taskUrl } from '@officina/core';
+import { ACTION_LABELS, allowedActions, heldForOwner, taskUrl } from '@officina/core';
 import { loadBoardTask, type MemberProject } from '@officina/db';
 import type { Pool } from 'pg';
 import { z } from 'zod';
-import { createRequestAs } from '../requests';
+import { createRequestAs, requestIdSchema, requestTextSchema } from '../requests';
 import { PROJECT, projectFor, tool } from './tool';
 
 /** The tools that open work: which projects the person has, and a new request in one of them. */
@@ -64,29 +64,19 @@ Examples:
 After it is opened, tell the person the task link and what happens next, as the answer says: usually that an agent may ask them questions there or here (whats_waiting_on_me), or, for a request held for an owner, that it waits for an owner's decision first.`,
   input: z.object({
     project: PROJECT,
-    title: z
-      .string()
-      .trim()
-      .min(INPUT_LIMITS.title.min)
-      .max(INPUT_LIMITS.title.max)
-      .describe('A short imperative title, for example "Rename the Submit button to Send".'),
-    request: z
-      .string()
-      .trim()
-      .min(1)
-      .max(INPUT_LIMITS.request)
-      .describe('What the person wants, why, and what must not change, in plain language.'),
+    title: requestTextSchema.shape.title.describe(
+      'A short imperative title, for example "Rename the Submit button to Send".'
+    ),
+    request: requestTextSchema.shape.request.describe(
+      'What the person wants, why, and what must not change, in plain language.'
+    ),
     skip_interview: z
       .boolean()
       .optional()
       .describe(
         "true only when the person explicitly says the request is complete and needs no questions; false when they ask to be interviewed. Left out, a request from someone who may triage (a maintainer or the owner) skips the interview and anyone else's gets it."
       ),
-    request_id: z
-      .string()
-      .trim()
-      .min(1)
-      .max(INPUT_LIMITS.requestId)
+    request_id: requestIdSchema
       .optional()
       .describe(
         'A new random id for this request, sent again unchanged if this call is retried, so a retry finds the task the first call opened instead of opening a second one.'

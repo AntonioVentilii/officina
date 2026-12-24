@@ -1,4 +1,4 @@
-import { INPUT_LIMITS, LEARNING_DECISIONS, can } from '@officina/core';
+import { LEARNING_DECISIONS, can } from '@officina/core';
 import { Elysia } from 'elysia';
 import { z } from 'zod';
 import type { BoardApiDependencies } from './api-dependencies';
@@ -6,12 +6,15 @@ import { HttpError, mutation, parse } from './http';
 import { decide as decideLearning } from './learnings';
 import { learningsView } from './learnings-view';
 import { notificationsView } from './notifications';
-import { INVITE_TTL_DAYS, accessLogView, inviteAgain, membersView, rename } from './people';
+import {
+  INVITE_TTL_DAYS,
+  accessLogView,
+  inviteAgain,
+  memberNameSchema,
+  membersView,
+  rename
+} from './people';
 import { projectViewer, technicalViewer } from './session-viewer';
-
-const renameSchema = z.strictObject({
-  name: z.string().trim().min(1).max(INPUT_LIMITS.memberName)
-});
 
 const learningDecisionSchema = z.strictObject({
   decision: z.enum(LEARNING_DECISIONS),
@@ -72,7 +75,7 @@ export const createProjectRoutes = (deps: BoardApiDependencies) => {
       const viewer = await projectViewer(pool, request, params.projectId);
       if (!z.uuid().safeParse(params.memberId).success)
         throw new HttpError(404, 'member not found');
-      const { name } = parse(renameSchema, body);
+      const { name } = parse(memberNameSchema, body);
       return {
         name: await rename(pool, {
           projectId: viewer.projectId,

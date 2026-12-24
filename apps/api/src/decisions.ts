@@ -1,4 +1,10 @@
-import { findOption, optionAnswer, type Command, type ModelTier } from '@officina/core';
+import {
+  INPUT_LIMITS,
+  findOption,
+  optionAnswer,
+  type Command,
+  type ModelTier
+} from '@officina/core';
 import {
   addComment,
   applyCommandIn,
@@ -11,6 +17,7 @@ import {
   openSplitSubtasks
 } from '@officina/db';
 import type { Pool, PoolClient } from 'pg';
+import { z } from 'zod';
 import { ERROR_TEXT, TaskCommandError } from './task-errors';
 import { actorOf, resolveTarget, type ProjectActor, type Target } from './task-target';
 
@@ -42,6 +49,26 @@ export type TaskAction =
   /** `null` gives the choice of model back to the engine's rule. */
   | { readonly type: 'force_model'; readonly tier: ModelTier | null }
   | { readonly type: 'hand_question'; readonly memberId: string };
+
+/** What should change, in the words of who asks, held to the same limits from the board and the CLI. */
+export const noteSchema = z.strictObject({
+  note: z.string().trim().min(1).max(INPUT_LIMITS.note)
+});
+
+/** Why a task is declined, cancelled or closed, held to the same limits from both. */
+export const reasonSchema = z.strictObject({
+  reason: z.string().trim().min(1).max(INPUT_LIMITS.reason)
+});
+
+/**
+ * An answer from either: a free one is its text; a picked option is its letter, with `text` as an
+ * optional note and `version` the task version the question was read at.
+ */
+export const answerSchema = z.strictObject({
+  text: z.string().trim().max(INPUT_LIMITS.answer).default(''),
+  option: z.string().trim().min(1).max(INPUT_LIMITS.option).optional(),
+  version: z.number().int().positive().optional()
+});
 
 const toCommand = (action: TaskAction): Command => {
   switch (action.type) {

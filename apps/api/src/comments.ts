@@ -1,4 +1,5 @@
 import {
+  INPUT_LIMITS,
   TERMINAL_STAGES,
   can,
   guardsAddedBy,
@@ -15,8 +16,14 @@ import {
   loadTask
 } from '@officina/db';
 import type { Pool } from 'pg';
+import { z } from 'zod';
 import { ERROR_TEXT, TaskCommandError } from './task-errors';
 import { actorOf, type ProjectActor } from './task-target';
+
+/** What a comment says, held to the same limit from the board and Claude. */
+export const commentSchema = z.strictObject({
+  body: z.string().trim().min(1).max(INPUT_LIMITS.comment)
+});
 
 /**
  * Writes a member's comment. Words that guard the task by the request's rule apply that guard in the

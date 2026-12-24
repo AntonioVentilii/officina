@@ -1,5 +1,6 @@
-import { need } from './cli-flags';
-import type { TaskAction } from './decisions';
+import type { z } from 'zod';
+import { checked, need } from './cli-flags';
+import { answerSchema, noteSchema, reasonSchema, type TaskAction } from './decisions';
 import { forcedTierFrom } from './forced-model';
 import { TaskCommandError } from './task-errors';
 
@@ -13,13 +14,23 @@ interface ActionFlags {
   readonly tier?: string | undefined;
 }
 
+const answered = (answer: z.input<typeof answerSchema>) =>
+  checked(answerSchema, answer, { text: 'text', option: 'option' });
+
+const noteFrom = (flags: ActionFlags) =>
+  checked(noteSchema, { note: need(flags.note, 'note') }, { note: 'note' });
+
+const reasonFrom = (flags: ActionFlags) =>
+  checked(reasonSchema, { reason: need(flags.reason, 'reason') }, { reason: 'reason' });
+
 /** An answer in words, or an option picked from the question as `task show` gave it. */
 const answerFor = (flags: ActionFlags): TaskAction => {
-  if (flags.option === undefined) return { type: 'answer', text: need(flags.text, 'text') };
+  if (flags.option === undefined)
+    return { type: 'answer', ...answered({ text: need(flags.text, 'text') }) };
   const version = Number(need(flags.version, 'version'));
   if (!Number.isInteger(version) || version < 1)
     throw new TaskCommandError('--version must be the version task show gives with the options');
-  return { type: 'answer', text: flags.text ?? '', option: flags.option, version };
+  return { type: 'answer', ...answered({ text: flags.text, option: flags.option, version }) };
 };
 
 /** The `task` subcommands that apply a decision, each from the flags it takes. */
@@ -29,10 +40,10 @@ const TASK_ACTIONS: Readonly<Record<string, (flags: ActionFlags) => TaskAction>>
   claim: () => ({ type: 'claim' }),
   approve: () => ({ type: 'approve' }),
   'hand-back': () => ({ type: 'release' }),
-  changes: (flags) => ({ type: 'changes', note: need(flags.note, 'note') }),
+  changes: (flags) => ({ type: 'changes', ...noteFrom(flags) }),
   answer: answerFor,
-  decline: (flags) => ({ type: 'decline', reason: need(flags.reason, 'reason') }),
-  cancel: (flags) => ({ type: 'cancel', reason: need(flags.reason, 'reason') }),
+  decline: (flags) => ({ type: 'decline', ...reasonFrom(flags) }),
+  cancel: (flags) => ({ type: 'cancel', ...reasonFrom(flags) }),
   'force-model': (flags) => ({
     type: 'force_model',
     tier: forcedTierFrom(need(flags.tier, 'tier'))

@@ -1,9 +1,10 @@
-import { CHECK_OUTCOMES, CHECK_OUTCOME_LABELS, INPUT_LIMITS, taskUrl } from '@officina/core';
+import { CHECK_OUTCOME_LABELS, INPUT_LIMITS, taskUrl } from '@officina/core';
 import { z } from 'zod';
 import { taskView, type TaskView } from '../board';
 import { checklistCheckSchema, recordCheckAs } from '../checks';
-import { commentAs } from '../comments';
-import { actOnTaskAs, type TaskAction } from '../decisions';
+import { commentAs, commentSchema } from '../comments';
+import { actOnTaskAs, answerSchema, type TaskAction } from '../decisions';
+import { memberNameSchema } from '../people';
 import { NUMBER, PROJECT, ToolError, actOnTaskFor, projectFor, tool, viewerFor } from './tool';
 
 /** The member a question is handed to, named as `show_task` lists whom it can be handed to. */
@@ -53,21 +54,12 @@ export const answerQuestionTool = tool({
   input: z.object({
     project: PROJECT,
     number: NUMBER,
-    option: z
-      .string()
-      .trim()
-      .min(1)
-      .max(INPUT_LIMITS.option)
-      .optional()
-      .describe('The letter of the option the person chose, as show_task lists it ("a", "b").'),
-    version: z
-      .number()
-      .int()
-      .positive()
-      .optional()
-      .describe(
-        'With option: the version show_task gives with the options, so the choice answers the question the person saw.'
-      ),
+    option: answerSchema.shape.option.describe(
+      'The letter of the option the person chose, as show_task lists it ("a", "b").'
+    ),
+    version: answerSchema.shape.version.describe(
+      'With option: the version show_task gives with the options, so the choice answers the question the person saw.'
+    ),
     answer: z
       .string()
       .trim()
@@ -105,12 +97,7 @@ export const commentTool = tool({
   input: z.object({
     project: PROJECT,
     number: NUMBER,
-    text: z
-      .string()
-      .trim()
-      .min(1)
-      .max(INPUT_LIMITS.comment)
-      .describe('The comment, in plain language.')
+    text: commentSchema.shape.body.describe('The comment, in plain language.')
   }),
   readOnly: false,
   run: async (context, input) => {
@@ -135,12 +122,10 @@ Call it once an item was really checked, by the person or by you for them, never
   input: z.object({
     project: PROJECT,
     number: NUMBER,
-    item: z
-      .number()
-      .int()
-      .min(1)
-      .describe("The item's number in the list show_task gives, from 1."),
-    outcome: z.enum(CHECK_OUTCOMES),
+    item: checklistCheckSchema.shape.item.describe(
+      "The item's number in the list show_task gives, from 1."
+    ),
+    outcome: checklistCheckSchema.shape.outcome,
     evidence: checklistCheckSchema.shape.evidence
   }),
   readOnly: false,
@@ -209,12 +194,9 @@ export const handQuestionTool = tool({
   input: z.object({
     project: PROJECT,
     number: NUMBER,
-    member: z
-      .string()
-      .trim()
-      .min(1)
-      .max(INPUT_LIMITS.memberName)
-      .describe('The name of the member to hand it to, as show_task lists them.')
+    member: memberNameSchema.shape.name.describe(
+      'The name of the member to hand it to, as show_task lists them.'
+    )
   }),
   readOnly: false,
   run: async (context, input) => {
