@@ -612,6 +612,14 @@ textarea.field {
   border-bottom-width: 1.5px;
 }
 
+/* After the head's own rule, which would outrank the phone's sides. */
+@media (max-width: 720px) {
+  :root[data-look='tecnica'] .page-head {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
+
 :root[data-look='tecnica'] .section-head {
   font-family: var(--font-display);
   font-size: 15px;
