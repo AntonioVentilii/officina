@@ -11,6 +11,7 @@ export * from './allowance';
 export {
   BOARD_LOOKS,
   DEFAULT_BOARD_LOOK,
+  CODE_STANDARD_PAGE,
   DEFAULT_STANDARDS_DIR,
   DEFAULT_STANDARDS_PAGES,
   type BoardLook,

@@ -1,4 +1,4 @@
-import { errorText, NO_USAGE, type AgentOutput, type RunUsage } from '@officina/core';
+import { repoUrl, errorText, NO_USAGE, type AgentOutput, type RunUsage } from '@officina/core';
 import { appendRunEvent, finishRun, setRunExternalId } from '@officina/db';
 import { executeRun, type RunReport, type RunnerRole } from '@officina/runner';
 import type { ClaimedStep } from './claim';
@@ -26,7 +26,7 @@ const runLearner = async (
       title: `Officina #${context.number} learner`,
       metadata: { task_id: context.task.id, run_id: runId, role: 'learner' },
       repository: {
-        url: `https://github.com/${context.repo}`,
+        url: repoUrl(context.repo),
         token,
         branch: context.defaultBranch
       },

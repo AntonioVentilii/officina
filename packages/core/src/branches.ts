@@ -23,9 +23,12 @@ export const branchForLearning = (learning: {
 /** An address without its trailing slash, so a path can follow it or two can be compared. */
 export const withoutTrailingSlash = (url: string): string => url.replace(/\/$/, '');
 
+/** A repository's address on GitHub, where its pages are and where it is cloned from. */
+export const repoUrl = (repo: string): string => `https://github.com/${repo}`;
+
 /** Where GitHub shows a pull request. */
 export const pullRequestUrl = (repo: string, pullRequest: number): string =>
-  `https://github.com/${repo}/pull/${pullRequest}`;
+  `${repoUrl(repo)}/pull/${pullRequest}`;
 
 /** Where the board opens a task. Task numbers are per project, so the link names the project. */
 export const taskUrl = (publicUrl: string, projectId: string, taskNumber: number): string =>

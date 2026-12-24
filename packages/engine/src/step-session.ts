@@ -1,4 +1,5 @@
 import {
+  repoUrl,
   isReviewerRole,
   laneOf,
   type AgentOutput,
@@ -254,7 +255,7 @@ export const runSession = async (
       title: `Officina #${context.number} ${role}`,
       metadata: { task_id: step.taskId, run_id: runId, role },
       repository: {
-        url: `https://github.com/${context.repo}`,
+        url: repoUrl(context.repo),
         token,
         branch: onTaskBranch(step, inputs) ? step.taskBranch : context.defaultBranch,
         ...(inputs.reviewHead && !inputs.reviewHead.differingHead

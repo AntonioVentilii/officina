@@ -1,4 +1,4 @@
-import { TASK_BRANCH_PREFIX, type ProjectConfig, type RunUsage } from '@officina/core';
+import { repoUrl, TASK_BRANCH_PREFIX, type ProjectConfig, type RunUsage } from '@officina/core';
 import type { StoredTaskContext } from '@officina/db';
 import type { RepoRef } from '@officina/github';
 import {
@@ -164,7 +164,7 @@ export const runTrialSession = async (
       environmentId,
       title: session.title,
       metadata: session.metadata,
-      repository: { url: `https://github.com/${context.repo}`, token, ...session.checkout },
+      repository: { url: repoUrl(context.repo), token, ...session.checkout },
       budgetCents: session.budgetCents
     },
     validate: session.validate
