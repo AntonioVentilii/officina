@@ -3,6 +3,7 @@ import { parseProjectConfig, requiredDocs } from '@officina/core';
 import {
   createTask,
   failOrphanedRuns,
+  inTransaction,
   loadTask,
   loadTaskContext,
   saveAgentVersion,
@@ -12,7 +13,7 @@ import { RUNNER_ROLES } from '@officina/runner';
 import { Pool } from 'pg';
 import { PLAN, applyOrThrow, resetAndSeed, type Seeded } from '../../db/test/seed';
 import { createFakePort, idle, toolUse } from '../../runner/test/fake-port';
-import { collectDueSteps, ensureOnboarding, runAgentStep } from '../src';
+import { closeOnboarding, collectDueSteps, openOnboardingIn, runAgentStep } from '../src';
 import { gitHubWith } from './fake-github';
 
 const url = process.env.TEST_DATABASE_URL;
@@ -79,14 +80,16 @@ describe.skipIf(!url)('onboarding', () => {
     return parsed.config;
   };
 
-  const openOnboarding = async () =>
-    ensureOnboarding(pool, {
+  const openOnboarding = async () => {
+    const input = {
       projectId: seeded.projectId,
       requesterId: seeded.ownerId,
       repo: 'ViciApp/vici-app',
       config: await config(),
       missing: ['AGENTS.md', 'docs/ai/reusability.md']
-    });
+    };
+    return inTransaction(pool, (client) => openOnboardingIn(client, input));
+  };
 
   /** A request taken to `ready` by people, as if its spec was written and approved. */
   const readyRequest = async () => {
@@ -114,15 +117,7 @@ describe.skipIf(!url)('onboarding', () => {
   };
 
   test('a project without its agent docs gets one onboarding task, waiting for people to approve its spec', async () => {
-    expect(
-      await ensureOnboarding(pool, {
-        projectId: seeded.projectId,
-        requesterId: seeded.ownerId,
-        repo: 'ViciApp/vici-app',
-        config: await config(),
-        missing: []
-      })
-    ).toBeNull();
+    await closeOnboarding(pool, seeded.projectId);
 
     const number = await openOnboarding();
     expect(number).toBe(1);
@@ -284,15 +279,7 @@ describe.skipIf(!url)('onboarding', () => {
     const requestId = await readyRequest();
     expect((await collectDueSteps({ pool }, seeded.projectId)).dispatched).toEqual([]);
 
-    expect(
-      await ensureOnboarding(pool, {
-        projectId: seeded.projectId,
-        requesterId: seeded.ownerId,
-        repo: 'ViciApp/vici-app',
-        config: await config(),
-        missing: []
-      })
-    ).toBeNull();
+    await closeOnboarding(pool, seeded.projectId);
     const { rows } = await pool.query<{ stage: string }>(
       "select stage from tasks where kind = 'onboarding'"
     );

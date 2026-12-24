@@ -1,7 +1,6 @@
 import { ENGINE, requiredDocs, type ProjectConfig } from '@officina/core';
 import {
   applyCommand,
-  createOnboardingTask,
   insertOnboardingTask,
   openOnboardingTask,
   type NewOnboardingTask
@@ -71,32 +70,22 @@ const onboardingTask = (input: OnboardingInput): NewOnboardingTask => ({
 export const openOnboardingIn = async (
   client: PoolClient,
   input: OnboardingInput
-): Promise<number> => (await insertOnboardingTask(client, onboardingTask(input))).number;
+): Promise<number> => insertOnboardingTask(client, onboardingTask(input));
 
 /**
- * Opens the onboarding task when a project lacks required agent docs, unless one is already open.
- * Returns the task's number, or `null` when nothing is missing. When nothing is missing but an
- * onboarding task is still open (people wrote the pages themselves and merged them), that task is
- * cancelled, so the gate it holds lifts without anyone having to find it on the board.
+ * Cancels a project's open onboarding task, if any, once every required page is on the default
+ * branch: people wrote them themselves and merged them, so the gate it holds lifts without anyone
+ * having to find it on the board.
  */
-export const ensureOnboarding = async (
-  pool: Pool,
-  input: OnboardingInput
-): Promise<number | null> => {
-  if (input.missing.length === 0) {
-    const open = await openOnboardingTask(pool, input.projectId);
-    if (open) {
-      await applyCommand(pool, {
-        taskId: open.id,
-        command: {
-          type: 'cancel',
-          reason: 'every required agent docs page is on the default branch already'
-        },
-        actor: ENGINE
-      });
-    }
-    return null;
-  }
-  const task = await createOnboardingTask(pool, onboardingTask(input));
-  return task.number;
+export const closeOnboarding = async (pool: Pool, projectId: string): Promise<void> => {
+  const open = await openOnboardingTask(pool, projectId);
+  if (!open) return;
+  await applyCommand(pool, {
+    taskId: open.id,
+    command: {
+      type: 'cancel',
+      reason: 'every required agent docs page is on the default branch already'
+    },
+    actor: ENGINE
+  });
 };
