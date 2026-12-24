@@ -109,6 +109,8 @@ class Board {
   async dismiss(id: string) {
     await post(`/api/notifications/${id}/read`);
     this.notices = this.notices.filter((notice) => notice.id !== id);
+    // A refresh already under way may have read it as unread: this newer one replaces that.
+    await this.refresh();
   }
 
   /** An agent role's name as the API gives it, or the role itself until the board has loaded. */

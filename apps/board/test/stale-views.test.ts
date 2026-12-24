@@ -88,6 +88,33 @@ test('a refused change of model leaves the select on the model the task has', as
   await view.close();
 });
 
+test('a notice marked as read stays away when an older refresh lands after it', async () => {
+  session.me = signedIn({ projects: [project('p1', { can: ['see'] })] });
+  const at = '2026-01-01T00:00:00Z';
+  const notice = { id: 'n1', kind: 'invite_accepted', text: 'Bo joined', createdAt: at };
+  let read = false;
+  let hold: Promise<unknown> = Promise.resolve();
+  answer = async ({ path }) => {
+    if (path.endsWith('/read')) read = true;
+    const notifications = read ? [] : [notice];
+    if (path.endsWith('/board')) await hold;
+    return { tasks: [], roleLabels: {}, notifications };
+  };
+  board.start('p1');
+  await drawn();
+  expect(board.notices).toHaveLength(1);
+
+  const release = Promise.withResolvers<unknown>();
+  hold = release.promise;
+  const older = board.refresh();
+  await drawn();
+  hold = Promise.resolve();
+  await board.dismiss('n1');
+  release.resolve(null);
+  await older;
+  expect(board.notices).toHaveLength(0);
+});
+
 describe('a run log', () => {
   const at = '2026-01-01T00:00:00Z';
   const run: Run = {
