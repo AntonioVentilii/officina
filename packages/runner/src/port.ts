@@ -1,7 +1,6 @@
 /*
  * The narrow slice of the Managed Agents API (and the model list that picks the agents' model) the
- * runner uses. The engine and the tests depend on
- * this port; only `sdk.ts` knows the SDK.
+ * runner uses. The engine and the tests depend on this port; only `sdk.ts` knows the SDK.
  */
 
 export interface SessionEvent {
