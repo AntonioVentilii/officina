@@ -27,6 +27,83 @@ describe('webhook signatures', () => {
 describe('webhook events', () => {
   const repository = { full_name: 'ViciApp/vici-app' };
 
+  test('a delivery that names less than it takes to act on asks for nothing', () => {
+    const bot = { login: 'copilot[bot]', type: 'Bot' };
+    const pull = { merged: true, number: 42 };
+    const review = { id: 1, state: 'commented', commit_id: 'abc', user: bot };
+    const comment = { id: 1, body: 'Rename it.', user: bot };
+    const suite = { conclusion: 'failure', head_sha: 'abc', head_branch: 'officina/task-1' };
+    const status = { sha: 'abc', state: 'failure', context: 'lint' };
+    // Each is acted on when whole, and by none of its parts.
+    const cases: [event: string, whole: object, partly: object[]][] = [
+      [
+        'pull_request',
+        { action: 'closed', pull_request: pull },
+        [{ action: 'closed' }, { action: 'closed', pull_request: { merged: true } }]
+      ],
+      [
+        'pull_request_review',
+        { action: 'submitted', review, pull_request: { number: 42 } },
+        [
+          { action: 'submitted', pull_request: { number: 42 } },
+          { action: 'submitted', review },
+          ...['id', 'commit_id', 'user', 'state'].map((field) => ({
+            action: 'submitted',
+            review: { ...review, [field]: undefined },
+            pull_request: { number: 42 }
+          }))
+        ]
+      ],
+      [
+        'issue_comment',
+        { action: 'created', issue: { number: 42, pull_request: {} }, comment },
+        [
+          { action: 'created', issue: { number: 42, pull_request: {} } },
+          { action: 'created', issue: { number: 42 }, comment },
+          ...[
+            { ...comment, id: undefined },
+            { ...comment, user: { type: 'Bot' } }
+          ].map((part) => ({
+            action: 'created',
+            issue: { number: 42, pull_request: {} },
+            comment: part
+          }))
+        ]
+      ],
+      [
+        'check_suite',
+        { action: 'completed', check_suite: suite },
+        [
+          { action: 'requested', check_suite: suite },
+          { action: 'completed' },
+          { action: 'completed', check_suite: { ...suite, head_sha: undefined } },
+          { action: 'completed', check_suite: { ...suite, head_branch: null } },
+          { action: 'completed', check_suite: { ...suite, conclusion: null } }
+        ]
+      ],
+      [
+        'status',
+        status,
+        [
+          { ...status, sha: undefined },
+          { ...status, state: undefined }
+        ]
+      ]
+    ];
+    for (const [event, whole, partly] of cases) {
+      expect(parseWebhookEvent(event, { ...whole, repository })).not.toBeNull();
+      expect(parseWebhookEvent(event, whole)).toBeNull();
+      for (const part of partly)
+        expect([event, part, parseWebhookEvent(event, { ...part, repository })]).toEqual([
+          event,
+          part,
+          null
+        ]);
+    }
+    for (const payload of [null, undefined, 'push', 7])
+      expect(parseWebhookEvent('push', payload)).toBeNull();
+  });
+
   test('a merged pull request says who merged it and when', () => {
     expect(
       parseWebhookEvent('pull_request', {

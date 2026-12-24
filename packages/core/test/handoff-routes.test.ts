@@ -133,6 +133,14 @@ describe('who a handoff goes to', () => {
     expect(driver.events()).toContainEqual({ type: 'blocked', blocked: half.blocked! });
   });
 
+  test('the last part answered closes the question, also by somebody who is not an owner', () => {
+    const driver = createDriver(PROJECT);
+    const held = handedOff(driver, ['decision', 'tooling']);
+    const half = driver.step(held, answer('The tool is set up.'), asMember(mara));
+    expect(half.blocked?.askedOf).toEqual({ domain: 'product' });
+    expect(driver.step(half, answer('A Calendly link.'), asMember(tim)).blocked).toBeNull();
+  });
+
   test('an owner may answer every part at once', () => {
     const driver = createDriver(PROJECT);
     const held = handedOff(driver, ['decision', 'account']);

@@ -142,9 +142,8 @@ describe('linkProblem', () => {
   });
 
   test('a task cannot wait for a task already cancelled or declined', () => {
-    expect(linkProblem({ ...valid, after: [{ number: 3, stage: 'declined' }] })).toBe(
-      'dependency_closed'
-    );
+    for (const stage of ['declined', 'cancelled'] as const)
+      expect(linkProblem({ ...valid, after: [{ number: 3, stage }] })).toBe('dependency_closed');
   });
 
   test('links that would close a cycle are refused', () => {
