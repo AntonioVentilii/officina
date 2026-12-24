@@ -1,11 +1,12 @@
 /// <reference types="bun" />
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import { browser, mountComponent } from './components';
+import { browser, drawn, mountComponent } from './components';
 import { signedIn } from './fixtures';
 import { serve } from './served';
 
 const { default: SignIn } = await import('../src/routes/signin/+page.svelte');
 const { session } = await import('../src/lib/state/session.svelte.ts');
+const { visited } = await import('./app.svelte.ts');
 
 let member: ReturnType<typeof signedIn> | null;
 let server: ReturnType<typeof serve>;
@@ -56,5 +57,27 @@ test('a link already used is still answered with who gives a new one', async () 
   member = null;
   const { says, close } = await arriveAt('/signin#token');
   expect(says).toContain('already used Ask an owner for a new link.');
+  await close();
+});
+
+test('someone who signed in in another tab goes on to what waits here, once they come back', async () => {
+  member = null;
+  visited.length = 0;
+  const { says, close } = await arriveAt('/signin?next=%2Fconnect%3Fclient_id%3Dc1');
+  expect(says).toContain('Sign in with the link an owner sent you.');
+  expect(visited).toEqual([]);
+  member = signedIn();
+  browser.dispatchEvent(new browser.Event('focus'));
+  await drawn();
+  expect(visited).toEqual(['/connect?client_id=c1']);
+  await close();
+});
+
+test('a member already signed in is not asked for a link', async () => {
+  member = signedIn();
+  visited.length = 0;
+  const { close } = await arriveAt('/signin?next=%2Fconnect%3Fclient_id%3Dc1');
+  await drawn();
+  expect(visited).toEqual(['/connect?client_id=c1']);
   await close();
 });

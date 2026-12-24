@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { goto } from '$app/navigation';
   import { ApiError, post } from '#lib/api.ts';
   import Logo from '#lib/components/Logo.svelte';
@@ -25,6 +26,16 @@
   const next = returnPath(new URLSearchParams(location.search).get('next') ?? '', location.origin);
   // Starting from the sign-in page only ever signs in; linking an account is a POST from the board.
   const githubHref = `/auth/github/start${next === '/' ? '' : `?next=${encodeURIComponent(next)}`}`;
+
+  /**
+   * Signing in with the link sent opens the board in another tab, while what the person came for may
+   * wait in this one, as the connector's consent page does: once they are signed in, it goes on.
+   */
+  const goOnIfSignedIn = async () => {
+    if (status !== 'no-link') return;
+    await session.load();
+    if (session.status === 'ready' && status === 'no-link') await goto(next, { replace: true });
+  };
 
   $effect(() => {
     fetch('/auth/options')
@@ -80,7 +91,14 @@
     window.addEventListener('hashchange', redeem);
     return () => window.removeEventListener('hashchange', redeem);
   });
+
+  // After the link in the address, if any, was taken.
+  $effect(() => {
+    void untrack(goOnIfSignedIn);
+  });
 </script>
+
+<svelte:window onfocus={goOnIfSignedIn} />
 
 {#snippet signInWithGitHub()}
   {#if github}
