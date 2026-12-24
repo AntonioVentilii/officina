@@ -80,8 +80,6 @@ export const answerQuestionTool = tool({
   readOnly: false,
   run: async (context, input) => {
     const project = projectFor(context, input.project);
-    if (!input.option && !input.answer)
-      throw new ToolError('Pass the chosen option, the answer in words, or both.');
     await actOn(context, project, input.number, {
       type: 'answer',
       text: input.answer ?? '',
