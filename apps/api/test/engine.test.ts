@@ -1,10 +1,21 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 import { generateKeyPairSync } from 'node:crypto';
-import { linkPullRequest, recordRunRefs, saveAgentVersion, startRun } from '@officina/db';
+import { ENGINE } from '@officina/core';
+import {
+  appendTaskEvent,
+  hasTaskEvent,
+  holdGitHubReview,
+  inTransaction,
+  linkPullRequest,
+  recordRunRefs,
+  saveAgentVersion,
+  startRun
+} from '@officina/db';
 import { createGitHubClient } from '@officina/github';
 import { PINNED_RESOLVER, RUNNER, RUNNER_ROLES } from '@officina/runner';
 import { Pool } from 'pg';
 import {
+  applyOrThrow,
   createDoneTaskWithLearningPullRequest,
   createTaskInMerging,
   createTaskInReviewing,
@@ -16,6 +27,8 @@ import { createFakePort } from '../../../packages/runner/test/fake-port';
 import { startEngine } from '../src/engine';
 
 const url = process.env.TEST_DATABASE_URL;
+/** The session of the run the last process left. */
+const ORPHAN = 'sesn_old';
 const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const privateKeyPem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
 
@@ -45,7 +58,7 @@ describe.skipIf(!url)('engine', () => {
    * Starts the engine with a GitHub that is down, waits for its first pass and the steps it started,
    * and returns what happened, in order: log lines, GitHub calls and what was sent to a session.
    */
-  const firstPass = async () => {
+  const firstPass = async (atBoot: () => Promise<void> = async () => {}) => {
     const seen: string[] = [];
     const down = Object.assign(
       async (input: string | URL | Request, init?: RequestInit) => {
@@ -64,6 +77,8 @@ describe.skipIf(!url)('engine', () => {
         ...createFakePort(() => []),
         send: async (sessionId, events) => {
           seen.push(`session ${sessionId} ${events.map((event) => event.type).join(',')}`);
+          // The boot fails every run it finds, so one a pass must stop starts once it is done.
+          if (sessionId === ORPHAN) await atBoot();
         }
       },
       models: PINNED_RESOLVER,
@@ -80,10 +95,10 @@ describe.skipIf(!url)('engine', () => {
     return seen;
   };
 
-  const runOn = async (taskId: string, stage: string, role: string) => {
+  const runOn = async (taskId: string, stage: string, role: string, session = ORPHAN) => {
     const run = await startRun(pool, { taskId, stage, role, agentVersion: 1, runner: RUNNER });
     if (!run.ok) throw new Error('the run did not start');
-    await pool.query('update runs set external_id = $2 where id = $1', [run.runId, 'sesn_old']);
+    await pool.query('update runs set external_id = $2 where id = $1', [run.runId, session]);
     return run.runId;
   };
 
@@ -125,5 +140,96 @@ describe.skipIf(!url)('engine', () => {
       'session sesn_1 user.interrupt',
       'step finished'
     ]);
+  });
+
+  test('a pass stops the runs nobody needs any more', async () => {
+    await runOn(await createTaskInReviewing(pool, seeded), 'reviewing', 'reviewer_spec');
+    const [taken, paused, stale] = [
+      await createTaskInReviewing(pool, seeded),
+      await createTaskInReviewing(pool, seeded),
+      await createTaskInReviewing(pool, seeded)
+    ];
+    const seen = await firstPass(async () => {
+      await runOn(taken, 'building', 'builder', 'sesn_taken');
+      await pool.query('update tasks set assignee = $2 where id = $1', [
+        taken,
+        { kind: 'member', memberId: seeded.ownerId }
+      ]);
+      await runOn(paused, 'reviewing', 'reviewer_spec', 'sesn_paused');
+      await applyOrThrow(pool, paused, { type: 'pause' }, seeded.owner);
+      const staleRun = await runOn(stale, 'reviewing', 'reviewer_spec', 'sesn_stale');
+      await pool.query(
+        "update runs set created_at = now() - interval '1 day', started_at = now() - interval '1 day' where id = $1",
+        [staleRun]
+      );
+    });
+    for (const [said, session] of [
+      ['taken over run stopped', 'sesn_taken'],
+      ['paused run stopped', 'sesn_paused'],
+      ['stale run failed', 'sesn_stale']
+    ] as const) {
+      expect(seen).toContain(said);
+      expect(seen).toContain(`session ${session} user.interrupt`);
+    }
+  });
+
+  test('a pass takes up what was left to it: reviews, comments, an accept, auto-merge and deliveries', async () => {
+    await createDoneTaskWithLearningPullRequest(pool, seeded, 77);
+    // An accept whose record was lost, on a learning nobody has decided since.
+    await pool.query(
+      `update learnings set status = 'proposed', pr_url = null, pr_number = null,
+         accept_attempt = gen_random_uuid(), accept_attempted_by = $1`,
+      [seeded.ownerId]
+    );
+    const reviewed = await createTaskInReviewing(pool, seeded);
+    await linkPullRequest(pool, reviewed, 43);
+    await inTransaction(pool, (client) =>
+      holdGitHubReview(client, reviewed, {
+        reviewId: 5,
+        pullRequest: 43,
+        headSha: 'abc',
+        by: 'octocat',
+        notes: 'Rename it.',
+        overviewOnly: false
+      })
+    );
+    await pool.query(
+      `update projects set config = jsonb_set(config, '{pull_request}', '{"review_bots": ["bot[bot]"]}')`
+    );
+    const commented = await createTaskInReviewing(pool, seeded);
+    await linkPullRequest(pool, commented, 45);
+    await pool.query(
+      `insert into task_events (task_id, actor, type, payload, created_at)
+       values ($1, $2, 'github_comment_seen', $3, now() - interval '1 hour')`,
+      [commented, ENGINE, { commentId: 6, by: 'bot[bot]', body: 'Rename it.', updatedAt: null }]
+    );
+    const merged = await createTaskInReviewing(pool, seeded);
+    await linkPullRequest(pool, merged, 44);
+    await appendTaskEvent(pool, {
+      taskId: merged,
+      actor: ENGINE,
+      type: 'github_auto_merge',
+      payload: { pullRequest: 44 }
+    });
+    const seen = await firstPass();
+    expect(await hasTaskEvent(pool, commented, 'github_comment_handled', { commentId: 6 })).toBe(
+      true
+    );
+    // GitHub is down, so each says that it was tried.
+    for (const said of [
+      'held review forwarding failed',
+      'learning accept catch-up failed',
+      'auto-merge cancel failed',
+      'webhook redelivery failed'
+    ])
+      expect(seen).toContain(said);
+  });
+
+  test('the first pass clears what has expired', async () => {
+    await pool.query(
+      `insert into webhook_deliveries (id, event, received_at) values ('old', 'push', now() - interval '1 year')`
+    );
+    await firstPass();
+    expect((await pool.query('select 1 from webhook_deliveries')).rowCount).toBe(0);
   });
 });
