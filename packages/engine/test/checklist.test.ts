@@ -148,6 +148,20 @@ describe('checklist comment text', () => {
     );
   });
 
+  test("the table gives the product's text as it reads, tags and marks included", () => {
+    const comment = checklistComment({
+      link: '[Officina task 1](https://officina.example)',
+      round: 'round abc',
+      beforeAfter: [
+        { key: 'a|b', locale: 'pt_BR', before: 'Our <terms>terms</terms>', after: '*New* | <name>' }
+      ],
+      earlier: ''
+    });
+    expect(comment).toContain(
+      '| `a\\|b` | pt\\_BR | Our \\<terms\\>terms\\</terms\\> | \\*New\\* \\| \\<name\\> |'
+    );
+  });
+
   test('the largest checklist, every item checked at length, still fits in one comment with its earlier rounds', () => {
     const items = Array.from({ length: CHECKLIST_LIMITS.items }, () =>
       'x'.repeat(CHECKLIST_LIMITS.item)

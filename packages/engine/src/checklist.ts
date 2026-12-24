@@ -39,6 +39,9 @@ interface ChooserResult {
 
 const cell = (value: string) => value.replaceAll('|', '\\|').replaceAll('\n', ' ');
 
+/** The product's own text in a cell, as it reads: GitHub would drop a tag and format a `*`. */
+const verbatim = (value: string) => value.replace(/[\\`*_~[\]<>&|]/g, '\\$&').replaceAll('\n', ' ');
+
 const beforeAfterTable = (rows: NonNullable<ChooserResult['beforeAfter']>): string[] =>
   rows.length
     ? [
@@ -46,7 +49,7 @@ const beforeAfterTable = (rows: NonNullable<ChooserResult['beforeAfter']>): stri
         '| --- | --- | --- | --- |',
         ...rows.map(
           (row) =>
-            `| \`${cell(row.key)}\` | ${cell(row.locale)} | ${cell(row.before)} | ${cell(row.after)} |`
+            `| \`${cell(row.key)}\` | ${verbatim(row.locale)} | ${verbatim(row.before)} | ${verbatim(row.after)} |`
         )
       ]
     : [];
