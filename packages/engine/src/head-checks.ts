@@ -81,17 +81,21 @@ export const sendBackIfRed = async (
  * Sends a head that just reached review back to the builder when its checks are already red:
  * GitHub reported them before any task held that commit (a push from outside, a hand-in, or a
  * build whose checks failed before its push was applied), and nothing will report them again.
- * `null` when the head did not reach review or nothing failed on it.
+ * `null` when the head did not reach review or nothing failed on it. No task holds a head stopped
+ * for its size either, so its checks are left to read once a person allows it.
  */
 export const sendBackRedChecks = async (
   pool: Pool,
   github: ChecksPort,
   source: HeadSource,
   task: Task
-): Promise<ApplyResult | null> =>
-  task.stage === 'reviewing' && task.headSha
+): Promise<ApplyResult | null> => {
+  const heldForSize = task.blocked?.allowance?.headSha;
+  if (heldForSize) await markUnread(pool, source.taskId, heldForSize);
+  return task.stage === 'reviewing' && task.headSha
     ? sendBackIfRed(pool, github, source, { sha: task.headSha, taskHead: task.headSha })
     : null;
+};
 
 /**
  * Reads the checks an earlier read of the task's head left unread (`checks_unread`), and sends the

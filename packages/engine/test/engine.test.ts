@@ -3253,6 +3253,27 @@ describe.skipIf(!url)('engine', () => {
     expect(failed.rows.map((row) => row.details)).toEqual(['GitHub Actions: failure']);
   });
 
+  test('checks that failed on a head held for its size are read once a person allows it', async () => {
+    const taskId = await createTaskInMerging(pool, seeded);
+    await linkPullRequest(pool, taskId, 42);
+    const bot = fakeGitHub({ branchHead: 'big1', diffLines: 5000, failed: ['CI: failure'] });
+    await adoptOutsidePushes(pool, bot.port, [taskId]);
+    const held = (await loadTask(pool, taskId))!.task;
+    expect(held.blocked?.allowance?.headSha).toBe('big1');
+
+    const allow = { type: 'answer', text: 'Allow it', option: 'c' } as const;
+    await applyOrThrow(pool, taskId, allow, seeded.owner);
+    expect((await loadTask(pool, taskId))?.task).toMatchObject({
+      stage: 'reviewing',
+      headSha: 'big1'
+    });
+    await adoptOutsidePushes(pool, bot.port, [taskId]);
+    expect((await loadTask(pool, taskId))?.task).toMatchObject({
+      stage: 'building',
+      headSha: 'big1'
+    });
+  });
+
   test('a task whose outside push check fails is reported and the tasks after it are still checked', async () => {
     const broken = await createTaskInMerging(pool, seeded);
     await linkPullRequest(pool, broken, 41);
