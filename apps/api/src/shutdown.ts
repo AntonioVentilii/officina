@@ -27,8 +27,9 @@ export const stopOnSignals = (running: {
     if (engine && !(await engine.liveRuns.stopAll(STOP_RUNS_DEADLINE_MS)))
       log('live runs not all stopped before the deadline');
     await engine?.scheduler.stop();
-    await server.stop();
-    await realtime.close();
+    // Together: the server takes no new board while it waits for the open ones, whose streams only
+    // the closing hub ends.
+    await Promise.all([server.stop(), realtime.close()]);
     await pool.end();
     process.exit(0);
   };
