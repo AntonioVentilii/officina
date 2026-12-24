@@ -254,6 +254,18 @@ describe.skipIf(!url)('connector for Claude', () => {
       `${PUBLIC_URL}/connect?error=unsupported_response_type`
     );
 
+    for (const [field, value, error] of [
+      ['code_challenge_method', 'plain', 'pkce_required'],
+      ['code_challenge', 'short', 'pkce_required'],
+      ['resource', 'https://elsewhere.example/mcp', 'unknown_resource'],
+      ['scope', 'officina admin', 'unknown_scope']
+    ] as const) {
+      const { query } = authorizationRequest(client.client_id);
+      query.set(field, value);
+      const refused = await handle(`/oauth/authorize?${query}`);
+      expect(refused.headers.get('location')).toBe(`${PUBLIC_URL}/connect?error=${error}`);
+    }
+
     // Signed in, the consent page gets the code to word, not an address to go to.
     const cookie = await signIn();
     const signedIn = await handle('/api/connector/authorization?client_id=nope', {
@@ -1515,12 +1527,19 @@ describe.skipIf(!url)('connector for Claude', () => {
       'Antonio signed in with a sign-in link'
     ]);
 
-    // A contributor cannot read it.
+    // Only owners read it: neither a contributor nor a maintainer.
     const gio = await signIn('gio@example.com');
-    const refused = await handle(`/api/projects/${seeded.projectId}/access-log`, {
-      headers: { cookie: gio }
-    });
-    expect(refused.status).toBe(403);
+    for (const role of ['contributor', 'maintainer']) {
+      await pool.query(
+        `update project_roles set role = $1
+         where member_id = (select id from members where email = 'gio@example.com')`,
+        [role]
+      );
+      const refused = await handle(`/api/projects/${seeded.projectId}/access-log`, {
+        headers: { cookie: gio }
+      });
+      expect(refused.status).toBe(403);
+    }
 
     // Once past the retention window, it is purged; nothing newer is touched.
     await pool.query(
