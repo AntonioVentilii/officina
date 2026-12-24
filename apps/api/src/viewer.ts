@@ -8,7 +8,10 @@ export interface BoardViewer {
   readonly domains: readonly string[];
 }
 
-export const viewerMember = (viewer: BoardViewer): Member => ({
+/** What a view of one task reads of its viewer: who they are and what they may do. */
+export type TaskViewer = Pick<BoardViewer, 'memberId' | 'role' | 'domains'>;
+
+export const viewerMember = (viewer: TaskViewer): Member => ({
   id: viewer.memberId,
   role: viewer.role,
   domains: viewer.domains
@@ -19,4 +22,4 @@ export const viewerMember = (viewer: BoardViewer): Member => ({
  * learnings. Maintainers and owners look after the work; contributors and watchers may not have
  * access to the repository at all, so they get the decisions and the trail, not the code or money.
  */
-export const seesTechnical = (viewer: BoardViewer): boolean => can(viewer, 'see_runs');
+export const seesTechnical = (viewer: TaskViewer): boolean => can(viewer, 'see_runs');

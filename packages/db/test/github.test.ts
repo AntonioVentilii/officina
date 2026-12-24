@@ -4,6 +4,7 @@ import {
   appendTaskEvent,
   handedToGitHub,
   linkPullRequest,
+  listStaleAutoMerges,
   loadBoardTask,
   recordBotComment,
   unhandledBotComments
@@ -51,6 +52,30 @@ describe.skipIf(!url)('auto-merge trail', () => {
         engine: expected,
         board: expected
       });
+  });
+});
+
+describe.skipIf(!url)('auto-merge that must not be on', () => {
+  const pool = new Pool({ connectionString: url });
+
+  afterAll(async () => {
+    await pool.end();
+  });
+
+  test('is the one a hold came after, not the one turned on once the hold ended', async () => {
+    const cases: [readonly string[], number][] = [
+      [['github_auto_merge', 'merge_held'], 1],
+      [['merge_held', 'github_auto_merge'], 0]
+    ];
+    for (const [types, stale] of cases) {
+      const seeded = await resetAndSeed(pool);
+      await pool.query('update projects set github_installation_id = 99');
+      const taskId = await createTaskInMerging(pool, seeded);
+      await linkPullRequest(pool, taskId, 42);
+      for (const type of types)
+        await appendTaskEvent(pool, { taskId, actor: { kind: 'engine' }, type, payload: {} });
+      expect(await listStaleAutoMerges(pool, seeded.projectId)).toHaveLength(stale);
+    }
   });
 });
 

@@ -1,27 +1,30 @@
 import {
   can,
   mergedEarlyText,
+  parseProjectConfig,
   readsTask,
   type ApprovalPlan,
   type Blocked,
-  type BuildWait,
-  type Member
+  type Member,
+  type Stage
 } from '@officina/core';
 import {
-  findTaskIdByNumber,
   latestChooserResult,
   listProjectMemberProfiles,
   listProjectMembers,
   listRuns,
   listTaskEvents,
   listTaskSummaries,
+  loadBoardTask,
   loadProjectMember,
-  loadTaskContext
+  loadTaskContext,
+  openOnboardingTask,
+  type BoardTaskRow
 } from '@officina/db';
 import type { Pool } from 'pg';
 import { allowanceText, allowanceView } from './allowance';
-import { approvalState, type ApprovalState } from './approval-view';
-import { buildWaitLabel, readyWait } from './build-wait';
+import { approvalState, approvalView, type ApprovalState } from './approval-view';
+import { readyWait } from './build-wait';
 import { checklistLines, checklistView, type ChosenChecklist } from './checklist-view';
 import { CONFIDENTIAL } from './confidential';
 import { modelLine } from './forced-model';
@@ -31,6 +34,7 @@ import { SENT_BACK, reviewFindingsFor, reviewLines } from './review-findings';
 import { consoleUrl } from './runs-view';
 import { TaskCommandError } from './task-errors';
 import { resolveTarget, type Target } from './task-target';
+import { waitingOn } from './waiting-on';
 
 /** What an agent wrote, set off from Officina's own words in the terminal. */
 const indent = (text: string) =>
@@ -42,6 +46,10 @@ const indent = (text: string) =>
 const money = (cents: number | null) =>
   cents === null ? 'cost unknown' : `$${(cents / 100).toFixed(2)}`;
 
+/**
+ * The next step of a stage whose turn never changes hands, a gate's once its approval is planned;
+ * `TURN_STEP` has the others.
+ */
 const NEXT_STEP: Partial<Record<string, string>> = {
   request: 'the interviewer is reading the request; to skip it: task submit --number {n}',
   triage: 'task accept --number {n}   (or: task decline --number {n} --reason "...")',
@@ -50,17 +58,27 @@ const NEXT_STEP: Partial<Record<string, string>> = {
     'read the spec, then: task approve --number {n}   (or: task changes --number {n} --note "...")',
   split_review:
     'read the proposed split, then: task approve --number {n} to open its sub-tasks   (or: task changes --number {n} --note "..."; to keep it as one task, use the board or Claude)',
-  ready: 'waiting for a free build slot; the engine dispatches it automatically',
-  building: 'an agent is building it; check back with task show',
   reviewing: 'agents are reviewing it, the spec first and then the code; check back with task show',
   choosing: 'an agent is preparing the verification checklist',
   verifying:
     'check the pull request, then: task approve --number {n}   (or: task changes --number {n} --note "...")',
-  merging: 'approve and merge the pull request on GitHub; the task closes itself',
   done: 'nothing: the task is done',
   declined: 'nothing: the task was declined',
   cancelled: 'nothing: the task was cancelled'
 };
+
+/**
+ * At these stages an agent, a person or GitHub may be next, so `waitingOn` says who, as on the
+ * board; here is what the member whose turn it is does.
+ */
+const TURN_STEP: Partial<Record<Stage, string>> = {
+  ready: 'task claim --number {n}',
+  building: 'push it, then: task hand-in --number {n} --title "<pull request title>"',
+  merging: 'approve and merge the pull request there; the task closes itself'
+};
+
+/** The next step at a gate until the approval chooser has planned it: nobody can approve yet. */
+const PLANNING_STEP = 'the approval chooser is deciding who approves; check back with task show';
 
 /** The approval plan of the task's gate and who must still approve, for `describeTask`. */
 const approvalLines = (
@@ -72,7 +90,7 @@ const approvalLines = (
 ): string[] => {
   if (!approval.planned) return ['', 'Waiting for the approval chooser to decide who approves.'];
   const needed = [
-    `Approval needed from: ${approval.pending.map(describeRequirement).join(', ') || 'nobody (satisfied)'}`,
+    `Approval needed from: ${approvalView(approval).pending.join(', ') || 'nobody (satisfied)'}`,
     ...(approval.waived.length
       ? [
           `Waived (nobody holds the role yet): ${approval.waived.map(describeRequirement).join(', ')}`
@@ -151,18 +169,19 @@ const allowanceLines = async (
   return allowance ? ['', allowanceText(allowance)] : [];
 };
 
-const gateLines = async (
-  pool: Pool,
-  { projectId, context, names, shown }: Described
-): Promise<string[]> => {
-  const { task, rawConfig } = context;
-  const approval = await approvalState(pool, task, {
+/** Where the task's gate stands, `null` when it is not at one. */
+const gateState = async (pool: Pool, { projectId, context, names }: Described) =>
+  approvalState(pool, context.task, {
     members: await listProjectMembers(pool, projectId),
     names,
-    rawConfig
+    rawConfig: context.rawConfig
   });
-  return approval ? approvalLines(approval, task.approvalPlans[approval.gate], names, shown) : [];
-};
+
+const gateLines = (
+  approval: ApprovalState | null,
+  { context, names, shown }: Described
+): string[] =>
+  approval ? approvalLines(approval, context.task.approvalPlans[approval.gate], names, shown) : [];
 
 const pullRequestLines = ({ context, reads }: Described): string[] =>
   context.pullRequest && reads
@@ -210,18 +229,48 @@ const runLines = async (
   ];
 };
 
+/** Whose turn it is, as the board says it to the same member. */
+const turnOf = async (
+  pool: Pool,
+  row: BoardTaskRow,
+  { projectId, context, viewer, names }: Described
+) => {
+  const config = parseProjectConfig(context.rawConfig);
+  return waitingOn(
+    row,
+    { memberId: viewer.id, role: viewer.role, domains: viewer.domains },
+    // Only the gates read the approval, and their next step is a command of their own.
+    { approval: null, wait: await readyWait(pool, row) },
+    {
+      config: config.ok ? config.config : null,
+      onboarding: (await openOnboardingTask(pool, projectId))?.number ?? null,
+      names
+    }
+  );
+};
+
+/** The next step the stage itself gives, once the chooser has planned who approves at a gate. */
+const stageStep = (
+  { stage, splitProposed }: TaskContext['task'],
+  approval: ApprovalState | null
+): string => {
+  if (approval && !approval.planned) return PLANNING_STEP;
+  return NEXT_STEP[splitProposed && stage === 'spec_review' ? 'split_review' : stage] ?? '';
+};
+
 /** What moves the task on, with `{n}` where its number goes. */
 const nextStep = (
   { task, version }: TaskContext,
   sentBack: boolean,
-  wait: BuildWait | null
+  approval: ApprovalState | null,
+  waiting: ReturnType<typeof waitingOn>
 ): string => {
   if (task.blocked) return task.mergedEarly ? CLOSE_MERGED_HINT : answerHint(task.blocked, version);
   if (task.paused) return 'the task is paused';
   if (sentBack) return SENT_BACK;
-  if (wait) return buildWaitLabel(wait);
-  const splitReview = task.splitProposed && task.stage === 'spec_review';
-  return NEXT_STEP[splitReview ? 'split_review' : task.stage] ?? '';
+  const turn = TURN_STEP[task.stage];
+  if (turn) return waiting.me ? `${waiting.label}   (${turn})` : waiting.label;
+  return stageStep(task, approval);
 };
 
 /** A human-readable status of one task: where it is, what it waits for, and what to do next. */
@@ -230,8 +279,9 @@ export const describeTask = async (
   input: Target & { readonly number: number; readonly consoleWorkspace?: string | undefined }
 ): Promise<string> => {
   const { projectId, memberId } = await resolveTarget(pool, input);
-  const taskId = await findTaskIdByNumber(pool, projectId, input.number);
-  if (!taskId) throw new TaskCommandError(`task #${input.number} not found`);
+  const row = await loadBoardTask(pool, projectId, input.number);
+  if (!row) throw new TaskCommandError(`task #${input.number} not found`);
+  const taskId = row.id;
   const context = (await loadTaskContext(pool, taskId))!;
   const viewer = await loadProjectMember(pool, projectId, memberId);
   if (!viewer) throw new TaskCommandError('you are not a member of this project');
@@ -249,11 +299,12 @@ export const describeTask = async (
     reads,
     shown: (text) => (reads ? text : CONFIDENTIAL)
   };
+  const approval = await gateState(pool, described);
   const lines = [
     ...headerLines(context),
     ...holdLines(described),
     ...(await allowanceLines(pool, described)),
-    ...(await gateLines(pool, described)),
+    ...gateLines(approval, described),
     ...pullRequestLines(described),
     ...(await checklistSection(pool, described)),
     ...specLines(described),
@@ -261,8 +312,12 @@ export const describeTask = async (
   ];
   const reviews = await reviewFindingsFor(pool, viewer, { ...task, id: taskId });
   if (reviews?.latest) lines.push('', ...reviewLines(reviews, indent));
-  const wait = await readyWait(pool, { id: taskId, stage: task.stage });
-  const next = nextStep(context, reviews?.sentBack ?? false, wait);
+  const next = nextStep(
+    context,
+    reviews?.sentBack ?? false,
+    approval,
+    await turnOf(pool, row, described)
+  );
   lines.push('', `Next: ${next.replaceAll('{n}', String(context.number))}`);
   return lines.join('\n');
 };

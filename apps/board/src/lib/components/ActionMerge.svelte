@@ -19,13 +19,6 @@
   const githubFailed = $derived(
     lastEvent('github_approval_failed')?.payload as { login: string; error?: string } | undefined
   );
-  // The engine's latest word on merging: waiting for a person, or held for unverified commits.
-  const held = $derived(
-    [...task.events]
-      .reverse()
-      .find((event) => event.type === 'awaiting_merge' || event.type === 'merge_held')?.type ===
-      'merge_held'
-  );
   // A finished task waits only on the learning pull requests it left open.
   const openLearning = $derived(
     task.stage === 'done' ? task.learningPullRequests.filter((pr) => pr.state === 'open') : []
@@ -53,9 +46,9 @@
       <GitMerge size={18} />
       <div class="grow">
         <div class="kicker caps">
-          {held ? 'Do not merge yet' : task.autoVerified ? 'Low-risk change' : 'Checked'}
+          {task.mergeHeld ? 'Do not merge yet' : task.autoVerified ? 'Low-risk change' : 'Checked'}
         </div>
-        {#if held}
+        {#if task.mergeHeld}
           <div class="label">
             The branch holds commits nobody verified. Do not merge the pull request until they are
             reviewed.

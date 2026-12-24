@@ -287,7 +287,7 @@ export const listStaleAutoMerges = async (
            or exists (select 1 from task_events e where e.id = a.turned_on
              and e.type = 'github_auto_merge_failed')
            or exists (select 1 from task_events e where e.task_id = t.id
-             and e.type = 'merge_held' and e.id > a.cancelled))`,
+             and e.type = 'merge_held' and e.id > a.turned_on))`,
       [projectId]
     )
   ).rows.map((row) => ({
