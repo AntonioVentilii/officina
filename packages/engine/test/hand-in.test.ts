@@ -548,6 +548,31 @@ describe.skipIf(!url)('a developer hands in a build', () => {
     expect(await build.events('pushed')).toBe(1);
   });
 
+  test('nor is one sent back for a new file no catalog page lists', async () => {
+    await pool.query(
+      `update projects set config = jsonb_set(config, '{docs,catalogs}', $1::jsonb) where id = $2`,
+      [JSON.stringify({ 'src/components/**': 'docs/ai/reusability.md' }), seeded.projectId]
+    );
+    const build = await claimedBuild();
+    const chip = 'src/components/Chip.svelte';
+    const github = gitHubWith({
+      ...fakeGitHub().port,
+      pushFacts: async () => ({
+        headSha: 'dev1',
+        changedPaths: [chip],
+        addedPaths: [chip],
+        diffLines: 12
+      })
+    });
+    const rounds = async () => (await loadTask(pool, build.taskId))?.task.fixRounds;
+    expect(await build.handIn(github)).toMatchObject({ ok: true, stage: 'building' });
+    expect(await rounds()).toBe(1);
+
+    expect(await build.handIn(github)).toMatchObject({ ok: true, stage: 'building' });
+    expect(await rounds()).toBe(1);
+    expect(await build.events('pushed')).toBe(1);
+  });
+
   test('a hand-in retried after its pull request failed to open still goes back for red checks', async () => {
     const build = await claimedBuild();
     const github = fakeGitHub(1, ['CI: failure']);
