@@ -45,7 +45,7 @@ export const viewerFor = (context: ToolContext, project: MemberProject): BoardVi
 const projectNames = (projects: readonly MemberProject[]): string =>
   projects
     .map((project) =>
-      projects.filter((other) => other.name === project.name).length > 1
+      projects.filter((other) => other.name.toLowerCase() === project.name.toLowerCase()).length > 1
         ? project.repo
         : project.name
     )
