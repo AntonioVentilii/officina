@@ -29,16 +29,18 @@
 
 <header class="toolbar">
   <h1 class="page-title" id={BOARD_HEADING_ID} tabindex="-1">Board</h1>
-  <div class="stats">
-    <div class="stat">
-      <span class="caps muted">Open</span>
-      <span class="figure num">{openCount}</span>
+  {#if board.loaded}
+    <div class="stats">
+      <div class="stat">
+        <span class="caps muted">Open</span>
+        <span class="figure num">{openCount}</span>
+      </div>
+      <div class="stat">
+        <span class="caps muted">Waiting on you</span>
+        <span class="figure num">{board.waitingOnMe.length}</span>
+      </div>
     </div>
-    <div class="stat">
-      <span class="caps muted">Waiting on you</span>
-      <span class="figure num">{board.waitingOnMe.length}</span>
-    </div>
-  </div>
+  {/if}
 
   <div class="filters">
     <label class="search">
