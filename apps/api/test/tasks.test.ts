@@ -434,12 +434,11 @@ describe.skipIf(!url)('task commands', () => {
       commentOnIssue: async () => ({ id: 1 }),
       failedChecks: async () => []
     });
-    const input = handInInput;
 
-    await expect(handIn(pool, undefined, input)).rejects.toThrow(
+    await expect(handIn(pool, undefined, handInInput)).rejects.toThrow(
       'the GitHub App is not configured'
     );
-    expect(await handIn(pool, github, input)).toEqual({ stage: 'reviewing', pullRequest: 9 });
+    expect(await handIn(pool, github, handInInput)).toEqual({ stage: 'reviewing', pullRequest: 9 });
     expect(opened).toEqual(['fix(copy): prediction wording']);
   });
 

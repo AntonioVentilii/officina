@@ -52,8 +52,8 @@ describe.skipIf(!url)('GitHub sign-in', () => {
     refresh: (refreshToken: string) => Promise<UserTokens> = async () => {
       throw new Error('not expected');
     }
-  ) => {
-    const accounts = createGitHubAccounts({
+  ) =>
+    createGitHubAccounts({
       pool,
       box: createTokenBox(KEY),
       auth: {
@@ -63,8 +63,6 @@ describe.skipIf(!url)('GitHub sign-in', () => {
       },
       asUser: { user: async () => user }
     });
-    return accounts;
-  };
 
   const appFor = (user: { id: number; login: string }) => {
     const accounts = githubAs(user);
