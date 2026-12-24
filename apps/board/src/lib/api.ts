@@ -9,15 +9,15 @@ export class ApiError extends Error {
 
 const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
   const response = await fetch(path, { credentials: 'same-origin', ...init });
+  // An answer cut off half way fails here, so it is never taken for an empty one.
+  if (response.ok) return (await response.json()) as T;
   const body = (await response.json().catch(() => ({}))) as { error?: string };
   // Never empty, since a view shows an error only when it has words: a proxy answers without JSON,
   // and HTTP/2 has no status text.
-  if (!response.ok)
-    throw new ApiError(
-      response.status,
-      body.error || response.statusText || `Officina answered ${response.status}`
-    );
-  return body as T;
+  throw new ApiError(
+    response.status,
+    body.error || response.statusText || `Officina answered ${response.status}`
+  );
 };
 
 export const get = <T>(path: string) => request<T>(path);

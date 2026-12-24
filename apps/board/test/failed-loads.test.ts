@@ -98,6 +98,14 @@ describe('a run log that cannot load', () => {
 /** What a proxy answers in place of the API over HTTP/2: no JSON, and no status text. */
 const wordless = () => new Response('', { status: 502 });
 
+test('an answer cut off half way is a load that failed, not an empty task', async () => {
+  answer = () => new Response('{"number":1,"tit', { status: 200 });
+  const view = await mountComponent(TaskDrawer, { number: 1 });
+  expect(view.page.querySelector('[role=alert]')).not.toBeNull();
+  expect(view.find('button', 'Try again')).toBeDefined();
+  await view.close();
+});
+
 describe('an answer without words', () => {
   test('is told as a task that did not load, with a way to try again', async () => {
     answer = wordless;
