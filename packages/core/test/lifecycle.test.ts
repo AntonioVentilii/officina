@@ -201,14 +201,7 @@ describe('guardrails', () => {
 
   test('a proposed split is never planned, and one spec clears it', () => {
     const driver = createDriver([owner]);
-    let task = newTask('t1', owner.id);
-    task = driver.step(task, { type: 'submit_request' }, asMember(owner));
-    task = driver.step(task, { type: 'accept' }, asMember(owner));
-    task = driver.step(
-      task,
-      { type: 'post_spec', predictedPaths: PAGE_PATHS, userVisible: false, split: true },
-      asAgent('spec')
-    );
+    let task = proposeSplit(driver);
     expect(task).toMatchObject({ stage: 'spec_review', specVersion: 1, splitProposed: true });
     expect(nextAgentRoles(task)).toEqual([]);
     for (const actor of [asAgent('chooser'), engine]) {
@@ -723,15 +716,7 @@ describe('permissions', () => {
 
   test('a watcher cannot send a spec or a result back, a contributor only where the policy names them', () => {
     const driver = createDriver([owner, productContributor, watcher]);
-    const specReview = driver.step(
-      driver.step(
-        driver.step(newTask('t1', owner.id), { type: 'submit_request' }, asMember(owner)),
-        { type: 'accept' },
-        asMember(owner)
-      ),
-      { type: 'post_spec', predictedPaths: PAGE_PATHS, userVisible: false },
-      asAgent('spec')
-    );
+    const specReview = toSpecReview(driver, PAGE_PATHS);
     let verifying = dispatchAgent(driver, toReady(driver, PAGE_PATHS, true));
     verifying = buildAndReview(driver, verifying, 'abc', PAGE_PATHS);
     verifying = driver.step(
@@ -954,13 +939,7 @@ describe('approval chooser', () => {
 
   test('a domain nobody holds is waived, never a dead end', () => {
     const driver = createDriver([owner]);
-    let task = driver.step(newTask('t1', owner.id), { type: 'submit_request' }, asMember(owner));
-    task = driver.step(task, { type: 'accept' }, asMember(owner));
-    task = driver.step(
-      task,
-      { type: 'post_spec', predictedPaths: PAGE_PATHS, userVisible: false },
-      asAgent('spec')
-    );
+    let task = toSpecReview(driver, PAGE_PATHS);
     task = driver.step(
       task,
       {
@@ -1108,13 +1087,7 @@ describe('auto-verify', () => {
 describe('who merges', () => {
   test('the chooser decides per result, and a later plan cannot hand the merge back', () => {
     const driver = createDriver([owner]);
-    let task = driver.step(newTask('t1', owner.id), { type: 'submit_request' }, asMember(owner));
-    task = driver.step(task, { type: 'accept' }, asMember(owner));
-    task = driver.step(
-      task,
-      { type: 'post_spec', predictedPaths: PAGE_PATHS, userVisible: false },
-      asAgent('spec')
-    );
+    let task = toSpecReview(driver, PAGE_PATHS);
     task = driver.step(
       task,
       { type: 'plan_approval', userVisible: false, plan: { ...PLAN, merge: 'auto' } },

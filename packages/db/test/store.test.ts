@@ -10,7 +10,7 @@ import {
   loadTask,
   startRun
 } from '../src';
-import { PLAN, agent, resetAndSeed } from './seed';
+import { PLAN, agent, applyOrThrow, resetAndSeed } from './seed';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -31,11 +31,8 @@ describe.skipIf(!url)('task store', () => {
     await pool.end();
   });
 
-  const apply = async (taskId: string, command: Command, actor: Actor) => {
-    const result = await applyCommand(pool, { taskId, command, actor });
-    if (!result.ok) throw new Error(`${command.type}: ${result.error}`);
-    return result;
-  };
+  const apply = (taskId: string, command: Command, actor: Actor) =>
+    applyOrThrow(pool, taskId, command, actor);
 
   const copyPaths = ['src/lib/constants/messages/en.ts'];
 
