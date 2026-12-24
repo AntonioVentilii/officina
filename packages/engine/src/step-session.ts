@@ -7,7 +7,6 @@ import {
   type Task
 } from '@officina/core';
 import {
-  appendRunEvent,
   countInterviewQuestions,
   expectedHead,
   feedbackSinceLastPush,
@@ -24,7 +23,7 @@ import { executeRun, type RunnerRole } from '@officina/runner';
 import { buildBrief, listsChangedPaths, type ChooserContext } from './brief';
 import { carriedReviewNotes } from './github-feedback';
 import { runBudgetCents } from './spend';
-import type { LiveRun } from './live-runs';
+import { runEventLog, type LiveRun } from './live-runs';
 import { bodyProblems, readPrTemplate, type PrTemplate } from './pr-template';
 import type { Step } from './step';
 import { modelForStep } from './step-model';
@@ -266,8 +265,6 @@ export const runSession = async (
     },
     validate: validatorFor(step, inputs),
     onSessionCreated: (sessionId) => registerSession(step, sessionId, live),
-    // The log is for people to read; an event it cannot hold must not end the run, which still
-    // has its refs to check and its result to apply.
-    onEvent: (event) => appendRunEvent(pool, runId, event.type, event).catch(() => {})
+    onEvent: runEventLog(pool, runId)
   });
 };

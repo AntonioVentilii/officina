@@ -1,7 +1,8 @@
 import { errorText, NO_USAGE, type AgentOutput, type RunUsage } from '@officina/core';
-import { appendRunEvent, finishRun, setRunExternalId } from '@officina/db';
+import { finishRun, setRunExternalId } from '@officina/db';
 import { executeRun, type RunReport, type RunnerRole } from '@officina/runner';
 import type { ClaimedStep } from './claim';
+import { runEventLog, type LiveRun } from './live-runs';
 import { runBudgetCents } from './spend';
 import type { EngineDependencies, StepResult } from './step';
 import { roleModel } from './step-model';
@@ -10,14 +11,17 @@ import { roleModel } from './step-model';
 const runLearner = async (
   deps: EngineDependencies,
   step: ClaimedStep,
-  brief: string,
-  validate: (output: AgentOutput<RunnerRole>) => Promise<string[]>
+  input: {
+    readonly brief: string;
+    readonly validate: (output: AgentOutput<RunnerRole>) => Promise<string[]>;
+    readonly live: LiveRun | undefined;
+  }
 ): Promise<RunReport> => {
   const { context, agent, runId, repoRef, environmentId } = step;
   const token = await deps.github.installationToken(repoRef, { contents: 'read' });
   return executeRun(deps.agents, {
     role: 'learner',
-    brief,
+    brief: input.brief,
     session: {
       agentId: agent.externalAgentId,
       agentVersion: agent.version,
@@ -33,12 +37,13 @@ const runLearner = async (
       // Learning is cheap reading; the role's cap keeps it well below any build.
       budgetCents: runBudgetCents('learner', Infinity)
     },
-    validate,
+    validate: input.validate,
     // Only build runs are failed outside their step (`failTakenOverRuns`); a learner run never is.
     onSessionCreated: async (sessionId) => {
+      input.live?.session(sessionId);
       await setRunExternalId(deps.pool, runId, sessionId);
     },
-    onEvent: (event) => appendRunEvent(deps.pool, runId, event.type, event)
+    onEvent: runEventLog(deps.pool, runId)
   });
 };
 
@@ -61,11 +66,19 @@ export const learnerRun = async (
   const { runId } = step;
   // Kept for the catch: what the session used still counts when what follows it fails.
   let usage: RunUsage = NO_USAGE;
+  // Its token can only read, so a shutdown has only its session to stop.
+  const live = deps.liveRuns?.start(null);
   try {
-    const report = await runLearner(deps, step, await input.brief(), input.validate);
+    const report = await runLearner(deps, step, {
+      brief: await input.brief(),
+      validate: input.validate,
+      live
+    });
     usage = report.usage;
     if (report.outcome.kind !== 'result') {
-      await input.lose();
+      // A shutdown is not the agent giving up: a rewrite it stopped stays asked, for the next boot. A
+      // look back it stopped is not run again, as any failed one.
+      if (live?.end() !== false) await input.lose();
       await finishRun(pool, runId, {
         status: 'failed',
         usage: report.usage,
@@ -82,12 +95,19 @@ export const learnerRun = async (
     });
     return { status: 'applied' };
   } catch (error) {
-    await input.lose();
-    await finishRun(pool, runId, {
-      status: 'failed',
-      usage,
-      result: { error: errorText(error) }
-    });
+    // `lose` comes first, or a pass in between could claim the same work again; whatever becomes of
+    // it the run is finished, since one left in progress keeps the role claimed for hours.
+    try {
+      await input.lose();
+    } finally {
+      await finishRun(pool, runId, {
+        status: 'failed',
+        usage,
+        result: { error: errorText(error) }
+      });
+    }
     throw error;
+  } finally {
+    live?.end();
   }
 };
