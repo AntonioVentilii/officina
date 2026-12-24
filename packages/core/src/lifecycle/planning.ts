@@ -37,7 +37,8 @@ const plannedMerge = (task: Task, gate: Gate, input: PlanInput): MergeMode => {
 /**
  * Records the chooser's plan for a gate. Requirements only accumulate across plans for the same
  * gate, so a later plan (after changes, or a manipulated one) can never lower the bar; people it
- * names must be contributors of the project. `null` when the gate has nothing to plan for yet.
+ * names must be members who may take that gate's action. `null` when the gate has nothing to plan
+ * for yet.
  */
 const withPlan = (
   task: Task,
