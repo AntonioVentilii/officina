@@ -79,26 +79,22 @@ export class TaskActions {
 
   /**
    * Sends one action and shows it at work until a reload lands: only that says whether it went
-   * through, so the buttons never come back on a task the server already moved. Says whether the
-   * action was taken.
+   * through, so the buttons never come back on a task the server already moved.
    */
-  async send(action: TaskAction, request: () => Promise<string>): Promise<boolean> {
-    if (!session.projectId || this.work) return false;
+  async send(action: TaskAction, request: () => Promise<string>): Promise<void> {
+    if (!session.projectId || this.work) return;
     this.#sent = sentNow(action);
-    let taken = false;
     try {
       toasts.show('ok', await request());
       this.mode = null;
       this.written = { ...NOTHING_WRITTEN };
       this.handIn = { ...NO_HAND_IN };
-      taken = true;
     } catch (error) {
       toasts.show('error', (error as Error).message);
     } finally {
       if (await this.#reload()) this.#sent = null;
       else this.#heldOver = this.#task();
     }
-    return taken;
   }
 
   act(body: { type: TaskAction } & Record<string, string | number>, done: string) {

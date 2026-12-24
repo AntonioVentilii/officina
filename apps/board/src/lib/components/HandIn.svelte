@@ -8,7 +8,7 @@
     branch: string;
     draft: HandInDraft;
     /** Sends the hand-in as an action on the task, shown at work until the task reloads. */
-    send: (request: () => Promise<string>) => Promise<boolean>;
+    send: (request: () => Promise<string>) => Promise<void>;
   }
 
   let { number, branch, draft = $bindable(), send }: Props = $props();
