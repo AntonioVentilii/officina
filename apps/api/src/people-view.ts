@@ -10,7 +10,6 @@ import {
   policyContext,
   sameRequirement,
   type Approval,
-  type Eligibility,
   type Gate,
   type Policy,
   type Requirement
@@ -23,15 +22,16 @@ import type { ProjectFacts } from './project-facts';
 import type { BoardViewer } from './viewer';
 
 /**
- * The requirements a gate shows people. The floor folds into an owner requirement only when someone
- * can meet that one: an owner requirement waived for want of an owner leaves the floor to read.
+ * The requirements a gate shows people. The floor folds into an owner requirement only when that one
+ * is not waived: an owner requirement waived for want of an owner leaves the floor to read.
  */
-const shownRequirements = (policy: Policy, userVisible: boolean, context: Eligibility) => {
+const shownRequirements = (
+  policy: Policy,
+  userVisible: boolean,
+  isWaived: (requirement: Requirement) => boolean
+) => {
   const applicable = applicableRequirements(policy, userVisible);
-  const meetable = applicable.filter(
-    (requirement) =>
-      requirement === APPROVAL_FLOOR || eligibleMembers(requirement, context).length > 0
-  );
+  const meetable = applicable.filter((requirement) => !isWaived(requirement));
   const collapsed = readable(meetable);
   return applicable.filter(
     (requirement) => !meetable.includes(requirement) || collapsed.includes(requirement)
@@ -109,19 +109,20 @@ export const peopleView = (
         });
         const policy = effectivePolicy(config.config, row, gate);
         const waivedThen = waivedWhenPassed(recorded.events, gate, subject);
+        const isWaived = (requirement: Requirement) =>
+          waivedThen
+            ? waivedThen.some((other) => sameRequirement(other, requirement))
+            : requirement !== APPROVAL_FLOOR && eligibleMembers(requirement, context).length === 0;
         const skipped = skippedGate(row, gate);
         // Nobody was asked to check a skipped result, so it names no approvers.
-        const shown = skipped ? [] : shownRequirements(policy, row.userVisible, context);
+        const shown = skipped ? [] : shownRequirements(policy, row.userVisible, isWaived);
         return {
           gate,
           does,
           current: row.stage === gate,
           skipped,
           requirements: shown.map((requirement) => {
-            const waived = waivedThen
-              ? waivedThen.some((other) => sameRequirement(other, requirement))
-              : eligibleMembers(requirement, context).length === 0 &&
-                requirement !== APPROVAL_FLOOR;
+            const waived = isWaived(requirement);
             const eligible = waived ? [] : eligibleMembers(requirement, context);
             return {
               label: describeRequirement(requirement),

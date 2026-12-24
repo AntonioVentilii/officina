@@ -639,6 +639,23 @@ describe.skipIf(!url)('board api', () => {
     );
   });
 
+  test('a gate a maintainer passed without an owner still names them once an owner joins', async () => {
+    const cookie = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
+    const becomes = (role: string) =>
+      pool.query('update project_roles set role = $1 where member_id = $2', [role, seeded.ownerId]);
+    await becomes('maintainer');
+    await createReadyTask(pool, seeded, 'Rename settings', ['src/routes/+page.svelte']);
+    await becomes('owner');
+
+    const task = await json<TaskAnswer>(
+      await call(cookie, `/api/projects/${seeded.projectId}/tasks/1`)
+    );
+    expect(task.people.gates[0]?.requirements).toEqual([
+      { label: 'an owner', who: [], waived: true },
+      { label: 'a maintainer', who: [{ name: 'Antonio', approved: true }], waived: false }
+    ]);
+  });
+
   test('a gate already passed shows what it waived then, not who joined since', async () => {
     const owner = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
     // The copy lane asks for a product approver on the plan; nobody holds the domain yet.
