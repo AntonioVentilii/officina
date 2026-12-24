@@ -43,7 +43,7 @@
 
 <section>
   <h3 class="caps">People</h3>
-  <TaskPeople people={task.people} guards={task.guards} />
+  <TaskPeople people={task.people} guards={task.guards} confidential={task.confidential} />
 </section>
 
 {#if task.allowance}

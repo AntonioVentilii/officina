@@ -2,6 +2,7 @@ import {
   GUARD_LABELS,
   MODEL_TIERS,
   MODEL_TIER_LABELS,
+  OWNER_GUARDS,
   REVIEWER_ROLES,
   branchForTask,
   mergedEarlyText,
@@ -83,7 +84,9 @@ const cardView = (
         needs: handoffNeeds(row.blocked)
       }
     : null,
-  guards: row.guards.map((guard) => GUARD_LABELS[guard]),
+  guards: row.guards.filter((guard) => OWNER_GUARDS.has(guard)).map((guard) => GUARD_LABELS[guard]),
+  // No owner's call by itself: whoever may read the task decides on it.
+  confidential: row.guards.includes('confidential'),
   paused: row.paused,
   userVisible: row.userVisible,
   requester: row.requesterName,
