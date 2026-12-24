@@ -2461,6 +2461,16 @@ describe.skipIf(!url)('board api', () => {
     ).toEqual([]);
   });
 
+  test('a refused body says which field is wrong', async () => {
+    const cookie = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
+    const refused = await call(cookie, `/api/projects/${seeded.projectId}/tasks`, {
+      title: 'Rename settings',
+      request: ' '
+    });
+    expect(refused.status).toBe(400);
+    expect((await json<ErrorAnswer>(refused)).error).toStartWith('request: ');
+  });
+
   /** Opens the stream on a hub the test fires by hand; `read` reads until `enough` holds or it ends. */
   const openStream = async (cookie: string, heartbeatMs?: number) => {
     const listeners = new Set<(event: BoardEvent) => void>();
