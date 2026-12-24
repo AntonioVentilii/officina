@@ -8,7 +8,7 @@
   import AgentAvatar from './AgentAvatar.svelte';
   import LaneChip from './LaneChip.svelte';
   import Loader from './Loader.svelte';
-  import { roleHue } from './roles';
+  import { roleHue } from '#lib/components/roles.ts';
 
   interface Props {
     card: Card;

@@ -4,6 +4,7 @@
   import { ago } from '#lib/format.ts';
   import { board } from '#lib/state/board.svelte.ts';
   import { clock } from '#lib/state/clock.svelte.ts';
+  import { LEARNING_STATUS } from '#lib/learning-status.ts';
   import type { Learning } from '#lib/types.ts';
   import { learningWork, type SentDecision } from '#lib/working.ts';
   import AgentAvatar from './AgentAvatar.svelte';
@@ -27,13 +28,6 @@
 
   // While a decision is at work, here or on anyone's board, the buttons give way to its status line.
   const work = $derived(learning.status === 'proposed' ? learningWork(learning, sent) : null);
-
-  const STATUS = {
-    proposed: { label: 'Proposed', tone: 'accent' },
-    accepted: { label: 'Accepted', tone: 'info' },
-    applied: { label: 'Applied', tone: 'ok' },
-    rejected: { label: 'Rejected', tone: '' }
-  } as const;
 </script>
 
 <article class="learning {learning.status}" class:working={work}>
@@ -55,7 +49,9 @@
     {#if work}
       <span class="pill at-work" in:fade={{ duration: 300 }}><Loader />Working</span>
     {:else}
-      <span class="pill {STATUS[learning.status].tone}">{STATUS[learning.status].label}</span>
+      <span class="pill {LEARNING_STATUS[learning.status].tone}"
+        >{LEARNING_STATUS[learning.status].label}</span
+      >
     {/if}
   </header>
 

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { look } from '#lib/state/look.svelte.ts';
   import AgentMark from './AgentMark.svelte';
-  import { roleCode, roleShape } from './roles';
+  import { roleCode, roleShape } from '#lib/components/roles.ts';
 
   interface Props {
     role: string;

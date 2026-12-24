@@ -10,8 +10,6 @@
   }
 
   let { task }: Props = $props();
-
-  const cost = $derived(task.runs.reduce((sum, run) => sum + (run.costCents ?? 0), 0));
 </script>
 
 <dl class="facts">
@@ -42,7 +40,7 @@
   {/if}
   {#if session.technical}
     <dt>Agent cost</dt>
-    <dd class="num">{money(cost) || '$0.00'}</dd>
+    <dd class="num">{money(task.costCents)}</dd>
   {/if}
   {#if task.fixRounds}
     <dt>Fix rounds</dt>

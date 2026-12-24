@@ -1,24 +1,9 @@
 import { ApiError, get, post } from '#lib/api.ts';
+import { store, stored } from '#lib/storage.ts';
 import type { Me, Permission, Project } from '#lib/types.ts';
-import { toasts } from './toasts.svelte';
+import { toasts } from '#lib/state/toasts.svelte.ts';
 
 const PROJECT_KEY = 'officina.project';
-
-const stored = (key: string): string | null => {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-};
-
-const store = (key: string, value: string) => {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // Private windows may refuse storage; the choice then lasts for this visit only.
-  }
-};
 
 class Session {
   me = $state<Me | null>(null);
@@ -59,6 +44,11 @@ class Session {
   selectProject(id: string) {
     this.projectId = id;
     store(PROJECT_KEY, id);
+  }
+
+  /** Where the API takes what is done on a task of the selected project. */
+  taskPath(number: number): string {
+    return `/api/projects/${this.projectId}/tasks/${number}`;
   }
 
   /**

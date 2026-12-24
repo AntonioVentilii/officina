@@ -22,7 +22,7 @@
     if (!session.projectId || sending) return;
     sending = true;
     try {
-      await post(`/api/projects/${session.projectId}/tasks/${task.number}/actions`, {
+      await post(`${session.taskPath(task.number)}/actions`, {
         type: 'force_model',
         tier: tier === BY_RULE ? null : tier
       });

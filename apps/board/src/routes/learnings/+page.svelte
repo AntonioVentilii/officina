@@ -1,16 +1,17 @@
 <script lang="ts">
-  import { goto } from '$app/navigation';
-  import { session } from '#lib/state/session.svelte.ts';
   import { GraduationCap } from '@lucide/svelte';
   import LearningCard from '#lib/components/LearningCard.svelte';
+  import { LEARNING_STATUS } from '#lib/learning-status.ts';
   import { board } from '#lib/state/board.svelte.ts';
+  import { maintainersOnly } from '#lib/state/maintainers-only.svelte.ts';
   import type { Learning } from '#lib/types.ts';
 
   const FILTERS = [
     { id: 'proposed', label: 'To decide' },
-    { id: 'accepted', label: 'Accepted' },
-    { id: 'applied', label: 'Applied' },
-    { id: 'rejected', label: 'Rejected' }
+    ...(['accepted', 'applied', 'rejected'] as const).map((id) => ({
+      id,
+      label: LEARNING_STATUS[id].label
+    }))
   ] as const;
 
   let filter = $state<Learning['status']>('proposed');
@@ -19,10 +20,7 @@
   const count = (status: Learning['status']) =>
     board.learnings.filter((item) => item.status === status).length;
 
-  // Maintainers' page: the API refuses its data to anyone else.
-  $effect(() => {
-    if (session.project && !session.technical) void goto('/', { replace: true });
-  });
+  maintainersOnly();
 </script>
 
 <div class="page">

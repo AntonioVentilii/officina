@@ -20,7 +20,7 @@
     if (!body || !session.projectId) return;
     sending = true;
     try {
-      await post(`/api/projects/${session.projectId}/tasks/${number}/comments`, { body });
+      await post(`${session.taskPath(number)}/comments`, { body });
       comment = '';
       await onsent();
     } catch (error) {
