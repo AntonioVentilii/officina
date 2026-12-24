@@ -6,6 +6,10 @@ const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ['minute', 60_000]
 ];
 
+/** A count with its word: `1 line`, `2 lines`. */
+export const plural = (count: number, word: string): string =>
+  `${count} ${word}${count === 1 ? '' : 's'}`;
+
 /** Compact elapsed time: `now`, `4m`, `3h`, `2d`. */
 export const since = (iso: string | null | undefined, now = Date.now()): string => {
   if (!iso) return '';

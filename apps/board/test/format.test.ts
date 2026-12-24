@@ -1,7 +1,7 @@
 // The board's own types are the browser's; its tests run under Bun.
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { ago, duration, initials, since, tokenParts } from '../src/lib/format';
+import { ago, duration, initials, plural, since, tokenParts } from '../src/lib/format';
 
 const NOW = Date.parse('2026-11-13T12:00:00Z');
 const at = (offsetMs: number) => new Date(NOW + offsetMs).toISOString();
@@ -20,6 +20,12 @@ describe('relative times', () => {
     expect(since(at(2 * 60_000), NOW)).toBe('now');
     expect(duration(at(2 * 60_000), null, NOW)).toBe('0s');
   });
+});
+
+test('a count reads as one or as many', () => {
+  expect(plural(0, 'run')).toBe('0 runs');
+  expect(plural(1, 'run')).toBe('1 run');
+  expect(plural(2, 'run')).toBe('2 runs');
 });
 
 describe('initials', () => {

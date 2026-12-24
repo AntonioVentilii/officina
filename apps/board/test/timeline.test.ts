@@ -113,6 +113,14 @@ describe('the sentences timelineItems gathers', () => {
     );
   });
 
+  test('one line in one file is not told as many', () => {
+    const push = { headSha: 'abcdef0123', diffLines: 1 };
+    expect(says('pushed', { ...push, changedPaths: ['a'] })).toBe(
+      'pushed abcdef0 (1 line in 1 file)'
+    );
+    expect(says('pushed', push)).toBe('pushed abcdef0 (1 line)');
+  });
+
   test('a tripped guardrail gives its details, or else its name', () => {
     expect(says('guardrail_tripped', { guardrail: 'red_paths' })).toBe('stopped it: red paths');
     expect(says('guardrail_tripped', { guardrail: 'red_paths', details: 'touches CI' })).toBe(
