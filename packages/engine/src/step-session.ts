@@ -3,6 +3,7 @@ import {
   type AgentOutput,
   type Gate,
   type ProjectConfig,
+  type RunUsage,
   type SpecShape,
   type Task
 } from '@officina/core';
@@ -221,26 +222,28 @@ const validatorFor = (step: Step, inputs: StepInputs) => {
   ];
 };
 
-/** The run was failed outside its step before its session started; the session is interrupted. */
+/** The run was failed outside its step before its session started. */
 export class RunStoppedError extends Error {}
 
 /**
  * Records the session on its run. A run failed before its session existed (a build taken over in
- * that window) is stopped here, before the brief is sent: nothing else knows the session to
- * interrupt it.
+ * that window) is stopped here, before the brief is sent: the throw makes `executeRun` interrupt the
+ * session, which nothing else knows.
  */
 const registerSession = async (step: Step, sessionId: string, live: LiveRun | undefined) => {
   live?.session(sessionId);
   if (await setRunExternalId(step.deps.pool, step.runId, sessionId)) return;
-  await step.deps.agents.send(sessionId, [{ type: 'user.interrupt' }]).catch(() => {});
   throw new RunStoppedError('the run was stopped before its session started');
 };
 
 export const runSession = async (
   step: Step,
   inputs: SessionInputs,
-  token: string,
-  live: LiveRun | undefined
+  run: {
+    readonly token: string;
+    readonly live: LiveRun | undefined;
+    readonly onUsage: (usage: RunUsage) => void;
+  }
 ) => {
   const { context, config, role, runId, agent } = step;
   const { pool } = step.deps;
@@ -257,7 +260,7 @@ export const runSession = async (
       metadata: { task_id: step.taskId, run_id: runId, role },
       repository: {
         url: `https://github.com/${context.repo}`,
-        token,
+        token: run.token,
         branch: onTaskBranch(step, inputs) ? step.taskBranch : context.defaultBranch,
         ...(inputs.reviewHead && !inputs.reviewHead.differingHead
           ? { commit: inputs.reviewHead.sha }
@@ -266,7 +269,8 @@ export const runSession = async (
       budgetCents: runBudgetCents(role, config.lanes[lane].budgetUsd)
     },
     validate: validatorFor(step, inputs),
-    onSessionCreated: (sessionId) => registerSession(step, sessionId, live),
+    onSessionCreated: (sessionId) => registerSession(step, sessionId, run.live),
+    onUsage: run.onUsage,
     // The log is for people to read; an event it cannot hold must not end the run, which still
     // has its refs to check and its result to apply.
     onEvent: (event) => appendRunEvent(pool, runId, event.type, event).catch(() => {})
