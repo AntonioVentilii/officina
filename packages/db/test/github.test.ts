@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 import { Pool } from 'pg';
 import {
+  answeredOverviewLast,
   appendTaskEvent,
   handedToGitHub,
   linkPullRequest,
@@ -51,6 +52,38 @@ describe.skipIf(!url)('auto-merge trail', () => {
         engine: expected,
         board: expected
       });
+  });
+});
+
+describe.skipIf(!url)("a bot's overview of new work", () => {
+  const pool = new Pool({ connectionString: url });
+  let seeded: Seeded;
+
+  beforeEach(async () => {
+    seeded = await resetAndSeed(pool);
+  });
+
+  afterAll(async () => {
+    await pool.end();
+  });
+
+  test('is dropped after its own last one, and sent on once a person asked for changes', async () => {
+    const taskId = await createTaskInMerging(pool, seeded);
+    const by = 'Copilot';
+    await appendTaskEvent(pool, {
+      taskId,
+      actor: { kind: 'engine' },
+      type: 'review_recorded',
+      payload: { reviewer: 'github', verdict: 'changes', notes: 'Look.', by, overviewOnly: true }
+    });
+    expect(await answeredOverviewLast(pool, taskId, by)).toBe(true);
+    await appendTaskEvent(pool, {
+      taskId,
+      actor: seeded.owner,
+      type: 'changes_requested',
+      payload: { stage: 'verifying', note: 'Larger.' }
+    });
+    expect(await answeredOverviewLast(pool, taskId, by)).toBe(false);
   });
 });
 
