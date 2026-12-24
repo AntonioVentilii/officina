@@ -350,6 +350,29 @@ describe.skipIf(!url)('board api', () => {
     expect(parent.actions).not.toContain('claim');
   });
 
+  test("a merge the plan left to GitHub is said to be a person's once it waits for one", async () => {
+    const taskId = await createTaskInMerging(pool, seeded);
+    const cookie = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
+    await pool.query(
+      `update projects set config = jsonb_set(config, '{pull_request}', coalesce(config->'pull_request', '{}') || '{"auto_merge": true}')`
+    );
+    await pool.query(
+      `update tasks set approval_plans = jsonb_set(approval_plans, '{verifying,merge}', '"auto"') where id = $1`,
+      [taskId]
+    );
+    const mergedBy = async () =>
+      (await json<TaskAnswer>(await call(cookie, `/api/projects/${seeded.projectId}/tasks/1`)))
+        .people.merge.by;
+    const record = (type: string, payload: object) =>
+      appendTaskEvent(pool, { taskId, actor: ENGINE, type, payload });
+    expect(await mergedBy()).toBe('auto');
+    await record('awaiting_merge', { pullRequest: 42 });
+    expect(await mergedBy()).toBe('person');
+    // A new head is handed over again, and may go to GitHub.
+    await record('head_carried', { headSha: 'def', from: 'abc' });
+    expect(await mergedBy()).toBe('auto');
+  });
+
   test('a verifier records checks on the board, and the task page shows each with who and how', async () => {
     const cookie = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
     const taskId = await createTaskInVerifying(pool, seeded);
