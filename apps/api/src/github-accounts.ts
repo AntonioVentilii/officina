@@ -103,9 +103,21 @@ export const createGitHubAccounts = (deps: {
   };
 
   /**
+   * Forgets an account that can never act again and tells the member to reconnect, rather than
+   * leaving it shown as connected while every refresh fails.
+   */
+  const forgetDead = async (db: PoolClient, account: GitHubAccountRow) => {
+    await forgetSpentGitHubAccountIn(
+      db,
+      account.memberId,
+      account.refreshTokenEnc,
+      'refresh_refused'
+    ).catch(logForgetFailure(account.memberId));
+  };
+
+  /**
    * The tokens a refresh gives, or null when GitHub refuses the refresh token: a refresh whose
-   * answer was lost spent it, so the account can never act again. It is forgotten and the member
-   * told to reconnect, rather than left showing as connected while every refresh fails.
+   * answer was lost spent it, so the account is dead.
    */
   const refreshed = async (
     db: PoolClient,
@@ -116,12 +128,7 @@ export const createGitHubAccounts = (deps: {
       return await deps.auth.refresh(box.open(refreshTokenEnc));
     } catch (error) {
       if (!(error instanceof RefreshTokenRefused)) throw error;
-      await forgetSpentGitHubAccountIn(
-        db,
-        account.memberId,
-        refreshTokenEnc,
-        'refresh_refused'
-      ).catch(logForgetFailure(account.memberId));
+      await forgetDead(db, account);
       return null;
     }
   };
@@ -157,7 +164,10 @@ export const createGitHubAccounts = (deps: {
         const renewedMeanwhile = current(account);
         if (renewedMeanwhile) return renewedMeanwhile;
         const refreshTokenEnc = account.refreshTokenEnc;
-        if (!refreshTokenEnc || expired(account.refreshExpiresAt)) return null;
+        if (!refreshTokenEnc || expired(account.refreshExpiresAt)) {
+          await forgetDead(db, account);
+          return null;
+        }
         const tokens = await refreshed(db, account, refreshTokenEnc);
         if (!tokens) return null;
         spent.refreshTokenEnc = refreshTokenEnc;

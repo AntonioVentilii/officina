@@ -197,25 +197,26 @@ export const refreshingGitHubAccount = <T>(
   });
 
 /**
- * Why a spent account was forgotten: the tokens a refresh gave could not be stored, or GitHub
- * refused the refresh token itself.
+ * Why a spent account was forgotten: the tokens a refresh gave could not be stored, or GitHub no
+ * longer takes the refresh token itself, refused or expired.
  */
 export type SpentGitHubAccountReason = 'refresh_lost' | 'refresh_refused';
 
 /**
- * Forgets a linked account whose refresh token GitHub has already spent, and records in the access
- * log that the member must reconnect, and why. Only the row still holding that spent token goes, so
- * an account reconnected meanwhile stays. The GitHub sign-in stays too: signing in with GitHub
- * stores fresh tokens again.
+ * Forgets a linked account that can no longer be refreshed, and records in the access log that the
+ * member must reconnect, and why. Only the row still holding that refresh token, or still without
+ * one, goes, so an account reconnected meanwhile stays. The GitHub sign-in stays too: signing in
+ * with GitHub stores fresh tokens again.
  */
 export const forgetSpentGitHubAccountIn = async (
   db: PoolClient,
   memberId: string,
-  refreshTokenEnc: string,
+  refreshTokenEnc: string | null,
   reason: SpentGitHubAccountReason
 ): Promise<boolean> => {
   const { rows } = await db.query<{ login: string }>(
-    `delete from github_accounts where member_id = $1 and refresh_token_enc = $2
+    `delete from github_accounts where member_id = $1
+       and refresh_token_enc is not distinct from $2
      returning login`,
     [memberId, refreshTokenEnc]
   );
