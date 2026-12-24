@@ -207,7 +207,8 @@ describe.skipIf(!url)('connector for Claude', () => {
       issuer: PUBLIC_URL,
       registration_endpoint: `${PUBLIC_URL}/oauth/register`,
       code_challenge_methods_supported: ['S256'],
-      token_endpoint_auth_methods_supported: ['none']
+      token_endpoint_auth_methods_supported: ['none'],
+      authorization_response_iss_parameter_supported: true
     });
 
     const anonymous = await rpc(null, 'initialize', { protocolVersion: '2025-06-18' });

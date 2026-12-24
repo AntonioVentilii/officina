@@ -58,6 +58,8 @@ export const authorizationServerMetadata = (publicUrl: string) => ({
   grant_types_supported: ['authorization_code', 'refresh_token'],
   code_challenge_methods_supported: ['S256'],
   token_endpoint_auth_methods_supported: ['none'],
+  // Every answer after the consent page carries `iss`, and RFC 9207 has the server say so here.
+  authorization_response_iss_parameter_supported: true,
   scopes_supported: [SCOPE]
 });
 
