@@ -31,6 +31,7 @@ import { MAX_REQUEST_BYTES } from '../src/app';
 import { taskView } from '../src/board';
 import { actOnTaskAs } from '../src/decisions';
 import type { BoardViewer } from '../src/viewer';
+import { json } from './http';
 
 const url = process.env.TEST_DATABASE_URL;
 const SECRET = 'test-webhook-secret-with-enough-length';
@@ -805,7 +806,7 @@ describe.skipIf(!url)('api', () => {
       )
     );
     const statuses = await Promise.all(
-      responses.map(async (response) => ((await response.json()) as { status: string }).status)
+      responses.map(async (response) => (await json<{ status: string }>(response)).status)
     );
     expect(statuses.sort()).toEqual([
       'applied',
@@ -859,7 +860,7 @@ describe.skipIf(!url)('api', () => {
       console.error = logged;
     }
     fail = false;
-    expect(((await (await push()).json()) as { status: string }).status).toBe('applied');
+    expect((await json<{ status: string }>(await push())).status).toBe('applied');
   });
 
   test('unrelated events and unlinked pull requests are acknowledged without effect', async () => {
@@ -903,7 +904,7 @@ describe.skipIf(!url)('api', () => {
     expect(await entry()).toBe('CONTRIBUTING.md');
 
     served = 'version: 7';
-    const invalid = (await (await push('d-6')).json()) as { outcomes: { config: string }[] };
+    const invalid = await json<{ outcomes: { config: string }[] }>(await push('d-6'));
     expect(invalid.outcomes[0]!.config).toBe('invalid');
     expect(await entry()).toBe('CONTRIBUTING.md');
 

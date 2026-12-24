@@ -30,7 +30,7 @@ const plan = (memberId: string) => ({
 /** Every table a trial must leave alone, by its row count. */
 const TABLES = ['tasks', 'runs', 'run_events', 'task_events', 'comments', 'spec_versions'];
 
-describe.skipIf(!url)('trial-role', () => {
+describe.skipIf(!url)('trials', () => {
   const pool = new Pool({ connectionString: url });
   let seeded: Seeded;
   let runId: string;
@@ -164,5 +164,37 @@ describe.skipIf(!url)('trial-role', () => {
     await expect(
       trialCommand(pool, deps, 'trial-role', { 'run-id': runId, tier: 'gpt' })
     ).rejects.toThrow('--tier is one of haiku, sonnet, opus');
+  });
+
+  test('a build trial waits for the builds of its project, whose ref check would count its push', async () => {
+    const { agents, deps } = setup(() => []);
+    const { rows } = await pool.query<{ id: string }>('select id from tasks where number = 1');
+    const build = await startRun(pool, {
+      taskId: rows[0]!.id,
+      stage: 'building',
+      role: 'builder',
+      agentVersion: 1,
+      runner: 'test'
+    });
+    expect(build.ok).toBe(true);
+
+    const flags = { number: '1', base: 'abc', 'budget-usd': '1', run: true };
+    await expect(trialCommand(pool, deps, 'trial-build', flags)).rejects.toThrow(
+      'wait for the builds of #1 to end'
+    );
+    expect(agents.sessions).toEqual([]);
+  });
+
+  test('a build trial refuses a budget or an attempt that is not one', async () => {
+    const { deps } = setup(() => []);
+    const flags = { number: '1', base: 'abc', 'budget-usd': '1' };
+    for (const budget of ['0', 'ten'])
+      await expect(
+        trialCommand(pool, deps, 'trial-build', { ...flags, 'budget-usd': budget })
+      ).rejects.toThrow('--budget-usd must be a dollar amount');
+    for (const attempt of ['0', '1.5'])
+      await expect(trialCommand(pool, deps, 'trial-build', { ...flags, attempt })).rejects.toThrow(
+        'attempt'
+      );
   });
 });

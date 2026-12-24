@@ -1,7 +1,7 @@
 // The board's own types are the browser's; its tests run under Bun.
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { ago, duration, initials, since, tokenParts } from '../src/lib/format';
+import { ago, duration, initials, money, since, tokenParts, wordsFor } from '../src/lib/format';
 
 const NOW = Date.parse('2026-11-13T12:00:00Z');
 const at = (offsetMs: number) => new Date(NOW + offsetMs).toISOString();
@@ -53,5 +53,28 @@ describe('token counts', () => {
 
   test('a run without tokens shows none', () => {
     expect(tokenParts(null)).toEqual([]);
+  });
+});
+
+describe('money', () => {
+  test('is dollars and cents, and nothing where no cost is known', () => {
+    expect(money(1_250)).toBe('$12.50');
+    expect(money(5)).toBe('$0.05');
+    expect(money(0)).toBe('$0.00');
+    expect(money(null)).toBe('');
+    expect(money(undefined)).toBe('');
+  });
+});
+
+describe('wordsFor', () => {
+  const WORDS = { expired: 'The link has expired.' };
+
+  test('gives a known code its words', () => {
+    expect(wordsFor(WORDS, 'expired', 'It failed.')).toBe('The link has expired.');
+  });
+
+  test('never shows any other text from the address, nor what every object has', () => {
+    expect(wordsFor(WORDS, 'Call this number', 'It failed.')).toBe('It failed.');
+    expect(wordsFor(WORDS, 'toString', 'It failed.')).toBe('It failed.');
   });
 });

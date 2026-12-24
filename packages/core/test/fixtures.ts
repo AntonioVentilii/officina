@@ -109,3 +109,36 @@ export const createDriver = (
 
   return { attempt, step, events: () => lastEvents, config };
 };
+
+export type Driver = ReturnType<typeof createDriver>;
+
+/** Takes a fresh request of `requester` to `spec_review` with the given predicted paths. */
+export const toSpecReview = (
+  driver: Driver,
+  paths: readonly string[],
+  userVisible = false,
+  requester: Member = owner
+): Task => {
+  let task = newTask('t1', requester.id);
+  task = driver.step(task, { type: 'submit_request' }, asMember(requester));
+  task = driver.step(task, { type: 'accept' }, asMember(requester));
+  return driver.step(
+    task,
+    { type: 'post_spec', predictedPaths: paths, userVisible },
+    asAgent('spec')
+  );
+};
+
+/** A build's push that adds no file, as the engine reads it from GitHub. */
+export const pushOf = (
+  headSha: string,
+  changedPaths: readonly string[],
+  diffLines: number
+): Extract<Command, { type: 'push' }> => ({
+  type: 'push',
+  headSha,
+  changedPaths,
+  addedPaths: [],
+  catalogPages: {},
+  diffLines
+});

@@ -4,6 +4,7 @@ import {
   AGENT_ROLES,
   CHECK_CHANNELS,
   CHECK_OUTCOMES,
+  GATES,
   GUARDS,
   LANES,
   LEARNING_DECISIONS,
@@ -90,6 +91,7 @@ describe.skipIf(!url)('migrations', () => {
     expect(quoted(await definition('tasks_stage_check'))).toEqual([...STAGES].sort());
     expect(quoted(await definition('tasks_lane_check'))).toEqual([...LANES].sort());
     expect(quoted(await definition('project_roles_role_check'))).toEqual([...ROLES].sort());
+    expect(quoted(await definition('approvals_gate_check'))).toEqual([...GATES].sort());
     expect(quoted(await definition('tasks_kind_check'))).toEqual([...TASK_KINDS].sort());
     expect(quoted(await definition('tasks_guards_check'))).toEqual([...GUARDS].sort());
     expect(quoted(await definition('tasks_forced_model_check'))).toEqual([...MODEL_TIERS].sort());

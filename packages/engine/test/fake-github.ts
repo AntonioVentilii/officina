@@ -1,4 +1,7 @@
-import type { AdoptPort, GitHubPort, HandInPort } from '../src';
+import type { AdoptPort, GitHubPort, HandInPort, OnBehalf } from '../src';
+
+/** Where the task links of a test point. */
+export const PUBLIC_URL = 'https://officina.example';
 
 /** Every GitHub call the engine makes, through any of its ports. */
 type EngineGitHub = GitHubPort & AdoptPort & HandInPort;
@@ -35,4 +38,29 @@ export const gitHubWith = (calls: Partial<EngineGitHub>): EngineGitHub => ({
   failedChecks: unexpected('failedChecks'),
   changeOf: unexpected('changeOf'),
   ...calls
+});
+
+/**
+ * A member's own GitHub account. A call the test does not give answers as for a pull request open at
+ * `abc` with no review on it, where GitHub takes whatever the member does.
+ */
+export const onBehalfWith = (
+  asUser: Partial<OnBehalf['asUser']> = {},
+  tokenFor: OnBehalf['tokenFor'] = async () => ({ token: 't', login: 'antonio', userId: 1 })
+): OnBehalf => ({
+  publicUrl: PUBLIC_URL,
+  tokenFor,
+  asUser: {
+    pullRequest: async () => ({
+      node_id: 'PR',
+      state: 'open',
+      merged: false,
+      head: { sha: 'abc' }
+    }),
+    reviews: async () => [],
+    approve: async () => ({}),
+    mergeWhenReady: async () => 'auto_merge',
+    requestCopilotReview: async () => 'requested',
+    ...asUser
+  }
 });

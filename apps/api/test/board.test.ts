@@ -28,7 +28,8 @@ import {
   PLAN,
   recordChooserChecklist,
   resetAndSeed,
-  type Seeded
+  type Seeded,
+  pushOf
 } from '../../../packages/db/test/seed';
 import { backendPid, untilWaitingOn } from '../../../packages/db/test/locks';
 import { createApp } from '../src/app';
@@ -54,6 +55,7 @@ import {
   type RunsAnswer,
   type TaskAnswer
 } from './http';
+import { inviteAs, memberIdByEmail } from './members';
 
 const url = process.env.TEST_DATABASE_URL;
 const PUBLIC_URL = 'https://officina.example';
@@ -478,24 +480,8 @@ describe.skipIf(!url)('board api', () => {
       request: 'Call it Preferences.',
       skipInterview: true
     });
-    const tim = await signIn(
-      await invite(pool, {
-        publicUrl: PUBLIC_URL,
-        email: 'tim@example.com',
-        name: 'Tim',
-        role: 'contributor',
-        domains: ['product']
-      })
-    );
-    const watcher = await signIn(
-      await invite(pool, {
-        publicUrl: PUBLIC_URL,
-        email: 'visitor@example.com',
-        name: 'Visitor',
-        role: 'watcher',
-        domains: []
-      })
-    );
+    const tim = await signIn(await inviteAs(pool, 'Tim', 'contributor', ['product']));
+    const watcher = await signIn(await inviteAs(pool, 'Visitor', 'watcher'));
 
     for (const cookie of [tim, watcher]) {
       const board = await json<BoardAnswer>(
@@ -643,13 +629,7 @@ describe.skipIf(!url)('board api', () => {
     const owner = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
     // The copy lane asks for a product approver on the plan; nobody holds the domain yet.
     await createTaskInMerging(pool, seeded);
-    await invite(pool, {
-      publicUrl: PUBLIC_URL,
-      email: 'tim@example.com',
-      name: 'Tim',
-      role: 'contributor',
-      domains: ['product']
-    });
+    await inviteAs(pool, 'Tim', 'contributor', ['product']);
 
     const task = await json<TaskAnswer>(
       await call(owner, `/api/projects/${seeded.projectId}/tasks/1`)
@@ -698,14 +678,10 @@ describe.skipIf(!url)('board api', () => {
 
   test('the approval plan shows whom the chooser asked, and waits on them while approval is pending', async () => {
     const owner = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
-    const join = (email: string, name: string, role: 'contributor' | 'watcher') =>
-      invite(pool, { publicUrl: PUBLIC_URL, email, name, role, domains: [] }).then(signIn);
-    const gio = await join('gio@example.com', 'Gio', 'contributor');
-    const visitor = await join('visitor@example.com', 'Visitor', 'watcher');
-    const tim = await join('tim@example.com', 'Tim', 'contributor');
-    const idOf = async (email: string) =>
-      (await pool.query<{ id: string }>('select id from members where email = $1', [email]))
-        .rows[0]!.id;
+    const gio = await signIn(await inviteAs(pool, 'Gio', 'contributor'));
+    const visitor = await signIn(await inviteAs(pool, 'Visitor', 'watcher'));
+    const tim = await signIn(await inviteAs(pool, 'Tim', 'contributor'));
+    const gioId = await memberIdByEmail(pool, 'gio@example.com');
     await createRequest(pool, {
       title: 'Rename settings',
       request: 'Call it Preferences.',
@@ -728,7 +704,7 @@ describe.skipIf(!url)('board api', () => {
           depth: 'glance',
           rationale: 'A label.',
           extra: [{ requirement: { role: 'owner' }, reason: 'The settings screen is theirs.' }],
-          verifiers: [{ memberId: await idOf('gio@example.com'), reason: 'Knows the screen.' }]
+          verifiers: [{ memberId: gioId, reason: 'Knows the screen.' }]
         }
       },
       actor: { kind: 'agent', role: 'chooser', version: 1 }
@@ -757,23 +733,13 @@ describe.skipIf(!url)('board api', () => {
     expect((await json<TaskAnswer>(await call(visitor, path))).waitingOn.me).toBe(false);
 
     // Asked, but no longer allowed to approve a plan: it no longer waits on Gio.
-    await pool.query(`update project_roles set role = 'watcher' where member_id = $1`, [
-      await idOf('gio@example.com')
-    ]);
+    await pool.query(`update project_roles set role = 'watcher' where member_id = $1`, [gioId]);
     expect((await json<TaskAnswer>(await call(gio, path))).waitingOn.me).toBe(false);
   });
 
   test('asking for changes is offered only to the people the gate names, as the lifecycle allows', async () => {
     const owner = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
-    const tim = await signIn(
-      await invite(pool, {
-        publicUrl: PUBLIC_URL,
-        email: 'tim@example.com',
-        name: 'Tim',
-        role: 'contributor',
-        domains: []
-      })
-    );
+    const tim = await signIn(await inviteAs(pool, 'Tim', 'contributor'));
     await createRequest(pool, {
       title: 'Rename settings',
       request: 'Call it Preferences.',
@@ -903,24 +869,8 @@ describe.skipIf(!url)('board api', () => {
       [JSON.stringify({ confidential_terms: ['investor'] }), seeded.projectId]
     );
     const owner = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
-    const gio = await signIn(
-      await invite(pool, {
-        publicUrl: PUBLIC_URL,
-        email: 'gio@example.com',
-        name: 'Gio',
-        role: 'contributor',
-        domains: []
-      })
-    );
-    const tim = await signIn(
-      await invite(pool, {
-        publicUrl: PUBLIC_URL,
-        email: 'tim@example.com',
-        name: 'Tim',
-        role: 'contributor',
-        domains: ['confidential']
-      })
-    );
+    const gio = await signIn(await inviteAs(pool, 'Gio', 'contributor'));
+    const tim = await signIn(await inviteAs(pool, 'Tim', 'contributor', ['confidential']));
     const project = `/api/projects/${seeded.projectId}`;
     const ask = (cookie: string, title: string, request: string) =>
       call(cookie, `${project}/tasks`, { title, request, interview: false });
@@ -1006,13 +956,7 @@ describe.skipIf(!url)('board api', () => {
     );
     const owner = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
     const member = (name: string, domains: string[]) =>
-      invite(pool, {
-        publicUrl: PUBLIC_URL,
-        email: `${name}@example.com`,
-        name,
-        role: 'contributor',
-        domains
-      }).then(signIn);
+      inviteAs(pool, name, 'contributor', domains).then(signIn);
     const gio = await member('gio', []);
     const tim = await member('tim', ['confidential']);
     await createRequest(pool, {
@@ -1097,24 +1041,8 @@ describe.skipIf(!url)('board api', () => {
 
   test('a product decision waits on whoever holds product, and an account on the owner', async () => {
     const owner = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
-    const tim = await signIn(
-      await invite(pool, {
-        publicUrl: PUBLIC_URL,
-        email: 'tim@example.com',
-        name: 'Tim',
-        role: 'contributor',
-        domains: ['product']
-      })
-    );
-    const gio = await signIn(
-      await invite(pool, {
-        publicUrl: PUBLIC_URL,
-        email: 'gio@example.com',
-        name: 'Gio',
-        role: 'contributor',
-        domains: ['finance']
-      })
-    );
+    const tim = await signIn(await inviteAs(pool, 'Tim', 'contributor', ['product']));
+    const gio = await signIn(await inviteAs(pool, 'Gio', 'contributor', ['finance']));
     await createRequest(pool, {
       title: 'Book a call',
       request: 'Let investors book a call with the founders.',
@@ -1164,15 +1092,7 @@ describe.skipIf(!url)('board api', () => {
 
   test('an owner hands a waiting question to a member, who then has it in their inbox', async () => {
     const owner = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
-    const tim = await signIn(
-      await invite(pool, {
-        publicUrl: PUBLIC_URL,
-        email: 'tim@example.com',
-        name: 'Tim',
-        role: 'contributor',
-        domains: ['product']
-      })
-    );
+    const tim = await signIn(await inviteAs(pool, 'Tim', 'contributor', ['product']));
     await createRequest(pool, {
       title: 'Book a call',
       request: 'Let investors book a call with the founders.',
@@ -1232,15 +1152,7 @@ describe.skipIf(!url)('board api', () => {
 
   test('what agents cannot do, and what a developer must build, waits on the right person', async () => {
     const owner = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
-    const contributor = await signIn(
-      await invite(pool, {
-        publicUrl: PUBLIC_URL,
-        email: 'gio@example.com',
-        name: 'Gio',
-        role: 'contributor',
-        domains: []
-      })
-    );
+    const contributor = await signIn(await inviteAs(pool, 'Gio', 'contributor'));
     await createRequest(pool, {
       title: 'Publish the deck',
       request: 'Put it on deck.example.app.',
@@ -1316,15 +1228,7 @@ describe.skipIf(!url)('board api', () => {
     expect((await call(contributor, `${path}/actions`, { type: 'claim' })).status).toBe(409);
 
     // A developer is a contributor with the `developer` domain: they claim it and hand it in.
-    const developer = await signIn(
-      await invite(pool, {
-        publicUrl: PUBLIC_URL,
-        email: 'dev@example.com',
-        name: 'Dev',
-        role: 'contributor',
-        domains: ['developer']
-      })
-    );
+    const developer = await signIn(await inviteAs(pool, 'Dev', 'contributor', ['developer']));
     expect((await json<TaskAnswer>(await call(developer, path))).people.build.who).toEqual([
       'Antonio',
       'Dev'
@@ -1395,25 +1299,11 @@ describe.skipIf(!url)('board api', () => {
 
   test('a claimed build is handed back from the board by its builder or whoever may steer, by no one else', async () => {
     const owner = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
-    const developer = (email: string, name: string) =>
-      invite(pool, {
-        publicUrl: PUBLIC_URL,
-        email,
-        name,
-        role: 'contributor',
-        domains: ['developer']
-      }).then(signIn);
-    const builder = await developer('dev@example.com', 'Dev');
-    const other = await developer('ada@example.com', 'Ada');
-    const maintainer = await signIn(
-      await invite(pool, {
-        publicUrl: PUBLIC_URL,
-        email: 'mai@example.com',
-        name: 'Mai',
-        role: 'maintainer',
-        domains: []
-      })
-    );
+    const developer = (name: string) =>
+      inviteAs(pool, name, 'contributor', ['developer']).then(signIn);
+    const builder = await developer('Dev');
+    const other = await developer('Ada');
+    const maintainer = await signIn(await inviteAs(pool, 'Mai', 'maintainer'));
     await createRequest(pool, {
       title: 'Publish the deck',
       request: 'Put it on deck.example.app.',
@@ -1495,17 +1385,7 @@ describe.skipIf(!url)('board api', () => {
       [{ type: 'plan_approval', userVisible: false, plan: PLAN }, { kind: 'engine' }],
       [{ type: 'approve' }, asOwner],
       [{ type: 'claim' }, asOwner],
-      [
-        {
-          type: 'push',
-          headSha: 'port',
-          changedPaths: room,
-          addedPaths: [],
-          catalogPages: {},
-          diffLines: 2449
-        },
-        asOwner
-      ]
+      [pushOf('port', room, 2449), asOwner]
     ] as const)
       await applyCommand(pool, { taskId, command, actor });
 
@@ -1543,15 +1423,7 @@ describe.skipIf(!url)('board api', () => {
       request: 'Call it Preferences.',
       skipInterview: true
     });
-    const watcher = await signIn(
-      await invite(pool, {
-        publicUrl: PUBLIC_URL,
-        email: 'visitor@example.com',
-        name: 'Visitor',
-        role: 'watcher',
-        domains: []
-      })
-    );
+    const watcher = await signIn(await inviteAs(pool, 'Visitor', 'watcher'));
     const task = await json<TaskAnswer>(
       await call(watcher, `/api/projects/${seeded.projectId}/tasks/1`)
     );
@@ -1677,15 +1549,7 @@ describe.skipIf(!url)('board api', () => {
 
   test("a question's options reach whoever may answer it, and picking one answers in its words", async () => {
     const owner = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
-    const contributor = await signIn(
-      await invite(pool, {
-        publicUrl: PUBLIC_URL,
-        email: 'tim@example.com',
-        name: 'Tim',
-        role: 'contributor',
-        domains: []
-      })
-    );
+    const contributor = await signIn(await inviteAs(pool, 'Tim', 'contributor'));
     await createRequest(pool, { title: 'Hypothesis copy', request: 'Say it right.' });
     const taskId = (await findTaskIdByNumber(pool, seeded.projectId, 1))!;
     await applyCommand(pool, {
@@ -1788,18 +1652,8 @@ describe.skipIf(!url)('board api', () => {
 
   test('a paused task with an open question reads Paused and waits only on whoever may steer', async () => {
     const owner = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
-    const contributor = await signIn(
-      await invite(pool, {
-        publicUrl: PUBLIC_URL,
-        email: 'gio@example.com',
-        name: 'Gio',
-        role: 'contributor',
-        domains: []
-      })
-    );
-    const gioId = (
-      await pool.query<{ id: string }>("select id from members where email = 'gio@example.com'")
-    ).rows[0]!.id;
+    const contributor = await signIn(await inviteAs(pool, 'Gio', 'contributor'));
+    const gioId = await memberIdByEmail(pool, 'gio@example.com');
     await createRequest(pool, { title: 'Rename the Wager button', request: 'Say Prediction.' });
     const taskId = (await findTaskIdByNumber(pool, seeded.projectId, 1))!;
     await applyCommand(pool, {
@@ -1835,15 +1689,7 @@ describe.skipIf(!url)('board api', () => {
 
   test('a forced model tier is set from the board by whoever may steer, and only they read it', async () => {
     const owner = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
-    const contributor = await signIn(
-      await invite(pool, {
-        publicUrl: PUBLIC_URL,
-        email: 'gio@example.com',
-        name: 'Gio',
-        role: 'contributor',
-        domains: []
-      })
-    );
+    const contributor = await signIn(await inviteAs(pool, 'Gio', 'contributor'));
     await createRequest(pool, { title: 'Rename the Wager button', request: 'Say Prediction.' });
     const project = `/api/projects/${seeded.projectId}`;
     const force = (cookie: string, tier: string | null) =>
@@ -1995,13 +1841,7 @@ describe.skipIf(!url)('board api', () => {
     const owner = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
     await createDoneTaskWithLearningPullRequest(pool, seeded, 1498);
     const contributor = await signIn(
-      await invite(pool, {
-        publicUrl: PUBLIC_URL,
-        email: 'stakeholder@example.com',
-        name: 'Stakeholder',
-        role: 'contributor',
-        domains: ['product']
-      })
+      await inviteAs(pool, 'Stakeholder', 'contributor', ['product'])
     );
     const project = `/api/projects/${seeded.projectId}`;
     const pr = { number: 1498, url: 'https://github.com/ViciApp/vici-app/pull/1498' };
@@ -2096,13 +1936,7 @@ describe.skipIf(!url)('board api', () => {
     });
     if (!run.ok) throw new Error('run not started');
     const contributor = await signIn(
-      await invite(pool, {
-        publicUrl: PUBLIC_URL,
-        email: 'stakeholder@example.com',
-        name: 'Stakeholder',
-        role: 'contributor',
-        domains: ['product']
-      })
+      await inviteAs(pool, 'Stakeholder', 'contributor', ['product'])
     );
     const project = `/api/projects/${seeded.projectId}`;
 
@@ -2280,17 +2114,9 @@ describe.skipIf(!url)('board api', () => {
 
   test('owners and maintainers see who accepted their invite; only owners send a fresh link', async () => {
     const owner = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
-    const invited = (name: string, role: string) =>
-      invite(pool, {
-        publicUrl: PUBLIC_URL,
-        email: `${name.toLowerCase()}@example.com`,
-        name,
-        role,
-        domains: []
-      });
-    const maintainer = await signIn(await invited('Mia', 'maintainer'));
-    const contributor = await signIn(await invited('Carla', 'contributor'));
-    await invited('Tim', 'contributor');
+    const maintainer = await signIn(await inviteAs(pool, 'Mia', 'maintainer'));
+    const contributor = await signIn(await inviteAs(pool, 'Carla', 'contributor'));
+    await inviteAs(pool, 'Tim', 'contributor');
     const project = `/api/projects/${seeded.projectId}`;
     interface Listed {
       id: string;
@@ -2332,16 +2158,8 @@ describe.skipIf(!url)('board api', () => {
 
   test('a fresh link is only for a member whose every project the owner owns', async () => {
     const owner = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
-    await invite(pool, {
-      publicUrl: PUBLIC_URL,
-      email: 'tim@example.com',
-      name: 'Tim',
-      role: 'contributor',
-      domains: []
-    });
-    const tim = (
-      await pool.query<{ id: string }>("select id from members where email = 'tim@example.com'")
-    ).rows[0]!.id;
+    await inviteAs(pool, 'Tim', 'contributor');
+    const tim = await memberIdByEmail(pool, 'tim@example.com');
     await pool.query(
       `with p as (insert into projects (workspace_id, name, github_repo)
                   select workspace_id, 'tims-app', 'Tim/tims-app' from projects where id = $1
@@ -2359,21 +2177,9 @@ describe.skipIf(!url)('board api', () => {
 
   test('a member renames themselves; an owner renames the members they manage everywhere', async () => {
     const owner = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
-    const invited = (name: string, role: string) =>
-      invite(pool, {
-        publicUrl: PUBLIC_URL,
-        email: `${name.toLowerCase()}@example.com`,
-        name,
-        role,
-        domains: []
-      });
-    const maintainer = await signIn(await invited('Mia', 'maintainer'));
-    const contributor = await signIn(await invited('Carla', 'contributor'));
+    const maintainer = await signIn(await inviteAs(pool, 'Mia', 'maintainer'));
+    const contributor = await signIn(await inviteAs(pool, 'Carla', 'contributor'));
     const project = `/api/projects/${seeded.projectId}`;
-    interface Listed {
-      name: string;
-      renamable: boolean;
-    }
     const ids = Object.fromEntries(
       (
         await pool.query<{ id: string; display_name: string }>(
@@ -2384,9 +2190,9 @@ describe.skipIf(!url)('board api', () => {
     const nameOf = (id: string) => `${project}/members/${id}/name`;
 
     const listed = async (cookie: string) =>
-      (
-        (await json<MembersAnswer>(await call(cookie, `${project}/members`))).members as Listed[]
-      ).map((member) => [member.name, member.renamable]);
+      (await json<MembersAnswer>(await call(cookie, `${project}/members`))).members.map(
+        (member) => [member.name, member.renamable]
+      );
     expect(await listed(owner)).toEqual([
       ['Antonio', true],
       ['Mia', true],
@@ -2431,15 +2237,7 @@ describe.skipIf(!url)('board api', () => {
     expect(
       (await json<NotificationsAnswer>(await call(owner, `${project}/notifications`))).notifications
     ).toEqual([]);
-    const tim = await signIn(
-      await invite(pool, {
-        publicUrl: PUBLIC_URL,
-        email: 'tim@example.com',
-        name: 'Tim',
-        role: 'contributor',
-        domains: []
-      })
-    );
+    const tim = await signIn(await inviteAs(pool, 'Tim', 'contributor'));
 
     const [notice] = (
       await json<NotificationsAnswer>(await call(owner, `${project}/notifications`))

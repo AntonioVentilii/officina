@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 import { ENGINE } from '@officina/core';
 import { Pool } from 'pg';
 import { applyCommand, buildLinksOf, inTransaction, setTaskLinks } from '../src';
-import { applyOrThrow, createReadyTask, resetAndSeed, type Seeded } from './seed';
+import { applyOrThrow, createReadyTask, resetAndSeed, type Seeded, pushOf } from './seed';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -112,19 +112,11 @@ describe.skipIf(!url)('task links', () => {
       { type: 'dispatch', assignee: { kind: 'agent', role: 'builder' }, openInLane: 0 },
       ENGINE
     );
-    await applyOrThrow(
-      pool,
-      built.id,
-      {
-        type: 'push',
-        headSha: 'abc',
-        changedPaths: ['src/title.ts', 'src/copy.ts'],
-        addedPaths: [],
-        catalogPages: {},
-        diffLines: 10
-      },
-      { kind: 'agent', role: 'builder', version: 1 }
-    );
+    await applyOrThrow(pool, built.id, pushOf('abc', ['src/title.ts', 'src/copy.ts'], 10), {
+      kind: 'agent',
+      role: 'builder',
+      version: 1
+    });
     const links = await buildLinksOf(pool, waiting.id);
     expect(links.siblings).toEqual([
       {

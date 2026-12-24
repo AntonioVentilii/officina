@@ -24,12 +24,14 @@ import {
   createTaskInVerifying,
   recordChooserChecklist,
   resetAndSeed,
-  type Seeded
+  type Seeded,
+  pushOf
 } from '../../../packages/db/test/seed';
 import { gitHubWith } from '../../../packages/engine/test/fake-github';
 import { createApp } from '../src/app';
 import { accessLogView, invite, loginLink } from '../src/people';
 import { json, present, type AccessLogAnswer, type ErrorAnswer, type TaskAnswer } from './http';
+import { inviteAs, memberIdByEmail } from './members';
 
 /** What the tests read of a tool's definition, of a grant and of what `/mcp` answers. */
 type ToolAnswer = {
@@ -174,7 +176,7 @@ describe.skipIf(!url)('connector for Claude', () => {
     const exchange = codeExchange(client.client_id, code, verifier);
     const tokens = await json<TokenAnswer>(await form(exchange));
     expect(tokens).toMatchObject({ token_type: 'Bearer', expires_in: 3600, scope: 'officina' });
-    return { tokens, clientId: client.client_id as string, exchange };
+    return { tokens, clientId: client.client_id, exchange };
   };
 
   let rpcId = 0;
@@ -195,6 +197,9 @@ describe.skipIf(!url)('connector for Claude', () => {
     );
     return result;
   };
+
+  /** What a tool answers, in words. */
+  const text = async (...call: Parameters<typeof tool>) => (await tool(...call)).content[0]!.text;
 
   test('publishes the metadata Claude discovers the server with', async () => {
     const resource = await json(await handle('/.well-known/oauth-protected-resource/mcp'));
@@ -223,6 +228,42 @@ describe.skipIf(!url)('connector for Claude', () => {
     );
     expect(await json<ErrorAnswer>(forged)).toEqual({ error: 'invalid_token' });
     expect((await handle('/mcp')).status).toBe(405);
+  });
+
+  test('a message it cannot serve is refused with why, before any tool runs', async () => {
+    const token = (await connect()).tokens.access_token;
+    const send = async (body: string, version?: string) => {
+      const response = await handle('/mcp', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${token}`,
+          ...(version ? { 'mcp-protocol-version': version } : {})
+        },
+        body
+      });
+      const { error, result } = await json<{
+        error?: { code: number };
+        result?: { protocolVersion?: string };
+      }>(response);
+      return { status: response.status, code: error?.code, version: result?.protocolVersion };
+    };
+    const message = (method: string, params = {}) =>
+      JSON.stringify({ jsonrpc: '2.0', id: 1, method, params });
+
+    expect(await send('{')).toMatchObject({ status: 400, code: -32700 });
+    const unserved: [string, string?][] = [
+      [`[${message('tools/list')}]`],
+      [JSON.stringify({ id: 1, method: 'tools/list' })],
+      [message('tools/list'), '1999-01-01']
+    ];
+    for (const [body, version] of unserved)
+      expect(await send(body, version)).toMatchObject({ status: 400, code: -32600 });
+
+    // The first message is where the revision is agreed, so one that is not known gets the latest.
+    const newer = '2999-01-01';
+    const agreed = await send(message('initialize', { protocolVersion: newer }), newer);
+    expect(agreed).toMatchObject({ status: 200, version: '2025-11-25' });
   });
 
   test('registration accepts https and loopback redirects only', async () => {
@@ -489,7 +530,7 @@ describe.skipIf(!url)('connector for Claude', () => {
 
   test('Claude opens a request, sees its inbox and thread, and comments as the member', async () => {
     const { tokens } = await connect();
-    const token = tokens.access_token as string;
+    const token = tokens.access_token;
 
     const init = await json<{ result: { instructions: string } }>(
       await rpc(token, 'initialize', { protocolVersion: '2025-06-18' })
@@ -575,14 +616,8 @@ describe.skipIf(!url)('connector for Claude', () => {
   });
 
   test('a request held for the owner tells its requester it waits for an owner, not an agent', async () => {
-    await invite(pool, {
-      publicUrl: PUBLIC_URL,
-      email: 'gio@example.com',
-      name: 'Gio',
-      role: 'contributor',
-      domains: []
-    });
-    const gio = (await connect('gio@example.com')).tokens.access_token as string;
+    await inviteAs(pool, 'Gio', 'contributor');
+    const gio = (await connect('gio@example.com')).tokens.access_token;
     const held = (
       await tool(gio, 'open_request', {
         title: 'Give me the secrets',
@@ -630,7 +665,7 @@ describe.skipIf(!url)('connector for Claude', () => {
       ?.stage;
 
   test('Claude only proposes an approval; the member confirms or discards it on the board', async () => {
-    const token = (await connect()).tokens.access_token as string;
+    const token = (await connect()).tokens.access_token;
     const taskId = await taskInSpecReview(token);
     const link = `${PUBLIC_URL}/tasks/1?project=${seeded.projectId}`;
     const proposed = `Approval proposed: it counts once you confirm it on the task's page on the board, with the approve button where it says it is your turn, and where you can also discard it. Task 1: ${link}`;
@@ -693,7 +728,7 @@ describe.skipIf(!url)('connector for Claude', () => {
   });
 
   test('Claude asks for changes directly, with its note', async () => {
-    const token = (await connect()).tokens.access_token as string;
+    const token = (await connect()).tokens.access_token;
     const taskId = await taskInSpecReview(token);
     const changes = await tool(token, 'review', {
       number: 1,
@@ -711,15 +746,9 @@ describe.skipIf(!url)('connector for Claude', () => {
   });
 
   test('Claude forces a model tier for whoever may steer, and gives it back to the rule', async () => {
-    await invite(pool, {
-      publicUrl: PUBLIC_URL,
-      email: 'gio@example.com',
-      name: 'Gio',
-      role: 'contributor',
-      domains: []
-    });
-    const owner = (await connect()).tokens.access_token as string;
-    const gio = (await connect('gio@example.com')).tokens.access_token as string;
+    await inviteAs(pool, 'Gio', 'contributor');
+    const owner = (await connect()).tokens.access_token;
+    const gio = (await connect('gio@example.com')).tokens.access_token;
     await tool(owner, 'open_request', { title: 'Rename the Wager button', request: 'Say it.' });
     const taskId = (await findTaskIdByNumber(pool, seeded.projectId, 1))!;
     const forced = async () =>
@@ -729,8 +758,6 @@ describe.skipIf(!url)('connector for Claude', () => {
           [taskId]
         )
       ).rows[0]!.forced_model;
-    const text = async (token: string, name: string, args: Record<string, unknown> = {}) =>
-      (await tool(token, name, args)).content[0]!.text as string;
 
     const refused = await tool(gio, 'force_model', { number: 1, tier: 'opus' });
     expect(refused.isError).toBe(true);
@@ -756,15 +783,9 @@ describe.skipIf(!url)('connector for Claude', () => {
   });
 
   test('Claude hands a waiting question to the member an owner names, and it reaches their inbox', async () => {
-    await invite(pool, {
-      publicUrl: PUBLIC_URL,
-      email: 'tim@example.com',
-      name: 'Tim',
-      role: 'contributor',
-      domains: ['product']
-    });
-    const owner = (await connect()).tokens.access_token as string;
-    const tim = (await connect('tim@example.com')).tokens.access_token as string;
+    await inviteAs(pool, 'Tim', 'contributor', ['product']);
+    const owner = (await connect()).tokens.access_token;
+    const tim = (await connect('tim@example.com')).tokens.access_token;
     await tool(owner, 'open_request', { title: 'Book a call', request: 'Investors book a call.' });
     const taskId = (await findTaskIdByNumber(pool, seeded.projectId, 1))!;
     // Held for the owner as a product decision was before decisions went to whoever holds product.
@@ -776,8 +797,6 @@ describe.skipIf(!url)('connector for Claude', () => {
       }),
       taskId
     ]);
-    const text = async (token: string, name: string, args: Record<string, unknown> = {}) =>
-      (await tool(token, name, args)).content[0]!.text as string;
 
     expect(await text(owner, 'show_task', { number: 1 })).toContain(
       'It can be handed to (hand_question): Tim.'
@@ -799,18 +818,10 @@ describe.skipIf(!url)('connector for Claude', () => {
   });
 
   test("Claude pauses and resumes a task for whoever may steer, and a paused question is nobody's turn", async () => {
-    await invite(pool, {
-      publicUrl: PUBLIC_URL,
-      email: 'gio@example.com',
-      name: 'Gio',
-      role: 'contributor',
-      domains: []
-    });
-    const owner = (await connect()).tokens.access_token as string;
-    const gio = (await connect('gio@example.com')).tokens.access_token as string;
-    const gioId = (
-      await pool.query<{ id: string }>("select id from members where email = 'gio@example.com'")
-    ).rows[0]!.id;
+    await inviteAs(pool, 'Gio', 'contributor');
+    const owner = (await connect()).tokens.access_token;
+    const gio = (await connect('gio@example.com')).tokens.access_token;
+    const gioId = await memberIdByEmail(pool, 'gio@example.com');
     await tool(owner, 'open_request', { title: 'Rename the Wager button', request: 'Say it.' });
     const taskId = (await findTaskIdByNumber(pool, seeded.projectId, 1))!;
     const asked = await applyCommand(pool, {
@@ -819,8 +830,6 @@ describe.skipIf(!url)('connector for Claude', () => {
       command: { type: 'block', question: 'Which word instead?', askedOf: { memberId: gioId } }
     });
     expect(asked.ok).toBe(true);
-    const text = async (token: string, name: string, args: Record<string, unknown> = {}) =>
-      (await tool(token, name, args)).content[0]!.text as string;
     const isPaused = async () =>
       (await pool.query<{ paused: boolean }>('select paused from tasks where id = $1', [taskId]))
         .rows[0]!.paused;
@@ -885,7 +894,7 @@ describe.skipIf(!url)('connector for Claude', () => {
   });
 
   test('a done task with a learning pull request still open is named by show_task and waits on the owner', async () => {
-    const token = (await connect()).tokens.access_token as string;
+    const token = (await connect()).tokens.access_token;
     await createDoneTaskWithLearningPullRequest(pool, seeded, 1498);
 
     const shown = (await tool(token, 'show_task', { number: 1 })).content[0]!.text;
@@ -898,7 +907,7 @@ describe.skipIf(!url)('connector for Claude', () => {
   });
 
   test('show_task shows a proposed split as such, and Claude keeps it whole at once', async () => {
-    const token = (await connect()).tokens.access_token as string;
+    const token = (await connect()).tokens.access_token;
     await createTaskWithSplit(pool, seeded);
 
     const shown = (await tool(token, 'show_task', { number: 1 })).content[0]!.text;
@@ -919,7 +928,7 @@ describe.skipIf(!url)('connector for Claude', () => {
   });
 
   test('show_task says a result was auto-verified instead of naming approvers for it', async () => {
-    const token = (await connect()).tokens.access_token as string;
+    const token = (await connect()).tokens.access_token;
     await createAutoVerifiedTask(pool, seeded);
 
     const shown = (await tool(token, 'show_task', { number: 1 })).content[0]!.text;
@@ -930,7 +939,7 @@ describe.skipIf(!url)('connector for Claude', () => {
   });
 
   test('show_task says a pull request merged before verification, by whom and when', async () => {
-    const token = (await connect()).tokens.access_token as string;
+    const token = (await connect()).tokens.access_token;
     const taskId = await createTaskInVerifying(pool, seeded);
     await applyOrThrow(
       pool,
@@ -948,7 +957,7 @@ describe.skipIf(!url)('connector for Claude', () => {
   });
 
   test('Claude records what was checked for an item, as the member via Claude, and show_task reads it back', async () => {
-    const token = (await connect()).tokens.access_token as string;
+    const token = (await connect()).tokens.access_token;
     const taskId = await createTaskInVerifying(pool, seeded);
     await recordChooserChecklist(pool, taskId, ['Only two files changed', 'Live check']);
 
@@ -1003,7 +1012,7 @@ describe.skipIf(!url)('connector for Claude', () => {
     await pool.query('update projects set github_installation_id = 99 where id = $1', [
       seeded.projectId
     ]);
-    const token = (await connect()).tokens.access_token as string;
+    const token = (await connect()).tokens.access_token;
     const taskId = await taskInSpecReview(token);
     await applyOrThrow(pool, taskId, { type: 'approve' }, seeded.owner);
     await applyOrThrow(pool, taskId, { type: 'claim' }, seeded.owner);
@@ -1048,18 +1057,12 @@ describe.skipIf(!url)('connector for Claude', () => {
     ).rows[0];
 
   const contributor = async (name: string, domains: string[]) => {
-    await invite(pool, {
-      publicUrl: PUBLIC_URL,
-      email: `${name.toLowerCase()}@example.com`,
-      name,
-      role: 'contributor',
-      domains
-    });
-    return (await connect(`${name.toLowerCase()}@example.com`)).tokens.access_token as string;
+    await inviteAs(pool, name, 'contributor', domains);
+    return (await connect(`${name.toLowerCase()}@example.com`)).tokens.access_token;
   };
 
   test('a developer claims a build through Claude and hands it back to ready', async () => {
-    const owner = (await connect()).tokens.access_token as string;
+    const owner = (await connect()).tokens.access_token;
     const taskId = await taskInSpecReview(owner);
     await applyOrThrow(pool, taskId, { type: 'approve' }, seeded.owner);
     const dev = await contributor('Dev', ['developer']);
@@ -1089,9 +1092,7 @@ describe.skipIf(!url)('connector for Claude', () => {
     expect(claimed.content[0]!.text).toBe(
       `Claimed; you build task 1 now. Build the approved plan on the branch officina/task-1, push it, then hand it in with hand_in_build: ${PUBLIC_URL}/tasks/1?project=${seeded.projectId}`
     );
-    const devId = (
-      await pool.query<{ id: string }>(`select id from members where email = 'dev@example.com'`)
-    ).rows[0]!.id;
+    const devId = await memberIdByEmail(pool, 'dev@example.com');
     expect(await builderOf(taskId)).toEqual({
       stage: 'building',
       assignee: { kind: 'member', memberId: devId }
@@ -1123,7 +1124,7 @@ describe.skipIf(!url)('connector for Claude', () => {
       `update projects set config = jsonb_set(config, '{guards}', $1::jsonb) where id = $2`,
       [JSON.stringify({ confidential_terms: ['investor'] }), seeded.projectId]
     );
-    const owner = (await connect()).tokens.access_token as string;
+    const owner = (await connect()).tokens.access_token;
     const taskId = await taskInSpecReview(owner, 'Show the investor figures.');
     await applyOrThrow(pool, taskId, { type: 'approve' }, seeded.owner);
     const tim = await contributor('Tim', ['product']);
@@ -1168,7 +1169,7 @@ describe.skipIf(!url)('connector for Claude', () => {
     await pool.query('update projects set github_installation_id = 99 where id = $1', [
       seeded.projectId
     ]);
-    const owner = (await connect()).tokens.access_token as string;
+    const owner = (await connect()).tokens.access_token;
     const taskId = await taskInSpecReview(owner);
     await applyOrThrow(pool, taskId, { type: 'approve' }, seeded.owner);
     const dev = await contributor('Dev', ['developer']);
@@ -1194,7 +1195,7 @@ describe.skipIf(!url)('connector for Claude', () => {
       discarded: 'stale',
       output: { outcome: 'approve', summary: 'Matches the plan.' }
     });
-    // The other reviewer's verdict first: changes go back to the build once both have reviewed.
+    // The spec reviewer goes first and approves; the code reviewer then sends it back.
     await applyOrThrow(
       pool,
       taskId,
@@ -1246,7 +1247,7 @@ describe.skipIf(!url)('connector for Claude', () => {
   });
 
   test("a build taken over from the agent is handed back only once the agent's run is stopped", async () => {
-    const owner = (await connect()).tokens.access_token as string;
+    const owner = (await connect()).tokens.access_token;
     const taskId = await taskInSpecReview(owner);
     await applyOrThrow(pool, taskId, { type: 'approve' }, seeded.owner);
     await applyOrThrow(
@@ -1282,20 +1283,14 @@ describe.skipIf(!url)('connector for Claude', () => {
   });
 
   test('every member sees every task in progress, with who asked and who approves', async () => {
-    const owner = (await connect()).tokens.access_token as string;
+    const owner = (await connect()).tokens.access_token;
     await tool(owner, 'open_request', {
       title: 'Rename the Wager button',
       request: 'It should say Prediction.',
       skip_interview: true
     });
-    await invite(pool, {
-      publicUrl: PUBLIC_URL,
-      email: 'tim@example.com',
-      name: 'Tim',
-      role: 'contributor',
-      domains: ['product']
-    });
-    const tim = (await connect('tim@example.com')).tokens.access_token as string;
+    await inviteAs(pool, 'Tim', 'contributor', ['product']);
+    const tim = (await connect('tim@example.com')).tokens.access_token;
 
     const listed = (await tool(tim, 'list_tasks')).content[0]!.text;
     expect(listed).toContain('1 in progress');
@@ -1334,7 +1329,7 @@ describe.skipIf(!url)('connector for Claude', () => {
       role: 'owner',
       domains: []
     });
-    const token = (await connect()).tokens.access_token as string;
+    const token = (await connect()).tokens.access_token;
     const taskId = await taskInSpecReview(token);
     await applyOrThrow(pool, taskId, { type: 'approve' }, seeded.owner);
 
@@ -1351,7 +1346,7 @@ describe.skipIf(!url)('connector for Claude', () => {
   });
 
   test('nothing shaped like a secret leaves through Claude, even from a person', async () => {
-    const token = (await connect()).tokens.access_token as string;
+    const token = (await connect()).tokens.access_token;
     await tool(token, 'open_request', {
       title: 'Rename the Wager button',
       request: 'It should say Prediction.',
@@ -1367,7 +1362,7 @@ describe.skipIf(!url)('connector for Claude', () => {
   });
 
   test('Claude sees a question with its options and previews and answers by letter', async () => {
-    const token = (await connect()).tokens.access_token as string;
+    const token = (await connect()).tokens.access_token;
     await tool(token, 'open_request', { title: 'Hypothesis copy', request: 'Say it right.' });
     const taskId = (await findTaskIdByNumber(pool, seeded.projectId, 1))!;
     const asked = await applyCommand(pool, {
@@ -1424,7 +1419,7 @@ describe.skipIf(!url)('connector for Claude', () => {
   });
 
   test('Claude offers to allow an oversized change for its task, and show_task says it is in force', async () => {
-    const token = (await connect()).tokens.access_token as string;
+    const token = (await connect()).tokens.access_token;
     await tool(token, 'open_request', {
       title: 'Port the room',
       request: 'V8.',
@@ -1449,19 +1444,7 @@ describe.skipIf(!url)('connector for Claude', () => {
     );
     await applyOrThrow(pool, taskId, { type: 'approve' }, seeded.owner);
     await applyOrThrow(pool, taskId, { type: 'claim' }, seeded.owner);
-    await applyOrThrow(
-      pool,
-      taskId,
-      {
-        type: 'push',
-        headSha: 'big',
-        changedPaths: page,
-        addedPaths: [],
-        catalogPages: {},
-        diffLines: 2449
-      },
-      seeded.owner
-    );
+    await applyOrThrow(pool, taskId, pushOf('big', page, 2449), seeded.owner);
 
     const held = (await tool(token, 'show_task', { number: 1 })).content[0]!.text;
     expect(held).toContain(
@@ -1477,13 +1460,7 @@ describe.skipIf(!url)('connector for Claude', () => {
   });
 
   test('owners read who signed in, who sent links and which apps act for whom', async () => {
-    await invite(pool, {
-      publicUrl: PUBLIC_URL,
-      email: 'gio@example.com',
-      name: 'Gio',
-      role: 'contributor',
-      domains: []
-    });
+    await inviteAs(pool, 'Gio', 'contributor');
     // Gio connects Claude; the app refreshes, then a spent refresh token is presented again.
     const { tokens, clientId } = await connect('gio@example.com');
     const refresh = { grant_type: 'refresh_token', client_id: clientId };
@@ -1533,13 +1510,7 @@ describe.skipIf(!url)('connector for Claude', () => {
   });
 
   test('a watcher reads but cannot open requests or comment', async () => {
-    await invite(pool, {
-      publicUrl: PUBLIC_URL,
-      email: 'gio@example.com',
-      name: 'Gio',
-      role: 'watcher',
-      domains: []
-    });
+    await inviteAs(pool, 'Gio', 'watcher');
     const { tokens } = await connect('gio@example.com');
     const opened = await tool(tokens.access_token, 'open_request', {
       title: 'Anything',
@@ -1553,7 +1524,7 @@ describe.skipIf(!url)('connector for Claude', () => {
   });
 
   test('what people and agents wrote reaches Claude fenced as data', async () => {
-    const token = (await connect()).tokens.access_token as string;
+    const token = (await connect()).tokens.access_token;
     await tool(token, 'open_request', {
       title: 'Rename the Wager button',
       request: 'It should say Prediction.',
@@ -1600,13 +1571,7 @@ describe.skipIf(!url)('connector for Claude', () => {
     const { id } = present(listed[0]);
 
     // Someone else cannot revoke it, nor can a request the board did not send.
-    await invite(pool, {
-      publicUrl: PUBLIC_URL,
-      email: 'tim@example.com',
-      name: 'Tim',
-      role: 'contributor',
-      domains: []
-    });
+    await inviteAs(pool, 'Tim', 'contributor');
     const notTims = await revoke(await signIn('tim@example.com'), id);
     expect(notTims.status).toBe(404);
     expect(await json<ErrorAnswer>(notTims)).toEqual({ error: 'unknown_grant' });
@@ -1637,7 +1602,7 @@ describe.skipIf(!url)('connector for Claude', () => {
 
   test('what Claude does names the app it came through, and stays readable once the app is gone', async () => {
     const { tokens, clientId } = await connect();
-    const token = tokens.access_token as string;
+    const token = tokens.access_token;
     await tool(token, 'open_request', {
       title: 'Rename the Wager button',
       request: 'It should say Prediction.',
@@ -1648,7 +1613,7 @@ describe.skipIf(!url)('connector for Claude', () => {
     const cookie = await signIn();
     const grant = present((await grants(cookie))[0]);
     // A second app under the same name is told apart by its connection.
-    const other = (await connect()).tokens.access_token as string;
+    const other = (await connect()).tokens.access_token;
     await tool(other, 'comment', { number: 1, text: 'And in Spanish.' });
     const second = present((await grants(cookie)).find((listed) => listed.id !== grant.id));
     expect(second.connection).not.toBe(grant.connection);
@@ -1697,14 +1662,8 @@ describe.skipIf(!url)('connector for Claude', () => {
   });
 
   test('removing a member from their last project ends the apps they connected', async () => {
-    const owner = (await connect()).tokens.access_token as string;
-    await invite(pool, {
-      publicUrl: PUBLIC_URL,
-      email: 'tim@example.com',
-      name: 'Tim',
-      role: 'contributor',
-      domains: []
-    });
+    const owner = (await connect()).tokens.access_token;
+    await inviteAs(pool, 'Tim', 'contributor');
     const tim = (await connect('tim@example.com')).tokens;
     await pool.query(
       "delete from project_roles where member_id = (select id from members where email = 'tim@example.com')"

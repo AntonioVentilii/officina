@@ -18,9 +18,9 @@ import { catchUpLearningPullRequests, catchUpLeftAccepts } from '../src/catch-up
 import { applyEdit, type LearningGitHub } from '../src/learning-pull-request';
 import { learningsView } from '../src/learnings-view';
 import { decide } from '../src/learnings';
-import { invite } from '../src/people';
 import { TaskCommandError } from '../src/task-errors';
 import { handleWebhookAction } from '../src/webhooks';
+import { inviteAs, memberIdByEmail } from './members';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -626,11 +626,8 @@ describe.skipIf(!url)('learning decisions', () => {
   });
 
   test('an accept that failed halfway can be accepted again, writing the edit once', async () => {
-    const learning = await propose('docs');
     const github = fakeGitHub({ failOpening: 1 });
-    await expect(
-      decide(pool, github.port, owner(), { id: learning.id, decision: 'accept', rewrittenAt: null })
-    ).rejects.toThrow('GitHub 502');
+    const learning = await leftAccept(github);
     expect((await listLearnings(pool, seeded.projectId))[0]!.status).toBe('proposed');
 
     const decided = await decide(pool, github.port, owner(), {
@@ -643,11 +640,8 @@ describe.skipIf(!url)('learning decisions', () => {
   });
 
   test('rejecting a learning closes the pull request an accept that failed halfway left open', async () => {
-    const learning = await propose('docs');
     const github = fakeGitHub({ failOpening: 1 });
-    await expect(
-      decide(pool, github.port, owner(), { id: learning.id, decision: 'accept', rewrittenAt: null })
-    ).rejects.toThrow('GitHub 502');
+    const learning = await leftAccept(github);
     const branch = `officina/learning-${learning.id.slice(0, 8)}`;
     expect([...github.open]).toEqual([branch]);
 
@@ -773,17 +767,9 @@ describe.skipIf(!url)('learning decisions', () => {
   test('agent learnings are recorded without touching the repository; contributors cannot decide', async () => {
     const learning = await propose('agent');
     const github = fakeGitHub();
-    const contributor = await invite(pool, {
-      publicUrl: 'x',
-      email: 'gio@example.com',
-      name: 'Gio',
-      role: 'contributor',
-      domains: []
-    });
+    const contributor = await inviteAs(pool, 'Gio', 'contributor');
     expect(contributor).toContain('/signin#');
-    const gio = (
-      await pool.query<{ id: string }>("select id from members where email = 'gio@example.com'")
-    ).rows[0]!.id;
+    const gio = await memberIdByEmail(pool, 'gio@example.com');
     await expect(
       decide(
         pool,
@@ -856,11 +842,8 @@ describe.skipIf(!url)('learning decisions', () => {
   };
 
   test('an accept that opened its pull request but lost its answer is recorded by the catch-up, once', async () => {
-    const learning = await propose('docs');
     const github = fakeGitHub({ failOpening: 1 });
-    await expect(
-      decide(pool, github.port, owner(), { id: learning.id, decision: 'accept', rewrittenAt: null })
-    ).rejects.toThrow('GitHub 502');
+    const learning = await leftAccept(github);
     expect((await learningOf(learning.id)).status).toBe('proposed');
 
     expect(await catchUpLeftAccepts(pool, github.port, seeded.projectId)).toEqual([]);

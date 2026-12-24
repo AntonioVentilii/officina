@@ -3,6 +3,7 @@ import { issueConnectorTokens, registerConnectorClient } from '@officina/db';
 import { Pool } from 'pg';
 import { resetAndSeed, type Seeded } from '../../../packages/db/test/seed';
 import { accessLogView, invite, inviteAgain, loginLink, membersText } from '../src/people';
+import { inviteAs } from './members';
 
 const url = process.env.TEST_DATABASE_URL;
 const PUBLIC_URL = 'https://officina.example';
@@ -18,15 +19,6 @@ describe.skipIf(!url)('members command', () => {
   afterAll(async () => {
     await pool.end();
   });
-
-  const inviteAs = (name: string, role: string) =>
-    invite(pool, {
-      publicUrl: PUBLIC_URL,
-      email: `${name.toLowerCase()}@example.com`,
-      name,
-      role,
-      domains: []
-    });
 
   const memberId = async (name: string) =>
     (await pool.query<{ id: string }>('select id from members where display_name = $1', [name]))
@@ -61,11 +53,11 @@ describe.skipIf(!url)('members command', () => {
       used: '2026-11-12T21:10:00Z',
       seen: '2099-01-01T06:58:00Z'
     });
-    await inviteAs('Tim', 'contributor');
+    await inviteAs(pool, 'Tim', 'contributor');
     await pin('Tim', { created: '2026-11-12T22:15:00Z', expires: '2099-01-01T22:15:00Z' });
-    await inviteAs('Gio', 'contributor');
+    await inviteAs(pool, 'Gio', 'contributor');
     await pin('Gio', { created: '2026-11-05T22:15:00Z', expires: '2026-11-12T22:15:00Z' });
-    await inviteAs('Mia', 'maintainer');
+    await inviteAs(pool, 'Mia', 'maintainer');
     await pool.query('delete from login_links where member_id = $1', [await memberId('Mia')]);
     const client = (await registerConnectorClient(pool, {
       name: 'Claude',

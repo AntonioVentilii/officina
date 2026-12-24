@@ -54,6 +54,6 @@ describe('what already failed on a commit', () => {
       'GitHub Actions: failure'
     ]);
     const down = new GitHubError(502, '/repos/x/commits/abc/status', 'Bad gateway');
-    expect(failuresOn(answers(down), 'ViciApp/vici-app', commit)).rejects.toThrow('502');
+    await expect(failuresOn(answers(down), 'ViciApp/vici-app', commit)).rejects.toThrow('502');
   });
 });

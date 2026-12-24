@@ -17,9 +17,11 @@ import {
   applyOrThrow,
   createReadyTask,
   resetAndSeed,
-  type Seeded
+  type Seeded,
+  pushOf
 } from '../../../packages/db/test/seed';
 import { gitHubWith } from '../../../packages/engine/test/fake-github';
+import { inviteAs, memberIdByEmail } from './members';
 
 const url = process.env.TEST_DATABASE_URL;
 const COPY = 'src/lib/constants/messages/en.ts';
@@ -71,17 +73,9 @@ describe.skipIf(!url)('task commands', () => {
 
   test('a request id is only ever matched against the same requester', async () => {
     await createRequest(pool, { ...request, requestId: 'form-1' });
-    const other = await invite(pool, {
-      publicUrl: 'x',
-      email: 'gio@example.com',
-      name: 'Gio',
-      role: 'contributor',
-      domains: []
-    });
+    const other = await inviteAs(pool, 'Gio', 'contributor');
     expect(other).toContain('/signin#');
-    const gio = (
-      await pool.query<{ id: string }>("select id from members where email = 'gio@example.com'")
-    ).rows[0]!.id;
+    const gio = await memberIdByEmail(pool, 'gio@example.com');
     expect(
       await createRequestAs(pool, {
         projectId: seeded.projectId,
@@ -95,13 +89,7 @@ describe.skipIf(!url)('task commands', () => {
   test("left out, the owner's request skips the interview and a contributor's gets it", async () => {
     const { skipInterview: _skip, ...plain } = request;
     expect(await createRequest(pool, plain)).toEqual({ number: 1, stage: 'triage' });
-    await invite(pool, {
-      publicUrl: 'x',
-      email: 'gio@example.com',
-      name: 'Gio',
-      role: 'contributor',
-      domains: []
-    });
+    await inviteAs(pool, 'Gio', 'contributor');
     expect(await createRequest(pool, { ...plain, asEmail: 'gio@example.com' })).toEqual({
       number: 2,
       stage: 'request'
@@ -186,13 +174,7 @@ describe.skipIf(!url)('task commands', () => {
        values ($1, 'speccing', 'managed_agents', 'spec', 1, 'succeeded', 120)`,
       [taskId]
     );
-    await invite(pool, {
-      publicUrl: 'https://officina.example',
-      email: 'visitor@example.com',
-      name: 'Visitor',
-      role: 'watcher',
-      domains: []
-    });
+    await inviteAs(pool, 'Visitor', 'watcher');
     expect(await describeTask(pool, { number: 1 })).toContain('Agent runs:');
     const asWatcher = await describeTask(pool, { number: 1, asEmail: 'visitor@example.com' });
     expect(asWatcher).not.toContain('Agent runs:');
@@ -310,16 +292,8 @@ describe.skipIf(!url)('task commands', () => {
 
   test("a contributor's comment that asks for access holds the task for the owner with the comment", async () => {
     await createRequest(pool, request);
-    await invite(pool, {
-      publicUrl: 'https://officina.example',
-      email: 'gio@example.com',
-      name: 'Gio',
-      role: 'contributor',
-      domains: []
-    });
-    const gio = (
-      await pool.query<{ id: string }>(`select id from members where email = 'gio@example.com'`)
-    ).rows[0]!.id;
+    await inviteAs(pool, 'Gio', 'contributor');
+    const gio = await memberIdByEmail(pool, 'gio@example.com');
     const as = { projectId: seeded.projectId, memberId: gio, number: 1 };
     const version = async () =>
       (await pool.query('select version from tasks where number = 1')).rows[0].version;
@@ -367,19 +341,7 @@ describe.skipIf(!url)('task commands', () => {
   test('task show offers to allow an oversized change, and task answer grants it for the task', async () => {
     const taskId = await claimedBuild();
     const push = (headSha: string, diffLines: number) =>
-      applyOrThrow(
-        pool,
-        taskId,
-        {
-          type: 'push',
-          headSha,
-          changedPaths: [COPY],
-          addedPaths: [],
-          catalogPages: {},
-          diffLines
-        },
-        seeded.owner
-      );
+      applyOrThrow(pool, taskId, pushOf(headSha, [COPY], diffLines), seeded.owner);
     await push('big', 700);
     const held = await describeTask(pool, { number: 1 });
     expect(held).toContain('(c) Allow 700 lines for this task');
@@ -408,14 +370,7 @@ describe.skipIf(!url)('task commands', () => {
     await applyOrThrow(
       pool,
       taskId,
-      {
-        type: 'outside_push',
-        headSha: 'wider',
-        changedPaths: [COPY, 'src/routes/+page.svelte'],
-        addedPaths: [],
-        catalogPages: {},
-        diffLines: 700
-      },
+      { ...pushOf('wider', [COPY, 'src/routes/+page.svelte'], 700), type: 'outside_push' },
       { kind: 'engine' }
     );
     expect(await describeTask(pool, { number: 1 })).not.toContain('Size allowed');
@@ -461,12 +416,11 @@ describe.skipIf(!url)('task commands', () => {
       commentOnIssue: async () => ({ id: 1 }),
       failedChecks: async () => []
     });
-    const input = handInInput;
 
-    await expect(handIn(pool, undefined, input)).rejects.toThrow(
+    await expect(handIn(pool, undefined, handInInput)).rejects.toThrow(
       'the GitHub App is not configured'
     );
-    expect(await handIn(pool, github, input)).toEqual({ stage: 'reviewing', pullRequest: 9 });
+    expect(await handIn(pool, github, handInInput)).toEqual({ stage: 'reviewing', pullRequest: 9 });
     expect(opened).toEqual(['fix(copy): prediction wording']);
   });
 
@@ -503,7 +457,7 @@ describe.skipIf(!url)('task commands', () => {
         })
       ]
     );
-    // The other reviewer's verdict first: changes go back to the build once both have reviewed.
+    // The spec reviewer goes first and approves; the code reviewer then sends it back.
     await applyOrThrow(
       pool,
       taskId,
@@ -516,13 +470,7 @@ describe.skipIf(!url)('task commands', () => {
       { type: 'review', verdict: 'changes', notes: 'one finding' },
       { kind: 'agent', role: 'reviewer_correctness', version: 1 }
     );
-    await invite(pool, {
-      publicUrl: 'https://officina.example',
-      email: 'visitor@example.com',
-      name: 'Visitor',
-      role: 'watcher',
-      domains: []
-    });
+    await inviteAs(pool, 'Visitor', 'watcher');
 
     const shown = await describeTask(pool, { number: 1 });
     expect(shown).toContain(

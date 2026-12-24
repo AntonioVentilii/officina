@@ -7,21 +7,14 @@ import {
   type ProposalEntry,
   type Task
 } from '../src';
-import { PLAN, asAgent, asMember, createDriver, newTask, owner, watcher } from './fixtures';
+import { PLAN, asAgent, asMember, createDriver, owner, toSpecReview, watcher } from './fixtures';
 
 const CLAUDE = { grantId: 'grant-1', name: 'Claude' };
 const throughClaude = memberActor(owner.id, CLAUDE);
 
 /** A task waiting for its plan to be approved, with the approval chooser's plan in place. */
 const inSpecReview = (driver: ReturnType<typeof createDriver>): Task => {
-  let task = newTask('t1', owner.id);
-  task = driver.step(task, { type: 'submit_request' }, asMember(owner));
-  task = driver.step(task, { type: 'accept' }, asMember(owner));
-  task = driver.step(
-    task,
-    { type: 'post_spec', predictedPaths: ['src/routes/+page.svelte'], userVisible: false },
-    asAgent('spec')
-  );
+  const task = toSpecReview(driver, ['src/routes/+page.svelte']);
   return driver.step(
     task,
     { type: 'plan_approval', userVisible: false, plan: PLAN },

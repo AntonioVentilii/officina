@@ -10,7 +10,7 @@ import {
   loadTask,
   startRun
 } from '../src';
-import { PLAN, resetAndSeed } from './seed';
+import { PLAN, agent, applyOrThrow, resetAndSeed, pushOf } from './seed';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -31,19 +31,8 @@ describe.skipIf(!url)('task store', () => {
     await pool.end();
   });
 
-  const apply = async (taskId: string, command: Command, actor: Actor) => {
-    const result = await applyCommand(pool, { taskId, command, actor });
-    if (!result.ok) throw new Error(`${command.type}: ${result.error}`);
-    return result;
-  };
-
-  const agent = (
-    role: 'spec' | 'builder' | 'reviewer_spec' | 'reviewer_correctness' | 'chooser'
-  ): Actor => ({
-    kind: 'agent',
-    role,
-    version: 1
-  });
+  const apply = (taskId: string, command: Command, actor: Actor) =>
+    applyOrThrow(pool, taskId, command, actor);
 
   const copyPaths = ['src/lib/constants/messages/en.ts'];
 
@@ -73,18 +62,7 @@ describe.skipIf(!url)('task store', () => {
       },
       engine
     );
-    await apply(
-      id,
-      {
-        type: 'push',
-        headSha: 'abc',
-        changedPaths: copyPaths,
-        addedPaths: [],
-        catalogPages: {},
-        diffLines: 4
-      },
-      agent('builder')
-    );
+    await apply(id, pushOf('abc', copyPaths, 4), agent('builder'));
     await apply(id, { type: 'review', verdict: 'approve', notes: 'ok' }, agent('reviewer_spec'));
     await apply(
       id,

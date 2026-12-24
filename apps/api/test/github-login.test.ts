@@ -1,18 +1,15 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 import { randomBytes } from 'node:crypto';
-import { findMemberByEmail, linkGitHubAccount, unlinkGitHubAccount } from '@officina/db';
-import {
-  GitHubError,
-  RefreshTokenRefused,
-  createGitHubAsUser,
-  type UserTokens
-} from '@officina/github';
+import { linkGitHubAccount, unlinkGitHubAccount } from '@officina/db';
+import { GitHubError, RefreshTokenRefused, type UserTokens } from '@officina/github';
 import { Pool } from 'pg';
 import { resetAndSeed, type Seeded } from '../../../packages/db/test/seed';
 import { createApp } from '../src/app';
 import { createGitHubAccounts } from '../src/github-accounts';
-import { accessLogView, invite, loginLink } from '../src/people';
+import { accessLogView, loginLink } from '../src/people';
 import { createTokenBox } from '../src/token-box';
+import { json } from './http';
+import { inviteAs, memberIdByEmail } from './members';
 
 const url = process.env.TEST_DATABASE_URL;
 const KEY = randomBytes(32).toString('base64');
@@ -31,69 +28,6 @@ describe('token box', () => {
   });
 });
 
-describe('approving as a person', () => {
-  test('approves exactly the verified commit and never asks GitHub to merge', async () => {
-    const calls: string[] = [];
-    const bodies: unknown[] = [];
-    const fetchFake = (async (input: string | URL | Request, init?: RequestInit) => {
-      calls.push(`${init?.method ?? 'GET'} ${String(input).replace('https://api.github.com', '')}`);
-      if (init?.body) bodies.push(JSON.parse(String(init.body)));
-      return Response.json({});
-    }) as typeof fetch;
-    const asUser = createGitHubAsUser({ fetch: fetchFake });
-    await asUser.approve('t', 'o/r', 5, { commitId: 'verified', body: 'Verified.' });
-    expect(calls).toEqual(['POST /repos/o/r/pulls/5/reviews']);
-    expect(bodies).toEqual([{ event: 'APPROVE', commit_id: 'verified', body: 'Verified.' }]);
-  });
-});
-
-describe('merging as a person', () => {
-  const fake = (graphqlErrors: string | null) => {
-    const calls: string[] = [];
-    const bodies: unknown[] = [];
-    const fetchFake = (async (input: string | URL | Request, init?: RequestInit) => {
-      const path = String(input).replace('https://api.github.com', '');
-      calls.push(`${init?.method ?? 'GET'} ${path}`);
-      if (init?.body) bodies.push(JSON.parse(String(init.body)));
-      if (path.endsWith('/pulls/5'))
-        return Response.json({
-          node_id: 'PR_1',
-          state: 'open',
-          merged: false,
-          head: { sha: 'abc' }
-        });
-      if (path === '/graphql')
-        return Response.json(
-          graphqlErrors ? { errors: [{ message: graphqlErrors }] } : { data: {} }
-        );
-      return Response.json({});
-    }) as typeof fetch;
-    return { asUser: createGitHubAsUser({ fetch: fetchFake }), calls, bodies };
-  };
-
-  test('turns on auto-merge, or merges straight away when GitHub says the pull request is ready', async () => {
-    const pending = fake(null);
-    expect(await pending.asUser.mergeWhenReady('t', 'o/r', 5, 'abc')).toBe('auto_merge');
-    expect(pending.calls).toEqual(['GET /repos/o/r/pulls/5', 'POST /graphql']);
-
-    const clean = fake('Pull request is in clean status');
-    expect(await clean.asUser.mergeWhenReady('t', 'o/r', 5, 'abc')).toBe('merged');
-    expect(clean.calls.at(-1)).toBe('PUT /repos/o/r/pulls/5/merge');
-
-    // Pinned to the verified commit, never the head GitHub reports now.
-    const pinned = fake('Pull request is in clean status');
-    await pinned.asUser.mergeWhenReady('t', 'o/r', 5, 'verified');
-    expect(pinned.bodies).toEqual([
-      expect.objectContaining({ variables: { id: 'PR_1', head: 'verified' } }),
-      { merge_method: 'squash', sha: 'verified' }
-    ]);
-
-    await expect(
-      fake('Resource not accessible').asUser.mergeWhenReady('t', 'o/r', 5, 'abc')
-    ).rejects.toThrow('Resource not accessible');
-  });
-});
-
 describe.skipIf(!url)('GitHub sign-in', () => {
   const pool = new Pool({ connectionString: url });
   let seeded: Seeded;
@@ -108,6 +42,8 @@ describe.skipIf(!url)('GitHub sign-in', () => {
 
   const fromNow = (ms: number) => new Date(Date.now() + ms);
 
+  const authorizeUrl = (state: string) => `https://github.com/login/oauth/authorize?state=${state}`;
+
   const githubAs = (
     user: { id: number; login: string },
     tokens: UserTokens = {
@@ -119,19 +55,17 @@ describe.skipIf(!url)('GitHub sign-in', () => {
     refresh: (refreshToken: string) => Promise<UserTokens> = async () => {
       throw new Error('not expected');
     }
-  ) => {
-    const accounts = createGitHubAccounts({
+  ) =>
+    createGitHubAccounts({
       pool,
       box: createTokenBox(KEY),
       auth: {
-        authorizeUrl: (state) => `https://github.com/login/oauth/authorize?state=${state}`,
+        authorizeUrl,
         exchangeCode: async () => tokens,
         refresh
       },
       asUser: { user: async () => user }
     });
-    return accounts;
-  };
 
   const appFor = (user: { id: number; login: string }) => {
     const accounts = githubAs(user);
@@ -144,7 +78,7 @@ describe.skipIf(!url)('GitHub sign-in', () => {
           publicUrl: 'https://officina.example',
           githubLogin: {
             accounts,
-            authorizeUrl: (state) => `https://github.com/login/oauth/authorize?state=${state}`
+            authorizeUrl
           }
         }
       })
@@ -176,14 +110,7 @@ describe.skipIf(!url)('GitHub sign-in', () => {
       await redeem(app, link ?? (await loginLink(pool, { publicUrl: 'https://officina.example' })))
     );
 
-  const inviteTim = () =>
-    invite(pool, {
-      publicUrl: 'https://officina.example',
-      email: 'tim@example.com',
-      name: 'Tim',
-      role: 'contributor',
-      domains: []
-    });
+  const inviteTim = () => inviteAs(pool, 'Tim', 'contributor');
 
   /** Where the browser is sent to authorize, and the cookie that binds the state to it. */
   const authorization = (url: string, response: Response) => {
@@ -193,9 +120,9 @@ describe.skipIf(!url)('GitHub sign-in', () => {
     return { state, oauth };
   };
 
-  const start = async (app: ReturnType<typeof appFor>['app'], mode: string, cookie?: string) => {
+  const start = async (app: ReturnType<typeof appFor>['app'], cookie?: string) => {
     const response = await app.handle(
-      new Request(`http://local/auth/github/start?mode=${mode}`, {
+      new Request(`http://local/auth/github/start`, {
         headers: cookie ? { cookie } : {}
       })
     );
@@ -211,7 +138,7 @@ describe.skipIf(!url)('GitHub sign-in', () => {
       })
     );
     expect(response.status).toBe(200);
-    const { redirect } = (await response.json()) as { redirect: string };
+    const { redirect } = await json<{ redirect: string }>(response);
     return authorization(redirect, response);
   };
 
@@ -236,12 +163,12 @@ describe.skipIf(!url)('GitHub sign-in', () => {
     const stored = await pool.query('select access_token_enc from github_accounts');
     expect(stored.rows[0].access_token_enc).not.toContain('ghu_access');
 
-    const me = (await (
+    const me = await json<{ github: unknown }>(
       await app.handle(new Request('http://local/api/me', { headers: { cookie: session } }))
-    ).json()) as { github: unknown };
+    );
     expect(me.github).toEqual({ login: 'antonio' });
 
-    const second = await start(app, 'signin');
+    const second = await start(app);
     // Starting a sign-in needs no session, so it must not write anything.
     expect((await pool.query('select 1 from oauth_states')).rowCount).toBe(0);
     const signedIn = await callback(app, second.state, second.oauth);
@@ -254,15 +181,30 @@ describe.skipIf(!url)('GitHub sign-in', () => {
     expect(replay.headers.get('location')).toContain('/signin?error=');
   });
 
+  test('disconnecting GitHub on the board takes the account and its sign-in away', async () => {
+    const { app, accounts } = appFor({ id: 42, login: 'antonio' });
+    const session = await signIn(app);
+    const linked = await link(app, session);
+    await callback(app, linked.state, linked.oauth);
+
+    const unlinked = await app.handle(
+      new Request('http://local/auth/github/unlink', {
+        method: 'POST',
+        headers: { 'x-officina-request': '1', cookie: session }
+      })
+    );
+    expect(unlinked.status).toBe(200);
+    expect(await accounts.tokenFor(seeded.ownerId)).toBeNull();
+    const { state, oauth } = await start(app);
+    const refused = await callback(app, state, oauth);
+    expect(refused.headers.get('location')).toBe('/signin?error=github_not_linked');
+    const [latest] = await accessLogView(pool, seeded.projectId);
+    expect(latest?.text).toBe('disconnected GitHub @antonio');
+  });
+
   test('linking an account another member holds is refused, and the log records only the first link', async () => {
-    await invite(pool, {
-      publicUrl: 'https://officina.example',
-      email: 'gio@example.com',
-      name: 'Gio',
-      role: 'contributor',
-      domains: []
-    });
-    const gio = (await findMemberByEmail(pool, 'gio@example.com'))!.id;
+    await inviteAs(pool, 'Gio', 'contributor');
+    const gio = await memberIdByEmail(pool, 'gio@example.com');
     const accounts = githubAs({ id: 42, login: 'antonio' });
     expect(await accounts.complete('c', seeded.ownerId)).toMatchObject({ ok: true });
     // Signing in with the account stores fresh tokens but links nothing new.
@@ -286,7 +228,7 @@ describe.skipIf(!url)('GitHub sign-in', () => {
     await callback(app, linked.state, linked.oauth);
 
     const landing = async (next: string) => {
-      const { state, oauth } = await start(app, 'signin');
+      const { state, oauth } = await start(app);
       const response = await callback(
         app,
         state,
@@ -310,11 +252,21 @@ describe.skipIf(!url)('GitHub sign-in', () => {
     ]) {
       expect(await landing(elsewhere)).toBe('/');
     }
+    // The way to it is kept from the start of the sign-in, in a cookie of its own.
+    const began = await app.handle(
+      new Request(
+        `http://localhost/auth/github/start?next=${encodeURIComponent('/connect?request=r1')}`
+      )
+    );
+    const state = new URL(began.headers.get('location')!).searchParams.get('state')!;
+    const cookies = began.headers.getSetCookie().map((cookie) => cookie.split(';')[0]);
+    const landed = await callback(app, state, cookies.join('; '));
+    expect(landed.headers.get('location')).toBe('/connect?request=r1');
   });
 
   test('a state from another browser, or an unknown GitHub account, never signs anyone in', async () => {
     const { app } = appFor({ id: 7, login: 'stranger' });
-    const { state } = await start(app, 'signin');
+    const { state } = await start(app);
     // The sign-in page gets a code it words itself, never text to show as it is.
     const forged = await callback(app, state, 'officina_oauth=other');
     expect(forged.headers.get('location')).toBe('/signin?error=github_mismatch');
@@ -326,7 +278,7 @@ describe.skipIf(!url)('GitHub sign-in', () => {
     const tooLong = await callback(app, stretched, `officina_oauth=${stretched}`);
     expect(tooLong.headers.get('location')).toBe('/signin?error=github_expired');
 
-    const fresh = await start(app, 'signin');
+    const fresh = await start(app);
     const unknown = await callback(app, fresh.state, fresh.oauth);
     expect(unknown.headers.get('location')).toBe('/signin?error=github_not_linked');
     expect(
@@ -590,7 +542,7 @@ describe.skipIf(!url)('GitHub sign-in', () => {
     expect(forged.status).toBe(403);
 
     // A plain link only ever starts a sign-in, whoever is signed in.
-    const { state, oauth } = await start(app, 'link', session);
+    const { state, oauth } = await start(app, session);
     expect(state.startsWith('s.')).toBe(true);
     const result = await callback(app, state, oauth);
     expect(result.headers.get('location')).toContain('/signin?error=');
@@ -609,11 +561,11 @@ describe.skipIf(!url)('GitHub sign-in', () => {
     // The link was not spent: confirming signs in as Tim.
     const confirmed = await redeem(app, timLink, owner, true);
     expect(confirmed.status).toBe(200);
-    const me = (await (
+    const me = await json<{ member: { name: string } }>(
       await app.handle(
         new Request('http://local/api/me', { headers: { cookie: sessionFrom(confirmed) } })
       )
-    ).json()) as { member: { name: string } };
+    );
     expect(me.member.name).toBe('Tim');
 
     // A link for the member already signed in needs no confirmation.
@@ -649,7 +601,7 @@ describe.skipIf(!url)('GitHub sign-in', () => {
     );
     expect(await githubOwners()).toEqual([{ subject: '43', member_id: seeded.ownerId }]);
 
-    const old = await start(before.app, 'signin');
+    const old = await start(before.app);
     const refused = await callback(before.app, old.state, old.oauth);
     expect(refused.headers.get('location')).toBe('/signin?error=github_not_linked');
   });

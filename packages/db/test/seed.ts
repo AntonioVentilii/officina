@@ -7,8 +7,10 @@ import {
   type ProposedSplit
 } from '@officina/core';
 import type { Pool } from 'pg';
-import { CONFIG_YAML } from '../../core/test/fixtures';
+import { asAgent as agent, CONFIG_YAML, PLAN, pushOf } from '../../core/test/fixtures';
 import { applyCommand, createTask, insertLearnings, migrate, saveSpecVersion } from '../src';
+
+export { agent, PLAN, pushOf };
 
 export interface Seeded {
   readonly projectId: string;
@@ -40,27 +42,11 @@ export const resetAndSeed = async (pool: Pool): Promise<Seeded> => {
   return { projectId: rows[0]!.project_id, ownerId, owner: { kind: 'member', memberId: ownerId } };
 };
 
-/** A plain approval plan that adds nothing. */
-export const PLAN = {
-  depth: 'test' as const,
-  rationale: 'Ordinary change.',
-  extra: [],
-  verifiers: []
-};
-
 export const applyOrThrow = async (pool: Pool, taskId: string, command: Command, actor: Actor) => {
   const result = await applyCommand(pool, { taskId, command, actor });
   if (!result.ok) throw new Error(`${command.type}: ${result.error}`);
   return result;
 };
-
-const agent = (
-  role: 'spec' | 'builder' | 'reviewer_spec' | 'reviewer_correctness' | 'chooser'
-): Actor => ({
-  kind: 'agent',
-  role,
-  version: 1
-});
 
 /**
  * Creates a task and takes it to `ready`, its spec predicting `paths` and stored as the spec agent's
@@ -160,7 +146,6 @@ export const createTaskInReviewing = async (pool: Pool, seeded: Seeded): Promise
     requesterId: seeded.ownerId
   });
   const id = task.id;
-  const engine: Actor = { kind: 'engine' };
   await applyOrThrow(pool, id, { type: 'submit_request' }, seeded.owner);
   await applyOrThrow(pool, id, { type: 'accept' }, seeded.owner);
   await applyOrThrow(
@@ -184,21 +169,9 @@ export const createTaskInReviewing = async (pool: Pool, seeded: Seeded): Promise
       assignee: { kind: 'agent', role: 'builder' },
       openInLane: 0
     },
-    engine
+    ENGINE
   );
-  await applyOrThrow(
-    pool,
-    id,
-    {
-      type: 'push',
-      headSha: 'abc',
-      changedPaths: paths,
-      addedPaths: [],
-      catalogPages: {},
-      diffLines: 4
-    },
-    agent('builder')
-  );
+  await applyOrThrow(pool, id, pushOf('abc', paths, 4), agent('builder'));
   return id;
 };
 

@@ -42,6 +42,17 @@ describe.skipIf(!url)('writes in several steps', () => {
   const count = async (table: string) =>
     Number((await pool.query<{ n: string }>(`select count(*) as n from ${table}`)).rows[0]!.n);
 
+  /** The owner's GitHub account as linking it stores it. */
+  const account = () => ({
+    memberId: seeded.ownerId,
+    githubUserId: 42,
+    login: 'antonio',
+    accessTokenEnc: 'sealed',
+    accessExpiresAt: null,
+    refreshTokenEnc: null,
+    refreshExpiresAt: null
+  });
+
   test('a sign-in link whose session could not be opened is not spent', async () => {
     const link = await createLoginLink(pool, seeded.ownerId, 60_000);
     await failInsertsInto('sessions');
@@ -51,15 +62,7 @@ describe.skipIf(!url)('writes in several steps', () => {
   });
 
   test('a GitHub account whose sign-in could not be removed stays linked', async () => {
-    await saveGitHubAccount(pool, {
-      memberId: seeded.ownerId,
-      githubUserId: 42,
-      login: 'antonio',
-      accessTokenEnc: 'sealed',
-      accessExpiresAt: null,
-      refreshTokenEnc: null,
-      refreshExpiresAt: null
-    });
+    await saveGitHubAccount(pool, account());
     await pool.query(
       `create function fail_delete() returns trigger language plpgsql as
          $$ begin raise exception 'delete from % failed', tg_table_name; end $$`
@@ -74,35 +77,19 @@ describe.skipIf(!url)('writes in several steps', () => {
   });
 
   test('a GitHub account whose identity could not be stored is not linked at all', async () => {
-    const account = {
-      memberId: seeded.ownerId,
-      githubUserId: 42,
-      login: 'antonio',
-      accessTokenEnc: 'sealed',
-      accessExpiresAt: null,
-      refreshTokenEnc: null,
-      refreshExpiresAt: null
-    };
     await failInsertsInto('identities');
-    await expect(saveGitHubAccount(pool, account)).rejects.toThrow('insert into identities failed');
+    await expect(saveGitHubAccount(pool, account())).rejects.toThrow(
+      'insert into identities failed'
+    );
     expect(await count('github_accounts')).toBe(0);
     await healInsertsInto('identities');
-    await saveGitHubAccount(pool, account);
+    await saveGitHubAccount(pool, account());
     expect(await count('github_accounts')).toBe(1);
   });
 
   test('a GitHub link whose log entry could not be written leaves no account behind', async () => {
-    const account = {
-      memberId: seeded.ownerId,
-      githubUserId: 42,
-      login: 'antonio',
-      accessTokenEnc: 'sealed',
-      accessExpiresAt: null,
-      refreshTokenEnc: null,
-      refreshExpiresAt: null
-    };
     await failInsertsInto('access_events');
-    await expect(linkGitHubAccount(pool, account)).rejects.toThrow(
+    await expect(linkGitHubAccount(pool, account())).rejects.toThrow(
       'insert into access_events failed'
     );
     expect(await loadGitHubAccount(pool, seeded.ownerId)).toBeNull();
