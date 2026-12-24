@@ -674,6 +674,12 @@ describe.skipIf(!url)('connector for Claude', () => {
     };
     expect((await task()).proposal).toEqual(waiting);
 
+    // On hold it can be neither confirmed nor discarded, so nobody is asked to.
+    await applyOrThrow(pool, taskId, { type: 'pause' }, seeded.owner);
+    expect((await task()).proposal).toBeNull();
+    await applyOrThrow(pool, taskId, { type: 'resume' }, seeded.owner);
+    expect((await task()).proposal).toEqual(waiting);
+
     // Discarded on the board, it no longer waits; proposed again, it waits again.
     expect((await act({ type: 'discard_proposal' })).status).toBe(200);
     expect((await task()).proposal).toBeNull();
@@ -945,6 +951,7 @@ describe.skipIf(!url)('connector for Claude', () => {
     );
     expect(shown).toContain('close it as done with a reason, on the board');
     expect(shown).not.toContain('answer the open question');
+    expect(shown).not.toContain('Still needs approval from');
   });
 
   test('Claude records what was checked for an item, as the member via Claude, and show_task reads it back', async () => {

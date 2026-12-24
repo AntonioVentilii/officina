@@ -30,8 +30,8 @@ export interface ApprovalState {
 
 /**
  * Where the task's gate stands: whether the approval chooser has planned its subject, who must
- * still approve, and who has. `null` when the task is not at a gate. The board and `describeTask`
- * both read it.
+ * still approve, and who has. `null` when the task is not at a gate, or its pull request was merged
+ * before anyone verified it: that task is only closed. The board and `describeTask` both read it.
  */
 export const approvalState = async (
   pool: Pool,
@@ -47,10 +47,11 @@ export const approvalState = async (
     | 'headSha'
     | 'guards'
     | 'splitProposed'
+    | 'mergedEarly'
   >,
   facts: Pick<ProjectFacts, 'members' | 'names' | 'rawConfig'>
 ): Promise<ApprovalState | null> => {
-  if (!isGate(task.stage) || !task.lane) return null;
+  if (!isGate(task.stage) || !task.lane || task.mergedEarly) return null;
   const config = parseProjectConfig(facts.rawConfig);
   if (!config.ok) return null;
   const gate = task.stage;
