@@ -142,48 +142,5 @@
     "complexity": {
       "count": 1
     }
-  },
-  "packages/engine/src/brief.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "packages/engine/src/github-sync.ts": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "packages/engine/src/learner.ts": {
-    "complexity": {
-      "count": 3
-    }
-  },
-  "packages/engine/src/tick.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "packages/github/src/client.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "packages/github/src/user.ts": {
-    "max-params": {
-      "count": 1
-    }
-  },
-  "packages/github/src/webhooks.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "packages/runner/src/run.ts": {
-    "complexity": {
-      "count": 1
-    }
   }
 }
