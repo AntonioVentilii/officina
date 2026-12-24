@@ -284,7 +284,7 @@ const handleClosed = async (
 
 /**
  * Applies a GitHub fact. Pull request outcomes go to every linked task; a rejection such as
- * `wrong_stage` (CI failing while a task is still in review) is reported rather than raised.
+ * `wrong_stage` (CI failing while a task is still being built) is reported rather than raised.
  */
 export const handleWebhookAction = async (
   pool: Pool,
