@@ -488,6 +488,25 @@ describe.skipIf(!url)('a developer hands in a build', () => {
     expect((await loadTask(pool, build.taskId))?.task.fixRounds).toBe(fixRounds);
   });
 
+  test('a new push handed in on a pull request already open is answered with its number', async () => {
+    const build = await claimedBuild();
+    const github = fakeGitHub(0, ['CI: failure']);
+    await build.handIn(github.port);
+    const fixed = gitHubWith({
+      ...github.port,
+      pushFacts: async () => ({
+        headSha: 'dev2',
+        changedPaths: ['src/app.ts'],
+        addedPaths: [],
+        diffLines: 14
+      }),
+      failedChecks: async () => []
+    });
+
+    expect(await build.handIn(fixed)).toEqual({ ok: true, stage: 'reviewing', pullRequest: 7 });
+    expect(github.calls.filter((call) => call.startsWith('openPullRequest'))).toHaveLength(1);
+  });
+
   test('a hand-in retried after its pull request failed to open still goes back for red checks', async () => {
     const build = await claimedBuild();
     const github = fakeGitHub(1, ['CI: failure']);

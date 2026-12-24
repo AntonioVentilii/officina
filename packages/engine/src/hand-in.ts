@@ -149,6 +149,17 @@ const pullRequestProblems = async (
 };
 
 /**
+ * The number of the task's pull request: the one a hand-in just opened, or else the one linked by
+ * now, which the catch-up may have opened meanwhile.
+ */
+const pullRequestOf = async (
+  pool: Pool,
+  taskId: string,
+  opened: { readonly number: number } | null
+): Promise<number | null> =>
+  opened?.number ?? (await loadTaskContext(pool, taskId))?.pullRequest ?? null;
+
+/**
  * A hand-in repeated once its push was applied: it opens the pull request a failed first call left
  * and reads the checks again. No lifecycle command runs here, so whoever may no longer build the
  * task, as `push` requires, opens nothing.
@@ -167,7 +178,7 @@ const handInAgain = async (
   if (!builder || !buildsTask(builder, context.task)) return { ok: false, error: 'not_allowed' };
   const pr = await input.open();
   const stage = await stageAfterChecks(deps, input.checks, context.task);
-  return { ok: true, stage, pullRequest: pr?.number ?? context.pullRequest };
+  return { ok: true, stage, pullRequest: await pullRequestOf(deps.pool, context.task.id, pr) };
 };
 
 /** What a hand-in that lost its claim to another one answers: that one goes on, this one stops. */
@@ -224,7 +235,7 @@ const handInClaimed = async (
   if (!applied.ok) return applied;
   const pr = await open();
   const stage = await stageAfterChecks(deps, checks, applied.task);
-  return { ok: true, stage, pullRequest: pr?.number ?? null };
+  return { ok: true, stage, pullRequest: await pullRequestOf(deps.pool, input.taskId, pr) };
 };
 
 /**
