@@ -139,7 +139,7 @@ const refuseReviewHead = (step: Step, head: Extract<ReviewHead, { differingHead:
 
 /**
  * From the session to the applied result, for a run already claimed. `reported` hears what the
- * session used as soon as it ends, so a failure after it still records that.
+ * session used as soon as it ends or throws, so a failure still records that.
  */
 const runClaimed = async (step: Step, reported: (usage: RunUsage) => void): Promise<StepResult> => {
   const inputs = await gatherInputs(step);
@@ -157,27 +157,31 @@ const runWithInputs = async (
   // reading the refs fails.
   const refsBefore = step.builds ? await recordStartingRefs(step, Date.now()) : null;
   let report: RunReport;
+  let usage: RunUsage = NO_USAGE;
+  const onUsage = (used: RunUsage) => {
+    usage = used;
+    reported(used);
+  };
   try {
     const session = {
       ...inputs,
       taskBranchHead: refsBefore?.refs.branches[step.taskBranch] ?? null
     };
-    report = await withRunToken(step, (token, live) => runSession(step, session, token, live));
-    reported(report.usage);
+    report = await withRunToken(step, (token, live) =>
+      runSession(step, session, { token, live, onUsage })
+    );
   } catch (error) {
     // A session that throws may have pushed somewhere too, and its retry starts from the refs as
     // they are then: they are checked now or never.
     const result = { error: errorText(error) };
-    const moved = refsBefore
-      ? await guardRefs(step, refsBefore, { usage: NO_USAGE, result })
-      : null;
+    const moved = refsBefore ? await guardRefs(step, refsBefore, { usage, result }) : null;
     if (moved) return moved;
     throw error;
   }
   // Checked whatever the run reported: a failed run may still have pushed somewhere.
   const moved = refsBefore
     ? await guardRefs(step, refsBefore, {
-        usage: report.usage,
+        usage,
         result: { outcome: report.outcome }
       })
     : null;
@@ -186,7 +190,7 @@ const runWithInputs = async (
   if ('reason' in outcome) {
     return failAndBlock(
       step,
-      { usage: report.usage, result: outcome.result },
+      { usage, result: outcome.result },
       `The ${step.role} agent could not complete its step: ${outcome.reason}.`,
       outcome.reason
     );

@@ -261,6 +261,27 @@ describe('executeRun', () => {
     expect(port.sent.at(-1)!.events).toEqual([{ type: 'user.interrupt' }]);
   });
 
+  test('whatever throws once the session exists, it is interrupted and what it used is heard', async () => {
+    const thrown = async () => {
+      throw new Error('502');
+    };
+    const failing: Partial<Parameters<typeof executeRun>[1]>[] = [
+      { onSessionCreated: thrown },
+      { onEvent: thrown },
+      { validate: thrown }
+    ];
+    for (const input of failing) {
+      const port = createFakePort(() => [toolUse(approve), idle('end_turn')]);
+      const used: RunUsage[] = [];
+      const onUsage = (usage: RunUsage) => used.push(usage);
+      await expect(
+        executeRun(port, { role: 'reviewer_spec', session, brief: 'Review it.', ...input, onUsage })
+      ).rejects.toThrow('502');
+      expect(port.sent.at(-1)!.events).toEqual([{ type: 'user.interrupt' }]);
+      expect(used).toEqual([FAKE_USAGE]);
+    }
+  });
+
   test('a stream that stops sending events past the deadline interrupts the session and fails', async () => {
     const { port, report } = run([running(), hang], { deadlineMs: 20 });
     expect((await report).outcome).toEqual({
