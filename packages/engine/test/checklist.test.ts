@@ -1,9 +1,10 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
-import { CHECK_EVIDENCE_MAX, CHECKLIST_LIMITS, type Actor } from '@officina/core';
+import { CHECK_EVIDENCE_MAX, CHECKLIST_LIMITS } from '@officina/core';
 import { linkPullRequest, listChecks, recordCheck, type RecordedCheck } from '@officina/db';
 import { Pool } from 'pg';
 import {
   PLAN,
+  agent,
   applyOrThrow,
   createTaskInVerifying,
   recordChooserChecklist,
@@ -17,10 +18,9 @@ import {
   syncChecklistComment,
   verdictOf
 } from '../src/checklist';
-import { gitHubWith } from './fake-github';
+import { PUBLIC_URL, gitHubWith } from './fake-github';
 
 const url = process.env.TEST_DATABASE_URL;
-const PUBLIC_URL = 'https://officina.example';
 /** GitHub refuses a comment longer than this. */
 const GITHUB_COMMENT_LIMIT = 65_536;
 const AT = new Date('2026-11-16T10:00:00Z');
@@ -238,8 +238,6 @@ describe.skipIf(!url)('checklist comment on the pull request', () => {
     expect(github.edited.at(-1)!.body).toContain('**Sent back** by Antonio on ');
     expect(github.edited.at(-1)!.body).toContain('The title is wrong');
 
-    const agent = (role: 'builder' | 'reviewer_spec' | 'reviewer_correctness' | 'chooser') =>
-      ({ kind: 'agent', role, version: 1 }) satisfies Actor;
     await applyOrThrow(
       pool,
       taskId,

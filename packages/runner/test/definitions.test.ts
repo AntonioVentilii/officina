@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test';
-import { join } from 'node:path';
 import { isBuildRole } from '@officina/core';
 import {
   PINNED_MODELS,
+  PROMPTS_DIR,
   RESULT_TOOL,
   RUNNER_ROLES,
   buildDefinition,
@@ -74,7 +74,7 @@ describe('agent definitions', () => {
   });
 
   test('every runner role has a checked-in prompt', async () => {
-    const definitions = await loadDefinitions(join(import.meta.dir, '..', '..', '..', 'agents'));
+    const definitions = await loadDefinitions(PROMPTS_DIR);
     expect(definitions.map((definition) => definition.role)).toEqual([...RUNNER_ROLES]);
     expect(definitions.every((definition) => definition.system.includes('submit_result'))).toBe(
       true
@@ -84,7 +84,7 @@ describe('agent definitions', () => {
   test('every role carries the code standard after its own prompt', async () => {
     const standard = await loadStandard();
     expect(standard).toContain('One value, one place');
-    const definitions = await loadDefinitions(join(import.meta.dir, '..', '..', '..', 'agents'));
+    const definitions = await loadDefinitions(PROMPTS_DIR);
     for (const definition of definitions) {
       expect(definition.system.endsWith(standard.trim())).toBe(true);
       expect(definition.system).toContain('code-standard.md');

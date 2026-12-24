@@ -1,4 +1,11 @@
-import { ENGINE, REVIEWER_ROLES, isGate, type Actor, type Command } from '@officina/core';
+import {
+  ENGINE,
+  REVIEWER_ROLES,
+  isGate,
+  type Actor,
+  type AgentRole,
+  type Command
+} from '@officina/core';
 import {
   appendRunEvent,
   applyCommand,
@@ -25,7 +32,7 @@ export interface Demo {
 
 export const memberIdOf = (actor: Actor): string => (actor.kind === 'member' ? actor.memberId : '');
 
-export const agent = (role: string): Actor => ({ kind: 'agent', role, version: 3 }) as Actor;
+export const agent = (role: AgentRole): Actor => ({ kind: 'agent', role, version: 3 });
 
 export const apply = async (demo: Demo, taskId: string, command: Command, actor: Actor) => {
   const result = await applyCommand(demo.pool, { taskId, command, actor });

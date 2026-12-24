@@ -1,18 +1,19 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
-import { ENGINE, type Actor } from '@officina/core';
+import { ENGINE } from '@officina/core';
 import { inTransaction, loadTask, setTaskLinks } from '@officina/db';
 import { Pool } from 'pg';
-import { PLAN, applyOrThrow, createReadyTask, resetAndSeed, type Seeded } from '../../db/test/seed';
+import {
+  PLAN,
+  agent,
+  applyOrThrow,
+  createReadyTask,
+  resetAndSeed,
+  type Seeded
+} from '../../db/test/seed';
 import { collectDueSteps } from '../src';
 
 const url = process.env.TEST_DATABASE_URL;
 const SHARED = 'src/routes/settings/+page.svelte';
-
-const agent = (role: 'builder' | 'reviewer_spec' | 'reviewer_correctness' | 'chooser'): Actor => ({
-  kind: 'agent',
-  role,
-  version: 1
-});
 
 describe.skipIf(!url)('sub-tasks and their order', () => {
   const pool = new Pool({ connectionString: url });

@@ -13,10 +13,9 @@ import { Pool } from 'pg';
 import { PLAN, applyOrThrow, resetAndSeed, type Seeded } from '../../db/test/seed';
 import { createFakePort, idle, toolUse } from '../../runner/test/fake-port';
 import { collectDueSteps, ensureOnboarding, runAgentStep } from '../src';
-import { gitHubWith } from './fake-github';
+import { PUBLIC_URL, gitHubWith } from './fake-github';
 
 const url = process.env.TEST_DATABASE_URL;
-const PUBLIC_URL = 'https://officina.example';
 const DOCS = ['AGENTS.md', 'CLAUDE.md', 'docs/ai/README.md', 'docs/ai/reusability.md'];
 
 const ONBOARDED = {

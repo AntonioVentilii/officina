@@ -8,7 +8,6 @@ import {
   ownerHold,
   splitMarkdown,
   type Actor,
-  type AgentRole,
   type Command
 } from '@officina/core';
 import {
@@ -51,6 +50,7 @@ import { CONFIG_YAML } from '../../core/test/fixtures';
 import { rowLockHolder, untilWaitingOn } from '../../db/test/locks';
 import {
   PLAN,
+  agent,
   applyOrThrow,
   createTaskInMerging,
   resetAndSeed,
@@ -928,7 +928,6 @@ describe.skipIf(!url)('engine', () => {
     });
     const id = task.id;
     const engine = { kind: 'engine' } as const;
-    const agent = (role: AgentRole) => ({ kind: 'agent', role, version: 1 }) as const;
     const pushAndReview = async (headSha: string) => {
       await applyOrThrow(
         pool,

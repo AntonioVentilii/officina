@@ -13,10 +13,9 @@ import { GitHubError } from '@officina/github';
 import { Pool } from 'pg';
 import { PLAN, applyOrThrow, resetAndSeed, type Seeded } from '../../db/test/seed';
 import { handInBuild, openMissingPullRequests, type HandInPort } from '../src';
-import { gitHubWith } from './fake-github';
+import { PUBLIC_URL, gitHubWith } from './fake-github';
 
 const url = process.env.TEST_DATABASE_URL;
-const PUBLIC_URL = 'https://officina.example';
 const SPEC = 'docs/specs/room.md';
 const TEMPLATE_PATH = '.github/pull_request_template.md';
 const TEMPLATE = [

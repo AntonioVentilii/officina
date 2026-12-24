@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
-import { NO_USAGE, parseProjectConfig, type Actor } from '@officina/core';
+import { NO_USAGE, parseProjectConfig } from '@officina/core';
 import {
   addComment,
   appendTaskEvent,
@@ -15,6 +15,7 @@ import {
 import { PINNED_MODELS, PROMPTS_DIR, trialAgent } from '@officina/runner';
 import { Pool } from 'pg';
 import {
+  agent,
   applyOrThrow,
   createTaskInChoosing,
   createTaskInMerging,
@@ -34,8 +35,6 @@ const url = process.env.TEST_DATABASE_URL;
 
 const CONFIG_CAVEAT =
   "the project's config is today's: its lanes, approvals and paths may differ from the run's";
-
-const agent = (role: 'interviewer' | 'spec'): Actor => ({ kind: 'agent', role, version: 1 });
 
 /** Rows written after this land on a later millisecond than the run's start, as in real use. */
 const tick = () => Bun.sleep(3);

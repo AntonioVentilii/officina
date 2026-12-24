@@ -3,6 +3,7 @@ import {
   splitMarkdown,
   splitPaths,
   type Actor,
+  type AgentRole,
   type Command,
   type ProposedSplit
 } from '@officina/core';
@@ -55,9 +56,7 @@ export const applyOrThrow = async (pool: Pool, taskId: string, command: Command,
 };
 
 /** An agent of this role as an actor. */
-export const agent = (
-  role: 'spec' | 'builder' | 'reviewer_spec' | 'reviewer_correctness' | 'chooser'
-): Actor => ({
+export const agent = (role: AgentRole): Actor => ({
   kind: 'agent',
   role,
   version: 1

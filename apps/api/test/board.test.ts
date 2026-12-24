@@ -2189,10 +2189,6 @@ describe.skipIf(!url)('board api', () => {
     const maintainer = await signIn(await inviteAs(pool, 'Mia', 'maintainer'));
     const contributor = await signIn(await inviteAs(pool, 'Carla', 'contributor'));
     const project = `/api/projects/${seeded.projectId}`;
-    interface Listed {
-      name: string;
-      renamable: boolean;
-    }
     const ids = Object.fromEntries(
       (
         await pool.query<{ id: string; display_name: string }>(
@@ -2203,9 +2199,9 @@ describe.skipIf(!url)('board api', () => {
     const nameOf = (id: string) => `${project}/members/${id}/name`;
 
     const listed = async (cookie: string) =>
-      (
-        (await json<MembersAnswer>(await call(cookie, `${project}/members`))).members as Listed[]
-      ).map((member) => [member.name, member.renamable]);
+      (await json<MembersAnswer>(await call(cookie, `${project}/members`))).members.map(
+        (member) => [member.name, member.renamable]
+      );
     expect(await listed(owner)).toEqual([
       ['Antonio', true],
       ['Mia', true],
