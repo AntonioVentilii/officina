@@ -11,7 +11,10 @@ import { handleWebhookAction, type ConfigReader } from './webhooks';
 export interface AppDependencies {
   readonly pool: Pool;
   readonly webhookSecret: string;
-  /** Needed to refresh project configs on push; without it config pushes are ignored. */
+  /**
+   * What webhooks read and stop on GitHub; without it config pushes and reviews are ignored, and
+   * auto-merge is left as it is.
+   */
   readonly github?: ConfigReader;
   /** The board's API; without it only health and webhooks are served. */
   readonly board?: Omit<BoardApiDependencies, 'pool'>;
