@@ -1,5 +1,5 @@
 /// <reference types="bun" />
-import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test, setSystemTime } from 'bun:test';
 import { browser, drawn, mountComponent } from './components';
 import { signedIn, taskDetail } from './fixtures';
 import { serve, type SentRequest } from './served';
@@ -170,10 +170,13 @@ test('how long ago an item was checked moves on with the clock', async () => {
     }
   });
   expect(view.page.textContent).toContain('1 minute ago');
-  clock.now = now + 60_000;
+  // The whole clock, or its own tick would put the old time back meanwhile.
+  setSystemTime(now + 60_000);
+  clock.now = Date.now();
   await drawn();
   expect(view.page.textContent).toContain('2 minutes ago');
-  clock.now = now;
+  setSystemTime();
+  clock.now = Date.now();
   await view.close();
 });
 
