@@ -95,8 +95,11 @@ const redirect = (location: string, cookies: readonly string[] = []) => {
   return new Response(null, { status: 302, headers });
 };
 
-const signInFailed = (problem: GitHubSignInProblem) =>
-  redirect(`/signin?error=${problem}`, [CLEAR_STATE, CLEAR_NEXT]);
+const signInFailed = (problem: GitHubSignInProblem, next = '/') =>
+  redirect(`/signin?error=${problem}${next === '/' ? '' : `&next=${encodeURIComponent(next)}`}`, [
+    CLEAR_STATE,
+    CLEAR_NEXT
+  ]);
 
 /** Where the person was going when they signed in, or the board when the cookie holds no such path. */
 const nextPath = (request: Request): string => {
@@ -117,10 +120,14 @@ interface GitHubAnswer {
 }
 
 /** GitHub's answer to the flow this browser started, or `null` when it is not one. */
-const answerTo = (request: Request, query: Record<string, unknown>): GitHubAnswer | null => {
-  const { code, state } = query;
-  if (typeof code !== 'string' || typeof state !== 'string' || !code || !state) return null;
-  return readCookie(request, OAUTH_COOKIE) === state ? { code, state } : null;
+const answerTo = (
+  request: Request,
+  { code, state }: Record<string, unknown>
+): GitHubAnswer | GitHubSignInProblem => {
+  if (typeof state !== 'string' || !state || readCookie(request, OAUTH_COOKIE) !== state)
+    return 'github_mismatch';
+  // GitHub answers without a code when the person declines on its page.
+  return typeof code === 'string' && code ? { code, state } : 'github_not_completed';
 };
 
 /** Signing in and out: a one-time link, or GitHub with an account linked before. */
@@ -136,11 +143,11 @@ export const createAuthRoutes = (deps: BoardApiDependencies) => {
   /** Signs in the member an earlier link connected to this GitHub account. */
   const finishSignIn = async ({ code, state }: GitHubAnswer, next: string) => {
     const expiresAt = signinExpiry(state);
-    if (!expiresAt) return signInFailed('github_expired');
+    if (!expiresAt) return signInFailed('github_expired', next);
     const result = await githubLogin().accounts.complete(code, null, () =>
       spendOAuthState(pool, state, expiresAt)
     );
-    if (!result.ok) return signInFailed(result.problem);
+    if (!result.ok) return signInFailed(result.problem, next);
     const session = await createSession(pool, result.memberId);
     await recordAccessEvent(pool, {
       memberId: result.memberId,
@@ -218,9 +225,10 @@ export const createAuthRoutes = (deps: BoardApiDependencies) => {
         // Refused before anything is read, when GitHub sign-in is off.
         githubLogin();
         const answer = answerTo(request, query);
-        if (!answer) return signInFailed('github_mismatch');
+        const next = nextPath(request);
+        if (typeof answer === 'string') return signInFailed(answer, next);
         return answer.state.startsWith(SIGNIN_PREFIX)
-          ? finishSignIn(answer, nextPath(request))
+          ? finishSignIn(answer, next)
           : finishLink(answer);
       })
       .post('/auth/github/unlink', async ({ request }) => {
