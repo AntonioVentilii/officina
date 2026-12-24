@@ -119,8 +119,8 @@ const sentBackAgain = async (
 ): Promise<boolean> =>
   input.task.stage === 'building' &&
   theirs(input.task, input.memberId) &&
-  // Officina's own status commit may stand on the branch for the head it holds.
-  (await expectedHead(pool, input.taskId)) === input.head &&
+  // Officina's own status commit may stand on the branch for the head it holds, or be gone again.
+  (input.task.headSha === input.head || (await expectedHead(pool, input.taskId)) === input.head) &&
   (input.unlisted ||
     (await github.failedChecks({ ...input.ref, sha: input.head, branch: input.branch })).length >
       0);

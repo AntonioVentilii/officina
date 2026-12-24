@@ -545,6 +545,8 @@ describe.skipIf(!url)('a developer hands in a build', () => {
       })
     };
     expect(await build.handIn(onStatus)).toMatchObject({ ok: true, stage: 'building' });
+    // Nor once somebody takes that commit off the branch again.
+    expect(await build.handIn(github.port)).toMatchObject({ ok: true, stage: 'building' });
     expect(await build.events('pushed')).toBe(1);
   });
 
