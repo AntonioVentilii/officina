@@ -2,7 +2,6 @@ import {
   GUARD_LABELS,
   MODEL_TIERS,
   MODEL_TIER_LABELS,
-  REVIEWER_ROLES,
   branchForTask,
   mergedEarlyText,
   openProposals,
@@ -229,7 +228,6 @@ export const taskView = async (
         chosen: chooser as ChosenChecklist | null
       })
     ),
-    reviewers: REVIEWER_ROLES.map((role) => ({ role, label: roleLabel(role) })),
     actions: actionsFor(row, viewer, facts, wait),
     proposal: proposal ? { gate: proposal.gate, via: appView(proposal.via) } : null
   };
