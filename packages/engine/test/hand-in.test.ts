@@ -414,6 +414,27 @@ describe.skipIf(!url)('a developer hands in a build', () => {
     expect(github.calls.filter((call) => call.startsWith('openPullRequest'))).toEqual([]);
   });
 
+  test('a branch not pushed yet says so, and GitHub being down is an error of its own', async () => {
+    const build = await claimedBuild();
+    const answering = (error: Error) => ({
+      ...fakeGitHub().port,
+      pushFacts: async () => {
+        throw error;
+      }
+    });
+    const branch = '/repos/ViciApp/vici-app/branches/officina%2Ftask-1';
+    expect(await build.handIn(answering(new GitHubError(404, branch, 'Not Found')))).toMatchObject({
+      ok: false,
+      error: 'not_pushed'
+    });
+    for (const down of [
+      new GitHubError(502, branch, 'Bad gateway'),
+      new GitHubError(404, '/repos/ViciApp/vici-app/compare/main...dev1', 'Not Found')
+    ])
+      await expect(build.handIn(answering(down))).rejects.toThrow(down.message);
+    expect((await loadTask(pool, build.taskId))?.task.stage).toBe('building');
+  });
+
   test('a developer who may no longer read the task they claimed cannot hand it in', async () => {
     await pool.query(
       `update projects set config = jsonb_set(config, '{guards}', $1::jsonb) where id = $2`,

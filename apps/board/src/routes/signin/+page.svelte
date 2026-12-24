@@ -10,6 +10,7 @@
   const PROBLEMS: Record<GitHubSignInProblem, string> = {
     github_mismatch: 'The GitHub sign-in did not match this browser; try again.',
     github_expired: 'The GitHub sign-in expired; try again.',
+    github_not_completed: 'GitHub did not complete the sign-in; try again in a moment.',
     github_not_linked:
       'This GitHub account is not linked to a member yet: sign in with an invite link, then connect GitHub.',
     github_linked_elsewhere:

@@ -20,7 +20,7 @@ import {
   type StoreError,
   type StoredTaskContext
 } from '@officina/db';
-import type { GitHubClient } from '@officina/github';
+import { GitHubError, type GitHubClient } from '@officina/github';
 import type { Pool } from 'pg';
 import {
   openTaskPullRequest,
@@ -51,6 +51,8 @@ export type HandInResult =
   | { readonly ok: true; readonly stage: string; readonly pullRequest: number | null }
   /** `handing_in`: another hand-in of the task is under way, on a board or from the CLI. */
   | { readonly ok: false; readonly error: StoreError | 'not_installed' | 'handing_in' }
+  /** GitHub knows no such branch yet, or none it may read: `why` is its answer. */
+  | { readonly ok: false; readonly error: 'not_pushed'; readonly why: string }
   /**
    * The title breaks the project's `pull_request.title_pattern`, or the body leaves its pull request
    * template out, as an agent's would.
@@ -170,6 +172,23 @@ const handInAgain = async (
   return { ok: true, stage, pullRequest: pr?.number ?? context.pullRequest };
 };
 
+/** The push on the task branch, or GitHub's answer when it has no such branch to read. */
+const pushOnBranch = async (
+  ...args: Parameters<typeof readPush>
+): Promise<
+  | { readonly ok: true; readonly facts: Awaited<ReturnType<typeof readPush>> }
+  | Extract<HandInResult, { error: 'not_pushed' }>
+> => {
+  try {
+    return { ok: true, facts: await readPush(...args) };
+  } catch (error) {
+    // Only the branch itself: the compare with the base, or a page read at its head, may miss too.
+    if (error instanceof GitHubError && error.status === 404 && error.path.includes('/branches/'))
+      return { ok: false, error: 'not_pushed', why: error.message };
+    throw error;
+  }
+};
+
 /** What a hand-in that lost its claim to another one answers: that one goes on, this one stops. */
 const TAKEN_OVER = { ok: false, error: 'handing_in' } as const;
 
@@ -201,11 +220,13 @@ const handInClaimed = async (
   if (handedIn(context.task, input.memberId))
     return handInAgain(deps, { context, memberId: input.memberId, checks, open });
   if (!(await held())) return TAKEN_OVER;
-  const facts = await readPush(deps.github, checks.ref, {
+  const read = await pushOnBranch(deps.github, checks.ref, {
     base: context.defaultBranch,
     branch,
     catalogs: config.docs.standards.catalogs
   });
+  if (!read.ok) return read;
+  const { facts } = read;
   const pushed = { task: context.task, memberId: input.memberId, head: facts.headSha };
   if (await sentBackRed(deps.github, { ...checks, ...pushed })) {
     return { ok: true, stage: context.task.stage, pullRequest: context.pullRequest };

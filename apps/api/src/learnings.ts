@@ -25,6 +25,7 @@ import {
   type LearningGitHub,
   type OpenedLearning
 } from './learning-pull-request';
+import { gitHubFailure } from './github-failure';
 import { TaskCommandError } from './task-errors';
 
 interface Target {
@@ -285,6 +286,8 @@ export const decide = async (
       { pool, github, target, decision: input.decision, note: input.note },
       claimed
     );
+  } catch (error) {
+    throw gitHubFailure(error, 'try again in a moment');
   } finally {
     await releaseLearningDecision(pool, input.id, claimed.claim);
   }

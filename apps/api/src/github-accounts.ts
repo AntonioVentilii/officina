@@ -23,7 +23,11 @@ import type { TokenBox } from './token-box';
  * page's address; the board words each one (`apps/board/src/routes/signin/+page.svelte`).
  */
 export type GitHubSignInProblem =
-  'github_mismatch' | 'github_expired' | 'github_not_linked' | 'github_linked_elsewhere';
+  | 'github_mismatch'
+  | 'github_expired'
+  | 'github_not_completed'
+  | 'github_not_linked'
+  | 'github_linked_elsewhere';
 
 /** Refresh a little before GitHub would refuse the token. */
 const REFRESH_MARGIN_MS = 5 * 60 * 1000;
@@ -35,20 +39,27 @@ interface ActingToken {
   readonly userId: number;
 }
 
+/** A failure the caller answers in its own way, and only the server log says in full. */
+const logFailure = (message: string, details: Record<string, unknown>, error: unknown) =>
+  console.error(
+    JSON.stringify({
+      at: new Date().toISOString(),
+      message,
+      ...details,
+      error: error instanceof Error ? error.message : String(error)
+    })
+  );
+
 /**
  * The account a spent refresh token left dead could not be forgotten either. It goes to the server
  * log, so the caller gets the refresh's own outcome.
  */
-const logForgetFailure = (memberId: string) => (error: unknown) => {
-  console.error(
-    JSON.stringify({
-      at: new Date().toISOString(),
-      message: 'could not forget a GitHub account that can no longer be refreshed',
-      memberId,
-      error: error instanceof Error ? error.message : String(error)
-    })
+const logForgetFailure = (memberId: string) => (error: unknown) =>
+  logFailure(
+    'could not forget a GitHub account that can no longer be refreshed',
+    { memberId },
+    error
   );
-};
 
 /** Members' linked GitHub accounts: linking, signing in, and a fresh token when acting for them. */
 export const createGitHubAccounts = (deps: {
@@ -73,6 +84,17 @@ export const createGitHubAccounts = (deps: {
     refreshExpiresAt: tokens.refreshExpiresAt
   });
 
+  /** The tokens and the user an authorization's code stands for; `null` when GitHub gives neither. */
+  const authorized = async (code: string) => {
+    try {
+      const tokens = await deps.auth.exchangeCode(code);
+      return { tokens, user: await deps.asUser.user(tokens.accessToken) };
+    } catch (error) {
+      logFailure('GitHub did not complete a sign-in', {}, error);
+      return null;
+    }
+  };
+
   /**
    * Completes an authorization: links the account to the signed-in member, or, for a sign-in, finds
    * the member it is already linked to. GitHub alone never creates a member: people join by invite.
@@ -86,8 +108,9 @@ export const createGitHubAccounts = (deps: {
   ): Promise<
     { ok: true; memberId: string; login: string } | { ok: false; problem: GitHubSignInProblem }
   > => {
-    const tokens = await deps.auth.exchangeCode(code);
-    const user = await deps.asUser.user(tokens.accessToken);
+    const granted = await authorized(code);
+    if (!granted) return { ok: false, problem: 'github_not_completed' };
+    const { tokens, user } = granted;
     if (claim && !(await claim())) return { ok: false, problem: 'github_expired' };
     if (linkTo) {
       // An account another member holds stays theirs until they disconnect it.

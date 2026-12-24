@@ -5,7 +5,7 @@ export {
   type TokenPermissions
 } from './app-auth';
 export * from './client';
-export { GitHubError } from './http';
+export { GitHubError, GitHubUnreachableError } from './http';
 export type { RefSnapshot } from './refs';
 export * from './webhooks';
 export * from './user';
