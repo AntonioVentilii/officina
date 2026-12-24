@@ -1,7 +1,7 @@
-import { INPUT_LIMITS, branchForTask, checksSchema, taskUrl } from '@officina/core';
+import { branchForTask, checksSchema, taskUrl } from '@officina/core';
 import { z } from 'zod';
 import { actOnTaskAs } from '../decisions';
-import { handInAs } from '../hand-in';
+import { handInAs, handInSchema } from '../hand-in';
 import { NUMBER, PROJECT, projectFor, tool } from './tool';
 
 /** The tools of a developer who builds a task themselves: claim it, hand it in, hand it back. */
@@ -31,21 +31,13 @@ export const handInBuildTool = tool({
   input: z.object({
     project: PROJECT,
     number: NUMBER,
-    pr_title: z
-      .string()
-      .trim()
-      .min(INPUT_LIMITS.prTitle.min)
-      .max(INPUT_LIMITS.prTitle.max)
-      .describe("The pull request title, in the repository's own format."),
-    pr_body: z
-      .string()
-      .trim()
-      .min(1)
-      .max(INPUT_LIMITS.prBody)
-      .optional()
-      .describe(
-        'The pull request body, in Markdown, only when the project names a pull request template (`docs.pr_template` in `.github/officina.yml`, which show_task names), and then required: write it in that template, keeping every heading. Officina adds the link to the task after it.'
-      ),
+    pr_title: handInSchema.shape.prTitle.describe(
+      "The pull request title, in the repository's own format."
+    ),
+    pr_body: handInSchema.shape.prBody.describe(
+      'The pull request body, in Markdown, only when the project names a pull request template (`docs.pr_template` in `.github/officina.yml`, which show_task names), and then required: write it in that template, keeping every heading. Officina adds the link to the task after it.'
+    ),
+    // Not the board's own field: its default would show in the schema Claude reads.
     verified: checksSchema
       .optional()
       .describe('What you checked, one item each, for example the commands you ran.'),

@@ -7,7 +7,10 @@ import { z } from 'zod';
 import { ERROR_TEXT, TaskCommandError } from './task-errors';
 import { resolveTarget, type ProjectActor, type Target } from './task-target';
 
-/** What a developer writes to hand a build in, held to the same limits from the board and the CLI. */
+/**
+ * What a developer writes to hand a build in, held to the same limits from the board, Claude and
+ * the CLI.
+ */
 export const handInSchema = z.strictObject({
   prTitle: z.string().trim().min(INPUT_LIMITS.prTitle.min).max(INPUT_LIMITS.prTitle.max),
   prBody: z.string().trim().min(1).max(INPUT_LIMITS.prBody).optional(),

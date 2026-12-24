@@ -24,7 +24,7 @@ import { z } from 'zod';
 import { ERROR_TEXT, TaskCommandError } from './task-errors';
 import { actorOf, resolveTarget, type ProjectActor, type Target } from './task-target';
 
-/** What a request says, held to the same limits from the board and the CLI. */
+/** What a request says, held to the same limits from the board, Claude and the CLI. */
 export const requestTextSchema = z.strictObject({
   title: z.string().trim().min(INPUT_LIMITS.title.min).max(INPUT_LIMITS.title.max),
   request: z.string().trim().min(1).max(INPUT_LIMITS.request)
