@@ -136,7 +136,7 @@
             </button>
           {/if}
         </div>
-        {#if links[member.id]}
+        {#if links[member.id] && member.invitable}
           {@const fresh = links[member.id]!}
           <div class="fresh">
             <input class="field" readonly value={fresh.url} aria-label="Invite link" />

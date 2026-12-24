@@ -262,6 +262,22 @@ describe('the members page', () => {
     await view.close();
   });
 
+  test('a link stops being offered once the member signed in with it', async () => {
+    answer = ({ path }) => (path.endsWith('/link') ? { url: 'https://x', validDays: 7 } : {});
+    const { refresh } = board;
+    board.refresh = async () => true;
+    board.members = [member('m1', 'Ada')];
+    const view = await mountComponent(MembersPage, {});
+    view.page.querySelector<HTMLButtonElement>('.row > button')?.click();
+    await drawn();
+    expect(view.page.querySelector<HTMLInputElement>('.fresh input')?.value).toBe('https://x');
+    board.members = [{ ...member('m1', 'Ada'), invitable: false }];
+    await drawn();
+    expect(view.page.querySelector('.fresh')).toBeNull();
+    board.refresh = refresh;
+    await view.close();
+  });
+
   test('reads the access log again once a link is sent, which has its own line there', async () => {
     session.me = signedIn({
       projects: [project('p1', { can: ['see', 'see_runs', 'see_access_log'] })]
