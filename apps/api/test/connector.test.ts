@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 import { createHash, randomBytes } from 'node:crypto';
 import {
   ACCESS_EVENT_RETENTION,
+  addComment,
   applyCommand,
   failTakenOverRuns,
   findTaskIdByNumber,
@@ -572,6 +573,22 @@ describe.skipIf(!url)('connector for Claude', () => {
     expect(first.content[0]!.text).toContain('Opened task 2 in vici-app');
     expect(again.content[0]!.text).toEqual(first.content[0]!.text);
     expect((await pool.query('select id from tasks')).rows).toHaveLength(2);
+  });
+
+  test('show_task says how many earlier comments it leaves out', async () => {
+    const token = (await connect()).tokens.access_token as string;
+    await tool(token, 'open_request', { title: 'Rename the Wager button', request: 'Say Send.' });
+    const taskId = (await pool.query<{ id: string }>('select id from tasks')).rows[0]!.id;
+    const say = (text: string) => addComment(pool, taskId, seeded.owner, text);
+    const shown = async () => (await tool(token, 'show_task', { number: 1 })).content[0]!.text;
+    for (let n = 1; n <= 20; n++) await say(`Note ${n}.`);
+    expect(await shown()).toContain('Conversation:\n- Antonio:\n```text\nNote 1.\n```');
+    await say('Note 21.');
+    expect(await shown()).toContain(
+      'Conversation:\n(1 earlier comment not shown.)\n- Antonio:\n```text\nNote 2.\n```'
+    );
+    await say('Note 22.');
+    expect(await shown()).toContain('Conversation:\n(2 earlier comments not shown.)\n');
   });
 
   test('a request held for the owner tells its requester it waits for an owner, not an agent', async () => {
