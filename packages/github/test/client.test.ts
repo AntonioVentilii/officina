@@ -699,7 +699,7 @@ describe('GitHub client', () => {
   ) => ({
     id,
     isResolved: options.resolved ?? false,
-    comments: { nodes: [{ pullRequestReview: { databaseId: reviewId } }] },
+    comments: { nodes: [{ pullRequestReview: { fullDatabaseId: String(reviewId) } }] },
     latest: { nodes: [{ body: options.last ?? 'Typo.' }] }
   });
   const threadsPage = (nodes: unknown[], endCursor: string | null) =>

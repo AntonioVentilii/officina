@@ -4,7 +4,7 @@ import { GitHubError } from './http';
 interface ReviewThread {
   readonly id: string;
   readonly isResolved: boolean;
-  readonly comments: { nodes: { pullRequestReview: { databaseId: number } | null }[] };
+  readonly comments: { nodes: { pullRequestReview: { fullDatabaseId: string } | null }[] };
   /** The thread's last comment, so a reply already posted is not posted again. */
   readonly latest: { nodes: { body: string }[] };
 }
@@ -20,8 +20,14 @@ interface ReviewThreadsPage {
   };
 }
 
-/** The review a thread's first comment is from, `undefined` when GitHub names none. */
-const reviewOf = (thread: ReviewThread) => thread.comments.nodes[0]?.pullRequestReview?.databaseId;
+/**
+ * The review a thread's first comment is from, `undefined` when GitHub names none. GraphQL writes
+ * the id as text, since it can outgrow the plain `databaseId` GitHub is removing.
+ */
+const reviewOf = (thread: ReviewThread): number | undefined => {
+  const review = thread.comments.nodes[0]?.pullRequestReview;
+  return review ? Number(review.fullDatabaseId) : undefined;
+};
 
 /** A review's inline comments, and its threads answered and resolved. */
 export const createReviewCalls = ({ request, installationToken, graphql }: AppAuth) => {
@@ -61,7 +67,7 @@ export const createReviewCalls = ({ request, installationToken, graphql }: AppAu
       const response: { data?: ReviewThreadsPage; errors?: { message: string }[] } =
         await graphql<ReviewThreadsPage>(
           ref,
-          'query($owner: String!, $name: String!, $number: Int!, $after: String) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { id isResolved comments(first: 1) { nodes { pullRequestReview { databaseId } } } latest: comments(last: 1) { nodes { body } } } } } } }',
+          'query($owner: String!, $name: String!, $number: Int!, $after: String) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { id isResolved comments(first: 1) { nodes { pullRequestReview { fullDatabaseId } } } latest: comments(last: 1) { nodes { body } } } } } } }',
           { owner, name, number: ref.pullRequest, after }
         );
       if (response.errors?.length) {
