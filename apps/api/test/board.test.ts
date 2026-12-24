@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
+import { afterAll, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import { createConnection, createServer, type AddressInfo } from 'node:net';
 import {
   appendRunEvent,
@@ -40,6 +40,7 @@ import { RECONNECT_MS, startRealtime, type BoardEvent } from '../src/realtime';
 import { createRequest, createRequestAs } from '../src/requests';
 import { logEntries, RUN_LOG_PAGE } from '../src/run-log';
 import { agentsView } from '../src/runs-view';
+import { stopOnSignals } from '../src/shutdown';
 import { handleWebhookAction } from '../src/webhooks';
 import {
   json,
@@ -2707,6 +2708,38 @@ describe.skipIf(!url)('board api', () => {
     } finally {
       await hub.close();
       stop();
+    }
+  }, 30_000);
+
+  test('a signal stops the process while a board is open', async () => {
+    const cookie = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
+    const own = new Pool({ connectionString: url });
+    const realtime = await startRealtime({ connectionString: url!, pool: own, log: () => {} });
+    const server = createApp({
+      pool: own,
+      webhookSecret: 'x'.repeat(32),
+      board: { publicUrl: PUBLIC_URL, realtime }
+    }).listen({ port: 0, hostname: '127.0.0.1' });
+    const listens = spyOn(process, 'on');
+    const exited = Promise.withResolvers<unknown>();
+    // The process under test is this one, so its exit is only heard.
+    const exit = spyOn(process, 'exit').mockImplementation((code): never => {
+      exited.resolve(code);
+      return undefined as never;
+    });
+    try {
+      stopOnSignals({ server, realtime, pool: own, log: () => {} });
+      const board = await fetch(`http://127.0.0.1:${server.server!.port}/api/stream`, {
+        headers: { cookie }
+      });
+      const heard = board.text();
+      process.emit('SIGTERM');
+      expect(await exited.promise).toBe(0);
+      expect(await heard).toBe(': connected\n\n');
+    } finally {
+      exit.mockRestore();
+      for (const [signal, listener] of listens.mock.calls) process.off(signal, listener);
+      listens.mockRestore();
     }
   }, 30_000);
 

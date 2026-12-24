@@ -1,5 +1,4 @@
 import type { Pool } from 'pg';
-import type { App } from './app';
 import type { RunningEngine } from './engine';
 import type { Log } from './log';
 import type { RealtimeHub } from './realtime';
@@ -8,18 +7,24 @@ import type { RealtimeHub } from './realtime';
 // and session must be stopped before that.
 const STOP_RUNS_DEADLINE_MS = 4_000;
 
+/** What a shutdown stops of the engine. */
+interface Stoppable {
+  readonly scheduler: Pick<RunningEngine['scheduler'], 'stop'>;
+  readonly liveRuns: Pick<RunningEngine['liveRuns'], 'stopAll'>;
+}
+
 /**
  * Stops the process in order when the platform asks it to. The engine starts after the server
  * listens, so it is handed over with `watch` once it runs; a signal before that stops the rest.
  */
 export const stopOnSignals = (running: {
-  readonly server: Pick<App, 'stop'>;
-  readonly realtime: RealtimeHub;
-  readonly pool: Pool;
+  readonly server: { stop(): Promise<unknown> };
+  readonly realtime: Pick<RealtimeHub, 'close'>;
+  readonly pool: Pick<Pool, 'end'>;
   readonly log: Log;
 }) => {
   const { server, realtime, pool, log } = running;
-  let engine: RunningEngine | undefined;
+  let engine: Stoppable | undefined;
 
   const shutdown = async (signal: string) => {
     log('shutting down', { signal });
@@ -27,8 +32,9 @@ export const stopOnSignals = (running: {
     if (engine && !(await engine.liveRuns.stopAll(STOP_RUNS_DEADLINE_MS)))
       log('live runs not all stopped before the deadline');
     await engine?.scheduler.stop();
-    await server.stop();
-    await realtime.close();
+    // Together: the server takes no new board while it waits for the open ones, whose streams only
+    // the closing hub ends.
+    await Promise.all([server.stop(), realtime.close()]);
     await pool.end();
     process.exit(0);
   };
@@ -36,7 +42,7 @@ export const stopOnSignals = (running: {
   process.on('SIGINT', () => void shutdown('SIGINT'));
 
   return {
-    watch: (started: RunningEngine) => {
+    watch: (started: Stoppable) => {
       engine = started;
     }
   };

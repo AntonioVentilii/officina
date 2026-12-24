@@ -14,7 +14,10 @@ export type BoardEvent =
   | { readonly kind: 'members'; readonly projectId: string };
 
 export interface RealtimeHub {
-  /** `onGap` is told when changes may have been missed, once the hub listens again. */
+  /**
+   * `onGap` is told when changes may have been missed: once the hub listens again, and when it
+   * closes, since nothing is announced after that.
+   */
   subscribe(listener: (event: BoardEvent) => void, onGap?: () => void): () => void;
   close(): Promise<void>;
 }
@@ -136,6 +139,7 @@ export const startRealtime = async (input: {
       closed = true;
       clearInterval(keepalive);
       clearTimeout(retry);
+      for (const onGap of gapListeners) onGap();
       await client?.end().catch(() => {});
     }
   };
