@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
+import { createConnection, createServer, type AddressInfo } from 'node:net';
 import {
   appendRunEvent,
   appendTaskEvent,
@@ -2570,7 +2571,7 @@ describe.skipIf(!url)('board api', () => {
   const listener = async () =>
     (
       await pool.query<{ pid: number; query: string }>(
-        "select pid, query from pg_stat_activity where application_name = 'officina-realtime'"
+        "select pid, query from pg_stat_activity where datname = current_database() and application_name = 'officina-realtime'"
       )
     ).rows[0];
 
@@ -2633,6 +2634,95 @@ describe.skipIf(!url)('board api', () => {
     } finally {
       next.unsubscribe();
       await hub.close();
+    }
+  }, 30_000);
+
+  /** Listens through a relay whose second connection is held at its `LISTEN` until `then` acts on it. */
+  const listenThroughRelay = async (
+    then: (relay: { drop: () => void; pass: () => void }) => void
+  ) => {
+    const database = new URL(url!);
+    let connections = 0;
+    const relay = createServer((near) => {
+      const second = ++connections === 2;
+      const far = createConnection(Number(database.port || 5432), database.hostname);
+      far.pipe(near);
+      near.on('data', (chunk) => {
+        if (!second || !chunk.includes('listen ')) return void far.write(chunk);
+        then({ drop: () => near.destroy(), pass: () => far.write(chunk) });
+      });
+      near.on('close', () => far.destroy());
+      for (const socket of [near, far]) socket.on('error', () => near.destroy());
+    });
+    await new Promise<void>((resolve) => relay.listen(0, '127.0.0.1', resolve));
+    const { port } = relay.address() as AddressInfo;
+    const through = new URL(url!);
+    through.host = `127.0.0.1:${port}`;
+    const hub = await startRealtime({ connectionString: through.href, pool, log: () => {} });
+    return { hub, connections: () => connections, stop: () => relay.close() };
+  };
+
+  const listening = async () =>
+    (
+      await pool.query(
+        "select 1 from pg_stat_activity where datname = current_database() and application_name = 'officina-realtime' and query ilike 'listen%'"
+      )
+    ).rowCount;
+
+  const endListener = async () =>
+    pool.query('select pg_terminate_backend($1)', [(await listener())!.pid]);
+
+  test('open streams end once the hub listens again, so boards read what they missed', async () => {
+    const cookie = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
+    const hub = await startRealtime({ connectionString: url!, pool, log: () => {} });
+    try {
+      const response = await createApp({
+        pool,
+        webhookSecret: 'x'.repeat(32),
+        board: { publicUrl: PUBLIC_URL, realtime: hub }
+      }).handle(new Request('http://local/api/stream', { headers: { cookie } }));
+      const ended = response.text();
+      await endListener();
+      // Changed while nobody listens: the board learns of it only by reading everything again.
+      await openRequest();
+      expect(await ended).toBe(': connected\n\n');
+      expect(await listening()).toBe(1);
+    } finally {
+      await hub.close();
+    }
+  }, 30_000);
+
+  test('a connection that drops while it starts to listen is opened again once', async () => {
+    const { hub, connections, stop } = await listenThroughRelay(({ drop }) => drop());
+    try {
+      await endListener();
+      await until(async () => connections() >= 3 && (await listening()) === 1);
+      // Longer than the wait before a connection is opened again, so a second one would show.
+      await Bun.sleep(2_500);
+      expect(connections()).toBe(3);
+      expect(await listening()).toBe(1);
+    } finally {
+      await hub.close();
+      stop();
+    }
+  }, 30_000);
+
+  test('a hub closed while it connects again leaves no connection behind', async () => {
+    let held: () => void = () => {};
+    const { hub, stop } = await listenThroughRelay(({ pass }) => {
+      held = pass;
+    });
+    try {
+      const passes = held;
+      await endListener();
+      await until(async () => held !== passes);
+      await hub.close();
+      held();
+      // Long enough for the `LISTEN` let through to answer.
+      await Bun.sleep(1_000);
+      await until(async () => (await listener()) === undefined);
+    } finally {
+      stop();
     }
   }, 30_000);
 
