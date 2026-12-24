@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, setSystemTime } from 'bu
 import { browser, drawn, mountComponent } from './components';
 import { signedIn, taskDetail } from './fixtures';
 import { serve, type SentRequest } from './served';
+import type { LiveEvent } from '../src/lib/live-events';
 import type { MemberActivity, Project, Run, TaskDetail } from '../src/lib/types';
 
 const { page } = await import('./app.svelte.ts');
@@ -10,6 +11,7 @@ const { default: ActionPanel } = await import('../src/lib/components/ActionPanel
 const { default: Checklist } = await import('../src/lib/components/Checklist.svelte');
 const { default: ModelForce } = await import('../src/lib/components/ModelForce.svelte');
 const { default: RunLog } = await import('../src/lib/components/RunLog.svelte');
+const { default: TaskDrawer } = await import('../src/lib/components/TaskDrawer.svelte');
 const { default: ConnectPage } = await import('../src/routes/connect/+page.svelte');
 const { default: MembersPage } = await import('../src/routes/members/+page.svelte');
 const { default: SignInPage } = await import('../src/routes/signin/+page.svelte');
@@ -260,6 +262,24 @@ describe('the members page', () => {
     await view.close();
   });
 
+  test('reads the access log again once a link is sent, which has its own line there', async () => {
+    session.me = signedIn({
+      projects: [project('p1', { can: ['see', 'see_runs', 'see_access_log'] })]
+    });
+    board.members = [member('m1', 'Ada')];
+    answer = ({ path }) =>
+      path.endsWith('/link') ? { url: 'https://x', validDays: 7 } : { events: [] };
+    const { refresh } = board;
+    board.refresh = async () => true;
+    const view = await mountComponent(MembersPage, {});
+    const read = asked('/access-log');
+    view.page.querySelector<HTMLButtonElement>('.row > button')?.click();
+    await drawn();
+    expect(asked('/access-log')).toBe(read + 1);
+    board.refresh = refresh;
+    await view.close();
+  });
+
   test('keeps the access log on screen while it is read again', async () => {
     session.me = signedIn({
       projects: [project('p1', { can: ['see', 'see_runs', 'see_access_log'] })]
@@ -282,6 +302,46 @@ describe('the members page', () => {
     live.subscribe = subscribe;
     await view.close();
   });
+});
+
+/** Mounts a view with a live connection of its own, whose events `tell` sends. */
+const listening = async (
+  mount: () => Promise<View>,
+  use: (view: View, tell: (event: LiveEvent) => Promise<void>) => Promise<void>
+) => {
+  const listeners: Parameters<typeof live.subscribe>[0][] = [];
+  const { subscribe } = live;
+  live.subscribe = (listener) => {
+    listeners.push(listener);
+    return () => {};
+  };
+  const view = await mount();
+  await drawn();
+  await use(view, async (event) => {
+    for (const listener of listeners) listener(event);
+    // Past the wait that gathers a burst of events.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await drawn();
+  });
+  live.subscribe = subscribe;
+  await view.close();
+};
+
+test('a ready task is read again when another task changes, a task at work only on its own', async () => {
+  let task = taskDetail({ stage: 'ready' });
+  answer = () => task;
+  await listening(
+    () => mountComponent(TaskDrawer, { number: 1 }),
+    async (_view, tell) => {
+      expect(asked('/tasks/1')).toBe(1);
+      await tell({ kind: 'task', projectId: 'p1', number: 3 });
+      expect(asked('/tasks/1')).toBe(2);
+      task = taskDetail({ stage: 'building' });
+      await tell({ kind: 'task', projectId: 'p1', number: 1 });
+      await tell({ kind: 'task', projectId: 'p1', number: 3 });
+      expect(asked('/tasks/1')).toBe(3);
+    }
+  );
 });
 
 describe('the connect page', () => {

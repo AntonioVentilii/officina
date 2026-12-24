@@ -34,6 +34,8 @@
         `/api/projects/${session.projectId}/members/${member.id}/link`
       );
       links = { ...links, [member.id]: link };
+      // The link has its own line in the log below.
+      logVersion++;
       await board.refresh();
     } catch (error) {
       toasts.show('error', (error as Error).message);

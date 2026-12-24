@@ -6,7 +6,7 @@
   import { closesDrawer, focusAfterDrawer } from '#lib/drawer.ts';
   import { inertAround } from '#lib/inert.ts';
   import { latestOnly } from '#lib/latest.ts';
-  import { refreshesTask } from '#lib/live-events.ts';
+  import { refreshesBoard, refreshesTask } from '#lib/live-events.ts';
   import { board } from '#lib/state/board.svelte.ts';
   import { live } from '#lib/state/live.svelte.ts';
   import { session } from '#lib/state/session.svelte.ts';
@@ -66,7 +66,9 @@
   $effect(() => {
     void load();
     return live.subscribe((event) => {
-      if (refreshesTask(event, session.projectId, number)) loadSoon();
+      // What a ready task waits for may be another task, whose merge writes nothing on this one.
+      const waits = task?.stage === 'ready' && refreshesBoard(event, session.projectId);
+      if (waits || refreshesTask(event, session.projectId, number)) loadSoon();
     });
   });
 
