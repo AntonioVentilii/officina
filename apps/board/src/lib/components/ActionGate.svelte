@@ -27,13 +27,15 @@
 
   /** Items of the checklist that are not ok yet, said before a "Looks good" passes over them. */
   const open = $derived(gate === 'result' && task.checklist ? stillOpen(task.checklist) : '');
+  /** Pressed once over items that were open, and some still are. */
+  const confirming = $derived(actions.confirming && open !== '');
   /** The approve button's label as shown, which the notice of an approval Claude proposed names. */
   const approveLabel = $derived(
     gate === 'spec'
       ? split
         ? 'Approve split'
         : 'Approve plan'
-      : actions.confirming
+      : confirming
         ? 'Approve anyway'
         : approvesOnGitHub
           ? 'Looks good, approve on GitHub'
@@ -164,7 +166,7 @@
               ondiscard={() => actions.act({ type: 'discard_proposal' }, 'Proposal discarded')}
             />
           {/if}
-          {#if actions.confirming}
+          {#if confirming}
             <span class="confirm">
               Still open: {open}. They show as such on the pull request.
               <button class="btn ghost" onclick={() => (actions.confirming = false)}>Back</button>

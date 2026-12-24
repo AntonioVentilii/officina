@@ -2,7 +2,7 @@
   import { tick } from 'svelte';
   import { page } from '$app/state';
   import { boardColumns, type BoardFilter } from '#lib/board-filter.ts';
-  import { settle } from '#lib/motion.ts';
+  import { settle, unsettle } from '#lib/motion.ts';
   import { board } from '#lib/state/board.svelte.ts';
   import BoardColumn from './BoardColumn.svelte';
   import BoardToolbar from './BoardToolbar.svelte';
@@ -16,6 +16,7 @@
 
   $effect(() => {
     if (board.loaded) void tick().then(settle);
+    else unsettle();
   });
 </script>
 

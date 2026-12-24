@@ -1,7 +1,9 @@
 <script lang="ts">
   import { PlugZap } from '@lucide/svelte';
+  import { page } from '$app/state';
   import { get, post } from '#lib/api.ts';
   import { ago, wordsFor } from '#lib/format.ts';
+  import { latestOnly } from '#lib/latest.ts';
   import { clock } from '#lib/state/clock.svelte.ts';
   import { toasts } from '#lib/state/toasts.svelte.ts';
   import type { AuthorizationProblem, ConnectedApp, ConnectedAppProblem } from '#lib/types.ts';
@@ -32,37 +34,64 @@
 
   let request = $state<Request | null>(null);
   let failure = $state('');
+  /** Whether what failed is the app's own request, which only the app can send again. */
+  let refused = $state(false);
   let busy = $state(false);
   let apps = $state<readonly ConnectedApp[] | null>(null);
-  /** The app being revoked, whose button stays off until the API answers and the list reloads. */
-  let revoking = $state<string | null>(null);
+  /** The apps being revoked, whose button stays off until the API answers and the list reloads. */
+  let revoking = $state<string[]>([]);
 
   // The app that asked (for example Claude) sent these through `/oauth/authorize`; the API checks
   // them again when the person decides. Without them this page lists the apps already connected.
-  const params = Object.fromEntries(new URLSearchParams(location.search));
-  const asking = Boolean(params.client_id || params.error);
+  const params = $derived(Object.fromEntries(page.url.searchParams));
+  const asking = $derived(Boolean(params.client_id || params.error));
+
+  const fail = (code: string, otherwise = code) => {
+    failure = wordsFor(PROBLEMS, code, otherwise);
+    refused = Boolean(params.error) || Object.hasOwn(PROBLEMS, code);
+  };
+
+  // The menu leads from a request to the list on this same page: an answer for what was left behind
+  // must not show.
+  const latest = latestOnly();
+
+  const load = async <Answer,>(path: string, show: (answer: Answer) => void) => {
+    const stale = latest();
+    try {
+      const answer = await get<Answer>(path);
+      if (stale()) return;
+      failure = '';
+      show(answer);
+    } catch (error) {
+      if (!stale()) fail((error as Error).message);
+    }
+  };
 
   const loadApps = () =>
-    get<{ grants: readonly ConnectedApp[] }>('/api/connector/grants')
-      .then((answer) => (apps = answer.grants))
-      .catch((error: Error) => (failure = error.message));
+    load<{ grants: readonly ConnectedApp[] }>(
+      '/api/connector/grants',
+      (answer) => (apps = answer.grants)
+    );
 
-  $effect(() => {
-    if (!asking) {
-      loadApps();
-      return;
-    }
-    if (params.error) {
-      failure = wordsFor(PROBLEMS, params.error, 'Officina cannot complete this connection.');
-      return;
-    }
-    get<Request>(`/api/connector/authorization${location.search}`)
-      .then((answer) => (request = answer))
-      .catch((error: Error) => (failure = wordsFor(PROBLEMS, error.message, error.message)));
-  });
+  const start = () => {
+    // Also when nothing is loaded in its place: a request that came with an error only shows it.
+    latest();
+    request = null;
+    apps = null;
+    failure = '';
+    if (params.error) fail(params.error, 'Officina cannot complete this connection.');
+    else if (asking)
+      void load<Request>(
+        `/api/connector/authorization${page.url.search}`,
+        (answer) => (request = answer)
+      );
+    else void loadApps();
+  };
+
+  $effect(start);
 
   const revoke = async (app: ConnectedApp) => {
-    revoking = app.id;
+    revoking = [...revoking, app.id];
     try {
       await post(`/api/connector/grants/${app.id}/revoke`);
       toasts.show('ok', `${app.client} can no longer act for you.`);
@@ -71,7 +100,7 @@
       toasts.show('error', wordsFor(REVOKE_PROBLEMS, message, message));
     }
     await loadApps();
-    revoking = null;
+    revoking = revoking.filter((id) => id !== app.id);
   };
 
   const decide = async (allow: boolean) => {
@@ -83,8 +112,7 @@
       });
       location.href = redirect;
     } catch (error) {
-      const { message } = error as Error;
-      failure = wordsFor(PROBLEMS, message, message);
+      fail((error as Error).message);
       busy = false;
     }
   };
@@ -96,8 +124,12 @@
   </header>
   <section>
     {#if failure}
-      <p class="error">{failure}</p>
-      {#if asking}<p class="muted">Go back to the app and add Officina again.</p>{/if}
+      <p class="error" role="alert">{failure}</p>
+      {#if refused}
+        <p class="muted">Go back to the app and add Officina again.</p>
+      {:else}
+        <button class="btn" onclick={start}>Try again</button>
+      {/if}
     {:else if !asking && apps}
       {#if apps.length}
         <ul class="apps">
@@ -110,8 +142,10 @@
                   Connection {app.connection}, last renewed {ago(app.renewedAt, clock.now)}
                 </div>
               </div>
-              <button class="btn ghost" disabled={revoking === app.id} onclick={() => revoke(app)}
-                >Revoke</button
+              <button
+                class="btn ghost"
+                disabled={revoking.includes(app.id)}
+                onclick={() => revoke(app)}>Revoke</button
               >
             </li>
           {/each}
@@ -146,7 +180,7 @@
         </div>
       </div>
     {:else}
-      <span class="loader" aria-label="Loading"></span>
+      <span class="loader" role="img" aria-label="Loading"></span>
     {/if}
   </section>
 </div>

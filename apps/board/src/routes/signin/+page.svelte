@@ -16,11 +16,20 @@
       'This GitHub account is connected to another member: they need to disconnect it first.'
   };
 
-  let status = $state<'working' | 'no-link' | 'failed' | 'confirm'>('working');
-  let message = $state('');
+  const query = new URLSearchParams(location.search);
+  const problem = query.get('error');
+  const firstStatus = () => {
+    if (location.hash.length > 1) return 'working';
+    return problem ? 'failed' : 'no-link';
+  };
+
+  let status = $state<'working' | 'no-link' | 'failed' | 'confirm'>(firstStatus());
+  let message = $state(
+    problem ? wordsFor(PROBLEMS, problem, 'The sign-in did not complete; try again.') : ''
+  );
   let github = $state(false);
 
-  const next = returnPath(new URLSearchParams(location.search).get('next') ?? '', location.origin);
+  const next = returnPath(query.get('next') ?? '', location.origin);
   // Starting from the sign-in page only ever signs in; linking an account is a POST from the board.
   const githubHref = `/auth/github/start${next === '/' ? '' : `?next=${encodeURIComponent(next)}`}`;
 
@@ -29,11 +38,6 @@
       .then((response) => response.json() as Promise<{ github: boolean }>)
       .then((options) => (github = options.github))
       .catch(() => {});
-    const error = new URLSearchParams(location.search).get('error');
-    if (error) {
-      status = 'failed';
-      message = wordsFor(PROBLEMS, error, 'The sign-in did not complete; try again.');
-    }
   });
 
   /** A link held back because it signs in someone other than who this browser is signed in as. */
@@ -65,12 +69,7 @@
     const token = location.hash.slice(1);
     // The link is spent on first use; drop it from the address bar and history straight away.
     history.replaceState(null, '', `/signin${location.search}`);
-    if (!token) {
-      if (status === 'working' && !new URLSearchParams(location.search).get('error'))
-        status = 'no-link';
-      return;
-    }
-    spend(token, false);
+    if (token) spend(token, false);
   };
 
   // A link pasted while this page is open only changes the fragment, which is not a navigation.
