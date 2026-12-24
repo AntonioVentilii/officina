@@ -51,7 +51,12 @@ describe('webhook events', () => {
             action: 'submitted',
             review: { ...review, [field]: undefined },
             pull_request: { number: 42 }
-          }))
+          })),
+          {
+            action: 'submitted',
+            review: { ...review, user: { type: 'Bot' } },
+            pull_request: { number: 42 }
+          }
         ]
       ],
       [

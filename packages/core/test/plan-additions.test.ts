@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import {
   canAnswer,
   canAutoVerify,
+  canSubmitRequest,
   type Command,
   type Member,
   type PlanInput,
@@ -95,6 +96,16 @@ describe('small rules on a task', () => {
     expect(
       driver.attempt(request, { type: 'cancel', reason: 'Not needed.' }, asMember(watcher))
     ).toEqual(refused);
+  });
+
+  test('a request held on a question for somebody else is not sent on over it', () => {
+    const request = newTask('t1', productContributor.id);
+    const askedOf = (memberId: string): Task => ({
+      ...request,
+      blocked: { question: 'Which button?', askedOf: { memberId } }
+    });
+    expect(canSubmitRequest(askedOf(productContributor.id), owner)).toBe(true);
+    expect(canSubmitRequest(askedOf(watcher.id), owner)).toBe(false);
   });
 
   test('nobody comments on a task they may not read', () => {
