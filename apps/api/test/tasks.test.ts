@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
-import { findTaskIdByNumber } from '@officina/db';
+import { ENGINE } from '@officina/core';
+import { appendTaskEvent, findTaskIdByNumber } from '@officina/db';
 import type { HandInPort } from '@officina/engine';
 import { GitHubError } from '@officina/github';
 import { Pool } from 'pg';
@@ -16,6 +17,7 @@ import {
   PLAN,
   applyOrThrow,
   createReadyTask,
+  createTaskInMerging,
   resetAndSeed,
   type Seeded
 } from '../../../packages/db/test/seed';
@@ -267,6 +269,68 @@ describe.skipIf(!url)('task commands', () => {
     await createReadyTask(pool, seeded, 'Copy', ['src/b.ts']);
     await linkTask(pool, { number: 2, after: [1] });
     expect(await describeTask(pool, { number: 2 })).toEndWith('Next: Builds once task 1 is merged');
+  });
+
+  const nextFor = async (input: Parameters<typeof describeTask>[1]) =>
+    (await describeTask(pool, input)).split('\nNext: ')[1];
+
+  test('task show tells a developer to claim a build agents may not do, and says why', async () => {
+    await createReadyTask(pool, seeded, 'Title', ['src/a.ts']);
+    expect(await nextFor({ number: 1 })).toBe('Waiting for a build slot');
+
+    await pool.query("update tasks set lane = 'red'");
+    expect(await nextFor({ number: 1 })).toBe(
+      'Needs a developer: a developer claims the build. Agents may not build changes in the red lane.   (task claim --number 1)'
+    );
+
+    await invite(pool, {
+      publicUrl: 'x',
+      email: 'dev@example.com',
+      name: 'Dev',
+      role: 'contributor',
+      domains: ['developer']
+    });
+    const asDev = { number: 1, asEmail: 'dev@example.com' };
+    expect(await nextFor(asDev)).toContain('(task claim --number 1)');
+    // A confidential task: neither why, nor a command that would be refused.
+    await pool.query(`update tasks set guards = '{confidential}'`);
+    const hidden = await nextFor(asDev);
+    expect(hidden).toContain('a developer claims the build. Confidential:');
+    expect(hidden).not.toContain('red lane');
+    expect(hidden).not.toContain('task claim');
+  });
+
+  test('task show says a ready task waits for the agent docs while onboarding is open', async () => {
+    await createReadyTask(pool, seeded, 'Title', ['src/a.ts']);
+    await createReadyTask(pool, seeded, 'Agent docs', ['AGENTS.md']);
+    await pool.query("update tasks set kind = 'onboarding' where number = 2");
+    expect(await nextFor({ number: 1 })).toBe('Builds once the agent docs of task 2 are merged');
+  });
+
+  test('task show tells whoever claimed the build to hand it in, and others who has it', async () => {
+    await claimedBuild();
+    expect(await nextFor({ number: 1 })).toBe(
+      'Antonio is building it, then hands it in   (push it, then: task hand-in --number 1 --title "<pull request title>")'
+    );
+    await invite(pool, {
+      publicUrl: 'x',
+      email: 'mia@example.com',
+      name: 'Mia',
+      role: 'maintainer',
+      domains: []
+    });
+    expect(await nextFor({ number: 1, asEmail: 'mia@example.com' })).toBe(
+      'Antonio is building it, then hands it in'
+    );
+  });
+
+  test('task show asks for a merge only while GitHub does not merge on its own', async () => {
+    const taskId = await createTaskInMerging(pool, seeded);
+    expect(await nextFor({ number: 1 })).toBe(
+      'Merge on GitHub   (approve and merge the pull request there; the task closes itself)'
+    );
+    await appendTaskEvent(pool, { taskId, actor: ENGINE, type: 'github_auto_merge', payload: {} });
+    expect(await nextFor({ number: 1 })).toBe('Merging once GitHub checks pass');
   });
 
   test('mistakes come back as readable errors', async () => {

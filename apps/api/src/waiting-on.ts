@@ -1,6 +1,7 @@
 import {
   GATE_ACTIONS,
   TERMINAL_STAGES,
+  buildsTask,
   can,
   canAnswer,
   readsTask,
@@ -17,7 +18,7 @@ import { askedOfLabel, describeRequirement, readable } from './labels';
 import { learningPullRequestsFor } from './learnings-view';
 import type { ProjectFacts } from './project-facts';
 import { handoffWait } from './question-view';
-import { viewerMember, type BoardViewer } from './viewer';
+import { viewerMember, type TaskViewer } from './viewer';
 
 /** Who or what the task waits on right now, from the viewer's point of view. */
 interface WaitingOn {
@@ -37,7 +38,7 @@ export interface TaskFacts {
  * A finished task waits on nobody, unless a learning pull request it gave is still open: then it
  * waits on whoever merges in the project, as a result ready to merge does. Its stage stays as it is.
  */
-const afterTheTask = (row: BoardTaskRow, viewer: BoardViewer): WaitingOn => {
+const afterTheTask = (row: BoardTaskRow, viewer: TaskViewer): WaitingOn => {
   const open = learningPullRequestsFor(row, viewer).filter((pr) => pr.state === 'open');
   if (!open.length) return { kind: 'nobody', label: row.stage, me: false };
   const numbers = open.map((pr) => `#${pr.number}`).join(', ');
@@ -59,7 +60,7 @@ const handingInWait = (row: BoardTaskRow, names: ReadonlyMap<string, string>): W
 const questionWait = (
   row: BoardTaskRow,
   blocked: Blocked,
-  viewer: BoardViewer,
+  viewer: TaskViewer,
   names: ReadonlyMap<string, string>
 ): WaitingOn => {
   const who = askedOfLabel(blocked.askedOf, names);
@@ -78,7 +79,7 @@ const questionWait = (
 /** What each stage's wait is read from: the task, who looks at it, and what was read about it. */
 interface StageInput {
   readonly row: BoardTaskRow;
-  readonly viewer: BoardViewer;
+  readonly viewer: TaskViewer;
   readonly task: TaskFacts;
   readonly facts: Pick<ProjectFacts, 'config' | 'onboarding' | 'names'>;
 }
@@ -134,7 +135,7 @@ const readyStageWait = ({ row, viewer, task, facts }: StageInput): WaitingOn => 
     return {
       kind: 'people',
       label: `Needs a developer: a developer claims the build. ${byPerson}`,
-      me: can(viewerMember(viewer), 'build')
+      me: buildsTask(viewer, row)
     };
   return agentWait(
     row.kind === 'request' && facts.onboarding !== null
@@ -176,7 +177,7 @@ const STAGE_WAITS: Partial<Record<Stage, (input: StageInput) => WaitingOn>> = {
 
 export const waitingOn = (
   row: BoardTaskRow,
-  viewer: BoardViewer,
+  viewer: TaskViewer,
   task: TaskFacts,
   facts: Pick<ProjectFacts, 'config' | 'onboarding' | 'names'>
 ): WaitingOn => {
