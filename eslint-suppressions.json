@@ -79,39 +79,6 @@
       "count": 1
     }
   },
-  "apps/board/src/lib/components/ActionPanel.svelte": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "apps/board/src/lib/components/BoardView.svelte": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "apps/board/src/lib/components/RunLog.svelte": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "apps/board/src/lib/components/Sidebar.svelte": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "apps/board/src/lib/components/TaskDrawer.svelte": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "apps/board/src/lib/components/Timeline.svelte": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "packages/core/src/config.ts": {
     "complexity": {
       "count": 2
