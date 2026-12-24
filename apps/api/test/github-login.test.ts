@@ -118,9 +118,9 @@ describe.skipIf(!url)('GitHub sign-in', () => {
     return { state, oauth };
   };
 
-  const start = async (app: ReturnType<typeof appFor>['app'], mode: string, cookie?: string) => {
+  const start = async (app: ReturnType<typeof appFor>['app'], cookie?: string) => {
     const response = await app.handle(
-      new Request(`http://local/auth/github/start?mode=${mode}`, {
+      new Request(`http://local/auth/github/start`, {
         headers: cookie ? { cookie } : {}
       })
     );
@@ -166,7 +166,7 @@ describe.skipIf(!url)('GitHub sign-in', () => {
     );
     expect(me.github).toEqual({ login: 'antonio' });
 
-    const second = await start(app, 'signin');
+    const second = await start(app);
     // Starting a sign-in needs no session, so it must not write anything.
     expect((await pool.query('select 1 from oauth_states')).rowCount).toBe(0);
     const signedIn = await callback(app, second.state, second.oauth);
@@ -205,7 +205,7 @@ describe.skipIf(!url)('GitHub sign-in', () => {
     await callback(app, linked.state, linked.oauth);
 
     const landing = async (next: string) => {
-      const { state, oauth } = await start(app, 'signin');
+      const { state, oauth } = await start(app);
       const response = await callback(
         app,
         state,
@@ -243,7 +243,7 @@ describe.skipIf(!url)('GitHub sign-in', () => {
 
   test('a state from another browser, or an unknown GitHub account, never signs anyone in', async () => {
     const { app } = appFor({ id: 7, login: 'stranger' });
-    const { state } = await start(app, 'signin');
+    const { state } = await start(app);
     // The sign-in page gets a code it words itself, never text to show as it is.
     const forged = await callback(app, state, 'officina_oauth=other');
     expect(forged.headers.get('location')).toBe('/signin?error=github_mismatch');
@@ -255,7 +255,7 @@ describe.skipIf(!url)('GitHub sign-in', () => {
     const tooLong = await callback(app, stretched, `officina_oauth=${stretched}`);
     expect(tooLong.headers.get('location')).toBe('/signin?error=github_expired');
 
-    const fresh = await start(app, 'signin');
+    const fresh = await start(app);
     const unknown = await callback(app, fresh.state, fresh.oauth);
     expect(unknown.headers.get('location')).toBe('/signin?error=github_not_linked');
     expect(
@@ -519,7 +519,7 @@ describe.skipIf(!url)('GitHub sign-in', () => {
     expect(forged.status).toBe(403);
 
     // A plain link only ever starts a sign-in, whoever is signed in.
-    const { state, oauth } = await start(app, 'link', session);
+    const { state, oauth } = await start(app, session);
     expect(state.startsWith('s.')).toBe(true);
     const result = await callback(app, state, oauth);
     expect(result.headers.get('location')).toContain('/signin?error=');
