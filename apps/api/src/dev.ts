@@ -11,6 +11,7 @@ import { createApp } from './app';
 import { startDatabase } from './dev/database';
 import { SCRIPT } from './dev/fixtures';
 import { seedDemo } from './dev/seed';
+import { signInUrl } from './people';
 import { startRealtime } from './realtime';
 
 /**
@@ -56,6 +57,6 @@ if (import.meta.main) {
   simulate(pool);
   const token = await createLoginLink(pool, ownerId, 24 * 60 * 60 * 1000);
   console.log(
-    `\nOfficina dev API on http://localhost:8080 with a demo workshop.\nSign in: ${boardUrl}/signin#${token}\n`
+    `\nOfficina dev API on http://localhost:8080 with a demo workshop.\nSign in: ${signInUrl(boardUrl, token)}\n`
   );
 }
