@@ -15,7 +15,7 @@ export { collectDueSteps, tick } from './tick';
 export { eachTaskOnItsOwn, type TaskFailure } from './each-task';
 export { fence } from './brief-text';
 export { learningProblems } from './learning-problems';
-export { ensureOnboarding, openOnboardingIn } from './onboarding';
+export { closeOnboarding, openOnboardingIn } from './onboarding';
 export {
   COMMENT_SETTLE_SECONDS,
   forwardFeedback,

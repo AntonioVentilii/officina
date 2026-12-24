@@ -112,17 +112,18 @@ export interface NewOnboardingTask {
 /**
  * Opens the task that writes a project's agent docs, unless one is already open, inside the
  * caller's transaction, so registering a project and gating it are one change. People approve its
- * spec like any other, so it starts at spec review with the engine's spec as version 1.
+ * spec like any other, so it starts at spec review with the engine's spec as version 1. Returns its
+ * number, or that of the open one.
  */
 export const insertOnboardingTask = async (
   client: PoolClient,
   input: NewOnboardingTask
-): Promise<{ created: boolean; id: string; number: number }> => {
+): Promise<number> => {
   // Locking the project serializes task numbering, keeps a single open onboarding task, and
   // waits for any dispatch reading the gate under its share lock.
   await client.query('select id from projects where id = $1 for update', [input.projectId]);
   const open = await openOnboardingTask(client, input.projectId);
-  if (open) return { created: false, ...open };
+  if (open) return open.number;
   const lane = computeLane(input.paths, input.config.laneMatcher);
   const { rows } = await client.query<{ id: string; number: number }>(
     `insert into tasks (project_id, number, title, requester_id, kind, stage, lane, spec_version)
@@ -155,12 +156,5 @@ export const insertOnboardingTask = async (
     { type: 'stage_changed', from: 'request', to: 'spec_review' }
   ];
   for (const event of events) await insertEvent(client, row.id, ENGINE, event);
-  return { created: true, id: row.id, number: row.number };
+  return row.number;
 };
-
-/** `insertOnboardingTask` in a transaction of its own. */
-export const createOnboardingTask = (
-  pool: Pool,
-  input: NewOnboardingTask
-): Promise<{ created: boolean; id: string; number: number }> =>
-  inTransaction(pool, (client) => insertOnboardingTask(client, input));

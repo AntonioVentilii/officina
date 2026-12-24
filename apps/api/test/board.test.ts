@@ -3,11 +3,12 @@ import {
   appendRunEvent,
   appendTaskEvent,
   applyCommand,
-  createOnboardingTask,
   findTaskIdByNumber,
   finishRun,
   HAND_IN_LEASE,
+  inTransaction,
   insertLearnings,
+  insertOnboardingTask,
   listLearnings,
   lockTaskLinks,
   recordRunModel,
@@ -217,14 +218,16 @@ describe.skipIf(!url)('board api', () => {
     const { rows } = await pool.query<{ config: unknown }>('select config from projects');
     const config = parseProjectConfig(rows[0]!.config);
     if (!config.ok) throw new Error(config.errors.join('\n'));
-    await createOnboardingTask(pool, {
-      projectId: seeded.projectId,
-      requesterId: seeded.ownerId,
-      title: 'Write the agent docs',
-      spec: '# Agent docs',
-      paths: ['AGENTS.md'],
-      config: config.config
-    });
+    await inTransaction(pool, (client) =>
+      insertOnboardingTask(client, {
+        projectId: seeded.projectId,
+        requesterId: seeded.ownerId,
+        title: 'Write the agent docs',
+        spec: '# Agent docs',
+        paths: ['AGENTS.md'],
+        config: config.config
+      })
+    );
     const tasks = await board();
     const request = tasks.find((task: { number: number }) => task.number === 1);
     expect(request?.waitingOn).toEqual({

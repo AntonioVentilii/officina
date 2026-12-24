@@ -9,7 +9,7 @@ import {
   upsertProject,
   upsertWorkspace
 } from '@officina/db';
-import { ensureOnboarding, openOnboardingIn } from '@officina/engine';
+import { closeOnboarding, openOnboardingIn } from '@officina/engine';
 import type { GitHubClient } from '@officina/github';
 import {
   createModelResolver,
@@ -151,14 +151,6 @@ export const addProject = async (
     return { projectId, ownerId, onboardingTask };
   });
   // Lifting a gate is safe to do after the commit: it only lets builds start later than they could.
-  if (missingDocs.length === 0) {
-    await ensureOnboarding(pool, {
-      projectId: registered.projectId,
-      requesterId: registered.ownerId,
-      repo: input.repo,
-      config: parsed.config,
-      missing: []
-    });
-  }
+  if (missingDocs.length === 0) await closeOnboarding(pool, registered.projectId);
   return { ...registered, environmentId: environment.id, installationId, missingDocs };
 };
