@@ -1,5 +1,5 @@
 import {
-  REVIEWER_ROLES,
+  isReviewerRole,
   can,
   clip,
   reviewNotes,
@@ -30,8 +30,6 @@ const REVIEW_LIMITS = {
 
 /** What starts a new build for the reviewers to look at: a push, or a builder's "nothing to change". */
 const NEW_BUILD: ReadonlySet<string> = new Set(['pushed', 'build_unchanged']);
-
-const REVIEWERS: ReadonlySet<string> = new Set(REVIEWER_ROLES);
 
 /** A result the task did not take, because it had moved on by the time it came in. */
 const discardedSchema = z.object({ discarded: z.string(), output: reviewerOutputSchema });
@@ -136,7 +134,7 @@ export const reviewRounds = (
     .map((event) => event.createdAt.getTime());
   const rounds = new Map<number, Review[]>();
   for (const run of runs) {
-    if (!REVIEWERS.has(run.role)) continue;
+    if (!isReviewerRole(run.role)) continue;
     const build = builds.filter((at) => at <= run.createdAt.getTime()).length;
     rounds.set(build, [reviewOf(run), ...(rounds.get(build) ?? [])]);
   }

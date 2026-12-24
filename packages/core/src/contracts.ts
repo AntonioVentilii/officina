@@ -25,7 +25,7 @@ const reviewReply = text.max(4000);
 
 /*
  * Every field has a ceiling that fits real use: a result is stored, shown and partly posted on
- * GitHub, whose comments and pull request bodies hold at most 65,536 characters.
+ * GitHub, whose comments and pull request bodies hold at most `GITHUB_COMMENT_LIMIT` characters.
  */
 
 const blockedSchema = z.strictObject({

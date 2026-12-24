@@ -1,5 +1,5 @@
 import type { AppAuth, RepoRef } from './app-auth';
-import { GitHubError } from './http';
+import { GitHubError, everyPage } from './http';
 
 interface ReviewThread {
   readonly id: string;
@@ -30,21 +30,13 @@ export const createReviewCalls = ({ request, installationToken, graphql }: AppAu
     ref: RepoRef & { readonly pullRequest: number; readonly reviewId: number }
   ): Promise<{ path: string; line: number | null; body: string }[]> => {
     const token = await installationToken(ref, { pull_requests: 'read' });
-    const comments: {
-      path: string;
-      line: number | null;
-      original_line: number | null;
-      body: string;
-    }[] = [];
     // Every page: a fix round that misses some of the comments would only be sent back again.
-    for (let page = 1; ; page++) {
-      const batch = await request<typeof comments>(
-        `/repos/${ref.repo}/pulls/${ref.pullRequest}/reviews/${ref.reviewId}/comments?per_page=100&page=${page}`,
+    const comments = await everyPage((query) =>
+      request<{ path: string; line: number | null; original_line: number | null; body: string }[]>(
+        `/repos/${ref.repo}/pulls/${ref.pullRequest}/reviews/${ref.reviewId}/comments?${query}`,
         { token }
-      );
-      comments.push(...batch);
-      if (batch.length < 100) break;
-    }
+      )
+    );
     return comments.map((comment) => ({
       path: comment.path,
       line: comment.line ?? comment.original_line,

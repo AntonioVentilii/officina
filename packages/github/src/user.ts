@@ -1,4 +1,4 @@
-import { GitHubError, REQUEST_TIMEOUT_MS, githubRequest } from './http';
+import { GitHubError, REQUEST_TIMEOUT_MS, everyPage, githubRequest } from './http';
 import { mergeWhenReadyWith } from './merge';
 
 /**
@@ -128,23 +128,19 @@ export const createGitHubAsUser = (options: { fetch?: typeof fetch } = {}) => {
    * Every review left on the pull request, oldest first, page by page: who (by GitHub's stable
    * user id, since a login can be renamed), how and at which commit.
    */
-  const reviews = async (token: string, repo: string, number: number) => {
-    const all: { userId: number; login: string; state: string; commitId: string | null }[] = [];
-    for (let page = 1; ; page++) {
-      const batch = await request<
+  const reviews = async (
+    token: string,
+    repo: string,
+    number: number
+  ): Promise<{ userId: number; login: string; state: string; commitId: string | null }[]> => {
+    const all = await everyPage((query) =>
+      request<
         { user: { id: number; login: string } | null; state: string; commit_id: string | null }[]
-      >(token, `/repos/${repo}/pulls/${number}/reviews?per_page=100&page=${page}`);
-      for (const review of batch) {
-        if (review.user)
-          all.push({
-            userId: review.user.id,
-            login: review.user.login,
-            state: review.state,
-            commitId: review.commit_id
-          });
-      }
-      if (batch.length < 100) return all;
-    }
+      >(token, `/repos/${repo}/pulls/${number}/reviews?${query}`)
+    );
+    return all.flatMap(({ user, state, commit_id }) =>
+      user ? [{ userId: user.id, login: user.login, state, commitId: commit_id }] : []
+    );
   };
 
   /** Approves exactly the given commit, so a later push is never approved by accident. */

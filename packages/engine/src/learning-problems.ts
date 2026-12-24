@@ -7,7 +7,7 @@ import {
   type ProjectConfig
 } from '@officina/core';
 import type { LearningRow } from '@officina/db';
-import type { GitHubClient } from '@officina/github';
+import type { GitHubClient, RepoRef } from '@officina/github';
 import { isRunnerRole, loadPrompt, type RunnerRole } from '@officina/runner';
 
 type Learning = AgentOutput<'learner'>['learnings'][number];
@@ -18,7 +18,7 @@ interface EditCheckInput {
     readonly promptsDir?: string | undefined;
     readonly github: Pick<GitHubClient, 'readFile'>;
   };
-  readonly repoRef: { installationId: number; repo: string };
+  readonly repoRef: RepoRef;
   readonly branch: string;
   readonly config: ProjectConfig;
 }

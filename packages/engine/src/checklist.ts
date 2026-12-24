@@ -4,6 +4,7 @@ import {
   checkCounts,
   checklistHead,
   ENGINE,
+  GITHUB_COMMENT_LIMIT,
   latestChecks,
   type Task
 } from '@officina/core';
@@ -21,13 +22,11 @@ import {
   type RecordedCheck,
   type VerifyingDecision
 } from '@officina/db';
-import type { GitHubClient, RepoRef } from '@officina/github';
+import type { GitHubClient } from '@officina/github';
 import type { Pool } from 'pg';
 import { eachTaskOnItsOwn, type TaskFailure } from './each-task';
+import { installedRef, isInstalled } from './repo-ref';
 import { taskLink } from './task-link';
-
-/** GitHub refuses a comment longer than this. */
-const GITHUB_COMMENT_LIMIT = 65_536;
 
 /** Between two earlier rounds folded into the comment's "Earlier rounds". */
 const ROUND_SEPARATOR = '\n\n---\n\n';
@@ -187,14 +186,15 @@ export type ChecklistGitHubPort = Pick<GitHubClient, 'commentOnIssue' | 'editCom
 /** The task's pull request and the checklist under verification, when there is one to write. */
 const checklistTarget = async (pool: Pool, taskId: string) => {
   const context = await loadTaskContext(pool, taskId);
-  const headSha = context ? checklistHead(context.task) : null;
-  if (!context?.pullRequest || !context.installationId || !headSha) return null;
+  if (!isInstalled(context) || !context.pullRequest) return null;
+  const headSha = checklistHead(context.task);
+  if (!headSha) return null;
   const chosen = (await latestChooserResult(pool, taskId)) as ChooserResult | null;
   if (!chosen?.checklist?.length) return null;
   return {
     context,
     pullRequest: context.pullRequest,
-    ref: { installationId: context.installationId, repo: context.repo } satisfies RepoRef,
+    ref: installedRef(context),
     subject: `sha:${headSha}`,
     headSha,
     items: chosen.checklist,

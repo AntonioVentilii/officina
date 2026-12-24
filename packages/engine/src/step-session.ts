@@ -1,5 +1,5 @@
 import {
-  REVIEWER_ROLES,
+  isReviewerRole,
   type AgentOutput,
   type Gate,
   type ProjectConfig,
@@ -76,12 +76,10 @@ export interface SessionInputs extends StepInputs {
 const onTaskBranch = (step: Step, inputs: SessionInputs): boolean =>
   step.role !== 'spec' && (step.context.task.headSha !== null || inputs.taskBranchHead !== null);
 
-const REVIEWERS: ReadonlySet<RunnerRole> = new Set(REVIEWER_ROLES);
-
 /** The head a reviewer reviews, checked against the pull request's head when one is linked. */
 const reviewHeadOf = async (step: Step): Promise<ReviewHead | null> => {
   const { task, pullRequest } = step.context;
-  if (!REVIEWERS.has(step.role) || task.headSha === null) return null;
+  if (!isReviewerRole(step.role) || task.headSha === null) return null;
   const sha = task.headSha;
   if (pullRequest === null) return { sha, pullRequest, differingHead: null };
   const [opened, expected] = await Promise.all([

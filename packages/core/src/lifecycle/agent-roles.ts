@@ -34,6 +34,9 @@ export const buildRoleFor = (kind: TaskKind): BuildRole =>
  */
 export const REVIEWER_ROLES = ['reviewer_spec', 'reviewer_correctness'] as const;
 export type ReviewerRole = (typeof REVIEWER_ROLES)[number];
+
+export const isReviewerRole = (role: string): role is ReviewerRole =>
+  (REVIEWER_ROLES as readonly string[]).includes(role);
 export type ReviewVerdict = 'approve' | 'changes';
 
 /**

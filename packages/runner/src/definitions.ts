@@ -75,7 +75,10 @@ export interface AgentShape {
   readonly model: AgentModel;
   readonly system: string;
   readonly tools: AgentTools;
-  /** Changes whenever anything that shapes the agent changes; a new hash means a new agent version. */
+  /**
+   * Changes whenever anything that shapes the agent changes; a new hash means a new agent version.
+   * It is kept on the agent, so a later sync can tell.
+   */
   readonly hash: string;
 }
 

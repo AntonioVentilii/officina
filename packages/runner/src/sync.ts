@@ -19,8 +19,7 @@ export const syncByName = async (
 ): Promise<AgentVersionRef> => {
   const found = await port.findAgentByName(agent.name);
   if (found?.hash === agent.hash) return { id: found.id, version: found.version };
-  const saved = found ? await port.updateAgent(found.id, agent) : await port.createAgent(agent);
-  return { id: saved.id, version: saved.version };
+  return found ? port.updateAgent(found.id, agent) : port.createAgent(agent);
 };
 
 /**
@@ -45,16 +44,9 @@ export const syncAgents = async (
       agents.push(existing);
       continue;
     }
-    const write = {
-      name: definition.name,
-      model: definition.model,
-      system: definition.system,
-      tools: definition.tools,
-      hash: definition.hash
-    };
     // An agent created by an earlier sync whose save failed is found by name and updated.
     const id = existing?.externalAgentId ?? (await port.findAgentByName(definition.name))?.id;
-    const saved = id ? await port.updateAgent(id, write) : await port.createAgent(write);
+    const saved = id ? await port.updateAgent(id, definition) : await port.createAgent(definition);
     const synced: SyncedAgent = {
       role: definition.role,
       externalAgentId: saved.id,

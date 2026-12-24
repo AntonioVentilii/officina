@@ -1,5 +1,5 @@
 import type {
-  AgentWrite,
+  AgentShape,
   EnvironmentWrite,
   FoundAgent,
   ManagedAgentsPort,
@@ -55,7 +55,7 @@ export interface FakePort extends ManagedAgentsPort {
   readonly sessions: SessionRequest[];
   readonly sent: { sessionId: string; events: readonly OutboundEvent[] }[];
   readonly log: string[];
-  readonly agentWrites: { id: string | null; agent: AgentWrite }[];
+  readonly agentWrites: { id: string | null; agent: AgentShape }[];
   readonly environments: Map<string, EnvironmentWrite & { id: string }>;
 }
 
@@ -73,7 +73,7 @@ export const createFakePort = (
   // The latest version written under each name, as the agents list shows it.
   const latest = new Map<string, FoundAgent>();
   let agentVersion = 0;
-  const written = (id: string, agent: AgentWrite) => {
+  const written = (id: string, agent: AgentShape) => {
     const saved = { id, version: ++agentVersion };
     latest.set(agent.name, { ...saved, hash: agent.hash });
     return saved;

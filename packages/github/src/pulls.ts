@@ -1,6 +1,6 @@
 import type { AppAuth, RepoRef } from './app-auth';
 import { failuresOn } from './checks';
-import { GitHubError } from './http';
+import { GitHubError, everyPage } from './http';
 import { mergeWhenReadyWith } from './merge';
 
 /** The `head` filter GitHub lists pull requests by, for one of the repository's own branches. */
@@ -18,16 +18,12 @@ export const createPullRequestCalls = ({ request, installationToken, graphql }: 
     token: string
   ) => {
     const base = ref.base === undefined ? '' : `&base=${encodeURIComponent(ref.base)}`;
-    const pulls: { number: number; html_url: string }[] = [];
-    for (let page = 1; ; page++) {
-      const batch = await request<typeof pulls>(
-        `/repos/${ref.repo}/pulls?state=open&head=${headOf(ref)}${base}&per_page=100&page=${page}`,
+    return everyPage((query) =>
+      request<{ number: number; html_url: string }[]>(
+        `/repos/${ref.repo}/pulls?state=open&head=${headOf(ref)}${base}&${query}`,
         { token }
-      );
-      pulls.push(...batch);
-      if (batch.length < 100) break;
-    }
-    return pulls;
+      )
+    );
   };
 
   /** Opens a pull request, or returns the one already open from the same branch to the same base. */

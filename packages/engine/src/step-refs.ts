@@ -4,6 +4,7 @@ import {
   NO_USAGE,
   branchForLearning,
   branchForTask,
+  errorText,
   type RunUsage
 } from '@officina/core';
 import {
@@ -19,6 +20,7 @@ import {
   type RunRefs
 } from '@officina/db';
 import type { RefSnapshot } from '@officina/github';
+import { installedRef, isInstalled } from './repo-ref';
 import type { EngineDependencies, Step, StepResult } from './step';
 
 /** What checking a build run's refs reads of its step: the run, its task and where it may push. */
@@ -38,6 +40,15 @@ interface MovedRef {
   readonly change: string;
 }
 
+/** The refs of one kind created, moved or deleted between two snapshots, by name. */
+export const movedNames = (
+  before: Readonly<Record<string, string>>,
+  after: Readonly<Record<string, string>>
+): string[] =>
+  [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(
+    (name) => before[name] !== after[name]
+  );
+
 /** Every ref of one kind created, moved or deleted between two snapshots, except those `allowed`. */
 const movedRefs = (
   kind: 'branch' | 'tag',
@@ -45,8 +56,8 @@ const movedRefs = (
   after: Readonly<Record<string, string>>,
   allowed: (name: string) => boolean
 ): MovedRef[] =>
-  [...new Set([...Object.keys(before), ...Object.keys(after)])]
-    .filter((name) => before[name] !== after[name] && !allowed(name))
+  movedNames(before, after)
+    .filter((name) => !allowed(name))
     .map((name) => {
       const [from, to] = [before[name], after[name]];
       if (from === undefined) return { name, change: `${kind} ${name} was created` };
@@ -233,7 +244,7 @@ export const guardRefs = async (
   const changes = await step.deps.github
     .refSnapshot(step.repoRef)
     .then((after) => refChanges(step, before.refs, after, before.since))
-    .catch((error: unknown) => [`the refs could not be checked (${(error as Error).message})`]);
+    .catch((error: unknown) => [`the refs could not be checked (${errorText(error)})`]);
   const { pool } = step.deps;
   if (!changes.length) {
     await markRefsChecked(pool, step.runId);
@@ -273,14 +284,14 @@ export const guardOrphanedBuilds = async (
   const blocked = [];
   for (const run of await uncheckedRunRefs(deps.pool)) {
     const context = await loadTaskContext(deps.pool, run.taskId);
-    if (!context || context.installationId === null) continue;
+    if (!isInstalled(context)) continue;
     const step: RefStep = {
       deps,
       taskId: run.taskId,
       runId: run.runId,
       role: run.role,
       taskBranch: branchForTask(context.number),
-      repoRef: { installationId: context.installationId, repo: context.repo },
+      repoRef: installedRef(context),
       context
     };
     const result = run.result !== null && typeof run.result === 'object' ? run.result : {};

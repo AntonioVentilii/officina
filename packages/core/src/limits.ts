@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { TASK_BRANCH_PREFIX } from './branches';
 
+/** GitHub refuses a comment or a pull request body longer than this. */
+export const GITHUB_COMMENT_LIMIT = 65_536;
+
 /**
  * How long each field a person or an agent hands in may be, in characters, and how many items a
  * list may hold. The board's API, the Claude connector and the agent contracts all read them here,
@@ -27,7 +30,7 @@ export const INPUT_LIMITS = {
   prTitle: { min: 3, max: 120 },
   /**
    * A pull request body handed in with a push, in the sections of the project's template. GitHub
-   * holds 65,536 characters; this leaves room for what Officina adds after it: the task link, the
+   * holds `GITHUB_COMMENT_LIMIT` characters; this leaves room for what Officina adds after it: the task link, the
    * issue it closes and an onboarding's follow-ups (15 of at most 500 characters).
    */
   prBody: 50_000,

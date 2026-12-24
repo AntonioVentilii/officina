@@ -4,7 +4,7 @@
  * without editing ids anywhere. The engine picks a tier for each step.
  */
 
-import type { ModelTier } from '@officina/core';
+import { errorText, type ModelTier } from '@officina/core';
 
 /** Used when the Models API cannot be read or lists nothing for the tier. */
 export const PINNED_MODELS: Readonly<Record<ModelTier, string>> = {
@@ -101,7 +101,7 @@ export const createModelResolver = (deps: {
       if (newest) return { id: newest, source: 'models_api' };
       log('models api listed no model for the tier, using the pinned one', { tier });
     } catch (error) {
-      log('model lookup failed, using the pinned one', { tier, error: (error as Error).message });
+      log('model lookup failed, using the pinned one', { tier, error: errorText(error) });
     }
     return { id: PINNED_MODELS[tier], source: 'pinned' };
   };
