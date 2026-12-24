@@ -106,7 +106,7 @@
   {/if}
 
   {#if running && loaded}
-    <div class="working"><span class="bar"></span>Working</div>
+    <div class="working narrow-caps"><span class="bar"></span>Working</div>
   {/if}
 </div>
 
@@ -148,10 +148,6 @@
     align-items: center;
     gap: 10px;
     padding: 6px 0 0 20px;
-    font-size: 11.5px;
-    font-stretch: 85%;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
     color: var(--text-2);
   }
 

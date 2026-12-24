@@ -198,7 +198,6 @@
   --nav-text: #f4f0ea;
   --nav-text-2: #a59cb2;
   --nav-rule: #2a2433;
-  --lift: 0 12px 24px -14px rgba(0, 0, 0, 0.7);
 }
 
 :root[data-look='fucina'][data-theme='light'] {
@@ -218,7 +217,6 @@
   --code-bg: #f3f0f7;
   --nav-bg: #1d1830;
   --nav-rule: #342c46;
-  --lift: 0 12px 24px -16px rgba(40, 20, 80, 0.4);
 }
 
 @media (prefers-color-scheme: light) {
@@ -239,7 +237,6 @@
     --code-bg: #f3f0f7;
     --nav-bg: #1d1830;
     --nav-rule: #342c46;
-    --lift: 0 12px 24px -16px rgba(40, 20, 80, 0.4);
   }
 }
 
@@ -303,12 +300,17 @@ button {
 }
 
 /* Meta lines: numbers, stages, kickers. Narrow capitals read as labels, not as prose. */
-.caps {
-  font-family: var(--font-num);
+.caps,
+.narrow-caps {
   font-size: 11.5px;
   font-stretch: 85%;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+/* The looks draw these their own way; .narrow-caps keeps the face of the text around it. */
+.caps {
+  font-family: var(--font-num);
 }
 
 .muted {
@@ -319,18 +321,6 @@ button {
   color: var(--text-3);
 }
 
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
 /* Page titles share one size across the board, inbox, agents and learnings. */
 .page-title {
   margin: 0;
@@ -339,6 +329,55 @@ button {
   font-stretch: 62%;
   line-height: 0.8;
   letter-spacing: -0.02em;
+}
+
+/* A page beside the board: it scrolls on its own, under a head with its title and what it is for. */
+.page-scroll {
+  height: 100%;
+  overflow-y: auto;
+  padding-bottom: 48px;
+}
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 28px;
+  padding: 28px 32px 22px;
+  border-bottom: 3px solid var(--rule);
+}
+
+.page-head p {
+  margin: 0;
+}
+
+/* A section's name with its count at the end of the line. */
+.section-head {
+  display: flex;
+  align-items: flex-end;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--rule);
+  font-size: 22px;
+  font-weight: 800;
+  font-stretch: 75%;
+}
+
+.section-head .count {
+  margin-left: auto;
+  font-size: 40px;
+  font-weight: 300;
+  font-stretch: 62%;
+  line-height: 0.75;
+}
+
+@media (max-width: 720px) {
+  .page-head {
+    padding: 20px 16px 16px;
+  }
+
+  .page-head .page-title {
+    font-size: 56px;
+  }
 }
 
 /* The block that says what you must do. The only yellow on a task. */
@@ -541,6 +580,30 @@ textarea.field {
   text-transform: uppercase;
 }
 
+/* A ruled header strip and condensed section heads, numbers in mono. */
+:root[data-look='tecnica'] .page-head {
+  align-items: center;
+  padding: 18px 24px;
+  background: var(--panel);
+  border-bottom-width: 1.5px;
+}
+
+:root[data-look='tecnica'] .section-head {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  font-stretch: normal;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+:root[data-look='tecnica'] .section-head .count {
+  font-size: 12px;
+  font-weight: 400;
+  font-stretch: normal;
+  line-height: 1.5;
+}
+
 :root[data-look='tecnica'] .you {
   gap: 6px;
   padding: 0;
@@ -573,15 +636,6 @@ textarea.field {
 :root[data-look='tecnica'] .btn.sm {
   height: 28px;
   font-size: 12.5px;
-}
-
-:root[data-look='tecnica'] .btn.ghost {
-  border-color: transparent;
-}
-
-:root[data-look='tecnica'] .btn.primary:hover:not(:disabled) {
-  background: var(--text-2);
-  border-color: var(--text-2);
 }
 
 :root[data-look='tecnica'] .field {
@@ -637,11 +691,6 @@ textarea.field {
 
 :root[data-look='fucina'] .btn:active:not(:disabled) {
   transform: scale(0.96);
-}
-
-:root[data-look='fucina'] .btn.primary:hover:not(:disabled) {
-  background: var(--text-2);
-  border-color: var(--text-2);
 }
 
 :root[data-look='fucina'] .field {

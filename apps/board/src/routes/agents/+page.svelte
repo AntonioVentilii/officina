@@ -14,8 +14,8 @@
   });
 </script>
 
-<div class="page">
-  <header>
+<div class="page-scroll">
+  <header class="page-head">
     <h1 class="page-title">Agents</h1>
     <p class="muted">
       {board.running.length
@@ -51,7 +51,7 @@
     {/each}
   </div>
 
-  <h2>Sessions<span class="count num">{board.runs.length}</span></h2>
+  <h2 class="section-head">Sessions<span class="count num">{board.runs.length}</span></h2>
   {#if board.runs.length}
     <div class="runs">
       {#each board.runs as run (run.id)}
@@ -68,23 +68,7 @@
 </div>
 
 <style>
-  .page {
-    height: 100%;
-    overflow-y: auto;
-    padding-bottom: 48px;
-  }
-
-  header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: 12px 28px;
-    padding: 28px 32px 22px;
-    border-bottom: 3px solid var(--rule);
-  }
-
   header p {
-    margin: 0;
     max-width: 460px;
   }
 
@@ -143,23 +127,8 @@
   }
 
   h2 {
-    display: flex;
-    align-items: flex-end;
     margin-top: 40px;
     margin-bottom: 0;
-    padding-bottom: 10px;
-    border-bottom: 1px solid var(--rule);
-    font-size: 22px;
-    font-weight: 800;
-    font-stretch: 75%;
-  }
-
-  .count {
-    margin-left: auto;
-    font-size: 40px;
-    font-weight: 300;
-    font-stretch: 62%;
-    line-height: 0.75;
   }
 
   .runs {
@@ -172,30 +141,7 @@
     color: var(--text-3);
   }
 
-  /* Tecnica: a ruled header strip and condensed section heads, numbers in mono. */
-  :global([data-look='tecnica']) header {
-    align-items: center;
-    padding: 18px 24px;
-    background: var(--panel);
-    border-bottom-width: 1.5px;
-  }
-
-  :global([data-look='tecnica']) h2 {
-    font-family: var(--font-display);
-    font-size: 15px;
-    font-weight: 700;
-    font-stretch: normal;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-
-  :global([data-look='tecnica']) .count {
-    font-size: 12px;
-    font-weight: 400;
-    font-stretch: normal;
-    line-height: 1.5;
-  }
-
+  /* Tecnica: each agent on a panel of its own. */
   :global([data-look='tecnica']) .roster {
     gap: 12px;
     padding: 20px 24px 0;
@@ -217,14 +163,6 @@
   }
 
   @media (max-width: 720px) {
-    header {
-      padding: 20px 16px 16px;
-    }
-
-    header :global(.page-title) {
-      font-size: 56px;
-    }
-
     h2,
     .runs,
     .empty {
