@@ -3,6 +3,7 @@ import { findTaskIdByNumber } from '@officina/db';
 import type { HandInPort } from '@officina/engine';
 import { GitHubError } from '@officina/github';
 import { Pool } from 'pg';
+import { taskView } from '../src/board';
 import { taskActionFor } from '../src/cli-decisions';
 import { commentAs } from '../src/comments';
 import { actOnTask } from '../src/decisions';
@@ -12,10 +13,12 @@ import { linkTask } from '../src/link-task';
 import { invite } from '../src/people';
 import { createRequest, createRequestAs } from '../src/requests';
 import { TaskCommandError } from '../src/task-errors';
+import type { BoardViewer } from '../src/viewer';
 import {
   PLAN,
   applyOrThrow,
   createReadyTask,
+  createTaskInVerifying,
   resetAndSeed,
   type Seeded
 } from '../../../packages/db/test/seed';
@@ -575,5 +578,37 @@ describe.skipIf(!url)('task commands', () => {
       taskId
     ]);
     expect(stage.rows[0]!.stage).toBe('building');
+  });
+
+  test('a chooser result shows its checklist alone, and one without a checklist breaks nothing', async () => {
+    const taskId = await createTaskInVerifying(pool, seeded);
+    const chosen = (result: object) =>
+      pool.query(
+        `insert into runs (task_id, stage, runner, agent_role, agent_version, status, result)
+         values ($1, 'choosing', 'managed_agents', 'chooser', 1, 'succeeded', $2)`,
+        [taskId, JSON.stringify(result)]
+      );
+    const { rows } = await pool.query<{ workspace_id: string }>(
+      'select workspace_id from projects'
+    );
+    const viewer: BoardViewer = {
+      memberId: seeded.ownerId,
+      workspaceId: rows[0]!.workspace_id,
+      projectId: seeded.projectId,
+      role: 'owner',
+      domains: []
+    };
+    await chosen({
+      userVisible: true,
+      checklist: ['Open the page'],
+      approval: { depth: 'glance' }
+    });
+    const checklist = (await taskView(pool, viewer, 1))?.checklist;
+    expect(checklist).toMatchObject({ checklist: ['Open the page'], beforeAfter: [] });
+    expect(checklist).not.toHaveProperty('approval');
+
+    await chosen({ outcome: 'planned' });
+    expect((await taskView(pool, viewer, 1))?.checklist).toBeNull();
+    expect(await describeTask(pool, { number: 1 })).toContain('Stage: verifying');
   });
 });

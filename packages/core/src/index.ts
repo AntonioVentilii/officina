@@ -20,6 +20,7 @@ export {
 export * from './config';
 export * from './agent-docs';
 export * from './policies';
+export * from './chosen-checklist';
 export * from './lifecycle/stages';
 export * from './lifecycle/agent-roles';
 export * from './lifecycle/actors';

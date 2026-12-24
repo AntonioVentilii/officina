@@ -223,6 +223,18 @@ describe.skipIf(!url)('checklist comment on the pull request', () => {
     expect(github.posted).toHaveLength(1);
   });
 
+  test('a chooser result that holds no list of checks posts nothing', async () => {
+    const github = fakeGitHub();
+    const taskId = await taskAtVerification();
+    await pool.query(
+      `insert into runs (task_id, stage, runner, agent_role, agent_version, status, result)
+       values ($1, 'choosing', 'managed_agents', 'chooser', 1, 'succeeded', $2)`,
+      [taskId, JSON.stringify({ userVisible: true, checklist: 'Read the title' })]
+    );
+    expect(await sync(github, taskId)).toBe('none');
+    expect(github.posted).toEqual([]);
+  });
+
   test('sent back, the round says by whom; the next head gets a round of its own above the earlier one', async () => {
     const github = fakeGitHub();
     const taskId = await taskAtVerification();

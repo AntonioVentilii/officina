@@ -5,13 +5,14 @@ import {
   checklistHead,
   ENGINE,
   latestChecks,
+  type ChosenChecklist,
   type Task
 } from '@officina/core';
 import {
   appendTaskEvent,
   claimChecklistComment,
   hasTaskEvent,
-  latestChooserResult,
+  latestChosenChecklist,
   listChecks,
   listVerifyingDecisions,
   loadChecklistComment,
@@ -32,14 +33,9 @@ const GITHUB_COMMENT_LIMIT = 65_536;
 /** Between two earlier rounds folded into the comment's "Earlier rounds". */
 const ROUND_SEPARATOR = '\n\n---\n\n';
 
-interface ChooserResult {
-  readonly checklist?: readonly string[];
-  readonly beforeAfter?: readonly { key: string; locale: string; before: string; after: string }[];
-}
-
 const cell = (value: string) => value.replaceAll('|', '\\|').replaceAll('\n', ' ');
 
-const beforeAfterTable = (rows: NonNullable<ChooserResult['beforeAfter']>): string[] =>
+const beforeAfterTable = (rows: ChosenChecklist['beforeAfter']): string[] =>
   rows.length
     ? [
         '| Key | Locale | Before | After |',
@@ -128,7 +124,7 @@ export const checklistRound = (input: RoundInput): string => {
 export const checklistComment = (input: {
   readonly link: string;
   readonly round: string;
-  readonly beforeAfter: NonNullable<ChooserResult['beforeAfter']>;
+  readonly beforeAfter: ChosenChecklist['beforeAfter'];
   readonly earlier: string;
 }): string => {
   const head = [
@@ -189,8 +185,8 @@ const checklistTarget = async (pool: Pool, taskId: string) => {
   const context = await loadTaskContext(pool, taskId);
   const headSha = context ? checklistHead(context.task) : null;
   if (!context?.pullRequest || !context.installationId || !headSha) return null;
-  const chosen = (await latestChooserResult(pool, taskId)) as ChooserResult | null;
-  if (!chosen?.checklist?.length) return null;
+  const chosen = await latestChosenChecklist(pool, taskId);
+  if (!chosen?.checklist.length) return null;
   return {
     context,
     pullRequest: context.pullRequest,
@@ -198,7 +194,7 @@ const checklistTarget = async (pool: Pool, taskId: string) => {
     subject: `sha:${headSha}`,
     headSha,
     items: chosen.checklist,
-    beforeAfter: chosen.beforeAfter ?? []
+    beforeAfter: chosen.beforeAfter
   };
 };
 

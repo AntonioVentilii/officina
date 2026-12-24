@@ -8,7 +8,7 @@ import {
 } from '@officina/core';
 import {
   findTaskIdByNumber,
-  latestChooserResult,
+  latestChosenChecklist,
   loadProjectMember,
   loadTask,
   recordCheck
@@ -51,8 +51,8 @@ const checkableTask = async (pool: Pool, input: ProjectActor & { readonly number
   const headSha = checklistHead(task);
   if (task.stage !== 'verifying' || !headSha || headSha !== task.headSha)
     throw new TaskCommandError(NOT_CHECKING);
-  const chosen = (await latestChooserResult(pool, taskId)) as { checklist?: string[] } | null;
-  return { taskId, headSha, items: chosen?.checklist?.length ?? 0 };
+  const chosen = await latestChosenChecklist(pool, taskId);
+  return { taskId, headSha, items: chosen?.checklist.length ?? 0 };
 };
 
 /**

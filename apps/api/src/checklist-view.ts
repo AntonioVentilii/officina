@@ -4,18 +4,12 @@ import {
   CHECK_OUTCOME_LABELS,
   CHECK_OUTCOMES,
   checklistHead,
+  type ChosenChecklist,
   type Member,
   type Task
 } from '@officina/core';
 import { listChecks } from '@officina/db';
 import type { Pool } from 'pg';
-
-/** What the checklist's latest result, as the approval chooser wrote it, holds for people. */
-export interface ChosenChecklist {
-  readonly checklist: string[];
-  readonly beforeAfter?: { key: string; locale: string; before: string; after: string }[];
-  readonly userVisible: boolean;
-}
 
 /**
  * The verification checklist as a task page shows it: the chooser's items, every check recorded
@@ -71,7 +65,7 @@ export const checklistLines = (
       : 'not checked';
     lines.push(`${index + 1}. ${item} [${state}]`);
   });
-  for (const row of view.beforeAfter ?? [])
+  for (const row of view.beforeAfter)
     lines.push(`- ${row.key} (${row.locale}): "${row.before}" becomes "${row.after}"`);
   return lines;
 };
