@@ -74,9 +74,7 @@ const approvalLines = (
   const needed = [
     `Approval needed from: ${approval.pending.map(describeRequirement).join(', ') || 'nobody (satisfied)'}`,
     ...(approval.waived.length
-      ? [
-          `Waived (nobody holds the role yet): ${approval.waived.map(describeRequirement).join(', ')}`
-        ]
+      ? [`Waived (nobody could approve it): ${approval.waived.map(describeRequirement).join(', ')}`]
       : [])
   ];
   // A proposed split has no approval plan: the lane's policy says who decides on it.

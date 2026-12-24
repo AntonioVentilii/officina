@@ -83,7 +83,7 @@
           {#if task.approval.approvedBy.length}Approved by {task.approval.approvedBy.join(
               ', '
             )}.{/if}
-          {#if task.approval.waived.length}Waived, nobody holds the role yet: {task.approval.waived.join(
+          {#if task.approval.waived.length}Waived, nobody could approve it: {task.approval.waived.join(
               ', '
             )}.{/if}
         </div>
