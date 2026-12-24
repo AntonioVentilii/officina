@@ -4,6 +4,10 @@
  * this port; only `sdk.ts` knows the SDK.
  */
 
+import type { RunUsage } from '@officina/core';
+import type { AgentModel, AgentShape } from './definitions';
+import type { ListedModel } from './models';
+
 export interface SessionEvent {
   readonly type: string;
   readonly id: string;
@@ -38,23 +42,10 @@ export interface SessionRequest {
   readonly budgetCents: number;
 }
 
-import type { RunUsage } from '@officina/core';
-import type { AgentModel, AgentTools } from './definitions';
-import type { ListedModel } from './models';
-
 /** A stored agent's exact version, as a session starts on it. */
 export interface AgentVersionRef {
   readonly id: string;
   readonly version: number;
-}
-
-export interface AgentWrite {
-  readonly name: string;
-  readonly model: AgentModel;
-  readonly system: string;
-  readonly tools: AgentTools;
-  /** The definition hash, kept on the agent so a later sync can tell whether it changed. */
-  readonly hash: string;
 }
 
 /** An agent found by name: its latest version and the definition hash that version was written from. */
@@ -93,7 +84,7 @@ export interface ManagedAgentsPort {
   threadEvents(sessionId: string, threadId: string): AsyncIterable<SessionEvent>;
   /** An agent with this name, so one created but never recorded is reused rather than duplicated. */
   findAgentByName(name: string): Promise<FoundAgent | null>;
-  createAgent(agent: AgentWrite): Promise<{ id: string; version: number }>;
-  updateAgent(agentId: string, agent: AgentWrite): Promise<{ id: string; version: number }>;
+  createAgent(agent: AgentShape): Promise<AgentVersionRef>;
+  updateAgent(agentId: string, agent: AgentShape): Promise<AgentVersionRef>;
   listModels(): Promise<ListedModel[]>;
 }

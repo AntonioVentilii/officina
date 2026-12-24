@@ -12,9 +12,9 @@ import type {
 import type { BetaManagedAgentsSessionThread } from '@anthropic-ai/sdk/resources/beta/sessions/threads/threads';
 import type { EnvironmentCreateParams } from '@anthropic-ai/sdk/resources/beta/environments/environments';
 import type { RunTokens, RunUsage } from '@officina/core';
+import type { AgentShape } from './definitions';
 import type { ListedModel } from './models';
 import type {
-  AgentWrite,
   EnvironmentWrite,
   ManagedAgentsPort,
   OutboundEvent,
@@ -96,7 +96,7 @@ export async function* portEvents(
 /** The agent metadata key that holds the definition hash an agent version was written from. */
 const HASH_KEY = 'officina_definition_hash';
 
-const agentParams = (agent: AgentWrite): AgentCreateParams => ({
+const agentParams = (agent: AgentShape): AgentCreateParams => ({
   name: agent.name,
   model: { id: agent.model.id, effort: agent.model.effort },
   system: agent.system,

@@ -11,6 +11,7 @@ import {
 import type { RepoRef } from '@officina/github';
 import { RUNNER, type RunnerRole } from '@officina/runner';
 import type { Pool } from 'pg';
+import { repoRefIn } from './repo-ref';
 
 /** Why a step cannot run that lies in the project's setup, not the task: no later pass clears it alone. */
 export const PROJECT_SKIP_REASONS = [
@@ -55,7 +56,8 @@ export const claimStep = async (
   const context = await loadTaskContext(pool, input.taskId);
   if (!context) return { ok: false, reason: 'not_found' };
   if (!(await input.isDue(context))) return { ok: false, reason: 'not_due' };
-  if (context.installationId === null) return { ok: false, reason: 'not_installed' };
+  const repoRef = repoRefIn(context);
+  if (!repoRef) return { ok: false, reason: 'not_installed' };
   if (context.environmentId === null) return { ok: false, reason: 'no_environment' };
   const agent = (await loadAgentVersions(pool)).find((record) => record.role === input.role);
   if (!agent) return { ok: false, reason: 'agent_not_synced' };
@@ -78,7 +80,7 @@ export const claimStep = async (
       agent,
       runId: claim.runId,
       environmentId: context.environmentId,
-      repoRef: { installationId: context.installationId, repo: context.repo }
+      repoRef
     }
   };
 };

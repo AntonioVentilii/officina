@@ -1,6 +1,7 @@
 import {
   buildRoleFor,
   ENGINE,
+  errorText,
   humanBuildReason,
   nextAgentRoles,
   parentCloses,
@@ -180,7 +181,7 @@ export const tick = async (deps: EngineDependencies, projectId: string): Promise
       result:
         outcome.status === 'fulfilled'
           ? outcome.value
-          : { status: 'error' as const, message: (outcome.reason as Error).message }
+          : { status: 'error' as const, message: errorText(outcome.reason) }
     }))
   };
 };

@@ -27,6 +27,8 @@ import type { Pool } from 'pg';
 import { cancelTaskAutoMerge, stopAutoMergeOnLeaving } from './auto-merge';
 import { eachTaskOnItsOwn, type TaskFailure } from './each-task';
 import type { SyncGitHubPort } from './finish-verified';
+import { hasMovableHead, type MovableContext } from './movable-head';
+import { installedRef, isInstalled } from './repo-ref';
 import {
   implementedStatus,
   recordOwnStatusCommit,
@@ -45,7 +47,7 @@ export type PushFactsPort = Pick<GitHubClient, 'pushFacts' | 'readFile'>;
  */
 export const readPush = async (
   github: PushFactsPort,
-  ref: { readonly installationId: number; readonly repo: string },
+  ref: RepoRef,
   input: { readonly base: string; readonly branch: string; readonly catalogs: readonly Catalog[] }
 ): Promise<PushedHead> => {
   const facts = await github.pushFacts({ ...ref, base: input.base, branch: input.branch });
@@ -118,9 +120,9 @@ export const openTaskPullRequest = async (
   input: { readonly taskId: string; readonly publicUrl: string; readonly built: PushedBuild }
 ): Promise<{ number: number; url: string } | null> => {
   const context = await loadTaskContext(pool, input.taskId);
-  if (!awaitsPullRequest(context) || context.installationId === null) return null;
+  if (!awaitsPullRequest(context) || !isInstalled(context)) return null;
   const config = parseProjectConfig(context.rawConfig);
-  const ref = { installationId: context.installationId, repo: context.repo };
+  const ref = installedRef(context);
   const branch = branchForTask(context.number);
   const pr = await github.openPullRequest({
     ...ref,
@@ -167,37 +169,20 @@ export const openMissingPullRequests = async (
     // No build round read the checks of a head that reached review this way (a size a person
     // allowed, a build whose pull request failed to open), and GitHub will not report them again.
     const context = await loadTaskContext(pool, taskId);
-    if (!context || context.installationId === null) return;
+    if (!isInstalled(context)) return;
     await sendBackRedChecks(
       pool,
       github,
       {
         taskId,
-        ref: { installationId: context.installationId, repo: context.repo },
+        ref: installedRef(context),
         branch: branchForTask(context.number)
       },
       context.task
     );
   });
 
-/** A task whose open pull request holds a head Officina took in, which someone else may move. */
-type MovableContext = StoredTaskContext & { pullRequest: number; installationId: number };
-
-const movableFromOutside = (context: StoredTaskContext | null): context is MovableContext =>
-  context !== null &&
-  context.pullRequest !== null &&
-  context.installationId !== null &&
-  GITHUB_REVIEWABLE.has(context.task.stage) &&
-  !context.task.blocked &&
-  !context.task.paused;
-
-/**
- * Takes in a head on a task's pull request that Officina did not push: a review bot's fix, a
- * person's commit, an update from the default branch. Read from the pull request on every pass, so
- * a missed webhook cannot hide one, and run before `finishVerifiedSpecs` in the same pass, so
- * Officina's own status commit is recorded before it is looked for. Skipped while a build run is
- * still going: its push, and the status commit after it, are not recorded yet.
- */
+/** What taking in a head pushed from outside asks of GitHub. */
 export type AdoptPort = PushFactsPort &
   Pick<
     GitHubClient,
@@ -342,13 +327,20 @@ const outsideHead = async (
   return own ? null : head;
 };
 
+/**
+ * Takes in a head on a task's pull request that Officina did not push: a review bot's fix, a
+ * person's commit, an update from the default branch. Read from the pull request on every pass, so
+ * a missed webhook cannot hide one, and run before `finishVerifiedSpecs` in the same pass, so
+ * Officina's own status commit is recorded before it is looked for. Skipped while a build run is
+ * still going: its push, and the status commit after it, are not recorded yet.
+ */
 const adoptOutsidePush = async (pool: Pool, github: AdoptPort, taskId: string) => {
   const context = await loadTaskContext(pool, taskId);
-  if (!movableFromOutside(context)) return;
+  if (!hasMovableHead(context)) return;
   const { task } = context;
   const build = await latestBuild(pool, taskId, BUILD_ROLES);
   if (build && stillRunning(build)) return;
-  const ref = { installationId: context.installationId, repo: context.repo };
+  const ref = installedRef(context);
   const expected = await expectedHead(pool, taskId);
   const prHead = (await github.pullRequest({ ...ref, pullRequest: context.pullRequest })).head.sha;
   if (!expected || prHead === expected) return;

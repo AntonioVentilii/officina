@@ -21,16 +21,17 @@ export interface OnBehalf {
   >;
 }
 
+/** A member as the actor of what is done with their own account, `null` without a usable token. */
+const accountOf = async (onBehalf: OnBehalf, memberId: string) => {
+  const linked = await onBehalf.tokenFor(memberId);
+  const actor: Actor = { kind: 'member', memberId };
+  return linked ? { actor, ...linked } : null;
+};
+
 /** The member whose approval passed the verification, with a usable token of their own. */
-export const verifierAccount = async (
-  pool: Pool,
-  onBehalf: OnBehalf,
-  taskId: string
-): Promise<{ actor: Actor; token: string; login: string } | null> => {
+export const verifierAccount = async (pool: Pool, onBehalf: OnBehalf, taskId: string) => {
   const verifier = await latestVerifier(pool, taskId);
-  if (!verifier) return null;
-  const account = await onBehalf.tokenFor(verifier);
-  return account ? { actor: { kind: 'member', memberId: verifier }, ...account } : null;
+  return verifier ? accountOf(onBehalf, verifier) : null;
 };
 
 /**
@@ -40,14 +41,12 @@ export const verifierAccount = async (
 const approvingAccount = async (pool: Pool, onBehalf: OnBehalf, taskId: string) => {
   const verifier = await latestVerifier(pool, taskId);
   if (!verifier) return null;
-  const actor: Actor = { kind: 'member', memberId: verifier };
   try {
-    const linked = await onBehalf.tokenFor(verifier);
-    return linked ? { actor, ...linked } : null;
+    return await accountOf(onBehalf, verifier);
   } catch (error) {
     await appendTaskEvent(pool, {
       taskId,
-      actor,
+      actor: { kind: 'member', memberId: verifier },
       type: 'github_approval_failed',
       payload: {
         login: (await githubLoginOf(pool, verifier)) ?? 'unknown',

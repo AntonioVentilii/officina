@@ -21,6 +21,7 @@ import { closeForwardedReviews } from './forwarded-reviews';
 import { hasPendingBotComments } from './github-feedback';
 import { autoMergeOnGitHub, awaitMerge, holdMerge } from './merge-handoff';
 import { approveOnGitHub, verifierAccount, type OnBehalf } from './on-behalf';
+import { installedRef, isInstalled } from './repo-ref';
 import { implementedStatus, syncSpecStatus } from './spec-status';
 
 export type SyncGitHubPort = Pick<
@@ -48,19 +49,14 @@ interface MergingTask {
 
 const mergingTask = async (pool: Pool, taskId: string): Promise<MergingTask | null> => {
   const context = await loadTaskContext(pool, taskId);
-  if (
-    !context ||
-    context.task.stage !== 'merging' ||
-    !context.pullRequest ||
-    !context.installationId
-  )
+  if (!isInstalled(context) || context.task.stage !== 'merging' || !context.pullRequest)
     return null;
   const config = parseProjectConfig(context.rawConfig);
   if (!config.ok) return null;
   return {
     context,
     config: config.config,
-    ref: { installationId: context.installationId, repo: context.repo },
+    ref: installedRef(context),
     pullRequest: context.pullRequest
   };
 };
