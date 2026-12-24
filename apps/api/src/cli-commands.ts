@@ -57,13 +57,14 @@ const registerProject = async ({ pool, flags }: CommandInput) => {
     'config-file': configFile
   } = flags;
   if (!workspace || !repo || !email || !name) throw new SetupError(USAGE);
+  const owner = { email, ...checked(memberNameSchema, { name }, { name: 'owner-name' }) };
   const result = await addProject(
     pool,
     { github: githubClient(), agents: agentsPort() },
     {
       workspace,
       repo,
-      owner: { email, name },
+      owner,
       ...(configFile ? { configYaml: await Bun.file(configFile).text() } : {})
     }
   );

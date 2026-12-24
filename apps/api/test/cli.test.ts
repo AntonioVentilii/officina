@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { INPUT_LIMITS } from '@officina/core';
+import { Pool } from 'pg';
 import { decodeArgs } from '../src/cli';
+import { runCommand } from '../src/cli-commands';
 import { taskActionFor } from '../src/cli-decisions';
 
 describe('cli arguments', () => {
@@ -91,5 +93,13 @@ describe('cli arguments', () => {
     }
     expect(() => taskActionFor('changes', { note: '   ' })).toThrow('--note: ');
     expect(() => taskActionFor('cancel', { reason: '   ' })).toThrow('--reason: ');
+  });
+
+  test("a new project's owner has a name held to the limit every member's is", async () => {
+    const flags = { workspace: 'Acme', repo: 'acme/app', 'owner-email': 'a@example.com' };
+    const long = 'x'.repeat(INPUT_LIMITS.memberName + 1);
+    await expect(
+      runCommand({ pool: new Pool(), flags: { ...flags, 'owner-name': long } }, ['add-project'])
+    ).rejects.toThrow('--owner-name: ');
   });
 });
