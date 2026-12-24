@@ -152,7 +152,7 @@ describe.skipIf(!url)('what a build round has to address', () => {
       client.release();
     }
     await appendTaskEvent(pool, { ...from, type: 'unblocked', payload: { answer: 'Key set.' } });
-    expect(await answersToBuild(pool, taskId)).toEqual([
+    expect(await answersToBuild(pool, taskId, 'last_build')).toEqual([
       { question: asked.question, answer: 'Say Preferences.' },
       { question: asked.question, answer: 'Key set.' }
     ]);

@@ -854,6 +854,50 @@ describe.skipIf(!url)('engine', () => {
     expect(briefsFor(agents, 'spec')[1]).toContain('Change the settings title.');
   });
 
+  /** A build whose question was answered, checked by people who then asked for a change. */
+  const askedAndSentBack = async (github: ReturnType<typeof fakeGitHub>) => {
+    const taskId = await taskInReady(github, createFakePort(succeed));
+    let asked = false;
+    const agents = createFakePort((request) => {
+      if (asked || request.metadata.role !== 'builder') return succeed(request);
+      asked = true;
+      return [toolUse({ outcome: 'blocked', question: 'Which title?' }), idle('end_turn')];
+    });
+    const deps = { pool, github: github.port, agents, publicUrl: PUBLIC_URL };
+    await tick(deps, seeded.projectId);
+    await applyOrThrow(pool, taskId, { type: 'answer', text: 'Preferences.' }, seeded.owner);
+    await untilVerifying(deps, taskId);
+    const again = { type: 'request_changes', note: 'Cover the Italian screens too.' } as const;
+    await applyOrThrow(pool, taskId, again, seeded.owner);
+    return { taskId, agents, deps };
+  };
+
+  test('so does what people asked and answered while it was built', async () => {
+    const { taskId, agents, deps } = await askedAndSentBack(fakeGitHub());
+    // The fix round grew past the lane, and a maintainer picked Split.
+    await pool.query("update tasks set stage = 'speccing', assignee = null where id = $1", [
+      taskId
+    ]);
+    await runAgentStep(deps, taskId, 'spec');
+    const brief = briefsFor(agents, 'spec').at(-1);
+    expect(brief).toContain('Cover the Italian screens too.');
+    expect(brief).toContain('Which title?');
+  });
+
+  test('a build started again from the default branch reads all people asked since the plan', async () => {
+    const { taskId, agents, deps } = await askedAndSentBack(fakeGitHub());
+    await runAgentStep(deps, taskId, 'builder');
+    // The pull request was closed and its branch deleted: nothing holds the earlier rounds' work.
+    await pool.query("update tasks set stage = 'building', head_sha = null where id = $1", [
+      taskId
+    ]);
+    await runAgentStep(deps, taskId, 'builder');
+    const brief = briefsFor(agents, 'builder').at(-1);
+    expect(brief).toContain('First round');
+    expect(brief).toContain('Cover the Italian screens too.');
+    expect(brief).toContain('Preferences.');
+  });
+
   test("the spec agent's question is in the thread its next session reads", async () => {
     const taskId = await taskInSpeccing();
     let asked = false;

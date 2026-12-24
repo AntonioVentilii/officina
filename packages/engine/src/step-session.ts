@@ -8,6 +8,7 @@ import {
 } from '@officina/core';
 import {
   answersToBuild,
+  type AnsweredQuestion,
   appendRunEvent,
   changesAskedOfPlan,
   countInterviewQuestions,
@@ -163,10 +164,13 @@ export const taskBriefFields = (context: StoredTaskContext, config: ProjectConfi
 const briefHeadOf = (head: ReviewHead | null) =>
   head ? { sha: head.sha, pullRequest: head.pullRequest } : undefined;
 
+const askedDuringBuild = ({ question, answer }: AnsweredQuestion): string =>
+  `Asked during the build:\n\n${question}\n\nAnswer:\n\n${answer}`;
+
 /**
  * The thread as the spec agent and the interviewer read it. The plan written before, sent back or
- * to be split, follows it with what people asked to change: each session starts anew, and neither is
- * written in the thread.
+ * to be split, follows it with what people asked to change and what the build asked them: each session
+ * starts anew, and none of it is whole in the thread.
  */
 const requestThreadOf = async (step: Step): Promise<string[]> => {
   const { pool } = step.deps;
@@ -177,18 +181,28 @@ const requestThreadOf = async (step: Step): Promise<string[]> => {
   return [
     ...comments,
     `The plan before this one, version ${task.specVersion}:\n\n${latestSpec}`,
-    ...changes.map((note) => `What they asked to change in it:\n\n${note}`)
+    ...changes.map((note) => `What they asked to change in it:\n\n${note}`),
+    ...(await answersToBuild(pool, step.taskId, 'plan')).map(askedDuringBuild)
   ];
 };
 
-/** What a build round starts from: the reviews and checks to answer, and the answers it asked for. */
-const buildNotesOf = async (step: Step, inputs: SessionInputs): Promise<string[]> => [
-  ...inputs.githubReviews.filter((review) => review.carried).map(carriedReviewNotes),
-  ...(await feedbackSinceLastPush(step.deps.pool, step.taskId)),
-  ...(await answersToBuild(step.deps.pool, step.taskId)).map(
-    ({ question, answer }) => `Asked during the build:\n\n${question}\n\nAnswer:\n\n${answer}`
-  )
-];
+/**
+ * What a build round starts from: the reviews and checks to answer, and the answers it asked for. A
+ * push holds what was asked before it, but a build that starts again from the default branch, its
+ * pull request closed and its branch gone, has none of it: it reads all people asked since the plan.
+ */
+const buildNotesOf = async (step: Step, inputs: SessionInputs): Promise<string[]> => {
+  const { pool } = step.deps;
+  const onBranch = onTaskBranch(step, inputs);
+  const answers = await answersToBuild(pool, step.taskId, onBranch ? 'last_build' : 'plan');
+  return [
+    ...inputs.githubReviews.filter((review) => review.carried).map(carriedReviewNotes),
+    ...(onBranch
+      ? await feedbackSinceLastPush(pool, step.taskId)
+      : await changesAskedOfPlan(pool, step.taskId)),
+    ...answers.map(askedDuringBuild)
+  ];
+};
 
 const briefFor = async (step: Step, inputs: SessionInputs) => {
   const { context, config, role, taskId } = step;
