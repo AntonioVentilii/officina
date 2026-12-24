@@ -2,6 +2,7 @@ import { ENGINE, errorText, parseProjectConfig, type Actor } from '@officina/cor
 import { appendTaskEvent, hasTaskEvent, loadTaskContext } from '@officina/db';
 import { COPILOT_REVIEWERS } from '@officina/github';
 import type { Pool } from 'pg';
+import { eachTaskOnItsOwn, type TaskFailure } from './each-task';
 import type { OnBehalf } from './on-behalf';
 
 /**
@@ -76,17 +77,16 @@ export const requestCopilotReviews = async (
   pool: Pool,
   taskIds: readonly string[],
   onBehalf?: OnBehalf
-) => {
-  for (const taskId of taskIds) {
+): Promise<TaskFailure[]> =>
+  eachTaskOnItsOwn(taskIds, async (taskId) => {
     const context = await loadTaskContext(pool, taskId);
-    if (!context?.pullRequest) continue;
+    if (!context?.pullRequest) return;
     const config = parseProjectConfig(context.rawConfig);
-    if (!config.ok || !config.config.pullRequest.copilotReview) continue;
+    if (!config.ok || !config.config.pullRequest.copilotReview) return;
     await askCopilotToReview(pool, onBehalf, {
       taskId,
       requesterId: context.task.requesterId,
       repo: context.repo,
       pullRequest: context.pullRequest
     });
-  }
-};
+  });

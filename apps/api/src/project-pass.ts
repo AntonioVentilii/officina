@@ -110,15 +110,11 @@ const AFTER_DUE_STEPS: readonly PassStep[] = [
   {
     failed: 'copilot review request failed',
     run: (pass) =>
-      withActive(pass, async (active) => {
-        await requestCopilotReviews(pass.pool, active, pass.onBehalf);
-        return [];
-      })
+      withActive(pass, (active) => requestCopilotReviews(pass.pool, active, pass.onBehalf))
   },
   {
     failed: 'auto-merge cancel failed',
-    run: ({ pool, github, projectId }) =>
-      caught(cancelStaleAutoMerges(pool, github, projectId).then(() => []))
+    run: ({ pool, github, projectId }) => caught(cancelStaleAutoMerges(pool, github, projectId))
   }
 ];
 
@@ -139,7 +135,8 @@ export const passProject = async (
 ) => {
   const pass = { ...input, projectId, active: await listActiveTaskIds(input.pool, projectId) };
   await runSteps(BEFORE_DUE_STEPS, pass, log);
-  const { due } = await collectDueSteps(input, projectId);
+  const { due, failures } = await collectDueSteps(input, projectId);
+  for (const failure of failures) log('due step check failed', { projectId, ...failure });
   await runSteps(AFTER_DUE_STEPS, pass, log);
   return due;
 };
