@@ -37,7 +37,7 @@ const createTask = async ({ pool, flags }: CommandInput) => {
     ...targetOf(flags),
     title: need(flags.title, 'title'),
     request: need(flags.request, 'request'),
-    skipInterview: flags['skip-interview'] || (flags.interview ? false : undefined)
+    interview: flags['skip-interview'] ? false : flags.interview || undefined
   });
   console.log(
     stage === 'request'

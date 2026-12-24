@@ -45,10 +45,10 @@ interface NamedRequest {
 export const findRequestedTask = async (
   db: Queryable,
   request: NamedRequest
-): Promise<{ id: string; stage: Task['stage'] } | null> =>
+): Promise<{ number: number; stage: Task['stage'] } | null> =>
   (
-    await db.query<{ id: string; stage: Task['stage'] }>(
-      `select id, stage from tasks
+    await db.query<{ number: number; stage: Task['stage'] }>(
+      `select number, stage from tasks
        where project_id = $1 and requester_id = $2 and request_id = $3`,
       [request.projectId, request.requesterId, request.requestId]
     )

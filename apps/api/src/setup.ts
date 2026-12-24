@@ -133,7 +133,7 @@ export const addProject = async (
       repo: input.repo,
       installationId,
       defaultBranch,
-      config: Bun.YAML.parse(configYaml)
+      config: parsed.raw
     });
     const role: Role = 'owner';
     await setProjectRole(client, { projectId, memberId: ownerId, role });

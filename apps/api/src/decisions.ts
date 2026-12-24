@@ -181,6 +181,6 @@ export const actOnTaskAs = async (
   const recorded = result.events.find((event) => event.type === 'approval_recorded');
   return {
     stage: result.task.stage,
-    ...(recorded && recorded.type === 'approval_recorded' ? { satisfied: recorded.satisfied } : {})
+    ...(recorded ? { satisfied: recorded.satisfied } : {})
   };
 };

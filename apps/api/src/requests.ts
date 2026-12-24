@@ -14,7 +14,6 @@ import {
   inTransaction,
   insertTask,
   loadProjectMember,
-  loadTaskContext,
   lockProjectConfig,
   nameRequestedTask
 } from '@officina/db';
@@ -22,14 +21,19 @@ import type { Pool, PoolClient } from 'pg';
 import { ERROR_TEXT, TaskCommandError } from './task-errors';
 import { actorOf, resolveTarget, type ProjectActor, type Target } from './task-target';
 
+interface OpenedRequest {
+  readonly number: number;
+  readonly stage: string;
+}
+
 interface RequestInput {
   readonly title: string;
   readonly request: string;
   /**
-   * Skip the interviewer and go straight to triage (`true`), or have it (`false`); left out, as
+   * Have the interviewer ask first (`true`), or go straight to triage (`false`); left out, as
    * `interviewsByDefault` decides for the requester. The project's config can turn it off for all.
    */
-  readonly skipInterview?: boolean | undefined;
+  readonly interview?: boolean | undefined;
   /**
    * The client's name for this request, the same each time it sends it again: a repeat from the
    * same person finds the task the first one opened, rather than opening and interviewing twice.
@@ -44,19 +48,19 @@ interface RequestInput {
 export const createRequest = async (
   pool: Pool,
   input: Target & RequestInput
-): Promise<{ number: number; stage: string }> =>
+): Promise<OpenedRequest> =>
   createRequestAs(pool, {
     ...(await resolveTarget(pool, input)),
     title: input.title,
     request: input.request,
-    skipInterview: input.skipInterview,
+    interview: input.interview,
     requestId: input.requestId
   });
 
 export const createRequestAs = async (
   pool: Pool,
   input: ProjectActor & RequestInput
-): Promise<{ number: number; stage: string }> => {
+): Promise<OpenedRequest> => {
   const { projectId, memberId } = input;
   const actor = actorOf(input);
   // A request starts paid agent runs, so reading the board is not enough to open one.
@@ -70,12 +74,12 @@ export const createRequestAs = async (
   // from one read of the config, taken under the project's lock: a task never exists without its
   // request, and one that skips the interviewer is never seen waiting for it. The same lock makes
   // a repeat of this request wait for the first and then find its task.
-  const opened = await inTransaction(pool, async (client) => {
+  return inTransaction(pool, async (client) => {
     const config = parseProjectConfig(await lockProjectConfig(client, projectId));
     const before = await openedBefore(client, input);
-    if (before) return before;
+    if (before) return { number: before.number, stage: before.stage };
     const { guards, hold } = guardRequest(config, member, input);
-    const { task } = await insertTask(client, {
+    const { task, number } = await insertTask(client, {
       projectId,
       title: input.title,
       requesterId: memberId,
@@ -85,22 +89,16 @@ export const createRequestAs = async (
       ...(hold ? { hold } : {})
     });
     if (input.requestId) await nameRequestedTask(client, task.id, input.requestId);
-    const interview = interviewsRequest(
-      config,
-      member,
-      input.skipInterview === undefined ? undefined : !input.skipInterview
-    );
-    if (interview || hold) return task;
+    if (interviewsRequest(config, member, input.interview) || hold)
+      return { number, stage: task.stage };
     const submitted = await applyCommandIn(client, {
       taskId: task.id,
       command: { type: 'submit_request' },
       actor
     });
     if (!submitted.ok) throw new TaskCommandError(ERROR_TEXT[submitted.error]);
-    return submitted.task;
+    return { number, stage: submitted.task.stage };
   });
-  const { number } = (await loadTaskContext(pool, opened.id))!;
-  return { number, stage: opened.stage };
 };
 
 /** The task an earlier send of this same request opened, when the client named the request. */

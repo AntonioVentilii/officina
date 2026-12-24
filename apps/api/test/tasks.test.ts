@@ -39,7 +39,7 @@ describe.skipIf(!url)('task commands', () => {
   const request = {
     title: 'Replace "Wager"',
     request: 'Battle screens say Wager; use prediction wording.',
-    skipInterview: true
+    interview: false
   };
 
   test('create opens a request in triage with the request text as its first comment', async () => {
@@ -50,7 +50,7 @@ describe.skipIf(!url)('task commands', () => {
   });
 
   test('a request sent again with the same id finds the task the first one opened', async () => {
-    const named = { ...request, skipInterview: false, requestId: 'form-1' };
+    const named = { ...request, interview: true, requestId: 'form-1' };
     const sent = await Promise.all([createRequest(pool, named), createRequest(pool, named)]);
     expect(sent).toEqual([
       { number: 1, stage: 'request' },
@@ -64,7 +64,7 @@ describe.skipIf(!url)('task commands', () => {
     expect(await createRequest(pool, { ...named, requestId: 'form-2' })).toMatchObject({
       number: 2
     });
-    expect(await createRequest(pool, { ...request, skipInterview: false })).toMatchObject({
+    expect(await createRequest(pool, { ...request, interview: true })).toMatchObject({
       number: 3
     });
   });
@@ -93,7 +93,7 @@ describe.skipIf(!url)('task commands', () => {
   });
 
   test("left out, the owner's request skips the interview and a contributor's gets it", async () => {
-    const { skipInterview: _skip, ...plain } = request;
+    const { interview: _skip, ...plain } = request;
     expect(await createRequest(pool, plain)).toEqual({ number: 1, stage: 'triage' });
     await invite(pool, {
       publicUrl: 'x',
@@ -283,7 +283,7 @@ describe.skipIf(!url)('task commands', () => {
   });
 
   test('a request that asks for the interview waits for it and can be submitted as is', async () => {
-    expect(await createRequest(pool, { ...request, skipInterview: false })).toEqual({
+    expect(await createRequest(pool, { ...request, interview: true })).toEqual({
       number: 1,
       stage: 'request'
     });

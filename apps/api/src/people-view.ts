@@ -6,7 +6,6 @@ import {
   effectivePolicy,
   eligibleMembers,
   gateSubject,
-  parseProjectConfig,
   policyContext,
   sameRequirement,
   type Approval,
@@ -93,9 +92,9 @@ export const peopleView = (
   facts: ProjectFacts,
   recorded: { readonly approvals: readonly Approval[]; readonly events: readonly TaskEventRow[] }
 ) => {
-  const config = parseProjectConfig(facts.rawConfig);
+  const { config } = facts;
   const name = (id: string) => facts.names.get(id) ?? 'a former member';
-  const gates = config.ok
+  const gates = config
     ? GATE_PEOPLE.map(({ gate, does }) => {
         const subject = gateSubject(row, gate);
         const approved = new Set(
@@ -103,11 +102,11 @@ export const peopleView = (
             .filter((approval) => subject !== null && approval.subject === subject)
             .map((approval) => approval.memberId)
         );
-        const context = policyContext(config.config, row, gate, {
+        const context = policyContext(config, row, gate, {
           members: facts.members,
           subject: subject ?? ''
         });
-        const policy = effectivePolicy(config.config, row, gate);
+        const policy = effectivePolicy(config, row, gate);
         const waivedThen = waivedWhenPassed(recorded.events, gate, subject);
         const skipped = skippedGate(row, gate);
         // Nobody was asked to check a skipped result, so it names no approvers.
@@ -150,7 +149,7 @@ export const peopleView = (
       ? { by: 'person' as const, reason: byPerson, who: developers }
       : { by: 'agent' as const, reason: null, who: [] },
     merge: {
-      by: mergedBy(row.approvalPlans.verifying, config.ok ? config.config : null),
+      by: mergedBy(row.approvalPlans.verifying, config),
       who: facts.members.filter((member) => can(member, 'merge')).map((member) => name(member.id))
     }
   };

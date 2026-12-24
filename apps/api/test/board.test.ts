@@ -426,7 +426,7 @@ describe.skipIf(!url)('board api', () => {
     await createRequest(pool, {
       title: 'Rename settings',
       request: 'Call it Preferences.',
-      skipInterview: true
+      interview: false
     });
 
     const board = await json<BoardAnswer>(
@@ -476,7 +476,7 @@ describe.skipIf(!url)('board api', () => {
     await createRequest(pool, {
       title: 'Rename settings',
       request: 'Call it Preferences.',
-      skipInterview: true
+      interview: false
     });
     const tim = await signIn(
       await invite(pool, {
@@ -603,7 +603,7 @@ describe.skipIf(!url)('board api', () => {
     await createRequest(pool, {
       title: 'Rename settings',
       request: 'Call it Preferences.',
-      skipInterview: true
+      interview: false
     });
     const taskId = (await findTaskIdByNumber(pool, seeded.projectId, 1))!;
     const path = `/api/projects/${seeded.projectId}/tasks/1`;
@@ -709,7 +709,7 @@ describe.skipIf(!url)('board api', () => {
     await createRequest(pool, {
       title: 'Rename settings',
       request: 'Call it Preferences.',
-      skipInterview: true
+      interview: false
     });
     const taskId = (await findTaskIdByNumber(pool, seeded.projectId, 1))!;
     const path = `/api/projects/${seeded.projectId}/tasks/1`;
@@ -777,7 +777,7 @@ describe.skipIf(!url)('board api', () => {
     await createRequest(pool, {
       title: 'Rename settings',
       request: 'Call it Preferences.',
-      skipInterview: true
+      interview: false
     });
     const taskId = (await findTaskIdByNumber(pool, seeded.projectId, 1))!;
     const path = `/api/projects/${seeded.projectId}/tasks/1`;
@@ -815,7 +815,7 @@ describe.skipIf(!url)('board api', () => {
     await createRequest(pool, {
       title: 'Rename settings',
       request: 'Call it Preferences.',
-      skipInterview: true
+      interview: false
     });
     const taskId = (await findTaskIdByNumber(pool, seeded.projectId, 1))!;
     const run = await pool.query<{ id: string }>(
@@ -1018,7 +1018,7 @@ describe.skipIf(!url)('board api', () => {
     await createRequest(pool, {
       title: 'Investor deck',
       request: 'Draft the investor deck.',
-      skipInterview: true
+      interview: false
     });
     const taskId = (await findTaskIdByNumber(pool, seeded.projectId, 1))!;
     const path = `/api/projects/${seeded.projectId}/tasks/1`;
@@ -1118,7 +1118,7 @@ describe.skipIf(!url)('board api', () => {
     await createRequest(pool, {
       title: 'Book a call',
       request: 'Let investors book a call with the founders.',
-      skipInterview: true
+      interview: false
     });
     const taskId = (await findTaskIdByNumber(pool, seeded.projectId, 1))!;
     await applyCommand(pool, {
@@ -1176,7 +1176,7 @@ describe.skipIf(!url)('board api', () => {
     await createRequest(pool, {
       title: 'Book a call',
       request: 'Let investors book a call with the founders.',
-      skipInterview: true
+      interview: false
     });
     const taskId = (await findTaskIdByNumber(pool, seeded.projectId, 1))!;
     // Held for the owner as a product decision was before decisions went to whoever holds product.
@@ -1244,7 +1244,7 @@ describe.skipIf(!url)('board api', () => {
     await createRequest(pool, {
       title: 'Publish the deck',
       request: 'Put it on deck.example.app.',
-      skipInterview: true
+      interview: false
     });
     const taskId = (await findTaskIdByNumber(pool, seeded.projectId, 1))!;
     const engine = { kind: 'engine' } as const;
@@ -1417,7 +1417,7 @@ describe.skipIf(!url)('board api', () => {
     await createRequest(pool, {
       title: 'Publish the deck',
       request: 'Put it on deck.example.app.',
-      skipInterview: true
+      interview: false
     });
     const taskId = (await findTaskIdByNumber(pool, seeded.projectId, 1))!;
     const path = `/api/projects/${seeded.projectId}/tasks/1`;
@@ -1480,7 +1480,7 @@ describe.skipIf(!url)('board api', () => {
     await createRequest(pool, {
       title: 'Port the room',
       request: 'Bring the room up to V8.',
-      skipInterview: true
+      interview: false
     });
     const taskId = (await findTaskIdByNumber(pool, seeded.projectId, 1))!;
     const path = `/api/projects/${seeded.projectId}/tasks/1`;
@@ -1541,7 +1541,7 @@ describe.skipIf(!url)('board api', () => {
     await createRequest(pool, {
       title: 'Rename settings',
       request: 'Call it Preferences.',
-      skipInterview: true
+      interview: false
     });
     const watcher = await signIn(
       await invite(pool, {
@@ -1607,7 +1607,7 @@ describe.skipIf(!url)('board api', () => {
     await createRequest(pool, {
       title: 'Rename settings',
       request: 'Call it Preferences.',
-      skipInterview: true
+      interview: false
     });
     const taskId = (await findTaskIdByNumber(pool, seeded.projectId, 1))!;
     const run = await startRun(pool, {
@@ -1645,7 +1645,7 @@ describe.skipIf(!url)('board api', () => {
     await createRequest(pool, {
       title: 'Rename settings',
       request: 'Call it Preferences.',
-      skipInterview: true
+      interview: false
     });
     const taskId = (await findTaskIdByNumber(pool, seeded.projectId, 1))!;
     const run = await startRun(pool, {
@@ -1905,7 +1905,7 @@ describe.skipIf(!url)('board api', () => {
       memberId: rows[0]!.member_id,
       title: 'Their task',
       request: 'Only for their project.',
-      skipInterview: true
+      interview: false
     });
     const taskId = (await findTaskIdByNumber(pool, other, 1))!;
     const run = await startRun(pool, {
@@ -2057,7 +2057,7 @@ describe.skipIf(!url)('board api', () => {
     await createRequest(pool, {
       title: 'Rename settings',
       request: 'Call it Preferences.',
-      skipInterview: true
+      interview: false
     });
     const taskId = (await findTaskIdByNumber(pool, seeded.projectId, 1))!;
     const run = await startRun(pool, {
@@ -2084,7 +2084,7 @@ describe.skipIf(!url)('board api', () => {
     await createRequest(pool, {
       title: 'Rename settings',
       request: 'Call it Preferences.',
-      skipInterview: true
+      interview: false
     });
     const taskId = (await findTaskIdByNumber(pool, seeded.projectId, 1))!;
     const run = await startRun(pool, {
@@ -2253,7 +2253,7 @@ describe.skipIf(!url)('board api', () => {
     await createRequest(pool, {
       title: 'Rename settings',
       request: 'Call it Preferences.',
-      skipInterview: true
+      interview: false
     });
     const taskId = (await findTaskIdByNumber(pool, seeded.projectId, 1))!;
     const run = await startRun(pool, {
@@ -2578,7 +2578,7 @@ describe.skipIf(!url)('board api', () => {
     createRequest(pool, {
       title: 'Rename settings',
       request: 'Call it Preferences.',
-      skipInterview: true
+      interview: false
     });
 
   test('database changes reach open boards as events', async () => {
