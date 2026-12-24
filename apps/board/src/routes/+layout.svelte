@@ -131,7 +131,7 @@
     }}
   />
 {/if}
-{#if draft}
+{#if session.status === 'ready' && draft}
   <NewRequest {draft} onclose={() => (draft = null)} />
 {/if}
 

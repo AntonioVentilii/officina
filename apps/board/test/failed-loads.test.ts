@@ -8,8 +8,12 @@ import type { Run } from '../src/lib/types';
 const { default: NewRequest } = await import('../src/lib/components/NewRequest.svelte');
 const { default: RunLog } = await import('../src/lib/components/RunLog.svelte');
 const { default: TaskDrawer } = await import('../src/lib/components/TaskDrawer.svelte');
+const { createRawSnippet } = await import('svelte');
+const { page } = await import('./app.svelte.ts');
+const { default: Layout } = await import('../src/routes/+layout.svelte');
 const { default: MembersPage } = await import('../src/routes/members/+page.svelte');
 const { default: SignInPage } = await import('../src/routes/signin/+page.svelte');
+const { guide } = await import('../src/lib/state/guide.svelte.ts');
 const { live: shared } = await import('../src/lib/state/live.svelte.ts');
 const { session } = await import('../src/lib/state/session.svelte.ts');
 
@@ -164,6 +168,30 @@ describe('a session that ended', () => {
     expect(session.status).toBe('signed-out');
     expect(view.page.querySelector('dialog [role=alert]')).toBeNull();
     await view.close();
+  });
+
+  test('takes the request form of the guide away with the page behind it', async () => {
+    const { EventSource } = globalThis;
+    Object.assign(globalThis, {
+      EventSource: class extends browser.EventTarget {
+        close() {}
+      }
+    });
+    answer = ({ path }) => (path === '/api/me' ? signedIn() : new Promise(() => {}));
+    guide.open = true;
+    const view = await mountComponent(Layout, {
+      children: createRawSnippet<[]>(() => ({ render: () => '<p></p>' }))
+    });
+    await view.click('Report a bug');
+    expect(view.find('button', 'Open request')).toBeDefined();
+    answer = () => refused(401, 'sign in first');
+    view.page.querySelector('form')?.requestSubmit();
+    await drawn();
+    expect(page.url.pathname).toBe('/signin');
+    expect(view.page.querySelector('dialog')).toBeNull();
+    await view.close();
+    page.url = new URL('http://localhost/');
+    Object.assign(globalThis, { EventSource });
   });
 });
 
