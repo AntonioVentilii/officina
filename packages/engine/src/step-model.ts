@@ -1,7 +1,7 @@
 import { failedAttempts, latestPush, predictedPaths, recordRunModel } from '@officina/db';
-import { PINNED_RESOLVER, ROLE_MODELS, type AgentModel, type RunnerRole } from '@officina/runner';
+import { PINNED_RESOLVER, type AgentModel, type RunnerRole } from '@officina/runner';
 import type { ClaimedStep } from './claim';
-import { chooseModel, type StepModel, type StepSignals } from './model-choice';
+import { chooseModel, roleDefault, type StepModel, type StepSignals } from './model-choice';
 import type { EngineDependencies, Step } from './step';
 
 /** What the rule reads about a step: the task, the project's config and the task's earlier runs. */
@@ -50,5 +50,4 @@ export const roleModel = (
   deps: EngineDependencies,
   step: ClaimedStep,
   role: RunnerRole
-): Promise<AgentModel> =>
-  settle(deps, step.runId, { ...ROLE_MODELS[role], reason: 'role default' });
+): Promise<AgentModel> => settle(deps, step.runId, roleDefault(role));
