@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { withoutNul } from '@officina/core';
 import {
   createConnectorCode,
   loadConnectorClient,
@@ -110,7 +111,7 @@ const registrationSchema = z.object({
 
 /** RFC 7591 dynamic client registration, for public clients only. */
 export const registerClient = async (pool: Pool, body: unknown) => {
-  const parsed = registrationSchema.safeParse(body);
+  const parsed = registrationSchema.safeParse(withoutNul(body));
   if (!parsed.success)
     throw new OAuthError('invalid_client_metadata', 'redirect_uris must list 1 to 5 addresses');
   const input = parsed.data;
@@ -170,7 +171,7 @@ export type AuthorizationProblem =
 const textFields =
   (source: Record<string, unknown>) =>
   (key: string): string | null => {
-    const value = source[key];
+    const value = withoutNul(source[key]);
     return typeof value === 'string' ? value : null;
   };
 

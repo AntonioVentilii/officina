@@ -350,6 +350,24 @@ describe.skipIf(!url)('connector for Claude', () => {
     ).toHaveLength(1);
   });
 
+  test('a NUL character in what an app sends to be authorized is dropped, or gets the usual refusal', async () => {
+    const registered = await handle('/oauth/register', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ client_name: 'Cla\u0000ude', redirect_uris: [CALLBACK] })
+    });
+    expect(registered.status).toBe(201);
+    expect(await json(registered)).toMatchObject({ client_name: 'Claude' });
+
+    const { query } = authorizationRequest('un\u0000known');
+    expect((await handle(`/oauth/authorize?${query}`)).headers.get('location')).toBe(
+      `${PUBLIC_URL}/connect?error=unknown_client`
+    );
+    const refused = await form(codeExchange('un\u0000known', 'co\u0000de', 'verifier'));
+    expect(refused.status).toBe(401);
+    expect((await json<ErrorAnswer>(refused)).error).toBe('invalid_client');
+  });
+
   test('two concurrent uses of one code never both get tokens', async () => {
     const client = await json<ClientAnswer>(await register());
     const { code, verifier } = await authorizeCode(client.client_id);
