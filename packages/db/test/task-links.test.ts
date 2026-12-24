@@ -2,7 +2,13 @@ import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 import { ENGINE } from '@officina/core';
 import { Pool } from 'pg';
 import { applyCommand, buildLinksOf, inTransaction, setTaskLinks } from '../src';
-import { applyOrThrow, createReadyTask, resetAndSeed, type Seeded } from './seed';
+import {
+  applyOrThrow,
+  createReadyTask,
+  createTaskWithSplit,
+  resetAndSeed,
+  type Seeded
+} from './seed';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -90,6 +96,13 @@ describe.skipIf(!url)('task links', () => {
     expect(await link(sub.id, parent.id, [other.id])).toEqual({ changed: false, problem: 'cycle' });
     await link(sub.id, parent.id, []);
     expect(await link(other.id, null, [sub.id])).toEqual({ changed: true, problem: null });
+  });
+
+  test('a task that proposes a split gets no parent, so approving it can still open its sub-tasks', async () => {
+    const parent = await createReadyTask(pool, seeded, 'Settings', ['src/a.ts']);
+    const split = await createTaskWithSplit(pool, seeded);
+    expect(await link(split, parent.id, [])).toEqual({ changed: false, problem: 'split_proposed' });
+    expect(await linkEvents(split)).toEqual([]);
   });
 
   test("a task's files are its current spec's paths, and a sibling in flight adds what it pushed", async () => {

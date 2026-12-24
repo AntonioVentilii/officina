@@ -108,7 +108,7 @@ describe('parentCloses', () => {
 
 describe('linkProblem', () => {
   const valid: LinkPlan = {
-    task: { number: 4, stage: 'ready', hasSubtasks: false },
+    task: { number: 4, stage: 'ready', hasSubtasks: false, splitProposed: false },
     parent: { number: 2, stage: 'spec_review', hasParent: false },
     after: [{ number: 3, stage: 'building' }],
     edges: [[3, 5]]
@@ -139,6 +139,12 @@ describe('linkProblem', () => {
   test('sub-tasks go one level deep', () => {
     expect(linkProblem({ ...valid, parent: { ...valid.parent!, hasParent: true } })).toBe('nested');
     expect(linkProblem({ ...valid, task: { ...valid.task, hasSubtasks: true } })).toBe('nested');
+  });
+
+  test('a task that proposes a split gets no parent, though it may still wait for others', () => {
+    const task = { ...valid.task, splitProposed: true };
+    expect(linkProblem({ ...valid, task })).toBe('split_proposed');
+    expect(linkProblem({ ...valid, task, parent: null })).toBeNull();
   });
 
   test('a task cannot wait for a task already cancelled or declined', () => {

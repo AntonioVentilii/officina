@@ -70,11 +70,22 @@ export const parentCloses = (subtasks: readonly Pick<LinkedTask, 'stage'>[]): bo
   subtasks.some((task) => task.stage === 'done');
 
 export type LinkProblem =
-  'self' | 'task_started' | 'parent_started' | 'nested' | 'dependency_closed' | 'cycle';
+  | 'self'
+  | 'task_started'
+  | 'parent_started'
+  | 'nested'
+  | 'split_proposed'
+  | 'dependency_closed'
+  | 'cycle';
 
 /** The links a person asks for, with what deciding them needs to know. */
 export interface LinkPlan {
-  readonly task: { readonly number: number; readonly stage: Stage; readonly hasSubtasks: boolean };
+  readonly task: {
+    readonly number: number;
+    readonly stage: Stage;
+    readonly hasSubtasks: boolean;
+    readonly splitProposed: boolean;
+  };
   readonly parent: {
     readonly number: number;
     readonly stage: Stage;
@@ -113,13 +124,17 @@ const reaches = (
   return false;
 };
 
-/** Why the task may not get this parent: it is past `ready`, or it would nest a level deeper. */
+/**
+ * Why the task may not get this parent: it is past `ready`, or it would nest a level deeper, now or
+ * once the split the task proposes is approved and opens its sub-tasks.
+ */
 const problemWithParent = (
   task: LinkPlan['task'],
   parent: NonNullable<LinkPlan['parent']>
 ): LinkProblem | null => {
   if (!notStarted(parent.stage)) return 'parent_started';
-  return parent.hasParent || task.hasSubtasks ? 'nested' : null;
+  if (parent.hasParent || task.hasSubtasks) return 'nested';
+  return task.splitProposed ? 'split_proposed' : null;
 };
 
 /**
