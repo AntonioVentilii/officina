@@ -2,10 +2,7 @@ import type { Pool, PoolClient } from 'pg';
 
 type Queryable = Pool | PoolClient;
 
-/**
- * Every kind of access event. `via` says who acted when it was not the member themselves: a
- * member (`actor`) or the server's CLI.
- */
+/** Every kind of access event. */
 export const ACCESS_EVENT_TYPES = [
   'signed_in',
   'signed_out',
