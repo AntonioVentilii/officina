@@ -6,7 +6,16 @@ import { boardView, taskView } from '../board';
 import { reviewFindingsFor } from '../review-findings';
 import { viewerOf } from '../viewer';
 import { cardLine, taskText } from './task-text';
-import { NUMBER, PROJECT, projectFor, tool, type ToolContext, noSuchTask } from './tool';
+import {
+  NO_PROJECTS,
+  NUMBER,
+  PROJECT,
+  ToolError,
+  noSuchTask,
+  projectFor,
+  tool,
+  type ToolContext
+} from './tool';
 
 /** The tools that read: what waits on the person, what is in progress, one task in full. */
 /**
@@ -39,6 +48,7 @@ export const whatsWaitingOnMeTool = tool({
   }),
   readOnly: true,
   run: async (context, input) => {
+    if (context.projects.length === 0) throw new ToolError(NO_PROJECTS);
     const projects = input.project ? [projectFor(context, input.project)] : context.projects;
     const sections: string[] = [];
     for (const project of projects) {
