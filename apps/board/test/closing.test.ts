@@ -13,6 +13,12 @@ describe('CLOSING_SENTENCES', () => {
     );
   });
 
+  test('a closed task whose reason is kept from the reader says only how it closed', () => {
+    const closed = CLOSING_SENTENCES.closed!;
+    expect(closed({ stage: 'cancelled' })).toBe('cancelled it');
+    expect(closed({ stage: 'declined' })).toBe('declined it');
+  });
+
   test('an early merge names who merged it and when, and leaves out what GitHub did not say', () => {
     const merged = CLOSING_SENTENCES.pull_request_merged_early!;
     const at = '2026-11-20T12:35:07Z';
