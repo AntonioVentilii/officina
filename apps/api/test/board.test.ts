@@ -680,9 +680,7 @@ describe.skipIf(!url)('board api', () => {
     const gio = await signIn(await inviteAs(pool, 'Gio', 'contributor'));
     const visitor = await signIn(await inviteAs(pool, 'Visitor', 'watcher'));
     const tim = await signIn(await inviteAs(pool, 'Tim', 'contributor'));
-    const idOf = async (email: string) =>
-      (await pool.query<{ id: string }>('select id from members where email = $1', [email]))
-        .rows[0]!.id;
+    const gioId = await memberIdByEmail(pool, 'gio@example.com');
     await createRequest(pool, {
       title: 'Rename settings',
       request: 'Call it Preferences.',
@@ -705,7 +703,7 @@ describe.skipIf(!url)('board api', () => {
           depth: 'glance',
           rationale: 'A label.',
           extra: [{ requirement: { role: 'owner' }, reason: 'The settings screen is theirs.' }],
-          verifiers: [{ memberId: await idOf('gio@example.com'), reason: 'Knows the screen.' }]
+          verifiers: [{ memberId: gioId, reason: 'Knows the screen.' }]
         }
       },
       actor: { kind: 'agent', role: 'chooser', version: 1 }
@@ -734,9 +732,7 @@ describe.skipIf(!url)('board api', () => {
     expect((await json<TaskAnswer>(await call(visitor, path))).waitingOn.me).toBe(false);
 
     // Asked, but no longer allowed to approve a plan: it no longer waits on Gio.
-    await pool.query(`update project_roles set role = 'watcher' where member_id = $1`, [
-      await idOf('gio@example.com')
-    ]);
+    await pool.query(`update project_roles set role = 'watcher' where member_id = $1`, [gioId]);
     expect((await json<TaskAnswer>(await call(gio, path))).waitingOn.me).toBe(false);
   });
 
