@@ -167,7 +167,18 @@ export const createSdkPort = (client: Anthropic): ManagedAgentsPort => ({
     return { id: session.id };
   },
   async openStream(sessionId) {
-    return portEvents(await client.beta.sessions.events.stream(sessionId));
+    const stream = await client.beta.sessions.events.stream(sessionId);
+    const events = portEvents(stream);
+    return {
+      [Symbol.asyncIterator]: () => ({
+        next: () => events.next(),
+        // A generator nobody started does not reach the stream it reads, so it is closed here.
+        return: () => {
+          stream.controller.abort();
+          return events.return(undefined);
+        }
+      })
+    };
   },
   listEvents(sessionId) {
     return portEvents(client.beta.sessions.events.list(sessionId));

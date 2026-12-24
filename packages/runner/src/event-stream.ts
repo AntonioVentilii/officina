@@ -1,16 +1,15 @@
 import type { ManagedAgentsPort, SessionEvent } from './port';
-import { stops } from './session-stop';
 
 /** How many times a stream that closes or fails before its session stops is opened again. */
 export const MAX_STREAM_REOPENS = 5;
 
 /**
- * The session's events, each once, until it stops. A stream can close while the session still
- * works, or fail with its connection; ending the run then would revoke its token under a builder
- * still pushing. So it is opened again, first, and the history read next, which holds whatever was
+ * The session's events, each once, for a reader who leaves once one says it stopped. A stream can
+ * close while the session still works, or fail with its connection; ending the run then would revoke
+ * its token under a builder still pushing. So it is opened again, first, and the history read next, which holds whatever was
  * sent while it was closed. Only a failure of the last attempt is the run's own.
  */
-export async function* untilStopped(
+export async function* sessionEvents(
   port: ManagedAgentsPort,
   sessionId: string,
   first: AsyncIterable<SessionEvent>
@@ -18,8 +17,13 @@ export async function* untilStopped(
   const seen = new Set<string>();
   const reopened = async function* () {
     const stream = await port.openStream(sessionId);
-    yield* port.listEvents(sessionId);
-    yield* stream;
+    try {
+      yield* port.listEvents(sessionId);
+      yield* stream;
+    } finally {
+      // The history may already hold the end, so the stream is closed also when it was never read.
+      await stream[Symbol.asyncIterator]().return?.();
+    }
   };
   for (let attempt = 0; attempt <= MAX_STREAM_REOPENS; attempt++) {
     try {
@@ -27,7 +31,6 @@ export async function* untilStopped(
         if (seen.has(event.id)) continue;
         seen.add(event.id);
         yield event;
-        if (stops(event)) return;
       }
     } catch (error) {
       if (attempt === MAX_STREAM_REOPENS) throw error;

@@ -217,6 +217,40 @@ describe('executeRun', () => {
     ]);
   });
 
+  test('every stream opened is closed, also one whose history already held the end', async () => {
+    const port = createFakePort(() => [
+      running(),
+      toolUse(approve),
+      DROP,
+      whileClosed(idle('end_turn'))
+    ]);
+    let open = 0;
+    const report = await executeRun(
+      {
+        ...port,
+        openStream: async (sessionId) => {
+          const events = (await port.openStream(sessionId))[Symbol.asyncIterator]();
+          let closed = false;
+          open++;
+          return {
+            [Symbol.asyncIterator]: () => ({
+              next: () => events.next(),
+              return: async () => {
+                if (!closed) open--;
+                closed = true;
+                return { done: true, value: undefined };
+              }
+            })
+          };
+        }
+      },
+      { role: 'reviewer_spec', session, brief: 'Review it.' }
+    );
+    expect(report.outcome).toEqual({ kind: 'result', output: approve });
+    // The first ended by itself, which a reader does not close again.
+    expect(open).toBe(1);
+  });
+
   test('a result the session sent while the stream was closed is read from the history, once', async () => {
     const port = createFakePort(() => [
       running(),
