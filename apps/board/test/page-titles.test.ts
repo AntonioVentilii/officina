@@ -4,9 +4,6 @@ import { browser, mountComponent } from './components';
 import { signedIn, taskDetail } from './fixtures';
 import { serve } from './served';
 
-// The board slides its cards into place, which jsdom has nothing to say about.
-Object.assign(browser.Element.prototype, { getAnimations: () => [] });
-
 const { page } = await import('./app.svelte.ts');
 const { default: Board } = await import('../src/routes/+page.svelte');
 const { default: Task } = await import('../src/routes/tasks/[number]/+page.svelte');
