@@ -1,4 +1,9 @@
 import type { Sentences } from '#lib/event-sentences.ts';
+import type { ModelTierOption } from '#lib/types.ts';
+
+/** What forcing a tier means for the task's steps, with what it leaves on a stronger one. */
+export const forEveryStep = ({ label, except }: ModelTierOption): string =>
+  `${label} for every step${except && `; ${except}`}`;
 
 /**
  * The timeline's sentence for a tier forced on a task, or given back to the rule. Contributors read

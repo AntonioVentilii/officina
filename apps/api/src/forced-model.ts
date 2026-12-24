@@ -16,14 +16,22 @@ export const forcedTierFrom = (word: string): ModelTier | null => {
   throw new TaskCommandError(`the tier is one of ${MODEL_CHOICES.join(', ')}`, 400);
 };
 
-/** What of a task's work stays on a stronger tier than the one forced, for the end of a sentence. */
-const keptStronger = (forced: ModelTier): string =>
+/** What of a task's work stays on a stronger tier than the one forced; empty when nothing does. */
+export const keptStronger = (forced: ModelTier): string =>
   rolesAbove(forced)
-    .map(([role, tier]) => `; ${roleLabel(role)} stays on ${MODEL_TIER_LABELS[tier]}`)
-    .join('');
+    .map(([role, tier]) => `${roleLabel(role)} stays on ${MODEL_TIER_LABELS[tier]}`)
+    .join('; ');
+
+/** A model tier with its name and what it leaves out, as the board shows and offers it. */
+export const tierView = (tier: ModelTier) => ({
+  tier,
+  label: MODEL_TIER_LABELS[tier],
+  except: keptStronger(tier)
+});
 
 /** The model a task's agents run on, as `task show` and the connector's `show_task` say it. */
-export const modelLine = (forced: ModelTier | null): string =>
-  forced
-    ? `Model: ${MODEL_TIER_LABELS[forced]} for every agent step, forced by a maintainer${keptStronger(forced)}`
-    : 'Model: chosen by rule for each agent step';
+export const modelLine = (forced: ModelTier | null): string => {
+  if (!forced) return 'Model: chosen by rule for each agent step';
+  const { label, except } = tierView(forced);
+  return `Model: ${label} for every agent step, forced by a maintainer${except && `; ${except}`}`;
+};

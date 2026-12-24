@@ -1,6 +1,7 @@
 <script lang="ts">
   import { CircleHelp, Cpu, Pause, UserRound } from '@lucide/svelte';
   import { initials, money, since } from '#lib/format.ts';
+  import { forEveryStep } from '#lib/model-forced.ts';
   import { STAGE_LABELS, stageHue } from '#lib/stages.ts';
   import { look } from '#lib/state/look.svelte.ts';
   import { session } from '#lib/state/session.svelte.ts';
@@ -43,9 +44,7 @@
     <span class="stage">{STAGE_LABELS[card.stage]}</span>
     <span class="lane"><LaneChip lane={card.lane} /></span>
     {#if card.forcedModel}
-      <span
-        class="forced"
-        title="Every agent step runs on {card.forcedModel.label}, forced by a maintainer"
+      <span class="forced" title="Forced by a maintainer: {forEveryStep(card.forcedModel)}"
         ><Cpu size={12} />{card.forcedModel.label}</span
       >
     {/if}

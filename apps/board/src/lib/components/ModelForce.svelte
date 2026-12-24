@@ -1,5 +1,6 @@
 <script lang="ts">
   import { post } from '#lib/api.ts';
+  import { forEveryStep } from '#lib/model-forced.ts';
   import { session } from '#lib/state/session.svelte.ts';
   import { toasts } from '#lib/state/toasts.svelte.ts';
   import type { TaskDetail } from '#lib/types.ts';
@@ -26,11 +27,8 @@
         type: 'force_model',
         tier: tier === BY_RULE ? null : tier
       });
-      const label = task.modelTiers.find((option) => option.tier === tier)?.label;
-      toasts.show(
-        'ok',
-        label ? `Every agent step now runs on ${label}` : 'The rule picks the model again'
-      );
+      const forced = task.modelTiers.find((option) => option.tier === tier);
+      toasts.show('ok', forced ? forEveryStep(forced) : 'The rule picks the model again');
     } catch (error) {
       toasts.show('error', (error as Error).message);
     } finally {
@@ -52,13 +50,13 @@
     >
       <option value={BY_RULE}>Chosen by rule for each step</option>
       {#each task.modelTiers as option (option.tier)}
-        <option value={option.tier}>{option.label} for every step</option>
+        <option value={option.tier}>{forEveryStep(option)}</option>
       {/each}
     </select>
   {:else}
     <span id="task-{task.number}-model"
       >{task.forcedModel
-        ? `${task.forcedModel.label} for every step, forced by a maintainer`
+        ? `Forced by a maintainer: ${forEveryStep(task.forcedModel)}`
         : 'Chosen by rule for each step'}</span
     >
   {/if}
