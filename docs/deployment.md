@@ -82,7 +82,7 @@ A push to a project's default branch that changes `.github/officina.yml` refresh
 Kept as the runbook for a second instance.
 
 1. Create and attach Postgres to `vici-officina`.
-2. Stage every other secret the table above marks as set, then `fly deploy --ha=false` (one machine: two would run two schedulers, and each boot would fail the other's runs); confirm `https://vici-officina.fly.dev/health`, a log line `api listening` with `engine: true`, and `anthropic credentials` with `mode: federation`.
+2. Put the instance's own app name and `[env]` values in `fly.toml`: ours point the links, the GitHub callback and the federation at `vici-officina`. Stage every other secret the table above marks as set, then `fly deploy --ha=false` (one machine: two would run two schedulers, and each boot would fail the other's runs); confirm `https://vici-officina.fly.dev/health`, a log line `api listening` with `engine: true`, and `anthropic credentials` with `mode: federation`.
 3. Sync the agents: `fly ssh console --app vici-officina -C "bun apps/api/src/cli.ts setup-agents"`. Since agents sync on every boot this is now only a manual override.
 4. Install the GitHub App on the projects' repositories only (selected repositories): today `ViciApp/vici-app`, `ViciApp/vici-dataroom` and `AntonioVentilii/officina`.
 5. Register each of those repositories, one command per repository (here `ViciApp/vici-app`): `fly ssh console --app vici-officina -C "bun apps/api/src/cli.ts add-project --workspace vici --repo ViciApp/vici-app --owner-email <email> --owner-name Antonio"`. Until a repository has `.github/officina.yml` on its default branch, pass it with `--config-file`.
