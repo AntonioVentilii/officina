@@ -7,7 +7,7 @@ const commit = { sha: 'abc', branch: BRANCH };
 const answers =
   (statuses: unknown) =>
   async <T>(path: string): Promise<T> => {
-    if (path.endsWith('/check-suites?per_page=100'))
+    if (path.includes('/check-suites?'))
       return {
         check_suites: [
           { conclusion: 'success', head_branch: BRANCH, app: { name: 'Vercel' } },
@@ -44,19 +44,28 @@ describe('what already failed on a commit', () => {
     expect(failures).toEqual(['GitHub Actions: failure', 'preview: error (Build crashed)']);
   });
 
-  test('a commit status past the thirtieth counts too', async () => {
-    const statuses = Array.from({ length: 31 }, (_, index) => ({
-      state: index === 30 ? 'failure' : 'success',
+  test('reads every page of check suites and of commit statuses', async () => {
+    const suites = Array.from({ length: 101 }, (_, index) => ({
+      conclusion: index === 100 ? 'failure' : 'success',
+      head_branch: BRANCH,
+      app: { name: `suite ${index + 1}` }
+    }));
+    const statuses = Array.from({ length: 101 }, (_, index) => ({
+      state: index === 100 ? 'failure' : 'success',
       context: `check ${index + 1}`
     }));
-    // GitHub's page of statuses holds 30 unless the call asks for more.
     const get = async <T>(path: string): Promise<T> => {
-      const [route, query] = path.split('?');
-      if (!route!.endsWith('/status')) return { check_suites: [] } as T;
-      const size = Number(new URLSearchParams(query).get('per_page') ?? 30);
-      return { statuses: statuses.slice(0, size) } as T;
+      const query = new URLSearchParams(path.split('?')[1]);
+      // GitHub's page holds 30 unless the call asks for more.
+      const size = Number(query.get('per_page') ?? 30);
+      const from = (Number(query.get('page') ?? 1) - 1) * size;
+      const page = <I>(items: I[]) => items.slice(from, from + size);
+      return { check_suites: page(suites), statuses: page(statuses) } as T;
     };
-    expect(await failuresOn(get, 'ViciApp/vici-app', commit)).toEqual(['check 31: failure']);
+    expect(await failuresOn(get, 'ViciApp/vici-app', commit)).toEqual([
+      'suite 101: failure',
+      'check 101: failure'
+    ]);
   });
 
   test('still reads the check suites where the App may not read commit statuses yet', async () => {

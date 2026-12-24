@@ -1,4 +1,4 @@
-import { GitHubError } from './http';
+import { everyPage, GitHubError } from './http';
 
 /**
  * Check suite conclusions that mean the checks failed. `action_required` is not one: it waits for
@@ -77,20 +77,21 @@ export const failuresOn = async (
   ref: { readonly sha: string; readonly branch: string }
 ): Promise<string[]> => {
   const { sha, branch } = ref;
-  const suites = await get<{ check_suites?: CheckSuite[] }>(
-    `/repos/${repo}/commits/${sha}/check-suites?per_page=100`
+  const commit = `/repos/${repo}/commits/${sha}`;
+  const suites = await everyPage(
+    async (query) =>
+      (await get<{ check_suites?: CheckSuite[] }>(`${commit}/check-suites?${query}`))
+        .check_suites ?? []
   );
-  const statuses = await get<{ statuses?: CommitStatus[] }>(
-    `/repos/${repo}/commits/${sha}/status?per_page=100`
+  const statuses = await everyPage(
+    async (query) =>
+      (await get<{ statuses?: CommitStatus[] }>(`${commit}/status?${query}`)).statuses ?? []
   ).catch((error: unknown) => {
-    if (error instanceof GitHubError && (error.status === 403 || error.status === 404))
-      return { statuses: [] };
+    if (error instanceof GitHubError && (error.status === 403 || error.status === 404)) return [];
     throw error;
   });
   return [
-    ...(suites.check_suites ?? [])
-      .filter((suite) => suiteBranch(suite) === branch)
-      .map(suiteFailure),
-    ...(statuses.statuses ?? []).map(statusFailure)
+    ...suites.filter((suite) => suiteBranch(suite) === branch).map(suiteFailure),
+    ...statuses.map(statusFailure)
   ].filter((failure): failure is string => failure !== null);
 };
