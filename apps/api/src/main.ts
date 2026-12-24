@@ -99,6 +99,7 @@ const realtime = await startRealtime({ connectionString: env.DATABASE_URL, pool,
 
 const server = createApp({
   pool,
+  log,
   webhookSecret: env.GITHUB_WEBHOOK_SECRET,
   ...(github ? { github } : {}),
   board: {
