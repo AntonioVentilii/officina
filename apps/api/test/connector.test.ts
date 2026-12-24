@@ -1023,13 +1023,7 @@ describe.skipIf(!url)('connector for Claude', () => {
     ).rows[0];
 
   const contributor = async (name: string, domains: string[]) => {
-    await invite(pool, {
-      publicUrl: PUBLIC_URL,
-      email: `${name.toLowerCase()}@example.com`,
-      name,
-      role: 'contributor',
-      domains
-    });
+    await inviteAs(pool, name, 'contributor', domains);
     return (await connect(`${name.toLowerCase()}@example.com`)).tokens.access_token as string;
   };
 

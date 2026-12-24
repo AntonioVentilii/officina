@@ -72,13 +72,7 @@ describe.skipIf(!url)('task commands', () => {
 
   test('a request id is only ever matched against the same requester', async () => {
     await createRequest(pool, { ...request, requestId: 'form-1' });
-    const other = await invite(pool, {
-      publicUrl: 'x',
-      email: 'gio@example.com',
-      name: 'Gio',
-      role: 'contributor',
-      domains: []
-    });
+    const other = await inviteAs(pool, 'Gio', 'contributor');
     expect(other).toContain('/signin#');
     const gio = await memberIdByEmail(pool, 'gio@example.com');
     expect(
@@ -94,13 +88,7 @@ describe.skipIf(!url)('task commands', () => {
   test("left out, the owner's request skips the interview and a contributor's gets it", async () => {
     const { skipInterview: _skip, ...plain } = request;
     expect(await createRequest(pool, plain)).toEqual({ number: 1, stage: 'triage' });
-    await invite(pool, {
-      publicUrl: 'x',
-      email: 'gio@example.com',
-      name: 'Gio',
-      role: 'contributor',
-      domains: []
-    });
+    await inviteAs(pool, 'Gio', 'contributor');
     expect(await createRequest(pool, { ...plain, asEmail: 'gio@example.com' })).toEqual({
       number: 2,
       stage: 'request'

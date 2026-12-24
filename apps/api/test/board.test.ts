@@ -677,11 +677,9 @@ describe.skipIf(!url)('board api', () => {
 
   test('the approval plan shows whom the chooser asked, and waits on them while approval is pending', async () => {
     const owner = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
-    const join = (email: string, name: string, role: 'contributor' | 'watcher') =>
-      invite(pool, { publicUrl: PUBLIC_URL, email, name, role, domains: [] }).then(signIn);
-    const gio = await join('gio@example.com', 'Gio', 'contributor');
-    const visitor = await join('visitor@example.com', 'Visitor', 'watcher');
-    const tim = await join('tim@example.com', 'Tim', 'contributor');
+    const gio = await signIn(await inviteAs(pool, 'Gio', 'contributor'));
+    const visitor = await signIn(await inviteAs(pool, 'Visitor', 'watcher'));
+    const tim = await signIn(await inviteAs(pool, 'Tim', 'contributor'));
     const idOf = async (email: string) =>
       (await pool.query<{ id: string }>('select id from members where email = $1', [email]))
         .rows[0]!.id;
@@ -961,13 +959,7 @@ describe.skipIf(!url)('board api', () => {
     );
     const owner = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
     const member = (name: string, domains: string[]) =>
-      invite(pool, {
-        publicUrl: PUBLIC_URL,
-        email: `${name}@example.com`,
-        name,
-        role: 'contributor',
-        domains
-      }).then(signIn);
+      inviteAs(pool, name, 'contributor', domains).then(signIn);
     const gio = await member('gio', []);
     const tim = await member('tim', ['confidential']);
     await createRequest(pool, {
@@ -1310,16 +1302,10 @@ describe.skipIf(!url)('board api', () => {
 
   test('a claimed build is handed back from the board by its builder or whoever may steer, by no one else', async () => {
     const owner = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
-    const developer = (email: string, name: string) =>
-      invite(pool, {
-        publicUrl: PUBLIC_URL,
-        email,
-        name,
-        role: 'contributor',
-        domains: ['developer']
-      }).then(signIn);
-    const builder = await developer('dev@example.com', 'Dev');
-    const other = await developer('ada@example.com', 'Ada');
+    const developer = (name: string) =>
+      inviteAs(pool, name, 'contributor', ['developer']).then(signIn);
+    const builder = await developer('Dev');
+    const other = await developer('Ada');
     const maintainer = await signIn(await inviteAs(pool, 'Mai', 'maintainer'));
     await createRequest(pool, {
       title: 'Publish the deck',
@@ -2141,17 +2127,9 @@ describe.skipIf(!url)('board api', () => {
 
   test('owners and maintainers see who accepted their invite; only owners send a fresh link', async () => {
     const owner = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
-    const invited = (name: string, role: string) =>
-      invite(pool, {
-        publicUrl: PUBLIC_URL,
-        email: `${name.toLowerCase()}@example.com`,
-        name,
-        role,
-        domains: []
-      });
-    const maintainer = await signIn(await invited('Mia', 'maintainer'));
-    const contributor = await signIn(await invited('Carla', 'contributor'));
-    await invited('Tim', 'contributor');
+    const maintainer = await signIn(await inviteAs(pool, 'Mia', 'maintainer'));
+    const contributor = await signIn(await inviteAs(pool, 'Carla', 'contributor'));
+    await inviteAs(pool, 'Tim', 'contributor');
     const project = `/api/projects/${seeded.projectId}`;
     interface Listed {
       id: string;
@@ -2212,16 +2190,8 @@ describe.skipIf(!url)('board api', () => {
 
   test('a member renames themselves; an owner renames the members they manage everywhere', async () => {
     const owner = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
-    const invited = (name: string, role: string) =>
-      invite(pool, {
-        publicUrl: PUBLIC_URL,
-        email: `${name.toLowerCase()}@example.com`,
-        name,
-        role,
-        domains: []
-      });
-    const maintainer = await signIn(await invited('Mia', 'maintainer'));
-    const contributor = await signIn(await invited('Carla', 'contributor'));
+    const maintainer = await signIn(await inviteAs(pool, 'Mia', 'maintainer'));
+    const contributor = await signIn(await inviteAs(pool, 'Carla', 'contributor'));
     const project = `/api/projects/${seeded.projectId}`;
     interface Listed {
       name: string;

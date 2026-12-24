@@ -18,10 +18,9 @@ import { catchUpLearningPullRequests, catchUpLeftAccepts } from '../src/catch-up
 import { applyEdit, type LearningGitHub } from '../src/learning-pull-request';
 import { learningsView } from '../src/learnings-view';
 import { decide } from '../src/learnings';
-import { invite } from '../src/people';
 import { TaskCommandError } from '../src/task-errors';
 import { handleWebhookAction } from '../src/webhooks';
-import { memberIdByEmail } from './members';
+import { inviteAs, memberIdByEmail } from './members';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -774,13 +773,7 @@ describe.skipIf(!url)('learning decisions', () => {
   test('agent learnings are recorded without touching the repository; contributors cannot decide', async () => {
     const learning = await propose('agent');
     const github = fakeGitHub();
-    const contributor = await invite(pool, {
-      publicUrl: 'x',
-      email: 'gio@example.com',
-      name: 'Gio',
-      role: 'contributor',
-      domains: []
-    });
+    const contributor = await inviteAs(pool, 'Gio', 'contributor');
     expect(contributor).toContain('/signin#');
     const gio = await memberIdByEmail(pool, 'gio@example.com');
     await expect(
