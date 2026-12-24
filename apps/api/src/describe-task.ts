@@ -1,4 +1,5 @@
 import {
+  buildsTask,
   can,
   isOnHold,
   mergedEarlyText,
@@ -77,6 +78,12 @@ const TURN_STEP: Partial<Record<Stage, string>> = {
   building: 'push it, then: task hand-in --number {n} --title "<pull request title>"',
   merging: 'approve and merge the pull request there; the task closes itself'
 };
+
+/** `TURN_STEP`, but for whoever holds a build they may no longer build: they can only give it back. */
+const turnStep = (row: BoardTaskRow, viewer: Member): string | undefined =>
+  row.stage === 'building' && !buildsTask(viewer, row)
+    ? 'task hand-back --number {n}'
+    : TURN_STEP[row.stage];
 
 /** The next step at a gate until the approval chooser has planned it: nobody can approve yet. */
 const PLANNING_STEP = 'the approval chooser is deciding who approves; check back with task show';
@@ -264,14 +271,14 @@ const nextStep = (
   { task, version }: TaskContext,
   sentBack: boolean,
   approval: ApprovalState | null,
-  waiting: ReturnType<typeof waitingOn>
+  waiting: ReturnType<typeof waitingOn> & { readonly turn: string | undefined }
 ): string => {
   const held =
     task.blocked && (task.mergedEarly ? CLOSE_MERGED_HINT : answerHint(task.blocked, version));
   // A paused task can still have its question answered.
   if (isOnHold(task)) return ['the task is paused', held].filter(Boolean).join('; ');
   if (held) return held;
-  const turn = TURN_STEP[task.stage];
+  const { turn } = waiting;
   if (!turn) return stageStep(task, approval);
   const next = waiting.me ? `${waiting.label}   (${turn})` : waiting.label;
   return sentBack ? `${next}; ${SENT_BACK}` : next;
@@ -316,12 +323,10 @@ export const describeTask = async (
   ];
   const reviews = await reviewFindingsFor(pool, viewer, { ...task, id: taskId });
   if (reviews?.latest) lines.push('', ...reviewLines(reviews, indent));
-  const next = nextStep(
-    context,
-    reviews?.sentBack ?? false,
-    approval,
-    await turnOf(pool, row, described)
-  );
+  const next = nextStep(context, reviews?.sentBack ?? false, approval, {
+    ...(await turnOf(pool, row, described)),
+    turn: turnStep(row, viewer)
+  });
   lines.push('', `Next: ${next.replaceAll('{n}', String(context.number))}`);
   return lines.join('\n');
 };
