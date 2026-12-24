@@ -615,6 +615,10 @@ describe.skipIf(!url)('task commands', () => {
     await expect(handIn(pool, github, handInInput)).rejects.toThrow(
       'GitHub did not complete it (it could not be reached); nothing you pushed is lost'
     );
+    down = new DOMException('The operation timed out.', 'TimeoutError');
+    await expect(handIn(pool, github, handInInput)).rejects.toThrow(
+      'GitHub did not complete it (it took too long); nothing you pushed is lost'
+    );
     down = null;
     expect(await handIn(pool, github, handInInput)).toEqual({ stage: 'reviewing', pullRequest: 9 });
   });
