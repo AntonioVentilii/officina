@@ -692,6 +692,16 @@ describe.skipIf(!url)('learning decisions', () => {
     ).toMatchObject({ status: 'rejected' });
   });
 
+  test('an edit that no longer applies holds back no copy of it as if it were being accepted', async () => {
+    const moved = await propose('docs');
+    const copy = await propose('docs');
+    const github = fakeGitHub({ base: '# Agents\n\n## Copy and tone\n' });
+    for (const { id } of [moved, copy])
+      expect(
+        await decide(pool, github.port, owner(), { id, decision: 'accept', rewrittenAt: null })
+      ).toMatchObject({ status: 'proposed', rewrite: 'requested' });
+  });
+
   test('an edit is accepted only as the person read it, never once it was rewritten since', async () => {
     const learning = await propose('docs');
     await handBack(learning.id);
