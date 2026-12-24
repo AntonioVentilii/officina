@@ -1,16 +1,16 @@
-import { INPUT_LIMITS, MODEL_TIERS } from '@officina/core';
+import { MODEL_TIERS } from '@officina/core';
 import { loadRun } from '@officina/db';
 import { Elysia } from 'elysia';
 import { z } from 'zod';
 import type { BoardApiDependencies } from './api-dependencies';
 import { boardView, taskView } from './board';
 import { checklistCheckSchema, recordCheckAs } from './checks';
-import { commentAs } from './comments';
+import { commentAs, commentSchema } from './comments';
 import { actOnTaskAs, answerSchema, noteSchema, reasonSchema, type TaskAction } from './decisions';
 import { handInAs, handInSchema } from './hand-in';
 import { HttpError, mutation, parse, taskNumber } from './http';
 import { roleLabels } from './labels';
-import { createRequestAs, requestTextSchema } from './requests';
+import { createRequestAs, requestIdSchema, requestTextSchema } from './requests';
 import { runLog } from './run-log';
 import { agentsView, runsView } from './runs-view';
 import { projectViewer, signedIn, technicalViewer, viewerFor } from './session-viewer';
@@ -39,10 +39,8 @@ const actionSchema = z.discriminatedUnion('type', [
 
 const requestSchema = requestTextSchema.extend({
   interview: z.boolean().optional(),
-  requestId: z.string().trim().min(1).max(INPUT_LIMITS.requestId).optional()
+  requestId: requestIdSchema.optional()
 });
-
-const commentSchema = z.strictObject({ body: z.string().trim().min(1).max(INPUT_LIMITS.comment) });
 
 /** A project's board, runs and tasks, and everything a member does to a task. */
 export const createTaskRoutes = (deps: BoardApiDependencies) => {

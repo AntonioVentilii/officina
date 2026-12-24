@@ -1,8 +1,8 @@
-import { ACTION_LABELS, INPUT_LIMITS, allowedActions, heldForOwner, taskUrl } from '@officina/core';
+import { ACTION_LABELS, allowedActions, heldForOwner, taskUrl } from '@officina/core';
 import { loadBoardTask, type MemberProject } from '@officina/db';
 import type { Pool } from 'pg';
 import { z } from 'zod';
-import { createRequestAs, requestTextSchema } from '../requests';
+import { createRequestAs, requestIdSchema, requestTextSchema } from '../requests';
 import { PROJECT, projectFor, tool } from './tool';
 
 /** The tools that open work: which projects the person has, and a new request in one of them. */
@@ -76,11 +76,7 @@ After it is opened, tell the person the task link and what happens next, as the 
       .describe(
         "true only when the person explicitly says the request is complete and needs no questions; false when they ask to be interviewed. Left out, a request from someone who may triage (a maintainer or the owner) skips the interview and anyone else's gets it."
       ),
-    request_id: z
-      .string()
-      .trim()
-      .min(1)
-      .max(INPUT_LIMITS.requestId)
+    request_id: requestIdSchema
       .optional()
       .describe(
         'A new random id for this request, sent again unchanged if this call is retried, so a retry finds the task the first call opened instead of opening a second one.'

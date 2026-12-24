@@ -30,6 +30,9 @@ export const requestTextSchema = z.strictObject({
   request: z.string().trim().min(1).max(INPUT_LIMITS.request)
 });
 
+/** The id a request keeps when it is sent again, so a retry finds the task the first one opened. */
+export const requestIdSchema = z.string().trim().min(1).max(INPUT_LIMITS.requestId);
+
 interface RequestInput {
   readonly title: string;
   readonly request: string;
