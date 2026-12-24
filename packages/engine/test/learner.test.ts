@@ -193,7 +193,6 @@ describe.skipIf(!url)('learner', () => {
     });
   });
 
-  /** A learning proposed earlier whose text to replace the default branch no longer holds. */
   test('a look back whose second learning cannot be stored keeps none of them', async () => {
     const taskId = await doneTask();
     await pool.query(`
@@ -211,6 +210,7 @@ describe.skipIf(!url)('learner', () => {
     expect(await listLearnings(pool, seeded.projectId)).toEqual([]);
   });
 
+  /** A learning proposed earlier whose text to replace the default branch no longer holds. */
   const staleLearning = async () => {
     const taskId = await doneTask();
     const run = await pool.query<{ id: string }>(
