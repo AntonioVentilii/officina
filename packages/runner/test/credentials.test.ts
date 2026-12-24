@@ -1,5 +1,5 @@
-import { describe, expect, test } from 'bun:test';
-import { anthropicAuthFrom, parseFlyTokenResponse } from '../src';
+import { describe, expect, spyOn, test } from 'bun:test';
+import { anthropicAuthFrom, mintFlyIdentityToken, parseFlyTokenResponse } from '../src';
 
 const jwt = 'eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ2aWNpOnZpY2ktb2ZmaWNpbmE6bTEifQ.c2ln';
 
@@ -42,6 +42,18 @@ describe('fly identity tokens', () => {
     expect(parseFlyTokenResponse(`${jwt}\n`)).toBe(jwt);
     expect(parseFlyTokenResponse(JSON.stringify(jwt))).toBe(jwt);
     expect(parseFlyTokenResponse(JSON.stringify({ token: jwt }))).toBe(jwt);
+  });
+
+  test('are minted for the asked audience, within a deadline', async () => {
+    const fetching = spyOn(globalThis, 'fetch').mockResolvedValue(new Response(jwt));
+    try {
+      expect(await mintFlyIdentityToken('https://example.com')).toBe(jwt);
+      const [, init] = fetching.mock.calls[0]!;
+      expect(init?.body).toBe('{"aud":"https://example.com"}');
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
+    } finally {
+      fetching.mockRestore();
+    }
   });
 
   test('rejects anything that is not a JWT', () => {
