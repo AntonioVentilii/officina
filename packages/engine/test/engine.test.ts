@@ -1014,7 +1014,7 @@ describe.skipIf(!url)('engine', () => {
       'Answer to the review by `copilot`, about commit `def`.\n\nFixed the typo and the word.';
     expect(answers(github).map((call) => [call.method, call.args[0]])).toEqual([
       ['replyToReviewThreads', expect.objectContaining({ reviewIds: [5, 7], body })],
-      ['commentOnIssue', expect.objectContaining({ issueNumber: 42, body, opening: body })]
+      ['commentOnIssue', expect.objectContaining({ issueNumber: 42, body })]
     ]);
     const answered = await pool.query(
       `select payload from task_events where task_id = $1 and type = 'github_reviews_answered'`,

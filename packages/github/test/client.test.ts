@@ -481,11 +481,14 @@ describe('GitHub client', () => {
     return { client, writes };
   };
 
-  test("posts a comment when only others' comments say the same, and answers its id", async () => {
-    const { client, writes } = conversation([{ login: 'gio', body: 'first' }]);
-    expect(
-      await client.commentOnIssue({ ...ref, issueNumber: 42, body: 'first', opening: 'first' })
-    ).toEqual({ id: 777 });
+  test("posts a comment unless the App's own already says exactly this, and answers its id", async () => {
+    const { client, writes } = conversation([
+      { login: 'gio', body: 'first' },
+      { login: 'officina[bot]', body: 'first, and more' }
+    ]);
+    expect(await client.commentOnIssue({ ...ref, issueNumber: 42, body: 'first' })).toEqual({
+      id: 777
+    });
     expect(writes()).toEqual([['POST', '42/comments', { body: 'first' }]]);
   });
 

@@ -164,7 +164,7 @@ describe.skipIf(!url)('checklist comment on the pull request', () => {
 
   const fakeGitHub = () => {
     const posted: string[] = [];
-    const openings: string[] = [];
+    const openings: (string | undefined)[] = [];
     const edited: { commentId: number; body: string }[] = [];
     const port = gitHubWith({
       commentOnIssue: async (ref) => {

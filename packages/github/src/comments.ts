@@ -35,20 +35,28 @@ export const createCommentCalls = (
 
   /**
    * Posts a comment on an issue or pull request, and answers its id, to edit it later. Safe to
-   * repeat when an earlier attempt landed but was never recorded: the App's comment there that
-   * starts with `opening` is the one, brought to this text when it says something else.
+   * repeat when an earlier attempt landed but was never recorded: the App's comment there that says
+   * exactly this is the one, or, with an `opening`, the one that starts with it, brought to this
+   * text when the rest differs.
    */
   const commentOnIssue = async (
-    ref: RepoRef & { readonly issueNumber: number; readonly body: string; readonly opening: string }
+    ref: RepoRef & {
+      readonly issueNumber: number;
+      readonly body: string;
+      readonly opening?: string;
+    }
   ): Promise<{ id: number }> => {
-    const landed = (await ownComments(ref)).find((comment) => comment.body.startsWith(ref.opening));
+    const { body, opening } = ref;
+    const landed = (await ownComments(ref)).find((comment) =>
+      opening ? comment.body.startsWith(opening) : comment.body === body
+    );
     if (landed) {
-      if (landed.body !== ref.body) await editComment({ ...ref, commentId: landed.id });
+      if (landed.body !== body) await editComment({ ...ref, commentId: landed.id });
       return { id: landed.id };
     }
     const posted = await request<{ id: number }>(
       `/repos/${ref.repo}/issues/${ref.issueNumber}/comments`,
-      { method: 'POST', token: await installationToken(ref), body: { body: ref.body } }
+      { method: 'POST', token: await installationToken(ref), body: { body } }
     );
     return { id: posted.id };
   };
