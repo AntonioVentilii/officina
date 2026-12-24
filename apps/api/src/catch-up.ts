@@ -10,7 +10,12 @@ import {
   STALE_CLAIM_MS,
   type AcceptToCheck
 } from '@officina/db';
-import { eachTaskOnItsOwn, type TaskFailure } from '@officina/engine';
+import {
+  eachOnItsOwn,
+  eachTaskOnItsOwn,
+  type NamedFailure,
+  type TaskFailure
+} from '@officina/engine';
 import {
   REDELIVERY_WINDOW_MS,
   deliveriesToRedeliver,
@@ -70,26 +75,6 @@ export const catchUpPullRequests = async (
   taskIds: readonly string[]
 ): Promise<TaskFailure[]> =>
   eachTaskOnItsOwn(taskIds, (taskId) => catchUpPullRequest(pool, github, taskId));
-
-/** What a catch-up could not do for one item, named as the log names it. */
-type NamedFailure<Name> = Name & { readonly error: string };
-
-/** Runs `work` on each item on its own, so one that throws is returned and the others still run. */
-const eachOnItsOwn = async <Item, Name extends object>(
-  items: readonly Item[],
-  nameOf: (item: Item) => Name,
-  work: (item: Item) => Promise<unknown>
-): Promise<NamedFailure<Name>[]> => {
-  const failures: NamedFailure<Name>[] = [];
-  for (const item of items) {
-    try {
-      await work(item);
-    } catch (error) {
-      failures.push({ ...nameOf(item), error: errorText(error) });
-    }
-  }
-  return failures;
-};
 
 /**
  * Marks applied the accepted learnings of a project whose pull request merged while its webhook
