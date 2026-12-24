@@ -16,7 +16,7 @@ import type { DomainEvent } from './events';
 import { backToBuilding } from './fix-rounds';
 import { canRequestChanges, effectivePolicy, gatePlanned, gateSubject } from './gates';
 import { withWordsOf } from './owner-hold';
-import { sameProposal } from './proposals';
+import { hasApproved, sameProposal } from './proposals';
 import type { Task } from './task';
 
 /**
@@ -44,12 +44,6 @@ const approvalFor = (
   return { ok: true, gate, subject, member };
 };
 
-/** Whether a member's approval of this subject is already recorded. */
-const hasApproved = (context: DecideContext, { memberId, subject }: Approval): boolean =>
-  context.approvals.some(
-    (approval) => approval.memberId === memberId && approval.subject === subject
-  );
-
 export const approve: Handler<'approve'> = (task, _command, actor, context) => {
   // An app acting for a member only proposes; the member confirms on the board.
   if (actor.kind === 'member' && actor.via) return fail('confirm_on_board');
@@ -72,7 +66,8 @@ export const approve: Handler<'approve'> = (task, _command, actor, context) => {
     waived: result.waived
   };
   // Approved again while others are still missing, there is nothing new to record.
-  if (!result.satisfied) return ok(task, hasApproved(context, approval) ? [] : [recorded]);
+  if (!result.satisfied)
+    return ok(task, hasApproved(context.approvals, approval) ? [] : [recorded]);
   const [moved, stageEvent] = moveTo(task, gate === 'spec_review' ? 'ready' : 'merging');
   // An approved split opens its sub-tasks (the store does, with the event); the task is then
   // built through them and never itself.
@@ -93,7 +88,9 @@ export const proposeApproval: Handler<'propose_approval'> = (task, _command, act
   const open = (context.proposals ?? []).some((other) => sameProposal(other, proposal));
   return ok(
     task,
-    open || hasApproved(context, proposal) ? [] : [{ type: 'approval_proposed', ...proposal }]
+    open || hasApproved(context.approvals, proposal)
+      ? []
+      : [{ type: 'approval_proposed', ...proposal }]
   );
 };
 

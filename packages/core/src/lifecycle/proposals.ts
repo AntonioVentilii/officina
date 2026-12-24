@@ -21,6 +21,13 @@ export type ProposalEntry =
   | ({ readonly type: 'approval_proposed'; readonly via: ConnectedApp } & ProposedApproval)
   | ({ readonly type: 'approval_proposal_discarded' } & ProposedApproval);
 
+/** Whether a member's approval of this subject is among those recorded. */
+export const hasApproved = (
+  approvals: readonly Approval[],
+  { memberId, subject }: Approval
+): boolean =>
+  approvals.some((approval) => approval.memberId === memberId && approval.subject === subject);
+
 export const sameProposal = (a: ProposedApproval, b: ProposedApproval) =>
   a.memberId === b.memberId && a.gate === b.gate && a.subject === b.subject;
 
@@ -48,9 +55,6 @@ export const openProposals = (
     (proposal) =>
       proposal.gate === task.stage &&
       proposal.subject === subject &&
-      !approvals.some(
-        (approval) =>
-          approval.memberId === proposal.memberId && approval.subject === proposal.subject
-      )
+      !hasApproved(approvals, proposal)
   );
 };
