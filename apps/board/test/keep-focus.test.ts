@@ -266,3 +266,51 @@ describe('the focus', () => {
     opener.remove();
   });
 });
+
+describe('a button hidden while its action is at work', () => {
+  const triaged = taskDetail({ actions: ['accept', 'cancel'] });
+
+  /** Presses Accept, whose button hides until the answer comes. */
+  const accepting = async () => {
+    let reply = (_: unknown) => {};
+    task = triaged;
+    answer = ({ body }) => (body ? new Promise((resolve) => (reply = resolve)) : task);
+    const hides = document.head.appendChild(document.createElement('style'));
+    const view = await mountComponent(TaskDrawer, { number: 1 });
+    await press(view, 'Accept');
+    // A browser takes the focus from what it hides; jsdom does not, nor lets it be taken after.
+    view.find('button', 'Accept').blur();
+    hides.textContent = '.away { display: none }';
+    await drawn();
+    return {
+      reply: async (response: unknown) => {
+        reply(response);
+        await drawn();
+        await drawn();
+      },
+      close: async () => {
+        await view.close();
+        hides.remove();
+      }
+    };
+  };
+
+  test('has the focus again when the action is refused', async () => {
+    const { reply, close } = await accepting();
+    await reply(Response.json({ error: 'try again' }, { status: 409 }));
+    expect(focused()).toBe('Accept');
+    await close();
+  });
+
+  test('leaves it to what takes its place when the task moves on', async () => {
+    const { reply, close } = await accepting();
+    task = taskDetail({
+      stage: 'speccing',
+      waitingOn: { kind: 'agent', label: 'The spec agent writes the plan', me: false },
+      actions: ['cancel']
+    });
+    await reply({ stage: 'speccing' });
+    expect(focused()).toBe('Cancel this task');
+    await close();
+  });
+});

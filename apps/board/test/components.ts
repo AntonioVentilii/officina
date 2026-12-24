@@ -88,6 +88,14 @@ Object.assign(browser.HTMLDialogElement.prototype, {
   }
 });
 
+const shown = (element: Element | null): boolean =>
+  !element ||
+  (browser.getComputedStyle(element).display !== 'none' && shown(element.parentElement));
+// jsdom lays nothing out: an element is seen unless a style on it, or round it, hides it.
+browser.Element.prototype.checkVisibility = function () {
+  return shown(this);
+};
+
 // jsdom draws nothing, so an animation is over as soon as it starts.
 browser.Element.prototype.animate = () => {
   const animation = new browser.EventTarget() as Animation;

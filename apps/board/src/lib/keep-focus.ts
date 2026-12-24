@@ -1,6 +1,9 @@
 const FOCUSABLE =
   'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled)';
 
+/** Switched off, or hidden, while what it started is at work: a browser takes the focus away. */
+const away = (element: Element) => element.matches(':disabled') || !element.checkVisibility();
+
 /** Removed from the page, or on its way out with an animation. */
 const gone = (element: Element) => !element.isConnected || element.closest('[inert]') !== null;
 
@@ -21,26 +24,24 @@ const focusablesIn = (node: Node): HTMLElement[] =>
  */
 export const keepFocus = (container: HTMLElement) => {
   const document = container.ownerDocument;
-  let last: Element | null = null;
+  let last: HTMLElement | null = null;
   /** The container's own child that held the focus. */
   let row: Element | null = null;
 
   const entered = (event: FocusEvent) => {
-    last = event.target instanceof Element ? event.target : null;
+    last = event.target instanceof HTMLElement ? event.target : null;
     row = [...container.children].find((child) => child.contains(last)) ?? null;
   };
   // A browser may say the focus left just before it removes the element, so it is judged after. It
-  // also leaves a button switched off while its request runs, whose row may go once that lands.
+  // also leaves a button that is away, which may be back or gone once its request lands.
   const left = () =>
     queueMicrotask(() => {
-      if (!last || gone(last) || last.matches(':disabled')) return;
+      if (!last || gone(last) || away(last)) return;
       if (!container.contains(document.activeElement)) last = null;
     });
 
-  const observer = new MutationObserver((changes) => {
-    if (!last || !gone(last)) return;
-    const { activeElement } = document;
-    if (activeElement !== last && activeElement !== document.body) return;
+  /** Moves the focus to what took the place of the element that had it. */
+  const follow = (changes: readonly MutationRecord[]) => {
     const within = row && !gone(row) ? row : container;
     const next = [
       ...changes.flatMap((change) => [...change.addedNodes]).flatMap(focusablesIn),
@@ -51,11 +52,23 @@ export const keepFocus = (container: HTMLElement) => {
       // One hidden at this screen size does not take it.
       if (document.activeElement === element) return;
     }
+  };
+
+  const observer = new MutationObserver((changes) => {
+    const { activeElement } = document;
+    if (!last || (activeElement !== last && activeElement !== document.body)) return;
+    if (gone(last)) follow(changes);
+    // Back after its action was refused.
+    else if (activeElement !== last && !away(last)) last.focus();
   });
 
   container.addEventListener('focusin', entered);
   container.addEventListener('focusout', left);
-  observer.observe(container, { childList: true, subtree: true });
+  observer.observe(container, {
+    childList: true,
+    subtree: true,
+    attributeFilter: ['class', 'disabled']
+  });
   return () => {
     container.removeEventListener('focusin', entered);
     container.removeEventListener('focusout', left);
