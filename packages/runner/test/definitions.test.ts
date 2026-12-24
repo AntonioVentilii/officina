@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { isBuildRole } from '@officina/core';
 import {
@@ -47,6 +48,13 @@ describe('agent definitions', () => {
     expect(tool.name).toBe(RESULT_TOOL);
     expect(tool.input_schema.required).toEqual(['result']);
     expect(JSON.stringify(tool.input_schema.properties?.result)).toContain('approve');
+  });
+
+  test('the hash covers everything the agent is written from, its tools and contract included', () => {
+    const { name, model, system, tools, hash } = buildDefinition('spec', 'prompt');
+    const hashOf = (definition: object) =>
+      createHash('sha256').update(JSON.stringify(definition)).digest('hex');
+    expect(hash).toBe(hashOf({ name, model, system, tools }));
   });
 
   test('the hash changes when the prompt changes', () => {

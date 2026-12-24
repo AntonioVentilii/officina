@@ -33,4 +33,14 @@ describe('a trial agent', () => {
       expect(second).toEqual(first);
     }
   );
+
+  test('a changed definition is a new version of the same agent', async () => {
+    const port = createFakePort(() => []);
+    const agent = await trialAgent(PROMPTS_DIR, PINNED_MODELS, 'builder');
+    const first = await syncByName(port, agent);
+    const second = await syncByName(port, { ...agent, hash: 'changed' });
+    expect(second.id).toBe(first.id);
+    expect(second.version).not.toBe(first.version);
+    expect(port.agentWrites.map((write) => write.id)).toEqual([null, first.id]);
+  });
 });
