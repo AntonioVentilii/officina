@@ -10,7 +10,7 @@ const { default: RunLog } = await import('../src/lib/components/RunLog.svelte');
 const { default: TaskDrawer } = await import('../src/lib/components/TaskDrawer.svelte');
 const { default: MembersPage } = await import('../src/routes/members/+page.svelte');
 const { default: SignInPage } = await import('../src/routes/signin/+page.svelte');
-const { live } = await import('../src/lib/state/live.svelte.ts');
+const { live: shared } = await import('../src/lib/state/live.svelte.ts');
 const { session } = await import('../src/lib/state/session.svelte.ts');
 
 const refused = (status: number, error: string) => Response.json({ error }, { status });
@@ -220,6 +220,8 @@ describe('a sign-in link', () => {
 describe('a live stream the server refuses', () => {
   const { EventSource } = globalThis;
   const opened: RefusedStream[] = [];
+  /** The stream under test: one of its own, since views other tests drew may still listen to the page's. */
+  let live: typeof shared;
   /** A stream the server answers with an error, which closes it for good. */
   class RefusedStream extends browser.EventTarget {
     static readonly CLOSED = 2;
@@ -235,6 +237,7 @@ describe('a live stream the server refuses', () => {
 
   beforeEach(() => {
     Object.assign(globalThis, { EventSource: RefusedStream });
+    live = Reflect.construct(shared.constructor, []);
   });
 
   afterEach(() => {
