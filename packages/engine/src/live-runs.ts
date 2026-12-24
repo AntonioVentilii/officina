@@ -36,7 +36,7 @@ export interface LiveRun {
 export interface LiveRuns {
   start(token: string | null): LiveRun;
   /**
-   * Interrupts every session still running in this process and revokes every token minted for one,
+   * Interrupts every session still running in this process and revokes every token that can push,
    * for a process that is shutting down, whose steps never reach their own cleanup; a run that
    * starts afterwards is stopped as it starts. `false` when the deadline came first: what is left
    * is interrupted on the next boot, and its token expires within the hour.
