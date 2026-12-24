@@ -27,14 +27,14 @@ import type { GitHubClient, RepoRef } from '@officina/github';
 import type { Pool } from 'pg';
 import { cancelTaskAutoMerge, stopAutoMergeOnLeaving } from './auto-merge';
 import { eachTaskOnItsOwn, type TaskFailure } from './each-task';
+import type { SyncGitHubPort } from './finish-verified';
 import {
   implementedStatus,
   recordOwnStatusCommit,
   specPathIn,
-  syncSpecStatus,
-  taskLink,
-  type SyncGitHubPort
-} from './github-sync';
+  syncSpecStatus
+} from './spec-status';
+import { taskLink } from './task-link';
 
 export type PullRequestPort = Pick<GitHubClient, 'openPullRequest'> & SyncGitHubPort;
 

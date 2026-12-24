@@ -2,6 +2,8 @@ export * from './definitions';
 export * from './models';
 export * from './outcome';
 export * from './port';
+export { MAX_STREAM_REOPENS } from './event-stream';
+export { MAX_RESULT_ATTEMPTS } from './result-intake';
 export * from './run';
 export * from './standard';
 export * from './sync';

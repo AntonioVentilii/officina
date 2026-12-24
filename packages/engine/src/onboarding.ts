@@ -7,7 +7,7 @@ import {
   type NewOnboardingTask
 } from '@officina/db';
 import type { Pool, PoolClient } from 'pg';
-import { list } from './brief';
+import { list } from './brief-text';
 
 export const ONBOARDING_TITLE = 'Write the agent docs for this repository';
 

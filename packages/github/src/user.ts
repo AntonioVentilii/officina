@@ -148,10 +148,15 @@ export const createGitHubAsUser = (options: { fetch?: typeof fetch } = {}) => {
   };
 
   /** Approves exactly the given commit, so a later push is never approved by accident. */
-  const approve = (token: string, repo: string, number: number, commitId: string, body: string) =>
+  const approve = (
+    token: string,
+    repo: string,
+    number: number,
+    review: { readonly commitId: string; readonly body: string }
+  ) =>
     request(token, `/repos/${repo}/pulls/${number}/reviews`, {
       method: 'POST',
-      body: { event: 'APPROVE', commit_id: commitId, body }
+      body: { event: 'APPROVE', commit_id: review.commitId, body: review.body }
     });
 
   /** Turns on auto-merge as the person they verified it as (see `mergeWhenReadyWith`). */
