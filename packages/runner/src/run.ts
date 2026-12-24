@@ -49,7 +49,8 @@ interface RunInput {
   readonly role: RunnerRole;
   readonly session: SessionRequest;
   readonly brief: string;
-  readonly onSessionCreated?: (sessionId: string) => Promise<void> | void;
+  /** Called before the brief is sent; `false` ends the run there, its session never put to work. */
+  readonly onSessionCreated?: (sessionId: string) => Promise<boolean>;
   readonly validate?: ResultCheck | undefined;
   readonly onEvent?: (event: SessionEvent) => Promise<void> | void;
   /** Hears what the session used however the run ends, since one that throws returns no report. */
@@ -99,8 +100,8 @@ export const executeRun = async (port: ManagedAgentsPort, input: RunInput): Prom
     return usage;
   };
   try {
-    await input.onSessionCreated?.(sessionId);
-    const outcome = await converse(port, sessionId, input);
+    const goesOn = (await input.onSessionCreated?.(sessionId)) ?? true;
+    const outcome = goesOn ? await converse(port, sessionId, input) : NO_RESULT;
     return { sessionId, usage: await readUsage(), outcome };
   } catch (error) {
     await interrupt(port, sessionId);

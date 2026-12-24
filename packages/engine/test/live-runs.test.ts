@@ -42,7 +42,7 @@ describe('live runs', () => {
     const { liveRuns, interrupted, revoked } = recording();
     await liveRuns.stopAll(1_000);
     const late = liveRuns.start('token-late');
-    late.session('sesn_9');
+    expect(late.session('sesn_9')).toBe(false);
     await Bun.sleep(0);
     expect(revoked).toEqual(['token-late']);
     expect(interrupted).toEqual(['sesn_9']);

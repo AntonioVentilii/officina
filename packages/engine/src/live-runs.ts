@@ -27,8 +27,13 @@ export const revokeRunToken = async (
 
 /** One session running in this process, and the write token minted for it if it builds. */
 export interface LiveRun {
-  /** The session the run started, for a shutdown to interrupt. */
-  session(sessionId: string): void;
+  /**
+   * The session the run started, for a shutdown to interrupt. `false` when one already stopped the
+   * run: its brief must not be sent, or the agent would work with nobody listening.
+   */
+  session(sessionId: string): boolean;
+  /** Whether a shutdown stopped the run: its session then ends with nothing the agent chose. */
+  stopped(): boolean;
   /** The run ended on its own; `false` when a shutdown stopped it already, token included. */
   end(): boolean;
 }
@@ -71,9 +76,12 @@ export const createLiveRuns = (ports: {
       else runs.add(run);
       return {
         session(sessionId) {
-          if (runs.has(run)) run.sessionId = sessionId;
+          const goesOn = runs.has(run);
+          if (goesOn) run.sessionId = sessionId;
           else void interrupt(sessionId);
+          return goesOn;
         },
+        stopped: () => !runs.has(run),
         end: () => runs.delete(run)
       };
     },
@@ -96,6 +104,12 @@ export const createLiveRuns = (ports: {
   };
 };
 
+/** What a session left, and whether a shutdown ended it before the agent chose to. */
+export interface Ended<T> {
+  readonly value: T;
+  readonly stopped: boolean;
+}
+
 /**
  * Runs a step's session with its GitHub token. Only the build roles get a token that can push,
  * minted for this run alone and revoked when the session ends, so nothing it pushes can land after
@@ -105,14 +119,15 @@ export const createLiveRuns = (ports: {
 export const withRunToken = async <T>(
   step: Step,
   use: (token: string, live: LiveRun | undefined) => Promise<T>
-): Promise<T> => {
+): Promise<Ended<T>> => {
   const { github, pool } = step.deps;
   const token = step.builds
     ? await github.runToken(step.repoRef, { contents: 'write' })
     : await github.installationToken(step.repoRef, { contents: 'read' });
   const live = step.deps.liveRuns?.start(step.builds ? token : null);
   try {
-    return await use(token, live);
+    const value = await use(token, live);
+    return { value, stopped: live?.stopped() ?? false };
   } finally {
     const stoppedByShutdown = live?.end() === false;
     if (step.builds && !stoppedByShutdown && !(await revokeRunToken(github, token)))

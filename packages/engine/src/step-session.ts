@@ -228,11 +228,15 @@ export class RunStoppedError extends Error {}
 /**
  * Records the session on its run. A run failed before its session existed (a build taken over in
  * that window) is stopped here, before the brief is sent: the throw makes `executeRun` interrupt the
- * session, which nothing else knows.
+ * session, which nothing else knows. `false` for one a shutdown stopped first.
  */
-const registerSession = async (step: Step, sessionId: string, live: LiveRun | undefined) => {
-  live?.session(sessionId);
-  if (await setRunExternalId(step.deps.pool, step.runId, sessionId)) return;
+const registerSession = async (
+  step: Step,
+  sessionId: string,
+  live: LiveRun | undefined
+): Promise<boolean> => {
+  const goesOn = live?.session(sessionId) ?? true;
+  if (await setRunExternalId(step.deps.pool, step.runId, sessionId)) return goesOn;
   throw new RunStoppedError('the run was stopped before its session started');
 };
 

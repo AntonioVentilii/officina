@@ -1997,6 +1997,37 @@ describe.skipIf(!url)('engine', () => {
     expect(
       github.calls.filter((call) => call.method === 'revokeToken').map((call) => call.args)
     ).toEqual([['token-write']]);
+    // The deploy asked nothing of anyone: the next boot builds it again, at the same model.
+    expect((await loadTask(pool, taskId))?.task).toMatchObject({
+      stage: 'building',
+      blocked: null
+    });
+    expect((await runStatuses(taskId)).at(-1)).toEqual({ agent_role: 'builder', status: 'failed' });
+    const { rows } = await pool.query(
+      'select result from runs where task_id = $1 and agent_role = $2',
+      [taskId, 'builder']
+    );
+    expect(rows.map(({ result }) => result)).toEqual([
+      { error: 'the engine shut down while this run was in progress' }
+    ]);
+    const next = createFakePort(succeed);
+    const deps = { pool, github: github.port, agents: next, publicUrl: PUBLIC_URL };
+    expect(await runAgentStep(deps, taskId, 'builder')).toEqual({ status: 'applied' });
+  });
+
+  test('a step that starts while the process shuts down never sends its brief', async () => {
+    const github = fakeGitHub();
+    const taskId = await taskInBuilding(github);
+    const agents = createFakePort(succeed);
+    const liveRuns = createLiveRuns({ agents, github: github.port });
+    await liveRuns.stopAll(1_000);
+    const deps = { pool, github: github.port, agents, publicUrl: PUBLIC_URL, liveRuns };
+    expect(await runAgentStep(deps, taskId, 'builder')).toMatchObject({ status: 'discarded' });
+    expect(agents.log).not.toContain('send sesn_1 user.message');
+    expect((await loadTask(pool, taskId))?.task).toMatchObject({
+      stage: 'building',
+      blocked: null
+    });
   });
 
   test('a builder that moves or creates any branch but its own is blocked', async () => {
