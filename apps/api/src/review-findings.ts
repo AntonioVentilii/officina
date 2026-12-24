@@ -12,7 +12,7 @@ import { listTaskEvents, listTaskRuns, type RunRow, type TaskEventRow } from '@o
 import { describeOutcome, unfinishedOutcomeSchema } from '@officina/runner';
 import type { Pool } from 'pg';
 import { z } from 'zod';
-import { roleLabel } from './board';
+import { roleLabel } from './labels';
 
 /**
  * What the reviewer agents found on each build of a task, read from their runs' results, the rows

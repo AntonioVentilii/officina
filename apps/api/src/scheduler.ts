@@ -1,3 +1,5 @@
+import type { Log } from './log';
+
 /** The longest wait between passes while they keep failing, however many failed in a row. */
 const MAX_FAILED_PASS_DELAY_MS = 5 * 60 * 1000;
 
@@ -27,7 +29,7 @@ export interface SchedulerOptions {
   readonly intervalMs: number;
   /** The earliest time the next pass may start (epoch ms), or `null` when nothing holds it. */
   readonly resumeAt?: () => number | null;
-  readonly log?: (message: string, details?: Record<string, unknown>) => void;
+  readonly log?: Log;
 }
 
 export interface Scheduler {
@@ -45,7 +47,7 @@ export interface Scheduler {
 export const collectEachProject = async (
   projectIds: readonly string[],
   collectOne: (projectId: string) => Promise<readonly DueWork[]>,
-  log: (message: string, details?: Record<string, unknown>) => void
+  log: Log
 ): Promise<DueWork[]> => {
   const due: DueWork[] = [];
   for (const projectId of projectIds) {

@@ -1,53 +1,37 @@
 import {
-  adoptOutsidePushes,
-  forwardHeldReviews,
-  forwardSettledComments,
-  collectDueSteps,
-  createLiveRuns,
-  guardOrphanedBuilds,
-  cancelStaleAutoMerges,
-  finishVerifiedSpecs,
-  openMissingPullRequests,
-  requestCopilotReviews,
-  syncChecklistComments,
-  type OnBehalf,
-  runAgentStep,
-  type EngineDependencies,
-  type LiveRuns
-} from '@officina/engine';
-import {
   failOrphanedRuns,
   failPausedRuns,
   failStaleRuns,
   failTakenOverRuns,
-  listActiveTaskIds,
   listSchedulableProjectIds,
-  purgeConnectorCredentials,
-  purgeExpiredCredentials,
-  purgeOldAccessEvents,
-  purgeOldDeliveries,
   type StoppedRun
 } from '@officina/db';
+import {
+  createLiveRuns,
+  guardOrphanedBuilds,
+  runAgentStep,
+  type EngineDependencies,
+  type LiveRuns,
+  type OnBehalf
+} from '@officina/engine';
 import type { GitHubClient } from '@officina/github';
 import {
+  SESSION_DEADLINE_MS,
   createAnthropicClient,
   createSdkPort,
+  resolveTiers,
   type AnthropicAuth,
   type ManagedAgentsPort,
   type ModelResolver,
-  type RunnerRole,
-  resolveTiers,
-  SESSION_DEADLINE_MS
+  type RunnerRole
 } from '@officina/runner';
 import type { Pool } from 'pg';
+import { createDeliveryCatchUp } from './catch-up';
+import type { Log } from './log';
+import { passProject } from './project-pass';
+import { purgeStaleRows } from './purge';
 import { collectEachProject, startScheduler, type Scheduler } from './scheduler';
 import { setupAgents } from './setup';
-import {
-  catchUpLearningPullRequests,
-  catchUpLeftAccepts,
-  catchUpPullRequests,
-  createDeliveryCatchUp
-} from './catch-up';
 
 const PURGE_INTERVAL_MS = 60 * 60 * 1000;
 
@@ -61,7 +45,7 @@ const STALE_RUN_MS = 2 * SESSION_DEADLINE_MS;
 const interruptSessions = async (
   agents: ManagedAgentsPort,
   runs: readonly { id: string; externalId: string | null }[],
-  log: (message: string, details?: Record<string, unknown>) => void,
+  log: Log,
   message: string
 ) => {
   for (const run of runs) {
@@ -77,41 +61,13 @@ export const createAgentsPort = (
   onRefreshError?: (error: unknown) => void
 ): ManagedAgentsPort => createSdkPort(createAnthropicClient(auth, onRefreshError));
 
-/** Rows that are only kept for a while: expired credentials, old access events and webhook deliveries. */
-const purgeStaleRows = async (
-  pool: Pool,
-  log: (message: string, details?: Record<string, unknown>) => void
-) => {
-  const purged = await purgeExpiredCredentials(pool).catch((error: unknown) => {
-    log('credential purge failed', { error: (error as Error).message });
-    return null;
-  });
-  if (purged && purged.loginLinks + purged.sessions + purged.oauthStates > 0)
-    log('expired credentials purged', purged);
-  const oldAccess = await purgeOldAccessEvents(pool).catch((error: unknown) => {
-    log('access log purge failed', { error: (error as Error).message });
-    return 0;
-  });
-  if (oldAccess > 0) log('access events older than a year purged', { rows: oldAccess });
-  const connector = await purgeConnectorCredentials(pool).catch((error: unknown) => {
-    log('connector credential purge failed', { error: (error as Error).message });
-    return 0;
-  });
-  if (connector > 0) log('expired connector credentials purged', { rows: connector });
-  const deliveries = await purgeOldDeliveries(pool).catch((error: unknown) => {
-    log('webhook delivery purge failed', { error: (error as Error).message });
-    return 0;
-  });
-  if (deliveries > 0) log('old webhook deliveries purged', { rows: deliveries });
-};
-
 /**
  * One sweep of the redelivery catch-up, logged; a failed sweep is logged, never thrown. Nothing is
  * logged when a sweep was already running: that one reports its own result.
  */
 const redeliverMissedDeliveries = async (
   catchUp: ReturnType<typeof createDeliveryCatchUp>,
-  log: (message: string, details?: Record<string, unknown>) => void
+  log: Log
 ) => {
   try {
     const swept = await catchUp.sweep();
@@ -122,6 +78,12 @@ const redeliverMissedDeliveries = async (
     log('webhook redelivery failed', { error: (error as Error).message });
   }
 };
+
+/** The engine once started: the scheduler, and the live runs a shutdown stops first. */
+export interface RunningEngine {
+  readonly scheduler: Scheduler;
+  readonly liveRuns: LiveRuns;
+}
 
 /**
  * Starts the engine inside this process. Runs orphaned by a previous process are failed first, and
@@ -139,8 +101,8 @@ export const startEngine = async (input: {
   publicUrl: string;
   promptsDir?: string;
   onBehalf?: OnBehalf | undefined;
-  log: (message: string, details?: Record<string, unknown>) => void;
-}): Promise<{ scheduler: Scheduler; liveRuns: LiveRuns }> => {
+  log: Log;
+}): Promise<RunningEngine> => {
   const liveRuns = createLiveRuns({ agents: input.agents, github: input.github });
   const deps: EngineDependencies = {
     pool: input.pool,
@@ -184,86 +146,6 @@ export const startEngine = async (input: {
     await interruptSessions(input.agents, runs, input.log, stopped);
   };
 
-  /** One project's share of a pass; it may throw, and `collectEachProject` keeps the others going. */
-  const passProject = async (projectId: string) => {
-    const active = await listActiveTaskIds(input.pool, projectId);
-    // Before the due steps, so they follow the head taken in, and before the merge work below,
-    // which writes Officina's own status commit on the branch.
-    for (const failure of await adoptOutsidePushes(input.pool, input.github, active)) {
-      input.log('outside push check failed', { projectId, ...failure });
-    }
-    // After the outside pushes, so a review of a head taken in is dropped (one not taken in yet
-    // makes the reviews wait), and before the due steps and the merge work, so nothing starts or
-    // merges on a head the review sends back.
-    for (const failure of await forwardHeldReviews(input.pool, input.github, active)) {
-      input.log('held review forwarding failed', { projectId, ...failure });
-    }
-    for (const failure of await forwardSettledComments(input.pool, input.github, active)) {
-      input.log('bot comment forwarding failed', { projectId, ...failure });
-    }
-    const { due } = await collectDueSteps(deps, projectId);
-    const unfinished = await finishVerifiedSpecs(
-      input.pool,
-      input.github,
-      active,
-      input.onBehalf
-    ).catch((error: unknown) => [{ error: (error as Error).message }]);
-    for (const failure of unfinished) {
-      input.log('spec status update failed', { projectId, ...failure });
-    }
-    // After the verifications above, so a result verified in this pass already says so.
-    for (const failure of await syncChecklistComments(
-      input.pool,
-      input.github,
-      active,
-      input.publicUrl
-    )) {
-      input.log('checklist comment update failed', { projectId, ...failure });
-    }
-    // After the pass that may merge a pull request straight away, so that merge reaches its
-    // task in the same pass.
-    const uncaught = await catchUpPullRequests(
-      input.pool,
-      input.github,
-      await listActiveTaskIds(input.pool, projectId)
-    ).catch((error: unknown) => [{ error: (error as Error).message }]);
-    for (const failure of uncaught) {
-      input.log('pull request state catch-up failed', { projectId, ...failure });
-    }
-    const unapplied = await catchUpLearningPullRequests(input.pool, input.github, projectId).catch(
-      (error: unknown) => [{ error: (error as Error).message }]
-    );
-    for (const failure of unapplied) {
-      input.log('learning pull request catch-up failed', { projectId, ...failure });
-    }
-    const unrecorded = await catchUpLeftAccepts(input.pool, input.github, projectId).catch(
-      (error: unknown) => [{ error: (error as Error).message }]
-    );
-    for (const failure of unrecorded) {
-      input.log('learning accept catch-up failed', { projectId, ...failure });
-    }
-    const unopened = await openMissingPullRequests(
-      input.pool,
-      input.github,
-      await listActiveTaskIds(input.pool, projectId),
-      input.publicUrl
-    ).catch((error: unknown) => [{ error: (error as Error).message }]);
-    for (const failure of unopened) {
-      input.log('pull request catch-up failed', { projectId, ...failure });
-    }
-    await requestCopilotReviews(
-      input.pool,
-      await listActiveTaskIds(input.pool, projectId),
-      input.onBehalf
-    ).catch((error: unknown) =>
-      input.log('copilot review request failed', { projectId, error: (error as Error).message })
-    );
-    await cancelStaleAutoMerges(input.pool, input.github, projectId).catch((error: unknown) =>
-      input.log('auto-merge cancel failed', { projectId, error: (error as Error).message })
-    );
-    return due;
-  };
-
   let lastPurge = 0;
   const deliveryCatchUp = createDeliveryCatchUp(input.github, Date.now);
   let lastRedelivery = 0;
@@ -305,7 +187,7 @@ export const startEngine = async (input: {
       );
       return collectEachProject(
         await listSchedulableProjectIds(input.pool),
-        passProject,
+        (projectId) => passProject(input, projectId),
         input.log
       );
     },

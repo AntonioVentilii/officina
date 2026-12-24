@@ -18,7 +18,7 @@ import {
   type MemberActivity
 } from '@officina/db';
 import type { Pool } from 'pg';
-import { TaskCommandError } from './tasks';
+import { TaskCommandError } from './task-errors';
 
 /** How long a sign-in link and an invite link each work; the CLI help states both lifetimes. */
 export const SIGN_IN_TTL_MINUTES = 30;

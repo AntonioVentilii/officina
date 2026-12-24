@@ -2,7 +2,7 @@ import { branchForLearning } from '@officina/core';
 import type { LearningRow, ProjectRecord } from '@officina/db';
 import type { GitHubClient, RepoRef } from '@officina/github';
 import { taskLink } from '@officina/engine';
-import { TaskCommandError } from './tasks';
+import { TaskCommandError } from './task-errors';
 
 export type LearningGitHub = Pick<
   GitHubClient,

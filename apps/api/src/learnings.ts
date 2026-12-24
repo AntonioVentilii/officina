@@ -25,7 +25,7 @@ import {
   type LearningGitHub,
   type OpenedLearning
 } from './learning-pull-request';
-import { TaskCommandError } from './tasks';
+import { TaskCommandError } from './task-errors';
 
 interface Target {
   readonly projectId: string;
