@@ -2412,7 +2412,7 @@ describe.skipIf(!url)('engine', () => {
         ref,
         branch: 'officina/task-1',
         base: 'main',
-        specDir: 'docs/specs',
+        docs: { specDir: 'docs/specs', specTemplate: null },
         status
       });
     const statusEvents = async () =>

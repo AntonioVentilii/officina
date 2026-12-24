@@ -21,14 +21,20 @@ describe.skipIf(!url)('the spec status on a task branch', () => {
 
   const OLDER = 'docs/specs/0001-older.md';
   const OWN = 'docs/specs/0002-own.md';
+  const TEMPLATE = 'docs/specs/template.md';
 
-  /** The spec a sync wrote on, if any, for a branch at `headSha` that changes both specs. */
-  const syncAt = async (taskId: string, headSha: string, addedPaths: string[]) => {
+  /** The spec a sync wrote on, if any, for a branch at `headSha`, which changes both specs. */
+  const syncAt = async (
+    taskId: string,
+    headSha: string,
+    addedPaths: string[],
+    changedPaths = [OLDER, OWN]
+  ) => {
     const written: string[] = [];
     const github = gitHubWith({
       pushFacts: async () => ({
         headSha,
-        changedPaths: [OLDER, OWN],
+        changedPaths,
         addedPaths,
         diffLines: 3
       }),
@@ -44,7 +50,7 @@ describe.skipIf(!url)('the spec status on a task branch', () => {
       ref: { installationId: 99, repo: 'ViciApp/vici-app' },
       branch: 'officina/task-1',
       base: 'main',
-      specDir: 'docs/specs',
+      docs: { specDir: 'docs/specs', specTemplate: TEMPLATE },
       status: 'Implemented (#42)'
     });
     return { result, written };
@@ -60,6 +66,13 @@ describe.skipIf(!url)('the spec status on a task branch', () => {
 
   test('goes on the spec the branch edits when it adds none', async () => {
     expect(await markedSpec([])).toEqual([OLDER]);
+  });
+
+  test('never goes on the template specs are written from', async () => {
+    const taskId = await createTaskInMerging(pool, seeded);
+    const sync = (changedPaths: string[]) => syncAt(taskId, 'abc', [], changedPaths);
+    expect(await sync([TEMPLATE])).toEqual({ result: 'no_spec', written: [] });
+    expect((await sync([TEMPLATE, OWN])).written).toEqual([OWN]);
   });
 
   test('is still set once a head that moved the branch is taken in', async () => {

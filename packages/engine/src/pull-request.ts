@@ -139,7 +139,7 @@ export const openTaskPullRequest = async (
     ref,
     branch,
     base: context.defaultBranch,
-    specDir: config.ok ? config.config.docs.specDir : null,
+    docs: config.ok ? config.config.docs : null,
     status: `In progress (#${pr.number})`
   });
   await linkPullRequest(pool, input.taskId, pr.number);
@@ -329,7 +329,7 @@ const outsideHead = async (
     catalogs: config.docs.standards.catalogs
   });
   if (head.headSha === input.expected) return null;
-  const path = specPathIn(head, config.docs.specDir);
+  const path = specPathIn(head, config.docs);
   if (context.task.stage !== 'merging' || !path) return head;
   const own = await recordOwnStatusCommit(pool, github, {
     taskId: context.task.id,

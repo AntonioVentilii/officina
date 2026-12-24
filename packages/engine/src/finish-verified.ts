@@ -77,7 +77,7 @@ const writeVerified = async (
     ref,
     branch: branchForTask(context.number),
     base: context.defaultBranch,
-    specDir: config.docs.specDir,
+    docs: config.docs,
     status: implementedStatus(pullRequest)
   });
   await closeForwardedReviews(pool, github, {

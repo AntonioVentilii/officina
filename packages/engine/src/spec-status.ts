@@ -1,4 +1,4 @@
-import type { PushFacts } from '@officina/core';
+import type { ProjectConfig, PushFacts } from '@officina/core';
 import {
   expectedHead,
   hasTaskEvent,
@@ -9,19 +9,27 @@ import {
 import { GitHubError, type GitHubClient, type RepoRef } from '@officina/github';
 import type { Pool } from 'pg';
 
+/** Where the project keeps its specs, and the template they are written from. */
+export type SpecDocs = Pick<ProjectConfig['docs'], 'specDir' | 'specTemplate'>;
+
 /**
  * A task's spec among what its branch changes, found by the project's spec directory: the one it
- * adds, or, for a task that goes on with an existing spec, the first it changes.
+ * adds, or, for a task that goes on with an existing spec, the first it changes. The template may
+ * live there too, and a status written on it would start every later spec.
  */
 export const specPathIn = (
   { addedPaths, changedPaths }: Pick<PushFacts, 'addedPaths' | 'changedPaths'>,
-  specDir: string | null
+  docs: SpecDocs | null
 ): string | null => {
-  if (!specDir) return null;
+  if (!docs?.specDir) return null;
   const pattern = new RegExp(
-    `^${specDir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\/$/, '')}/[^/]+\\.md$`
+    `^${docs.specDir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\/$/, '')}/[^/]+\\.md$`
   );
-  return [...addedPaths, ...changedPaths].find((path) => pattern.test(path)) ?? null;
+  return (
+    [...addedPaths, ...changedPaths].find(
+      (path) => path !== docs.specTemplate && pattern.test(path)
+    ) ?? null
+  );
 };
 
 /** The spec status a task's pull request gets once its result is verified. */
@@ -128,7 +136,8 @@ const writeSpecStatus = async (
     readonly ref: RepoRef;
     readonly branch: string;
     readonly base: string;
-    readonly specDir: string | null;
+    /** `null` while the project's config cannot be read: no spec is looked for. */
+    readonly docs: SpecDocs | null;
     readonly status: string;
   }
 ): Promise<'updated' | 'unchanged' | 'no_spec' | 'moved'> => {
@@ -137,7 +146,7 @@ const writeSpecStatus = async (
   }
   const facts = await github.pushFacts({ ...input.ref, base: input.base, branch: input.branch });
   const expected = await expectedHead(pool, input.taskId);
-  const path = specPathIn(facts, input.specDir);
+  const path = specPathIn(facts, input.docs);
   if (facts.headSha !== expected) {
     // Any head but Officina's own status commit holds commits nobody verified, and a status commit
     // on top of them must not stand for the task's head. Nothing is recorded either, so the status
