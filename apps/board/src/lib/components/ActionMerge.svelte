@@ -11,8 +11,7 @@
 
   let { task, busy }: Props = $props();
 
-  const lastEvent = (type: string) =>
-    [...task.events].reverse().find((event) => event.type === type);
+  const lastEvent = (type: string) => task.events.findLast((event) => event.type === type);
   const githubApproved = $derived(
     lastEvent('github_approved')?.payload as { login: string; merge?: string } | undefined
   );
@@ -21,10 +20,8 @@
   );
   // The engine's latest word on merging: waiting for a person, or held for unverified commits.
   const held = $derived(
-    [...task.events]
-      .reverse()
-      .find((event) => event.type === 'awaiting_merge' || event.type === 'merge_held')?.type ===
-      'merge_held'
+    task.events.findLast((event) => event.type === 'awaiting_merge' || event.type === 'merge_held')
+      ?.type === 'merge_held'
   );
   // A finished task waits only on the learning pull requests it left open.
   const openLearning = $derived(

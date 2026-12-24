@@ -33,16 +33,10 @@ class LookState {
   // The API sends each project's look with its default already applied.
   current = $derived<Look>(this.chosen ?? session.project?.look ?? LOOKS[0].id);
 
-  #index = $derived(
-    Math.max(
-      0,
-      LOOKS.findIndex((option) => option.id === this.current)
-    )
-  );
   /** The current look with its label. */
-  option = $derived(LOOKS[this.#index] ?? LOOKS[0]);
+  option = $derived(LOOKS.find((option) => option.id === this.current) ?? LOOKS[0]);
   /** The look after the current one, the last leading back to the first. */
-  next = $derived(LOOKS[(this.#index + 1) % LOOKS.length] ?? LOOKS[0]);
+  next = $derived(LOOKS[LOOKS.indexOf(this.option) + 1] ?? LOOKS[0]);
 
   /** True while the page animates from one look to the other; picks wait until it is done. */
   switching = $state(false);
