@@ -193,6 +193,23 @@ describe.skipIf(!url)('learner', () => {
     });
   });
 
+  test('a look back whose second learning cannot be stored keeps none of them', async () => {
+    const taskId = await doneTask();
+    await pool.query(`
+      create function refuse_second() returns trigger language plpgsql as
+        $$ begin raise exception 'the store refused the second'; end $$;
+      create trigger refuse_second before insert on learnings for each row
+        when (new.title = 'second') execute function refuse_second();`);
+    const agents = createFakePort(() => [
+      toolUse({ learnings: [learning({ title: 'first' }), learning({ title: 'second' })] }),
+      idle('requires_action'),
+      idle('end_turn')
+    ]);
+    const deps = { pool, github: fakeGitHub(), agents, publicUrl: 'x' };
+    await expect(runAgentStep(deps, taskId, 'learner')).rejects.toThrow('refused the second');
+    expect(await listLearnings(pool, seeded.projectId)).toEqual([]);
+  });
+
   /** A learning proposed earlier whose text to replace the default branch no longer holds. */
   const staleLearning = async () => {
     const taskId = await doneTask();

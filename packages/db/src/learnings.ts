@@ -77,29 +77,35 @@ export interface NewLearning {
   };
 }
 
-export const insertLearnings = async (
-  db: Queryable,
+/**
+ * Stores what one look back proposes, all of it or nothing: the learner looks at a task once, so
+ * the rest of a list that stopped half way would never be stored.
+ */
+export const insertLearnings = (
+  pool: Pool,
   input: { projectId: string; taskId: string; runId: string; learnings: readonly NewLearning[] }
-) => {
-  for (const learning of input.learnings) {
-    await db.query(
-      `insert into learnings (project_id, task_id, run_id, title, text, evidence, target, file, find, proposed_change)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-      [
-        input.projectId,
-        input.taskId,
-        input.runId,
-        learning.title,
-        learning.lesson,
-        JSON.stringify({ text: learning.evidence }),
-        learning.target,
-        learning.edit.file,
-        learning.edit.find ?? null,
-        learning.edit.text
-      ]
-    );
-  }
-};
+) =>
+  inTransaction(pool, async (client) => {
+    for (const learning of input.learnings) {
+      // `now()` stands still in a transaction, and the list is read newest first.
+      await client.query(
+        `insert into learnings (project_id, task_id, run_id, title, text, evidence, target, file, find, proposed_change, created_at)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, clock_timestamp())`,
+        [
+          input.projectId,
+          input.taskId,
+          input.runId,
+          learning.title,
+          learning.lesson,
+          JSON.stringify({ text: learning.evidence }),
+          learning.target,
+          learning.edit.file,
+          learning.edit.find ?? null,
+          learning.edit.text
+        ]
+      );
+    }
+  });
 
 export const listLearnings = async (db: Queryable, projectId: string): Promise<LearningRow[]> =>
   (
