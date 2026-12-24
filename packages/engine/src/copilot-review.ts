@@ -34,7 +34,7 @@ export const askCopilotToReview = async (
     await failed(ENGINE, null, 'connecting GitHub accounts is not set up on this server');
     return;
   }
-  let account: { token: string; login: string } | null = null;
+  let account: { token: string; login: string } | null;
   try {
     account = await onBehalf.tokenFor(input.requesterId);
   } catch (error) {
