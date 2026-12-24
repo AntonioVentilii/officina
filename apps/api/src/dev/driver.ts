@@ -226,18 +226,19 @@ export const seed = async (
           events: 4,
           running: true
         });
+      const summary = 'Matches the spec; checks pass.';
       for (const role of REVIEWER_ROLES) {
         await run(demo, {
           taskId: task.id,
           stage: 'reviewing',
           role,
           cost: 95,
-          result: { outcome: 'approve' }
+          result: { outcome: 'approve', summary }
         });
         await apply(
           demo,
           task.id,
-          { type: 'review', verdict: 'approve', notes: 'Matches the spec; checks pass.' },
+          { type: 'review', verdict: 'approve', notes: summary },
           agent(role)
         );
       }
