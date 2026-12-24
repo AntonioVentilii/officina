@@ -7,6 +7,7 @@ export type Block =
   | {
       kind: 'tool';
       id: string;
+      callId: string;
       name: string;
       summary: string;
       result: { text: string; isError: boolean } | null;
@@ -23,6 +24,7 @@ const blockOf = (entry: LogEntry): Block | null => {
       return {
         kind: 'tool',
         id: entry.id,
+        callId: entry.callId,
         name: entry.name,
         summary: entry.summary,
         result: null
@@ -41,13 +43,13 @@ const blockOf = (entry: LogEntry): Block | null => {
   }
 };
 
-/** Gives a tool's result to the latest call still without one. */
+/** Gives a tool's result to the call it answers. */
 const absorbResult = (blocks: Block[], entry: Extract<LogEntry, { kind: 'tool_result' }>) => {
-  const open = [...blocks].reverse().find((block) => block.kind === 'tool' && !block.result);
-  if (open?.kind === 'tool') open.result = { text: entry.text, isError: entry.isError };
+  const call = blocks.findLast((block) => block.kind === 'tool' && block.callId === entry.callId);
+  if (call?.kind === 'tool') call.result = { text: entry.text, isError: entry.isError };
 };
 
-/** Tool calls absorb the result that follows them, and runs of thinking collapse into one row. */
+/** Tool calls absorb their result, and runs of thinking collapse into one row. */
 export const foldLog = (entries: readonly LogEntry[]): Block[] => {
   const blocks: Block[] = [];
   for (const entry of entries) {

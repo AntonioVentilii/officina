@@ -28,8 +28,19 @@ const toolSummary = (input: Record<string, unknown>): string => {
 type LogLine =
   | { readonly kind: 'message' | 'brief'; readonly text: string }
   | { readonly kind: 'thinking' }
-  | { readonly kind: 'tool'; readonly name: string; readonly summary: string }
-  | { readonly kind: 'tool_result'; readonly text: string; readonly isError: boolean }
+  | {
+      readonly kind: 'tool';
+      /** The session's id for the call, which its result names: calls made at once end in any order. */
+      readonly callId: string;
+      readonly name: string;
+      readonly summary: string;
+    }
+  | {
+      readonly kind: 'tool_result';
+      readonly callId: string;
+      readonly text: string;
+      readonly isError: boolean;
+    }
   | { readonly kind: 'submitted'; readonly outcome: string }
   | { readonly kind: 'feedback' | 'error'; readonly text: string }
   | { readonly kind: 'status'; readonly status: string }
@@ -41,12 +52,14 @@ type Payload = RunEventRow['payload'];
 
 const toolLine = (payload: Payload): LogLine => ({
   kind: 'tool',
+  callId: String(payload.id),
   name: String(payload.name ?? 'tool'),
   summary: toolSummary((payload.input ?? {}) as Record<string, unknown>)
 });
 
 const toolResultLine = (payload: Payload): LogLine => ({
   kind: 'tool_result',
+  callId: String(payload.tool_use_id ?? payload.mcp_tool_use_id),
   text: text(payload.content, 4_000),
   isError: payload.is_error === true
 });
@@ -58,15 +71,19 @@ const submittedLine = (payload: Payload): LogLine => ({
   )
 });
 
+/** The answer to a submitted result, when it was refused: an accepted one says nothing new. */
+const feedbackLine = (payload: Payload): LogLine | undefined =>
+  payload.is_error === true ? { kind: 'feedback', text: text(payload.content, 4_000) } : undefined;
+
 const errorLine = (payload: Payload): LogLine => ({
   kind: 'error',
   text: JSON.stringify(payload.error ?? payload).slice(0, 2_000)
 });
 
 /** Each session event the log shows, by its type; one that is not here is dropped. */
-const SESSION_LINES: ReadonlyMap<string, (payload: Payload) => LogLine> = new Map<
+const SESSION_LINES: ReadonlyMap<string, (payload: Payload) => LogLine | undefined> = new Map<
   string,
-  (payload: Payload) => LogLine
+  (payload: Payload) => LogLine | undefined
 >([
   ['agent.message', (payload) => ({ kind: 'message', text: text(payload.content, 20_000) })],
   ['agent.thinking', () => ({ kind: 'thinking' })],
@@ -76,10 +93,7 @@ const SESSION_LINES: ReadonlyMap<string, (payload: Payload) => LogLine> = new Ma
   ['agent.mcp_tool_result', toolResultLine],
   ['agent.custom_tool_use', submittedLine],
   ['user.message', (payload) => ({ kind: 'brief', text: text(payload.content, 20_000) })],
-  [
-    'user.custom_tool_result',
-    (payload) => ({ kind: 'feedback', text: text(payload.content, 4_000) })
-  ],
+  ['user.custom_tool_result', feedbackLine],
   ['session.status_running', () => ({ kind: 'status', status: 'running' })],
   ['session.status_idle', () => ({ kind: 'status', status: 'idle' })],
   ['session.status_terminated', () => ({ kind: 'status', status: 'terminated' })],
