@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import { decodeArgs } from '../src/cli';
 import { taskActionFor } from '../src/cli-decisions';
+import { parseCommandLine } from '../src/cli-flags';
+import { USAGE } from '../src/cli-usage';
+import { TaskCommandError } from '../src/task-errors';
 
 describe('cli arguments', () => {
   test('base64-encoded arguments arrive exactly as typed, spaces, quotes and accents included', () => {
@@ -34,6 +37,18 @@ describe('cli arguments', () => {
     expect(usage).toStartWith('usage');
     expect(usage).toContain('one-time sign-in link to the board, valid 30 minutes');
     expect(usage).toContain('the link is valid 7 days');
+  });
+
+  test('a flag that is mistyped, or left without its value, is named with the usage', () => {
+    for (const [args, flag] of [
+      [['task', 'show', '--nmber', '3'], '--nmber'],
+      [['task', 'show', '--number'], '--number']
+    ] as const) {
+      const parsing = () => parseCommandLine([...args]);
+      expect(parsing).toThrow(TaskCommandError);
+      expect(parsing).toThrow(flag);
+      expect(parsing).toThrow(`\n\n${USAGE}`);
+    }
   });
 
   test('each task subcommand applies its decision, and hand-back is the lifecycle release', () => {

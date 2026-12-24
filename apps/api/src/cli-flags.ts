@@ -1,4 +1,5 @@
 import { parseArgs } from 'node:util';
+import { errorText } from '@officina/core';
 import { USAGE } from './cli-usage';
 import { TaskCommandError } from './task-errors';
 
@@ -38,14 +39,22 @@ const FLAGS = {
   help: { type: 'boolean', short: 'h' }
 } as const;
 
+/** A mistake in the command line, told with everything the CLI takes. */
+const misused = (problem: string) => new TaskCommandError(`${problem}\n\n${USAGE}`);
+
 /** The command line, split into its words and the flags. */
-export const parseCommandLine = (args: string[]) =>
-  parseArgs({ args, allowPositionals: true, options: FLAGS });
+export const parseCommandLine = (args: string[]) => {
+  try {
+    return parseArgs({ args, allowPositionals: true, options: FLAGS });
+  } catch (error) {
+    throw misused(errorText(error));
+  }
+};
 
 export type CommandFlags = ReturnType<typeof parseCommandLine>['values'];
 
 export const need = (value: string | undefined, flag: string): string => {
-  if (!value) throw new TaskCommandError(`missing --${flag}\n\n${USAGE}`);
+  if (!value) throw misused(`missing --${flag}`);
   return value;
 };
 
