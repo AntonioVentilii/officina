@@ -89,10 +89,10 @@ const unnamed = (view: View) =>
 const misplacedLabels = (view: View) =>
   [...view.page.querySelectorAll('label')].filter((label) => !label.control);
 
-/** Each button of a row of choices, and whether it is said to be the chosen one. */
+/** Each button of a row of choices on screen, and whether it is said to be the chosen one. */
 const chosen = (view: View) =>
   Object.fromEntries(
-    [...view.page.querySelectorAll('.tab:not(nav .tab)')].map((button) => [
+    [...view.page.querySelectorAll('.tab:not(nav .tab, [hidden] .tab)')].map((button) => [
       button.textContent?.trim(),
       button.getAttribute('aria-pressed')
     ])
