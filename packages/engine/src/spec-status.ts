@@ -1,3 +1,4 @@
+import { escapeRegExp } from '@officina/core';
 import {
   expectedHead,
   hasTaskEvent,
@@ -14,9 +15,7 @@ export const specPathIn = (
   specDir: string | null
 ): string | null => {
   if (!specDir) return null;
-  const pattern = new RegExp(
-    `^${specDir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\/$/, '')}/[^/]+\\.md$`
-  );
+  const pattern = new RegExp(`^${escapeRegExp(specDir).replace(/\/$/, '')}/[^/]+\\.md$`);
   return changedPaths.find((path) => pattern.test(path)) ?? null;
 };
 

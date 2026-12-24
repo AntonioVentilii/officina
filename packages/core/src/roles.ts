@@ -16,5 +16,8 @@ export interface Member {
   readonly domains: readonly string[];
 }
 
+/** What a permission reads of someone; one whose domains are not at hand counts as holding none. */
+export type RoleHolder = Pick<Member, 'role'> & Partial<Pick<Member, 'domains'>>;
+
 export const hasRole = (member: Pick<Member, 'role'>, atLeast: Role): boolean =>
   ROLES.indexOf(member.role) >= ROLES.indexOf(atLeast);

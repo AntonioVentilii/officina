@@ -1,16 +1,12 @@
-import { createHash, randomBytes } from 'node:crypto';
 import { DEFAULT_BOARD_LOOK, managesEverywhere, type BoardLook, type Role } from '@officina/core';
-import type { Pool, PoolClient } from 'pg';
+import type { Pool } from 'pg';
 import { recordAccessEvent } from './access';
 import { purgeExpiredOAuthStates } from './github-accounts';
 import { recordFirstSignIn } from './members';
 import { viewerRolesOver } from './projects';
+import { hashToken, newToken } from './tokens';
 import { inTransaction } from './transactions';
-
-type Queryable = Pool | PoolClient;
-
-export const newToken = () => randomBytes(32).toString('base64url');
-export const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
+import type { Queryable } from './types';
 
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 

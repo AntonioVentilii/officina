@@ -9,11 +9,9 @@ import {
   type ProposalEntry,
   type Task
 } from '@officina/core';
-import type { Pool, PoolClient } from 'pg';
 import { findProjectsByRepo } from './projects';
 import { RUN_IS_ACTIVE } from './run-status';
-
-type Queryable = Pool | PoolClient;
+import type { Queryable } from './types';
 
 /** A project by repository, or the only project when no repository is given. */
 export const resolveProjectId = async (db: Queryable, repo?: string): Promise<string | null> => {

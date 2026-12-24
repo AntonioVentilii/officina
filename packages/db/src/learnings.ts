@@ -10,8 +10,7 @@ import {
 import { RUN_IS_ACTIVE } from './run-status';
 import { startRun, type NewRun, type StartRunRefusal } from './runs';
 import { inTransaction } from './transactions';
-
-type Queryable = Pool | PoolClient;
+import type { Queryable } from './types';
 
 export type LearningStatus = 'proposed' | 'accepted' | 'rejected' | 'applied';
 

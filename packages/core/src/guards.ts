@@ -1,4 +1,5 @@
 import { Glob } from 'bun';
+import { escapeRegExp } from './escape-reg-exp';
 import type { HandoffNeed } from './handoff-needs';
 
 /**
@@ -30,8 +31,6 @@ const REQUEST_RULES: Readonly<Record<Exclude<Guard, 'confidential'>, RegExp>> = 
   publishing:
     /\b(publish(ed|ing)?|deploy(ed|ing)?|go(es)? live|make (it |this )?public|public(ly| link| url| page)|expose|share (it |this )?(externally|publicly|with (the )?(public|investors|clients|customers)))\b/i
 };
-
-const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** The guards a request's own words call for, plus the project's confidential terms. */
 export const guardsInRequest = (text: string, confidentialTerms: readonly string[]): Guard[] => {

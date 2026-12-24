@@ -1,4 +1,4 @@
-import { MODEL_TIERS, ROLES, branchForTask } from '@officina/core';
+import { MODEL_TIERS, ROLES, branchForTask, dollars } from '@officina/core';
 import { TRIAL_ROLES } from '@officina/engine';
 import { BY_RULE, MODEL_CHOICES } from './forced-model';
 import { INVITE_TTL_DAYS, SIGN_IN_TTL_MINUTES } from './people';
@@ -60,7 +60,7 @@ export const USAGE = `usage (on your machine, prefix with scripts/officina; on t
     trial-role    --run-id <past run id> [--tier ${MODEL_TIERS.join('|')}] [--budget-usd <cap>]
                   [--run]                    replays one past run on the brief it had then,
                                              read-only, on a trial agent; the tier defaults to
-                                             the role's own and the cap to $${(ROLE_TRIAL_BUDGET_CENTS / 100).toFixed(2)}; without --run,
+                                             the role's own and the cap to ${dollars(ROLE_TRIAL_BUDGET_CENTS)}; without --run,
                                              prints the plan, its caveats and the brief; with
                                              it, prints the new result beside the original's.
                                              Roles: ${TRIAL_ROLES.join(', ')}

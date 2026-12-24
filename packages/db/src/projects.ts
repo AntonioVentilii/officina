@@ -1,7 +1,6 @@
 import type { Role } from '@officina/core';
-import type { Pool, PoolClient } from 'pg';
-
-type Queryable = Pool | PoolClient;
+import type { PoolClient } from 'pg';
+import type { Queryable } from './types';
 
 /** One statement, so two registrations of a new name at once land on the same workspace. */
 export const upsertWorkspace = async (db: Queryable, name: string): Promise<string> =>

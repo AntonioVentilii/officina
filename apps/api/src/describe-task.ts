@@ -1,5 +1,6 @@
 import {
   can,
+  dollars,
   mergedEarlyText,
   readsTask,
   type ApprovalPlan,
@@ -39,8 +40,7 @@ const indent = (text: string) =>
     .map((line) => `    ${line}`)
     .join('\n');
 
-const money = (cents: number | null) =>
-  cents === null ? 'cost unknown' : `$${(cents / 100).toFixed(2)}`;
+const money = (cents: number | null) => (cents === null ? 'cost unknown' : dollars(cents));
 
 const NEXT_STEP: Partial<Record<string, string>> = {
   request: 'the interviewer is reading the request; to skip it: task submit --number {n}',

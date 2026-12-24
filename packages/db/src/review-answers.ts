@@ -1,6 +1,6 @@
-import type { Pool, PoolClient } from 'pg';
 import { sinceHandoff } from './github';
 import { SINCE_LAST_BUILD } from './runs';
+import type { Queryable } from './types';
 
 /** A GitHub review sent back to the builder whose answer is not posted on the pull request yet. */
 export interface UnansweredGitHubReview {
@@ -22,7 +22,7 @@ export interface UnansweredGitHubReview {
  * answer was being posted stays unanswered.
  */
 const unansweredReviews = async (
-  pool: Pool | PoolClient,
+  pool: Queryable,
   taskId: string,
   /** A further SQL condition on the review event's `id`. */
   within: string
@@ -53,14 +53,14 @@ const unansweredReviews = async (
  * answer is posted only once the fixes are verified, so a build the agent reviewers send back
  * answers them again in the next round.
  */
-export const unansweredGitHubReviews = (pool: Pool | PoolClient, taskId: string) =>
+export const unansweredGitHubReviews = (pool: Queryable, taskId: string) =>
   unansweredReviews(pool, taskId, 'true');
 
 /**
  * The unanswered reviews the verified result answers: those recorded before the task last reached
  * merging. One recorded since sent the work back, so its own round answers it.
  */
-export const reviewsAnsweredAtMerging = (pool: Pool | PoolClient, taskId: string) =>
+export const reviewsAnsweredAtMerging = (pool: Queryable, taskId: string) =>
   unansweredReviews(pool, taskId, `id < ${sinceHandoff('$1')}`);
 
 /**
@@ -68,7 +68,7 @@ export const reviewsAnsweredAtMerging = (pool: Pool | PoolClient, taskId: string
  * round that left the task's head, `null` when it wrote none or the head came from someone else (a
  * developer's hand-in, a push from outside), whose round wrote no answer.
  */
-export const latestReviewReply = async (pool: Pool | PoolClient, taskId: string) =>
+export const latestReviewReply = async (pool: Queryable, taskId: string) =>
   (
     await pool.query<{ reply: string | null }>(
       `select case when (select actor->>'role' from task_events

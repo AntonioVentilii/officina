@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { redactSecrets } from './guards';
+import { headOfSubject } from './lifecycle/subjects';
 import type { Task } from './lifecycle/task';
 
 /**
@@ -78,5 +79,5 @@ export const checkCounts = (latest: readonly (Pick<ChecklistCheck, 'outcome'> | 
  */
 export const checklistHead = (task: Pick<Task, 'approvalPlans'>): string | null => {
   const subject = task.approvalPlans.verifying?.subject;
-  return subject?.startsWith('sha:') ? subject.slice('sha:'.length) : null;
+  return subject === undefined ? null : headOfSubject(subject);
 };

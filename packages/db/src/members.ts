@@ -5,8 +5,7 @@ import { announceMemberChange } from './changes';
 import { notifyInviteAccepted } from './notifications';
 import { viewerRolesOver } from './projects';
 import { inTransaction } from './transactions';
-
-type Queryable = Pool | PoolClient;
+import type { Queryable } from './types';
 
 /** Where a member's latest sign-in link stands. */
 export const LINK_STATES = ['pending', 'used', 'expired'] as const;

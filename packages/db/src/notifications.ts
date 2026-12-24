@@ -1,7 +1,5 @@
 import { ROLES, can } from '@officina/core';
-import type { Pool, PoolClient } from 'pg';
-
-type Queryable = Pool | PoolClient;
+import type { Queryable } from './types';
 
 export const NOTIFICATION_KINDS = ['invite_accepted'] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];

@@ -29,6 +29,7 @@ export * from './lifecycle/approval-plan';
 export * from './lifecycle/task';
 export * from './lifecycle/commands';
 export * from './lifecycle/events';
+export { headSubject } from './lifecycle/subjects';
 export * from './lifecycle/gates';
 export {
   openProposals,
@@ -48,6 +49,7 @@ export * from './output-commands';
 export * from './questions';
 export * from './steps';
 export * from './branches';
+export { escapeRegExp } from './escape-reg-exp';
 export * from './catalogs';
 export * from './checklist';
 export * from './usage';

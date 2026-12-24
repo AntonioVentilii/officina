@@ -6,7 +6,7 @@ import {
   reviewerOutputSchema,
   seesReviewFindings,
   type Guard,
-  type Member
+  type RoleHolder
 } from '@officina/core';
 import { listTaskEvents, listTaskRuns, type RunRow, type TaskEventRow } from '@officina/db';
 import { describeOutcome, unfinishedOutcomeSchema } from '@officina/runner';
@@ -178,7 +178,7 @@ const verdictsAndFindings = (findings: ReviewFindings): ReviewFindings => {
  */
 export const reviewFindingsFor = async (
   pool: Pool,
-  member: Pick<Member, 'role'> & Partial<Pick<Member, 'domains'>>,
+  member: RoleHolder,
   task: { readonly id: string; readonly guards: readonly Guard[]; readonly stage: string }
 ): Promise<ReviewFindings | null> => {
   if (!seesReviewFindings(member, task)) return null;

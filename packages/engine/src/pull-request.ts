@@ -7,9 +7,8 @@ import {
   parseProjectConfig,
   type AgentOutput,
   type Catalog,
-  type CatalogPages,
   type ProjectConfig,
-  type PushFacts,
+  type PushedHead,
   type Task
 } from '@officina/core';
 import {
@@ -48,7 +47,7 @@ export const readPush = async (
   github: PushFactsPort,
   ref: { readonly installationId: number; readonly repo: string },
   input: { readonly base: string; readonly branch: string; readonly catalogs: readonly Catalog[] }
-): Promise<PushFacts & { readonly catalogPages: CatalogPages }> => {
+): Promise<PushedHead> => {
   const facts = await github.pushFacts({ ...ref, base: input.base, branch: input.branch });
   const catalogPages: Record<string, string | null> = {};
   for (const page of catalogPagesToRead(input.catalogs, facts.addedPaths)) {
@@ -321,7 +320,7 @@ const outsideHead = async (
   pool: Pool,
   github: AdoptPort,
   input: { context: MovableContext; ref: RepoRef; expected: string; config: ProjectConfig }
-): Promise<(PushFacts & { readonly catalogPages: CatalogPages }) | null> => {
+): Promise<PushedHead | null> => {
   const { context, config } = input;
   const head = await readPush(github, input.ref, {
     base: context.defaultBranch,

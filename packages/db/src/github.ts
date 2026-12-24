@@ -2,6 +2,7 @@ import { ENGINE } from '@officina/core';
 import type { Pool, PoolClient } from 'pg';
 import { inTransaction } from './transactions';
 import { appendTaskEvent } from './task-history';
+import type { Queryable } from './types';
 
 /**
  * How long a delivery's claim holds, far longer than any handler runs (a webhook is answered in
@@ -93,7 +94,7 @@ export const linkPullRequest = (pool: Pool, taskId: string, prNumber: number): P
   });
 
 /** Forgets a task's pull request, so the next push opens a new one. */
-export const unlinkPullRequest = async (db: Pool | PoolClient, taskId: string): Promise<void> => {
+export const unlinkPullRequest = async (db: Queryable, taskId: string): Promise<void> => {
   await db.query('update tasks set github_pr = null, updated_at = now() where id = $1', [taskId]);
 };
 
@@ -176,7 +177,7 @@ export const wasAutoVerified = (task: string): string =>
  * carried (`sinceHandoff`): what the engine does on GitHub at merging is done once per head.
  */
 export const hasEventSinceMerging = async (
-  pool: Pool | PoolClient,
+  pool: Queryable,
   taskId: string,
   types: readonly string[]
 ): Promise<boolean> =>
@@ -207,7 +208,7 @@ export const latestVerifier = async (pool: Pool, taskId: string): Promise<string
  * commit standing for it (Officina's own status commit on top of it, or a head carried from an
  * update with the same change). Anything else was pushed after the result was accepted.
  */
-export const expectedHead = async (db: Pool | PoolClient, taskId: string): Promise<string | null> =>
+export const expectedHead = async (db: Queryable, taskId: string): Promise<string | null> =>
   (
     await db.query<{ sha: string | null }>(
       `select coalesce(
@@ -221,10 +222,7 @@ export const expectedHead = async (db: Pool | PoolClient, taskId: string): Promi
   ).rows[0]?.sha ?? null;
 
 /** The GitHub reviews that were ever sent back to the task's builder. */
-export const forwardedReviewIds = async (
-  db: Pool | PoolClient,
-  taskId: string
-): Promise<number[]> =>
+export const forwardedReviewIds = async (db: Queryable, taskId: string): Promise<number[]> =>
   (
     await db.query<{ review_id: string }>(
       `select distinct payload->>'githubReviewId' as review_id from task_events
@@ -240,7 +238,7 @@ export const forwardedReviewIds = async (
  * (`turnedAutoMergeOn`, the older approval that recorded it included) and nothing turned it off
  * since. A hold that turned it off while a review bot's comment settled leaves it to be tried again.
  */
-export const autoMergeSpent = async (pool: Pool | PoolClient, taskId: string): Promise<boolean> =>
+export const autoMergeSpent = async (pool: Queryable, taskId: string): Promise<boolean> =>
   (
     await pool.query<{ spent: boolean }>(
       `select exists (select 1 from task_events e where e.task_id = $1

@@ -1,4 +1,4 @@
-import { clip, type DomainEvent } from '@officina/core';
+import { clip, dollars, type DomainEvent } from '@officina/core';
 import { domainEventOf, type RunRow, type TaskEventRow } from '@officina/db';
 
 const minutes = (from: Date, to: Date) => Math.round((to.getTime() - from.getTime()) / 60_000);
@@ -71,4 +71,4 @@ export const timelineLines = (
 export const runLine = (run: RunRow) =>
   `- ${run.role} at ${run.stage}: ${run.status}` +
   (run.startedAt && run.finishedAt ? `, ${timeBetween(run.startedAt, run.finishedAt)}` : '') +
-  (run.costCents !== null ? `, $${(run.costCents / 100).toFixed(2)}` : '');
+  (run.costCents !== null ? `, ${dollars(run.costCents)}` : '');

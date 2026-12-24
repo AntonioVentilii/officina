@@ -1,9 +1,8 @@
 import type { Pool, PoolClient } from 'pg';
 import { recordAccessEvent } from './access';
-import { hashToken } from './auth';
+import { hashToken } from './tokens';
 import { inTransaction } from './transactions';
-
-type Queryable = Pool | PoolClient;
+import type { Queryable } from './types';
 
 export const createOAuthState = async (
   db: Queryable,

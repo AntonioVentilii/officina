@@ -10,6 +10,7 @@ import {
   type Requirement
 } from './config-schema';
 import type { GuardPaths } from './guards';
+import { issueLines } from './issue-lines';
 import { compileLaneMatcher, type Lane, type LaneMatcher } from './lanes';
 
 export type Policy = readonly Requirement[];
@@ -192,12 +193,7 @@ export type ConfigResult =
 export const parseProjectConfig = (input: unknown): ConfigResult => {
   const parsed = projectConfigSchema.safeParse(input);
   if (!parsed.success) {
-    return {
-      ok: false,
-      errors: parsed.error.issues.map(
-        (issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`
-      )
-    };
+    return { ok: false, errors: issueLines(parsed.error) };
   }
   const raw = parsed.data;
   const lanes = normalizeLanes(raw.lanes);

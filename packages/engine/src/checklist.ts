@@ -4,6 +4,7 @@ import {
   checkCounts,
   checklistHead,
   ENGINE,
+  headSubject,
   latestChecks,
   type Task
 } from '@officina/core';
@@ -195,7 +196,7 @@ const checklistTarget = async (pool: Pool, taskId: string) => {
     context,
     pullRequest: context.pullRequest,
     ref: { installationId: context.installationId, repo: context.repo } satisfies RepoRef,
-    subject: `sha:${headSha}`,
+    subject: headSubject(headSha),
     headSha,
     items: chosen.checklist,
     beforeAfter: chosen.beforeAfter ?? []

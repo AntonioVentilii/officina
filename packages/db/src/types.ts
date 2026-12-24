@@ -1,4 +1,8 @@
 import type { Task } from '@officina/core';
+import type { Pool, PoolClient } from 'pg';
+
+/** Where a query runs: the pool, or the client of the transaction it must land in. */
+export type Queryable = Pool | PoolClient;
 
 export interface StoredTaskContext {
   readonly task: Task;

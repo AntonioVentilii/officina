@@ -1,7 +1,6 @@
 import type { Actor, DomainEvent, ProposedSplit, SpecShape } from '@officina/core';
-import type { Pool, PoolClient } from 'pg';
-
-type Queryable = Pool | PoolClient;
+import type { PoolClient } from 'pg';
+import type { Queryable } from './types';
 
 /** Records one entry in a task's audit log; every write to `task_events` goes through here. */
 export const appendTaskEvent = async (
@@ -53,12 +52,16 @@ export const saveSpecVersion = async (
   );
 };
 
+/** The paths the spec version a task is at predicted, on the task row `t`. */
+export const PREDICTED_PATHS = `coalesce(
+  (select v.predicted_paths from spec_versions v where v.task_id = t.id and v.version = t.spec_version),
+  '{}')`;
+
 /** The paths the task's current spec predicts the change touches; none before a spec. */
 export const predictedPaths = async (db: Queryable, taskId: string): Promise<string[]> =>
   (
     await db.query<{ paths: string[] }>(
-      `select v.predicted_paths as paths from spec_versions v
-       join tasks t on t.id = v.task_id and t.spec_version = v.version where v.task_id = $1`,
+      `select ${PREDICTED_PATHS} as paths from tasks t where t.id = $1`,
       [taskId]
     )
   ).rows[0]?.paths ?? [];

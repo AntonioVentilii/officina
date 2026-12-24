@@ -1,14 +1,13 @@
 import { z } from 'zod';
 import type { Command } from './lifecycle/commands';
 import { SPEC_BODY_MAX } from './limits';
+import { text } from './text-schema';
 
 /*
  * A request too large or too mixed for one change comes back from the spec agent as a proposed
  * split: ordered sub-tasks people decide on before any is opened. It is agent-written, so it is
  * validated here; the descriptions reach the agent in the `submit_result` schema.
  */
-
-const text = z.string().trim().min(1);
 
 /** The most sub-tasks one proposal may hold. */
 const MAX_SUBTASKS = 12;

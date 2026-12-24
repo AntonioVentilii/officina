@@ -4,10 +4,11 @@ import { PERMISSIONS } from '../permissions';
 import {
   applicableRequirements,
   distinctRequirements,
-  eligibleMembers,
-  policyContext
+  eligibilityOf,
+  eligibleMembers
 } from '../policies';
 import type { Member } from '../roles';
+import { headSubject, specSubject } from './subjects';
 import type { Task } from './task';
 
 /**
@@ -28,7 +29,9 @@ export const gateSubject = (
   task: Pick<Task, 'specVersion' | 'headSha'>,
   gate: Gate
 ): string | null =>
-  gate === 'spec_review' ? `spec:${task.specVersion}` : task.headSha && `sha:${task.headSha}`;
+  gate === 'spec_review'
+    ? specSubject(task.specVersion)
+    : task.headSha && headSubject(task.headSha);
 
 /**
  * Whether people may approve the gate's subject now: once the approval chooser planned it, or, for
@@ -77,7 +80,7 @@ export const canRequestChanges = (
   if (!isGate(task.stage)) return false;
   const gate = task.stage;
   const eligibility = {
-    ...policyContext(project.config, task, gate, { members: project.members, subject: '' }),
+    ...eligibilityOf(project.config, task, gate, project.members),
     selfApproval: true
   };
   return applicableRequirements(effectivePolicy(project.config, task, gate), task.userVisible).some(
