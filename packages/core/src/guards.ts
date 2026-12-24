@@ -61,13 +61,18 @@ export interface GuardPaths {
   readonly publishing: readonly string[];
 }
 
-const matches = (patterns: readonly string[], path: string) =>
+/** Whether any of these glob patterns matches a path. */
+export const matchesPattern = (patterns: readonly string[], path: string): boolean =>
   patterns.some((pattern) => new Glob(pattern).match(path));
 
 /** The guards the paths a change predicts or makes call for. */
 export const guardsForPaths = (guards: GuardPaths, paths: readonly string[]): Guard[] => [
-  ...(paths.some((path) => matches(guards.confidential, path)) ? (['confidential'] as const) : []),
-  ...(paths.some((path) => matches(guards.publishing, path)) ? (['publishing'] as const) : [])
+  ...(paths.some((path) => matchesPattern(guards.confidential, path))
+    ? (['confidential'] as const)
+    : []),
+  ...(paths.some((path) => matchesPattern(guards.publishing, path))
+    ? (['publishing'] as const)
+    : [])
 ];
 
 /** Adds guards to a task's set, in `GUARDS` order; a guard once set stays. */
@@ -92,7 +97,7 @@ const SECRET_FILES = [
 const SECRET_TEMPLATES = /\.(example|sample|template|dist)$/;
 
 export const secretFiles = (paths: readonly string[]): string[] =>
-  paths.filter((path) => !SECRET_TEMPLATES.test(path) && matches(SECRET_FILES, path));
+  paths.filter((path) => !SECRET_TEMPLATES.test(path) && matchesPattern(SECRET_FILES, path));
 
 const REDACTED = '[redacted: looks like a secret]';
 
