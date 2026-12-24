@@ -1,9 +1,10 @@
-import { GitHubError } from '@officina/github';
+import { GitHubError, GitHubUnreachableError } from '@officina/github';
 import { TaskCommandError } from './task-errors';
 
 /** What GitHub did instead of answering, or `null` for a failure that is not GitHub's. */
 const whatFailed = (error: unknown): string | null => {
   if (error instanceof GitHubError) return error.message;
+  if (error instanceof GitHubUnreachableError) return 'it could not be reached';
   return error instanceof Error && error.name === 'TimeoutError' ? 'it took too long' : null;
 };
 

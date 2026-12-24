@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { GitHubError } from '../src';
+import { GitHubError, GitHubUnreachableError } from '../src';
 import { githubRequest, githubRequestPage, rateLimitResetAt } from '../src/http';
 
 const answering = (response: () => Response): typeof fetch =>
@@ -32,6 +32,24 @@ describe('one GitHub request', () => {
     );
     await expect(failing).rejects.toBeInstanceOf(GitHubError);
     await expect(failing).rejects.toThrow('GitHub 403 on /user: nope');
+  });
+
+  test('a connection that fails is named, and a call that takes too long keeps its own error', async () => {
+    const failingWith = (error: Error) =>
+      githubRequest<unknown>(
+        answering(() => {
+          throw error;
+        }),
+        't',
+        '/user'
+      );
+    const refused = failingWith(new TypeError('Unable to connect'));
+    await expect(refused).rejects.toBeInstanceOf(GitHubUnreachableError);
+    await expect(refused).rejects.toThrow(
+      'GitHub could not be reached on /user: Unable to connect'
+    );
+    const late = new DOMException('The operation timed out.', 'TimeoutError');
+    await expect(failingWith(late)).rejects.toBe(late);
   });
 
   test('a call a rate limit refused says when the limit resets, and a missing right does not', async () => {

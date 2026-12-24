@@ -15,6 +15,13 @@ export class GitHubError extends Error {
   }
 }
 
+/** A call that never reached GitHub: the connection was refused, dropped or not resolved. */
+export class GitHubUnreachableError extends Error {
+  constructor(path: string, cause: Error) {
+    super(`GitHub could not be reached on ${path}: ${cause.message}`, { cause });
+  }
+}
+
 /** The statuses GitHub refuses a call with when a rate limit is spent; 403 is also a missing right. */
 const RATE_LIMIT_STATUSES: ReadonlySet<number> = new Set([403, 429]);
 
@@ -69,7 +76,7 @@ const parseBody = (text: string, exactDigits: ReadonlySet<string> | undefined): 
  * the next page when the answer is paged by its `Link` header. An answer that is not 2xx is a
  * `GitHubError` with the start of its body, and when a rate limit refused it, the time the limit
  * resets; an empty body reads as `{}`. A call that takes longer than `REQUEST_TIMEOUT_MS` is aborted
- * and rejects with a `TimeoutError`. `init.now` is the caller's clock, which a `retry-after` counts
+ * and rejects with a `TimeoutError`, and one that finds no connection with a `GitHubUnreachableError`. `init.now` is the caller's clock, which a `retry-after` counts
  * from; `init.exactDigits` names the keys whose numbers are read as their exact digits.
  */
 export const githubRequestPage = async <T>(
@@ -93,6 +100,8 @@ export const githubRequestPage = async <T>(
       ...(init.body === undefined ? {} : { 'content-type': 'application/json' })
     },
     ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) })
+  }).catch((error: Error) => {
+    throw error.name === 'TimeoutError' ? error : new GitHubUnreachableError(path, error);
   });
   const text = await response.text();
   if (!response.ok)

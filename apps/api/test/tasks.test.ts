@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 import { findTaskIdByNumber } from '@officina/db';
 import type { HandInPort } from '@officina/engine';
-import { GitHubError } from '@officina/github';
+import { GitHubError, GitHubUnreachableError } from '@officina/github';
 import { Pool } from 'pg';
 import { taskActionFor } from '../src/cli-decisions';
 import { commentAs } from '../src/comments';
@@ -588,7 +588,7 @@ describe.skipIf(!url)('task commands', () => {
       seeded.projectId
     ]);
     await claimedBuild();
-    let down = true;
+    let down: Error | null = new GitHubError(502, '/repos/ViciApp/vici-app/pulls', 'Bad gateway');
     const github = gitHubWith({
       pushFacts: async () => ({
         headSha: 'dev1',
@@ -598,7 +598,7 @@ describe.skipIf(!url)('task commands', () => {
       }),
       readFile: async () => null,
       openPullRequest: async () => {
-        if (down) throw new GitHubError(502, '/repos/ViciApp/vici-app/pulls', 'Bad gateway');
+        if (down) throw down;
         return { number: 9, url: 'https://github.com/ViciApp/vici-app/pull/9' };
       },
       updateFile: async () => ({ commitSha: null, parentSha: null }),
@@ -611,7 +611,11 @@ describe.skipIf(!url)('task commands', () => {
       message:
         'GitHub did not complete it (GitHub 502 on /repos/ViciApp/vici-app/pulls: Bad gateway); nothing you pushed is lost: hand the build in again in a moment'
     });
-    down = false;
+    down = new GitHubUnreachableError('/repos/ViciApp/vici-app/pulls', new Error('refused'));
+    await expect(handIn(pool, github, handInInput)).rejects.toThrow(
+      'GitHub did not complete it (it could not be reached); nothing you pushed is lost'
+    );
+    down = null;
     expect(await handIn(pool, github, handInInput)).toEqual({ stage: 'reviewing', pullRequest: 9 });
   });
 });
