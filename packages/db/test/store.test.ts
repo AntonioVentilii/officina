@@ -197,6 +197,18 @@ describe.skipIf(!url)('task store', () => {
     ]);
   });
 
+  test('a command that decides nothing leaves the version as it was', async () => {
+    const { task } = await createTask(pool, { projectId, title: 'Twice', requesterId: antonioId });
+    const force: Command = { type: 'force_model', tier: 'opus' };
+    const first = await apply(task.id, force, antonio);
+    expect(first.events).toHaveLength(1);
+    expect(await apply(task.id, force, antonio)).toMatchObject({
+      events: [],
+      version: first.version
+    });
+    expect((await loadTask(pool, task.id))?.version).toBe(first.version);
+  });
+
   test('task numbers are sequential per project', async () => {
     await createTask(pool, { projectId, title: 'One', requesterId: antonioId });
     await createTask(pool, { projectId, title: 'Two', requesterId: antonioId });

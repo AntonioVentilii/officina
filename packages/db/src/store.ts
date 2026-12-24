@@ -177,7 +177,9 @@ export const applyCommandIn = async (
   if (!decision.ok) return decision;
 
   const task = decision.task;
-  const version = await writeTask(client, task);
+  // A repeat that decides nothing leaves the version as it is, so nobody who read the task before
+  // it is told that it changed.
+  const version = decision.events.length ? await writeTask(client, task) : row.version;
   await recordEvents(client, input, before, decision.events);
   await input.onApplied?.(client, task);
   return { ok: true, task, version, events: decision.events };
