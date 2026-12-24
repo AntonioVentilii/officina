@@ -97,7 +97,7 @@ export const listMemberActivity = async (
 
 /**
  * Records a member's first sign-in and tells whoever may invite members to each of their projects
- * that the invite was accepted. Only the first call finds the column empty, so a repeat notifies
+ * that the invite was accepted, their open boards included. Only the first call finds the column empty, so a repeat notifies
  * nobody. It takes the caller's transaction (a client, never the pool), as `redeemLoginLink`
  * gives it, so the sign-in and its notifications land together or not at all. Returns how many
  * notifications went out.
@@ -110,7 +110,9 @@ export const recordFirstSignIn = async (client: PoolClient, memberId: string): P
     [memberId]
   );
   const first = rows[0];
-  return first ? notifyInviteAccepted(client, { id: memberId, name: first.display_name }) : 0;
+  if (!first) return 0;
+  await announceMemberChange(client, memberId);
+  return notifyInviteAccepted(client, { id: memberId, name: first.display_name });
 };
 
 export type RenameMemberResult =

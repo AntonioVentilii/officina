@@ -2611,6 +2611,32 @@ describe.skipIf(!url)('board api', () => {
     }
   });
 
+  test('a first sign-in reaches the boards open on the project, a later one does not', async () => {
+    const link = await invite(pool, {
+      publicUrl: PUBLIC_URL,
+      email: 'tim@example.com',
+      name: 'Tim',
+      role: 'contributor',
+      domains: []
+    });
+    const hub = await startRealtime({ connectionString: url!, pool, log: () => {} });
+    const heard: BoardEvent[] = [];
+    const next = nextEvent(hub);
+    hub.subscribe((event) => heard.push(event));
+    try {
+      await signIn(link);
+      expect(await next.event).toEqual({ kind: 'members', projectId: seeded.projectId });
+      await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL, email: 'tim@example.com' }));
+      // Announced after the second sign-in, so what that one announced would have come before it.
+      await openRequest();
+      await until(async () => heard.some((event) => event.kind === 'task'));
+      expect(heard.filter((event) => event.kind === 'members')).toHaveLength(1);
+    } finally {
+      next.unsubscribe();
+      await hub.close();
+    }
+  });
+
   test("a member's new role reaches the boards open on their project", async () => {
     const inviteTim = (role: string) =>
       invite(pool, {
