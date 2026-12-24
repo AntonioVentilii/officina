@@ -128,17 +128,23 @@ export const buildDefinition = (
 };
 
 /**
- * Reads `agents/<role>.md` prompts from a directory and builds every runner role's definition, each
- * on its own tier of `models` and its prompt followed by the code standard.
+ * A role's definition from its `<role>.md` prompt in a directory, followed by the code standard, on
+ * the role's own tier of `models`.
  */
-export const loadDefinitions = async (
+export const loadDefinition = async (
+  promptsDir: string,
+  models: TierModels,
+  role: RunnerRole
+): Promise<AgentDefinition> =>
+  buildDefinition(
+    role,
+    withStandard(await loadPrompt(promptsDir, role), await loadStandard()),
+    models
+  );
+
+/** Every runner role's definition (`loadDefinition`). */
+export const loadDefinitions = (
   promptsDir: string,
   models: TierModels = PINNED_MODELS
-): Promise<AgentDefinition[]> => {
-  const standard = await loadStandard();
-  return Promise.all(
-    RUNNER_ROLES.map(async (role) =>
-      buildDefinition(role, withStandard(await loadPrompt(promptsDir, role), standard), models)
-    )
-  );
-};
+): Promise<AgentDefinition[]> =>
+  Promise.all(RUNNER_ROLES.map((role) => loadDefinition(promptsDir, models, role)));
