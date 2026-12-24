@@ -87,18 +87,34 @@ describe('run log', () => {
         payload: { name: 'submit_result', input: { result: { outcome: 'pushed' } } },
         createdAt: at
       },
-      { id: '6', type: 'session.status_idle', payload: {}, createdAt: at }
+      { id: '6', type: 'session.status_idle', payload: {}, createdAt: at },
+      {
+        id: '7',
+        type: 'agent.tool_use',
+        payload: { name: 'todo', input: { items: 'x'.repeat(5_000) } },
+        createdAt: at
+      },
+      {
+        id: '8',
+        type: 'session.error',
+        payload: { error: 'x'.repeat(5_000) },
+        createdAt: at
+      }
     ]);
     expect(entries.map((entry) => entry.kind)).toEqual([
       'message',
       'tool',
       'tool_result',
       'submitted',
-      'status'
+      'status',
+      'tool',
+      'error'
     ]);
     expect(entries[1]).toMatchObject({ name: 'bash', summary: 'npm run check' });
     expect((entries[2] as { text: string }).text).toContain('1000 more characters');
     expect(entries[3]).toMatchObject({ outcome: 'pushed' });
+    expect((entries[5] as { summary: string }).summary).toContain('more characters');
+    expect((entries[6] as { text: string }).text).toContain('more characters');
   });
 });
 

@@ -2,6 +2,17 @@ import { clip } from '@officina/core';
 import { listRunEvents, type RunEventRow } from '@officina/db';
 import type { Pool } from 'pg';
 
+/** How many characters of each text a run's log shows; a cut one says how many were left out. */
+const RUN_LOG_LIMITS = {
+  /** What the agent wrote, and the brief it was given. */
+  message: 20_000,
+  /** What a tool answered, and what Officina answered a result it sent back. */
+  answer: 4_000,
+  error: 2_000,
+  /** A tool call's input, when no single field says what it was about. */
+  toolInput: 400
+} as const;
+
 const text = (value: unknown, max: number): string => {
   const raw =
     typeof value === 'string'
@@ -21,7 +32,7 @@ const toolSummary = (input: Record<string, unknown>): string => {
   for (const key of ['command', 'file_path', 'path', 'pattern', 'url', 'query']) {
     if (typeof input[key] === 'string') return String(input[key]);
   }
-  return JSON.stringify(input).slice(0, 400);
+  return clip(JSON.stringify(input), RUN_LOG_LIMITS.toolInput);
 };
 
 /** One entry of the log, before the event's own id and time. */
@@ -47,7 +58,7 @@ const toolLine = (payload: Payload): LogLine => ({
 
 const toolResultLine = (payload: Payload): LogLine => ({
   kind: 'tool_result',
-  text: text(payload.content, 4_000),
+  text: text(payload.content, RUN_LOG_LIMITS.answer),
   isError: payload.is_error === true
 });
 
@@ -60,7 +71,7 @@ const submittedLine = (payload: Payload): LogLine => ({
 
 const errorLine = (payload: Payload): LogLine => ({
   kind: 'error',
-  text: JSON.stringify(payload.error ?? payload).slice(0, 2_000)
+  text: clip(JSON.stringify(payload.error ?? payload), RUN_LOG_LIMITS.error)
 });
 
 /** Each session event the log shows, by its type; one that is not here is dropped. */
@@ -68,17 +79,23 @@ const SESSION_LINES: ReadonlyMap<string, (payload: Payload) => LogLine> = new Ma
   string,
   (payload: Payload) => LogLine
 >([
-  ['agent.message', (payload) => ({ kind: 'message', text: text(payload.content, 20_000) })],
+  [
+    'agent.message',
+    (payload) => ({ kind: 'message', text: text(payload.content, RUN_LOG_LIMITS.message) })
+  ],
   ['agent.thinking', () => ({ kind: 'thinking' })],
   ['agent.tool_use', toolLine],
   ['agent.mcp_tool_use', toolLine],
   ['agent.tool_result', toolResultLine],
   ['agent.mcp_tool_result', toolResultLine],
   ['agent.custom_tool_use', submittedLine],
-  ['user.message', (payload) => ({ kind: 'brief', text: text(payload.content, 20_000) })],
+  [
+    'user.message',
+    (payload) => ({ kind: 'brief', text: text(payload.content, RUN_LOG_LIMITS.message) })
+  ],
   [
     'user.custom_tool_result',
-    (payload) => ({ kind: 'feedback', text: text(payload.content, 4_000) })
+    (payload) => ({ kind: 'feedback', text: text(payload.content, RUN_LOG_LIMITS.answer) })
   ],
   ['session.status_running', () => ({ kind: 'status', status: 'running' })],
   ['session.status_idle', () => ({ kind: 'status', status: 'idle' })],
