@@ -5,6 +5,7 @@ import { proposedLearning, signedIn, taskDetail } from './fixtures';
 import { serve, type SentRequest } from './served';
 import type { ConnectedApp } from '../src/lib/types';
 
+const { default: Guide } = await import('../src/lib/components/Guide.svelte');
 const { default: LearningDecide } = await import('../src/lib/components/LearningDecide.svelte');
 const { default: NewRequest } = await import('../src/lib/components/NewRequest.svelte');
 const { default: SidebarAccount } = await import('../src/lib/components/SidebarAccount.svelte');
@@ -188,6 +189,23 @@ describe('the focus', () => {
     await press(view, 'Cancel');
     expect(view.page.querySelector('dialog')?.open).toBe(false);
     expect(document.activeElement).toBe(opener);
+    await view.close();
+    opener.remove();
+  });
+
+  test('is back on what opened the guide when one of its examples opens the request form', async () => {
+    const opener = document.body.appendChild(document.createElement('button'));
+    opener.focus();
+    const seen: string[] = [];
+    const view = await mountComponent(Guide, {
+      onclose: () => seen.push('closed'),
+      onexample: () => {
+        expect(document.activeElement).toBe(opener);
+        seen.push('example');
+      }
+    });
+    await press(view, 'Report a bug');
+    expect(seen).toEqual(['closed', 'example']);
     await view.close();
     opener.remove();
   });

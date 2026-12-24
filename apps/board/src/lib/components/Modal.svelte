@@ -14,7 +14,8 @@
 
   let dialog: HTMLDialogElement | undefined = $state();
 
-  const close = () => dialog?.close();
+  /** For a button in the dialog's body: a component binds the dialog and calls this. */
+  export const close = () => dialog?.close();
 
   $effect(() => {
     dialog?.showModal();
