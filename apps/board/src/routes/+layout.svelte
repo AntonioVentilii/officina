@@ -72,9 +72,10 @@
   });
 
   // The welcome guide, the first time someone signs in here. Not over the connector's consent
-  // page: the person came to allow an app, and the guide waits for the next page they open.
+  // page: the person came to allow an app, and the guide waits for the next page they open. Nor on
+  // the sign-in page, which may be on its way there.
   $effect(() => {
-    if (session.status === 'ready' && session.me && page.url.pathname !== '/connect')
+    if (session.status === 'ready' && session.me && !onSignIn && page.url.pathname !== '/connect')
       guide.showIfNew(session.me.member.id);
   });
 
