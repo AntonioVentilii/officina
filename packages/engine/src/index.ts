@@ -41,6 +41,7 @@ export {
   planRoleTrial,
   roleTrialChoice,
   runRoleTrial,
+  ROLE_TRIAL_BUDGET_CENTS,
   TRIAL_ROLES,
   trialRoleOf,
   type RoleTrialDeps,

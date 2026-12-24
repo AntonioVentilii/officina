@@ -4,7 +4,6 @@ import type { HandInPort } from '@officina/engine';
 import type { Pool } from 'pg';
 import { z } from 'zod';
 import { actOnTaskAs, type TaskAction } from '../decisions';
-import type { BoardViewer } from '../viewer';
 
 /** What every tool of the connector is made of: who calls it, its arguments and its refusals. */
 export interface ToolContext {
@@ -36,14 +35,6 @@ export const PROJECT = z
   );
 
 export const NUMBER = z.number().int().min(1).describe('The task number, as in "task 12".');
-
-export const viewerFor = (context: ToolContext, project: MemberProject): BoardViewer => ({
-  memberId: context.memberId,
-  workspaceId: context.workspaceId,
-  projectId: project.id,
-  role: project.role,
-  domains: project.domains
-});
 
 export const projectFor = (context: ToolContext, wanted: string | undefined): MemberProject => {
   if (context.projects.length === 0) throw new ToolError(NO_PROJECTS);

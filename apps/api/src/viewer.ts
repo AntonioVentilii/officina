@@ -1,4 +1,5 @@
 import { can, type Member, type Role } from '@officina/core';
+import type { MemberProject } from '@officina/db';
 
 export interface BoardViewer {
   readonly memberId: string;
@@ -7,6 +8,18 @@ export interface BoardViewer {
   readonly role: Role;
   readonly domains: readonly string[];
 }
+
+/** A member as a viewer of one of their projects, by what they are in it. */
+export const viewerOf = (
+  { memberId, workspaceId }: Pick<BoardViewer, 'memberId' | 'workspaceId'>,
+  project: MemberProject
+): BoardViewer => ({
+  memberId,
+  workspaceId,
+  projectId: project.id,
+  role: project.role,
+  domains: project.domains
+});
 
 export const viewerMember = (viewer: BoardViewer): Member => ({
   id: viewer.memberId,

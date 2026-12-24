@@ -74,5 +74,10 @@ export const runView = (run: RunRow, consoleWorkspace: string | undefined) => ({
   result: run.result
 });
 
+/** How many of a project's latest runs its Agents page lists. */
+const PROJECT_RUNS = 60;
+
 export const runsView = async (pool: Pool, viewer: BoardViewer, consoleWorkspace?: string) =>
-  (await listProjectRuns(pool, viewer.projectId, 60)).map((run) => runView(run, consoleWorkspace));
+  (await listProjectRuns(pool, viewer.projectId, PROJECT_RUNS)).map((run) =>
+    runView(run, consoleWorkspace)
+  );

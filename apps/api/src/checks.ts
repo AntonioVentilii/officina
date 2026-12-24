@@ -10,7 +10,7 @@ import type { Pool } from 'pg';
 import { z } from 'zod';
 import { headToCheck } from './checklist-view';
 import { TaskCommandError } from './task-errors';
-import type { ProjectActor } from './task-target';
+import { taskNotFound, type ProjectActor } from './task-target';
 
 const NOT_CHECKING = 'the task is not waiting for its result to be checked';
 
@@ -29,7 +29,7 @@ const readableTask = async (pool: Pool, input: ProjectActor & { readonly number:
   const taskId = await findTaskIdByNumber(pool, input.projectId, input.number);
   const stored = taskId ? await loadTask(pool, taskId) : null;
   if (!member || !taskId || !stored || !readsTask(member, stored.task))
-    throw new TaskCommandError(`task #${input.number} not found`, 404);
+    throw taskNotFound(input.number);
   return { member, taskId, task: stored.task };
 };
 

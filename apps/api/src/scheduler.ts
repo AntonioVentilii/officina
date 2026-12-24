@@ -116,9 +116,9 @@ export const startScheduler = (options: SchedulerOptions): Scheduler => {
       .then(() => {
         failedInARow = 0;
       })
-      .catch((error: Error) => {
+      .catch((error: unknown) => {
         failedInARow += 1;
-        log('pass failed', { error: error.message, failedInARow });
+        log('pass failed', { error: errorText(error), failedInARow });
       })
       .finally(() => {
         passes += 1;

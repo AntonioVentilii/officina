@@ -7,7 +7,7 @@ import {
 import type { Pool } from 'pg';
 import { HttpError } from './http';
 import { readCookie } from './session-cookie';
-import { seesTechnical, type BoardViewer } from './viewer';
+import { seesTechnical, viewerOf, type BoardViewer } from './viewer';
 
 /** The member behind a request's session, and what they are in each of their projects. */
 export interface Signed {
@@ -28,13 +28,8 @@ export const projectIdsOf = (signed: Signed) =>
 export const viewerFor = (signed: Signed, projectId: string): BoardViewer => {
   const project = signed.projects.find((candidate) => candidate.id === projectId);
   if (!project) throw new HttpError(404, 'project not found');
-  return {
-    memberId: signed.member.id,
-    workspaceId: signed.member.workspaceId,
-    projectId,
-    role: project.role,
-    domains: project.domains
-  };
+  const { id: memberId, workspaceId } = signed.member;
+  return viewerOf({ memberId, workspaceId }, project);
 };
 
 /** The signed-in member as a viewer of the project a route names. */

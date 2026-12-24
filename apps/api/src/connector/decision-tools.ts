@@ -4,7 +4,8 @@ import { taskView, type TaskView } from '../board';
 import { checklistCheckSchema, recordCheckAs } from '../checks';
 import { commentAs } from '../comments';
 import type { TaskAction } from '../decisions';
-import { NUMBER, PROJECT, ToolError, actOn, projectFor, tool, viewerFor } from './tool';
+import { viewerOf } from '../viewer';
+import { NUMBER, PROJECT, ToolError, actOn, projectFor, tool } from './tool';
 
 /** The member a question is handed to, named as `show_task` lists whom it can be handed to. */
 const handTarget = (
@@ -207,7 +208,7 @@ export const handQuestionTool = tool({
   readOnly: false,
   run: async (context, input) => {
     const project = projectFor(context, input.project);
-    const task = await taskView(context.pool, viewerFor(context, project), input.number);
+    const task = await taskView(context.pool, viewerOf(context, project), input.number);
     if (!task) throw new ToolError(`There is no task ${input.number} in ${project.name}.`);
     const to = handTarget(task, input.member);
     await actOn(context, project, input.number, { type: 'hand_question', memberId: to.id });

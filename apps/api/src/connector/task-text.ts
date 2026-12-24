@@ -155,13 +155,16 @@ const workLines = (task: TaskView): string[] => [
 const requestLines = ({ request }: TaskView): string[] =>
   request ? ['', `Request (${request.author}):`, fence(request.body)] : [];
 
+/** How much of a plan one reply quotes, in characters. */
+const PLAN_MAX = 8_000;
+
 const planLines = ({ specs }: TaskView): string[] => {
   const spec = specs.at(-1);
   if (!spec) return [];
   return [
     '',
     `${spec.split ? 'Proposed split' : 'Plan'}, version ${spec.version}:`,
-    fence(clip(spec.body, 8_000))
+    fence(clip(spec.body, PLAN_MAX))
   ];
 };
 
