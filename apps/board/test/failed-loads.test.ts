@@ -9,7 +9,7 @@ const { default: NewRequest } = await import('../src/lib/components/NewRequest.s
 const { default: RunLog } = await import('../src/lib/components/RunLog.svelte');
 const { default: TaskDrawer } = await import('../src/lib/components/TaskDrawer.svelte');
 const { createRawSnippet } = await import('svelte');
-const { page } = await import('./app.svelte.ts');
+const { page, visited } = await import('./app.svelte.ts');
 const { default: Layout } = await import('../src/routes/+layout.svelte');
 const { default: MembersPage } = await import('../src/routes/members/+page.svelte');
 const { default: SignInPage } = await import('../src/routes/signin/+page.svelte');
@@ -17,6 +17,7 @@ const { board } = await import('../src/lib/state/board.svelte.ts');
 const { guide } = await import('../src/lib/state/guide.svelte.ts');
 const { live: shared } = await import('../src/lib/state/live.svelte.ts');
 const { session } = await import('../src/lib/state/session.svelte.ts');
+const { toasts } = await import('../src/lib/state/toasts.svelte.ts');
 
 const refused = (status: number, error: string) => Response.json({ error }, { status });
 
@@ -321,4 +322,40 @@ test('a request that did not open says so inside its form, which keeps what was 
   expect(view.page.querySelector('dialog [role=alert]')?.textContent).toBe('the title is taken');
   expect(view.page.querySelector('textarea')?.value).toBe('Say Preferences');
   await view.close();
+});
+
+describe('a request form closed before its answer', () => {
+  const sent = async () => {
+    let reply = (_: Response) => {};
+    answer = ({ path }) =>
+      path.endsWith('/tasks') ? new Promise<Response>((resolve) => (reply = resolve)) : {};
+    let closings = 0;
+    const view = await mountComponent(NewRequest, {
+      onclose: () => closings++,
+      draft: { title: 'Rename settings', request: 'Say Preferences' }
+    });
+    view.page.querySelector('form')?.requestSubmit();
+    await view.close();
+    return {
+      closings: () => closings,
+      reply: async (response: Response) => {
+        reply(response);
+        await drawn();
+      }
+    };
+  };
+
+  test('says in a toast that it did not open', async () => {
+    const { reply } = await sent();
+    await reply(refused(422, 'the title is taken'));
+    expect(toasts.items.at(-1)?.text).toBe('"Rename settings" was not opened: the title is taken');
+  });
+
+  test('leaves the page the person is on by then as it is', async () => {
+    visited.length = 0;
+    const { reply, closings } = await sent();
+    await reply(Response.json({ number: 7 }));
+    expect(toasts.items.at(-1)?.text).toBe('Request #7 opened');
+    expect([closings(), visited]).toEqual([0, []]);
+  });
 });

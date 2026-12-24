@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { goto } from '$app/navigation';
   import { post } from '#lib/api.ts';
   import { board } from '#lib/state/board.svelte.ts';
@@ -21,6 +21,9 @@
   let busy = $state(false);
   /** Why the request did not open, said in the form: a toast would sit under the dialog. */
   let failed = $state('');
+  /** Whether the form was closed before its answer came: what is on screen by then is not its own. */
+  let closed = false;
+  onDestroy(() => (closed = true));
   // Starts as the API's default for this member: a maintainer's own request skips the interview.
   // `null` means the project interviews nobody, so there is no choice to offer or send.
   const offer = untrack(() => session.project?.interviews ?? null);
@@ -46,13 +49,16 @@
         requestId
       });
       toasts.show('ok', `Request #${created.number} opened`);
+      void board.refresh();
+      if (closed) return;
       // The request exists now: a failed refresh must not leave the form open to be sent twice.
       onclose();
-      void board.refresh();
       await goto(`/tasks/${created.number}`);
     } catch (error) {
       if (session.expired(error)) return;
-      failed = (error as Error).message;
+      const { message } = error as Error;
+      if (closed) toasts.show('error', `"${title.trim()}" was not opened: ${message}`);
+      else failed = message;
     } finally {
       busy = false;
     }
