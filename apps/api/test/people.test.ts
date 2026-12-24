@@ -140,6 +140,29 @@ describe.skipIf(!url)('members command', () => {
     ]);
   });
 
+  test('a link for an email and a repository signs in the member of that project', async () => {
+    await inviteAs('Tim', 'contributor');
+    const { rows } = await pool.query<{ id: string }>(
+      `with workspace as (insert into workspaces (name) values ('Other') returning id),
+         project as (insert into projects (workspace_id, name, github_repo, config)
+           select id, 'other', 'Other/app', '{}' from workspace returning id),
+         member as (insert into members (workspace_id, email, display_name)
+           select id, 'tim@example.com', 'Tim there' from workspace returning id)
+       insert into project_roles (project_id, member_id, role)
+         select project.id, member.id, 'contributor' from project, member returning member_id as id`
+    );
+    const linked = async (repo?: string) => {
+      await loginLink(pool, { publicUrl: PUBLIC_URL, email: 'tim@example.com', repo });
+      const latest = await pool.query<{ id: string }>(
+        'select member_id as id from login_links order by created_at desc limit 1'
+      );
+      return latest.rows[0]!.id;
+    };
+    expect(await linked('Other/app')).toBe(rows[0]!.id);
+    expect(await linked('ViciApp/vici-app')).toBe(await memberId('Tim'));
+    await expect(linked('acme/typo')).rejects.toThrow('no project for acme/typo');
+  });
+
   test('an invite or a link that cannot be recorded changes nothing', async () => {
     await inviteAs('Tim', 'contributor');
     const state = async () =>
