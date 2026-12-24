@@ -140,6 +140,22 @@ describe.skipIf(!url)('members command', () => {
     ]);
   });
 
+  test('an invite that cannot be recorded changes nothing', async () => {
+    await inviteAs('Tim', 'contributor');
+    const state = async () =>
+      (
+        await pool.query(
+          `select m.email, r.role, (select count(*)::int from login_links l where l.member_id = m.id) as links
+           from members m join project_roles r on r.member_id = m.id order by m.email`
+        )
+      ).rows;
+    const before = await state();
+    await pool.query('alter table access_events rename to access_events_away');
+    await expect(inviteAs('Tim', 'maintainer')).rejects.toThrow('access_events');
+    await expect(inviteAs('Mia', 'contributor')).rejects.toThrow('access_events');
+    expect(await state()).toEqual(before);
+  });
+
   test('an unknown repository is named in the error', async () => {
     await expect(membersText(pool, { repo: 'ViciApp/nope' })).rejects.toThrow(
       'no project for ViciApp/nope'

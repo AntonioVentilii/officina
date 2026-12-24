@@ -3,6 +3,7 @@ import {
   createInviteLink,
   createLoginLink,
   findMemberByEmail,
+  inTransaction,
   listAccessEvents,
   listMemberActivity,
   recordAccessEvent,
@@ -73,24 +74,27 @@ export const invite = async (
   if (!(ROLES as readonly string[]).includes(input.role))
     throw new TaskCommandError(`--role must be one of ${ROLES.join(', ')}`);
   const { projectId, workspaceId } = await projectFor(pool, input.repo);
-  const memberId = await upsertMember(pool, {
-    workspaceId,
-    email: input.email,
-    displayName: input.name
-  });
-  await setProjectRole(pool, {
-    projectId,
-    memberId,
-    role: input.role as Role,
-    domains: input.domains
-  });
-  const token = await createLoginLink(pool, memberId, INVITE_TTL_MS);
-  await recordAccessEvent(pool, {
-    memberId,
-    projectId,
-    type: 'invited',
-    detail: { role: input.role, project: (await loadProject(pool, projectId))!.repo },
-    actor: 'cli'
+  // Together, so a role never changes without its line in the access log.
+  const token = await inTransaction(pool, async (client) => {
+    const memberId = await upsertMember(client, {
+      workspaceId,
+      email: input.email,
+      displayName: input.name
+    });
+    await setProjectRole(client, {
+      projectId,
+      memberId,
+      role: input.role as Role,
+      domains: input.domains
+    });
+    await recordAccessEvent(client, {
+      memberId,
+      projectId,
+      type: 'invited',
+      detail: { role: input.role, project: (await loadProject(client, projectId))!.repo },
+      actor: 'cli'
+    });
+    return createLoginLink(client, memberId, INVITE_TTL_MS);
   });
   return signInUrl(input.publicUrl, token);
 };
