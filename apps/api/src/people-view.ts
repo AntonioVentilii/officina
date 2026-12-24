@@ -1,4 +1,5 @@
 import {
+  currentPlan,
   APPROVAL_FLOOR,
   applicableRequirements,
   buildsTask,
@@ -133,7 +134,7 @@ export const peopleView = (
               waived
             };
           }),
-          asked: (row.approvalPlans[gate]?.verifiers ?? []).map((verifier) =>
+          asked: (currentPlan(row, gate)?.verifiers ?? []).map((verifier) =>
             name(verifier.memberId)
           )
         };

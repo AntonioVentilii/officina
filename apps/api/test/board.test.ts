@@ -696,6 +696,42 @@ describe.skipIf(!url)('board api', () => {
     expect(task.mergedEarly).toMatchObject({ by: 'octo-owner', stage: 'verifying' });
   });
 
+  test("a split proposed after a planned spec is nobody's turn for what that plan asked", async () => {
+    const taskId = await createTaskWithSplit(pool, seeded);
+    const gio = await signIn(
+      await invite(pool, {
+        publicUrl: PUBLIC_URL,
+        email: 'gio@example.com',
+        name: 'Gio',
+        role: 'contributor',
+        domains: []
+      })
+    );
+    const { rows } = await pool.query<{ id: string }>(
+      "select id from members where email = 'gio@example.com'"
+    );
+    // The spec before the split was planned, and the plan stays on the task.
+    const plan = {
+      ...PLAN,
+      subject: 'spec:0',
+      extra: [],
+      rationale: 'For the spec before.',
+      verifiers: [{ memberId: rows[0]!.id, reason: 'Knows the page.' }]
+    };
+    await pool.query('update tasks set approval_plans = $2 where id = $1', [
+      taskId,
+      JSON.stringify({ spec_review: plan })
+    ]);
+
+    const task = `/api/projects/${seeded.projectId}/tasks/1`;
+    const shown = await json<TaskAnswer>(await call(gio, task));
+    expect(shown.waitingOn).toMatchObject({ kind: 'people', me: false });
+    expect(shown.people.gates.map(({ asked }) => asked)).toEqual([[], []]);
+    const cli = await describeTask(pool, { number: 1 });
+    expect(cli).toContain('A proposed split: approving it opens its sub-tasks.');
+    expect(cli).not.toContain('For the spec before.');
+  });
+
   test('the approval plan shows whom the chooser asked, and waits on them while approval is pending', async () => {
     const owner = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
     const join = (email: string, name: string, role: 'contributor' | 'watcher') =>

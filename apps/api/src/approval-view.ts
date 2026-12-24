@@ -1,4 +1,5 @@
 import {
+  currentPlan,
   applicableRequirements,
   effectivePolicy,
   eligibleMembers,
@@ -127,7 +128,7 @@ export const planView = (row: BoardTaskRow, facts: ProjectFacts) => {
   const config = parseProjectConfig(facts.rawConfig);
   return {
     gate,
-    current: plan.subject === gateSubject(row, gate),
+    current: plan === currentPlan(row, gate),
     merge: gate === 'verifying' ? mergedBy(plan, config.ok ? config.config : null) : null,
     depth: plan.depth,
     depthLabel: DEPTH_LABELS[plan.depth],

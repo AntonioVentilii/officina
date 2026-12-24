@@ -8,6 +8,7 @@ import {
   policyContext
 } from '../policies';
 import type { Member } from '../roles';
+import type { ApprovalPlan } from './approval-plan';
 import type { Task } from './task';
 
 /**
@@ -31,6 +32,18 @@ export const gateSubject = (
   gate === 'spec_review' ? `spec:${task.specVersion}` : task.headSha && `sha:${task.headSha}`;
 
 /**
+ * The approval chooser's plan for what is at the gate now, if there is one. A plan outlives its
+ * subject: a new spec version, or the split proposed in its place, is not what it was made for.
+ */
+export const currentPlan = (
+  task: Pick<Task, 'specVersion' | 'headSha' | 'approvalPlans'>,
+  gate: Gate
+): ApprovalPlan | undefined => {
+  const plan = task.approvalPlans[gate];
+  return plan?.subject === gateSubject(task, gate) ? plan : undefined;
+};
+
+/**
  * Whether people may approve the gate's subject now: once the approval chooser planned it, or, for
  * a proposed split, at once, since a split is never planned and its lane's policy says who decides.
  */
@@ -38,11 +51,8 @@ export const gatePlanned = (
   task: Pick<Task, 'specVersion' | 'headSha' | 'approvalPlans' | 'splitProposed'>,
   gate: Gate
 ): boolean => {
-  const subject = gateSubject(task, gate);
-  if (subject === null) return false;
-  return (
-    (gate === 'spec_review' && task.splitProposed) || task.approvalPlans[gate]?.subject === subject
-  );
+  if (gateSubject(task, gate) === null) return false;
+  return (gate === 'spec_review' && task.splitProposed) || currentPlan(task, gate) !== undefined;
 };
 
 /**

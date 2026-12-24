@@ -1,4 +1,5 @@
 import {
+  currentPlan,
   GATE_ACTIONS,
   TERMINAL_STAGES,
   buildsTask,
@@ -107,7 +108,7 @@ const gateNoun = (row: BoardTaskRow, gate: Gate): string => {
 /** Whether the viewer was asked by the chooser's plan to check at this gate, may, and has not yet. */
 const askedAtGate = ({ row, viewer, task }: StageInput, gate: Gate): boolean =>
   Boolean(
-    row.approvalPlans[gate]?.verifiers.some((verifier) => verifier.memberId === viewer.memberId)
+    currentPlan(row, gate)?.verifiers.some((verifier) => verifier.memberId === viewer.memberId)
   ) &&
   !task.approval?.approverIds.includes(viewer.memberId) &&
   can(viewerMember(viewer), GATE_ACTIONS[gate]);

@@ -1,4 +1,5 @@
 import {
+  currentPlan,
   can,
   mergedEarlyText,
   parseProjectConfig,
@@ -181,7 +182,7 @@ const gateLines = (
   approval: ApprovalState | null,
   { context, names, shown }: Described
 ): string[] =>
-  approval ? approvalLines(approval, context.task.approvalPlans[approval.gate], names, shown) : [];
+  approval ? approvalLines(approval, currentPlan(context.task, approval.gate), names, shown) : [];
 
 const pullRequestLines = ({ context, reads }: Described): string[] =>
   context.pullRequest && reads
