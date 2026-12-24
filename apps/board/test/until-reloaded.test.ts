@@ -161,4 +161,24 @@ describe('an action shown at work until a reload lands', () => {
     expect(view.page.querySelector('form')).toBeNull();
     await view.close();
   });
+
+  test('a cancel sent while the task is merging stays at work, not asked to merge it', async () => {
+    const view = await mountComponent(ActionPanel, {
+      task: taskDetail({
+        stage: 'merging',
+        waitingOn: { kind: 'github', label: 'Merge on GitHub', me: true },
+        actions: ['cancel']
+      }),
+      onchanged: reload,
+      onwatch: () => {}
+    });
+    await view.click('Cancel this task');
+    await view.write(view.page.querySelector<HTMLTextAreaElement>('textarea')!, 'Not needed.');
+    await view.click('Cancel task');
+    expect(workingOn(view)?.textContent).toContain('Cancelling');
+    end(false);
+    await drawn();
+    expect(workingOn(view)?.textContent).toContain('Cancelling');
+    await view.close();
+  });
 });

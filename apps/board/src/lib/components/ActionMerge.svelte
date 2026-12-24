@@ -1,15 +1,16 @@
 <script lang="ts">
   import { GitMerge } from '@lucide/svelte';
   import { session } from '#lib/state/session.svelte.ts';
+  import type { TaskActions } from '#lib/state/task-actions.svelte.ts';
   import type { TaskDetail } from '#lib/types.ts';
+  import Working from './Working.svelte';
 
   interface Props {
     task: TaskDetail;
-    /** Whether an action is at work on the task: it then waits on nobody. */
-    busy: boolean;
+    actions: TaskActions;
   }
 
-  let { task, busy }: Props = $props();
+  let { task, actions }: Props = $props();
 
   const lastEvent = (type: string) =>
     [...task.events].reverse().find((event) => event.type === type);
@@ -33,7 +34,7 @@
 </script>
 
 {#if openLearning.length}
-  <section class="action-panel next github" class:mine={task.waitingOn.me && !busy}>
+  <section class="action-panel next github" class:mine={task.waitingOn.me && !actions.busy}>
     <div class="head">
       <GitMerge size={18} />
       <div class="grow">
@@ -113,5 +114,6 @@
         </a>
       {/if}
     </div>
+    {#if actions.work && actions.mode !== 'cancel'}<Working work={actions.work} />{/if}
   </section>
 {/if}

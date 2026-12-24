@@ -28,7 +28,7 @@
 {:else if task.waitingOn.kind === 'agent'}
   <ActionAgents {task} {actions} {onwatch} />
 {:else if task.waitingOn.kind === 'github'}
-  <ActionMerge {task} busy={actions.busy} />
+  <ActionMerge {task} {actions} />
 {:else if task.waitingOn.kind === 'people'}
   <ActionGate {task} {actions} />
 {/if}
