@@ -18,13 +18,15 @@ import {
   runIsActive,
   runWasPaused,
   saveSpecVersion,
-  setTaskTitle
+  setTaskTitle,
+  specShapeFor
 } from '@officina/db';
 import type { RunnerRole } from '@officina/runner';
 import type { PoolClient } from 'pg';
 import { syncChecklistComment } from './checklist';
 import { openTaskPullRequest, readPush, sendBackRedChecks, type PushedBuild } from './pull-request';
 import type { Step, StepResult } from './step';
+import { shapeProblems } from './validators';
 
 const sameAssignee = (a: Task['assignee'], b: Task['assignee']): boolean => {
   if (a === null || b === null) return a === b;
@@ -53,6 +55,18 @@ export const sameWork =
     sameFields(seen, current) &&
     (await runIsActive(client, runId)) &&
     !(await runWasPaused(client, runId));
+
+/**
+ * Whether the task may still take a spec of this shape, read under its lock: it may get a parent
+ * between the agent's result and the end of its session, and a sub-task is never split.
+ */
+const shapeStillFits = async (
+  step: Step,
+  output: AgentOutput<RunnerRole>,
+  client: PoolClient
+): Promise<boolean> =>
+  step.role !== 'spec' ||
+  shapeProblems(await specShapeFor(client, step.taskId))(output).length === 0;
 
 /** A build result with the facts of what was really pushed, read from GitHub. */
 const pushedOutput = async (step: Step, built: PushedBuild): Promise<RoleOutput> => {
@@ -229,11 +243,13 @@ export const applyResult = async (
   // Recorded before it is applied, so a crash after the apply still leaves what to open the pull
   // request from.
   await recordRunResult(pool, step.runId, output);
+  const unchanged = sameWork(step.context.task, step.runId);
   const applied = await applyCommand(pool, {
     taskId: step.taskId,
     command: mapped.command,
     actor: step.actor,
-    guard: sameWork(step.context.task, step.runId),
+    guard: async (current, client) =>
+      (await unchanged(current, client)) && (await shapeStillFits(step, output, client)),
     onApplied: recordAlongside(step, output)
   });
   if (!applied.ok) {

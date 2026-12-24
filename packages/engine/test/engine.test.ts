@@ -3850,6 +3850,33 @@ describe.skipIf(!url)('engine', () => {
     });
   });
 
+  test('a split proposed for a task that got a parent once it was submitted is discarded', async () => {
+    const parent = await createReadyTask(pool, seeded, 'Settings', ['src/a.ts']);
+    const taskId = await taskInSpeccing();
+    const agents = createFakePort(() => [
+      toolUse({ outcome: 'split', ...SPLIT, userVisible: true }),
+      idle('requires_action'),
+      async () => {
+        await inTransaction(pool, (client) =>
+          setTaskLinks(client, {
+            projectId: seeded.projectId,
+            taskId,
+            parentId: parent.id,
+            after: [],
+            actor: seeded.owner
+          })
+        );
+      },
+      idle('end_turn')
+    ]);
+    const deps = { pool, github: fakeGitHub().port, agents, publicUrl: PUBLIC_URL };
+    expect(await runAgentStep(deps, taskId, 'spec')).toMatchObject({ status: 'discarded' });
+    expect((await loadTask(pool, taskId))?.task).toMatchObject({
+      stage: 'speccing',
+      splitProposed: false
+    });
+  });
+
   test('a step already running is not started twice', async () => {
     const taskId = await taskInSpeccing();
     await startRun(pool, {
