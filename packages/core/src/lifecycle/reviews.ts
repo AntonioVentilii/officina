@@ -58,12 +58,10 @@ export const review: Handler<'review'> = (task, command, actor, context) => {
   if (member === undefined || !can(member, 'steer')) return fail('not_allowed');
   // A maintainer's own review stands in for the agent reviewers and decides at once.
   const recorded = recordedReview('member', command);
-  const decided = () => {
-    if (command.verdict === 'changes') return backToBuilding(task, context, recorded);
-    const [moved, stageEvent] = moveTo(task, 'choosing');
-    return ok(moved, [recorded, stageEvent]);
-  };
-  return withWordsOf(decided(), context, member, command.notes);
+  if (command.verdict === 'changes')
+    return withWordsOf(backToBuilding(task, context, recorded), context, member, command.notes);
+  const [moved, stageEvent] = moveTo(task, 'choosing');
+  return withWordsOf(ok(moved, [recorded, stageEvent]), context, member, command.notes);
 };
 
 export const githubReview: Handler<'github_review'> = (task, command, actor, context) => {
