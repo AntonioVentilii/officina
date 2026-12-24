@@ -25,7 +25,9 @@
    would otherwise stay in the theme's own colours.
    They start from `.next.mine` so they outweigh each look's own `.btn` and `.field` rules in app.css. */
 .action-panel.mine .kicker,
-.action-panel.mine .md {
+.action-panel.mine .md,
+.action-panel.mine .confirm,
+.action-panel.mine .hand-in p {
   color: var(--accent-text);
 }
 
@@ -94,6 +96,14 @@
 [data-look='tecnica'] .action-panel.mine .kicker,
 [data-look='tecnica'] .action-panel.mine .md {
   color: var(--text);
+}
+
+[data-look='tecnica'] .action-panel.mine .confirm {
+  color: var(--text-2);
+}
+
+[data-look='tecnica'] .action-panel.mine .hand-in p {
+  color: var(--text-3);
 }
 
 [data-look='tecnica'] .action-panel.mine > .head .md :not(pre) > code {
