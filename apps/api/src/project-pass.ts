@@ -1,3 +1,4 @@
+import { errorText } from '@officina/core';
 import { listActiveTaskIds } from '@officina/db';
 import {
   adoptOutsidePushes,
@@ -40,7 +41,7 @@ interface PassStep {
 
 /** The failures a step returns or, when it throws as a whole, that one: the steps after it still run. */
 const caught = (work: Promise<readonly Failure[]>): Promise<readonly Failure[]> =>
-  work.catch((error: unknown) => [{ error: (error as Error).message }]);
+  work.catch((error: unknown) => [{ error: errorText(error) }]);
 
 /** The tasks active now, for a step that acts on what the steps before it moved. */
 const activeNow = ({ pool, projectId }: ProjectPass) => listActiveTaskIds(pool, projectId);
@@ -102,12 +103,11 @@ const AFTER_DUE_STEPS: readonly PassStep[] = [
   {
     failed: 'copilot review request failed',
     run: async (pass) =>
-      caught(requestCopilotReviews(pass.pool, await activeNow(pass), pass.onBehalf).then(() => []))
+      caught(requestCopilotReviews(pass.pool, await activeNow(pass), pass.onBehalf))
   },
   {
     failed: 'auto-merge cancel failed',
-    run: ({ pool, github, projectId }) =>
-      caught(cancelStaleAutoMerges(pool, github, projectId).then(() => []))
+    run: ({ pool, github, projectId }) => caught(cancelStaleAutoMerges(pool, github, projectId))
   }
 ];
 
@@ -128,7 +128,8 @@ export const passProject = async (
 ) => {
   const pass = { ...input, projectId, active: await listActiveTaskIds(input.pool, projectId) };
   await runSteps(BEFORE_DUE_STEPS, pass, log);
-  const { due } = await collectDueSteps(input, projectId);
+  const { due, failures } = await collectDueSteps(input, projectId);
+  for (const failure of failures) log('due step check failed', { projectId, ...failure });
   await runSteps(AFTER_DUE_STEPS, pass, log);
   return due;
 };

@@ -738,7 +738,7 @@ describe.skipIf(!url)('engine', () => {
     const sessions = agents.sessions.length;
 
     expect((await tick(deps, seeded.projectId)).steps).toEqual([]);
-    expect(await tick(deps, seeded.projectId)).toEqual({ dispatched: [], steps: [] });
+    expect(await tick(deps, seeded.projectId)).toEqual({ dispatched: [], failures: [], steps: [] });
     const held = (await loadTask(pool, taskId))!.task;
     expect(held).toMatchObject({ stage: 'ready', blocked: { askedOf: { role: 'maintainer' } } });
     expect(held.blocked?.question).toContain('over the limit of $20.00 per task');
