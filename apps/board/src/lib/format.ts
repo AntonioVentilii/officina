@@ -74,10 +74,13 @@ export const dateTime = (iso: string) =>
  */
 export const initials = (name: string) => {
   const words = name.split(/\s+/).filter(Boolean);
-  return [words[0], words.length > 1 ? words.at(-1) : undefined]
-    .filter((word) => word !== undefined)
-    .map((word) => word[0]!.toUpperCase())
-    .join('');
+  return (
+    [words[0], words.length > 1 ? words.at(-1) : undefined]
+      .filter((word) => word !== undefined)
+      // By character: half an emoji is no letter at all.
+      .map(([first = '']) => first.toUpperCase())
+      .join('')
+  );
 };
 
 /**
