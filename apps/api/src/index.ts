@@ -1,30 +1,10 @@
-export { createApp, type App, type AppDependencies } from './app';
+export { createApp } from './app';
 export {
   collectEachProject,
   heldPassDelay,
   nextPassDelay,
   startScheduler,
-  type DueWork,
-  type Scheduler,
-  type SchedulerOptions
+  type DueWork
 } from './scheduler';
-export {
-  SetupError,
-  addProject,
-  environmentNameFor,
-  setupAgents,
-  type AddProjectInput,
-  type SetupGitHub
-} from './setup';
-export {
-  catchUpLearningPullRequests,
-  catchUpLeftAccepts,
-  catchUpPullRequests,
-  type PullRequestReader
-} from './catch-up';
-export {
-  CONFIG_PATH,
-  handleWebhookAction,
-  type ConfigReader,
-  type WebhookOutcome
-} from './webhooks';
+export { SetupError, addProject, environmentNameFor, setupAgents, type SetupGitHub } from './setup';
+export { catchUpPullRequests, type PullRequestReader } from './catch-up';
