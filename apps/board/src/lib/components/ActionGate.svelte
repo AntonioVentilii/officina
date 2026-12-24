@@ -61,9 +61,11 @@
     decline: 'Why is this declined? The requester sees it.'
   };
 
-  /** The form open in place of the buttons, if it is one of this section's. */
+  /** The form open in place of the buttons, if it is one of this section's and can still be sent. */
   const writing = $derived(
-    actions.mode === 'changes' || actions.mode === 'decline' ? actions.mode : null
+    (actions.mode === 'changes' || actions.mode === 'decline') && actions.can(actions.mode)
+      ? actions.mode
+      : null
   );
 
   const submitMode = (event: SubmitEvent) => {

@@ -65,6 +65,13 @@ export class TaskActions {
     this.handIn = { ...NO_HAND_IN };
   }
 
+  /** What was written for an action goes once it went through; what waits for another one stays. */
+  #clear(action: TaskAction) {
+    if (this.mode === action) this.mode = null;
+    if (action === 'hand_in') this.handIn = { ...NO_HAND_IN };
+    if (action in NOTHING_WRITTEN) this.written[action as keyof typeof NOTHING_WRITTEN] = '';
+  }
+
   can(action: BoardAction): boolean {
     return this.#task().actions.includes(action);
   }
@@ -86,9 +93,7 @@ export class TaskActions {
     this.#sent = sentNow(action);
     try {
       toasts.show('ok', await request());
-      this.mode = null;
-      this.written = { ...NOTHING_WRITTEN };
-      this.handIn = { ...NO_HAND_IN };
+      this.#clear(action);
     } catch (error) {
       toasts.show('error', (error as Error).message);
     } finally {

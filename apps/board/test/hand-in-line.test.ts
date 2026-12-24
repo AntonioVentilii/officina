@@ -95,3 +95,38 @@ test('a hand-in refused after every board saw it start keeps what was written in
   session.me = null;
   session.projectId = null;
 });
+
+test('an action that goes through leaves what was written for another one', async () => {
+  const server = serve(() => ({ stage: 'building' }));
+  session.me = signedIn();
+  session.projectId = 'p1';
+  const mine = taskDetail({ ...built, actions: ['hand_in', 'hand_back', 'cancel'] });
+  const view = await panel(mine);
+  await view.click('Hand in the build');
+  await view.write(view.find('textarea', 'pull request template'), 'What changed and why');
+  await view.update({ task: { ...built, blocked: question, actions: ['answer', 'cancel'] } });
+  await view.write(view.find('textarea', 'Your answer'), 'Preferences');
+  await view.click('Cancel this task');
+  await view.write(view.find('textarea', 'Why is this cancelled'), 'Not needed');
+  await view.click('Answer');
+  expect(view.find('textarea', 'Your answer').value).toBe('');
+  expect(view.find('textarea', 'Why is this cancelled').value).toBe('Not needed');
+  await view.update({ task: mine });
+  expect(view.find('textarea', 'pull request template').value).toBe('What changed and why');
+  await view.close();
+  server.restore();
+  session.me = null;
+  session.projectId = null;
+});
+
+test('the form to send work back hides while the task is paused, and keeps its words', async () => {
+  const checking = taskDetail({ stage: 'verifying', actions: ['approve', 'changes', 'cancel'] });
+  const view = await panel(checking);
+  await view.click('Ask for changes');
+  await view.write(view.find('textarea', 'What should change'), 'A shorter title');
+  await view.update({ task: { ...checking, paused: true, actions: ['cancel'] } });
+  expect(view.page.querySelector('form')).toBeNull();
+  await view.update({ task: checking });
+  expect(view.find('textarea', 'What should change').value).toBe('A shorter title');
+  await view.close();
+});
