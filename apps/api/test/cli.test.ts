@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'bun:test';
+import { Pool } from 'pg';
+import { resetAndSeed } from '../../../packages/db/test/seed';
 import { decodeArgs } from '../src/cli';
 import { taskActionFor } from '../src/cli-decisions';
 
@@ -76,4 +78,50 @@ describe('cli arguments', () => {
     expect(() => taskActionFor('answer', { option: 'c', version: 'seven' })).toThrow('--version');
     expect(() => taskActionFor('answer', {})).toThrow('missing --text');
   });
+});
+
+const url = process.env.TEST_DATABASE_URL;
+
+describe.skipIf(!url)('the command line', () => {
+  test('outlives a database connection that drops while it waits for something else', async () => {
+    const pool = new Pool({ connectionString: url });
+    await resetAndSeed(pool);
+    // The Claude API the command waits on: it ends the command's idle connection, then refuses.
+    const api = Bun.serve({
+      port: 0,
+      fetch: async () => {
+        await pool.query(
+          `select pg_terminate_backend(pid) from pg_stat_activity
+           where datname = current_database() and application_name = 'cli-under-test'`
+        );
+        await Bun.sleep(300);
+        return Response.json({ type: 'error', error: { message: 'refused' } }, { status: 400 });
+      }
+    });
+    const database = new URL(url!);
+    database.searchParams.set('application_name', 'cli-under-test');
+    try {
+      const command = Bun.spawn(['bun', 'apps/api/src/cli.ts', 'setup-agents'], {
+        cwd: `${import.meta.dir}/../../..`,
+        stdout: 'pipe',
+        stderr: 'pipe',
+        env: {
+          PATH: process.env.PATH,
+          DATABASE_URL: database.href,
+          ANTHROPIC_API_KEY: 'test',
+          ANTHROPIC_BASE_URL: api.url.href,
+          ANTHROPIC_MODEL: 'pinned',
+          ANTHROPIC_SONNET_MODEL: 'pinned',
+          ANTHROPIC_HAIKU_MODEL: 'pinned'
+        }
+      });
+      const said = await new Response(command.stderr).text();
+      expect(said).toContain('database connection lost');
+      // It went on to the API's own answer.
+      expect(said).toContain('refused');
+    } finally {
+      await api.stop(true);
+      await pool.end();
+    }
+  }, 60_000);
 });

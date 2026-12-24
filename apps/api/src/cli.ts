@@ -1,9 +1,10 @@
 import { TrialError } from '@officina/engine';
-import { Pool } from 'pg';
 import { required } from './cli-clients';
 import { runCommand } from './cli-commands';
 import { parseCommandLine } from './cli-flags';
 import { USAGE } from './cli-usage';
+import { logToStderr } from './log';
+import { createPool } from './pool';
 import { SetupError } from './setup';
 import { TaskCommandError } from './task-errors';
 
@@ -23,7 +24,7 @@ const main = async () => {
     console.log(USAGE);
     return;
   }
-  const pool = new Pool({ connectionString: required('DATABASE_URL') });
+  const pool = createPool({ connectionString: required('DATABASE_URL'), log: logToStderr });
   try {
     await runCommand({ pool, flags: values }, positionals);
   } finally {

@@ -21,6 +21,7 @@ import {
   type TierModels
 } from '@officina/runner';
 import type { Pool } from 'pg';
+import { logToStderr } from './log';
 import { CONFIG_PATH } from './webhooks';
 
 export type SetupGitHub = Pick<
@@ -37,7 +38,7 @@ export const resolveModels = (port: ManagedAgentsPort): Promise<TierModels> =>
     createModelResolver({
       listModels: () => port.listModels(),
       env: process.env,
-      log: (message, details) => console.error(message, JSON.stringify(details ?? {}))
+      log: logToStderr
     })
   );
 
