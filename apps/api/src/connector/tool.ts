@@ -90,7 +90,7 @@ interface Tool<T extends z.ZodType> {
   readonly description: string;
   readonly input: T;
   readonly readOnly: boolean;
-  /** Whether a call can set off what cannot be taken back, such as an approval that merges. */
+  /** Whether a call can set off what cannot be taken back, such as work sent back to the agents. */
   readonly destructive?: boolean;
   run(context: ToolContext, input: z.infer<T>): Promise<string>;
 }
