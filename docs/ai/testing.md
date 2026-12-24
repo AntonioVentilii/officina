@@ -22,7 +22,7 @@ What the board shows is decided and tested in the API views (`apps/api/test/boar
 ## How tests are written
 
 - A test name says the behaviour in a sentence: "an agent that touches red paths is stopped and the owner is asked".
-- Fakes implement the port the code depends on (`GitHubPort`, `ManagedAgentsPort`, `LearningGitHub`) and record calls, so a test asserts what was sent. They are typed as that port, never cast to it: an engine test gives `gitHubWith` (`packages/engine/test/fake-github.ts`) only the GitHub calls it expects.
+- Fakes implement the port the code depends on (`GitHubPort`, `ManagedAgentsPort`, `LearningGitHub`) and record calls, so a test asserts what was sent. They are typed as that port, never cast to it: an engine test gives `gitHubWith` (`packages/engine/test/fake-github.ts`) only the GitHub calls it expects, and `onBehalfWith` beside it stands in for a member's own account.
 - A race between two transactions waits until one waits on the other's lock (`untilWaitingOn` in `packages/db/test/locks.ts`; `rowLockHolder` names the holder when the code under test takes the lock), never for a fixed sleep. A test ages a row past a window by the constant that names it (`STALE_CLAIM`, `DECISION_LEASE`), never by a copy of its length.
 - An API answer is read with `json<TaskAnswer>(response)` and the like (`apps/api/test/http.ts`), typed from the view its route returns; `present` takes a value the test goes on with and fails when the answer does not hold it.
 - Tests may spell out the values they expect; production code never copies them from a test.

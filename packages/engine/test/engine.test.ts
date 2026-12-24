@@ -70,18 +70,17 @@ import {
   openMissingPullRequests,
   requestCopilotReviews,
   runAgentStep,
-  type OnBehalf,
   syncSpecStatus,
   tick,
   TASK_BUDGET_CENTS,
   type AdoptPort,
   type GitHubPort
 } from '../src';
+import { PUBLIC_URL, onBehalfWith } from './fake-github';
 
 const url = process.env.TEST_DATABASE_URL;
 const COPY = 'src/lib/constants/messages/en.ts';
 const SPEC = 'docs/specs/2026-09-27-impr-settings-title.md';
-const PUBLIC_URL = 'https://officina.example';
 
 const RESULTS: Record<string, unknown> = {
   spec: {
@@ -285,6 +284,30 @@ const fakeGitHub = (
 describe.skipIf(!url)('engine', () => {
   const pool = new Pool({ connectionString: url });
   let seeded: Seeded;
+
+  /** A task in merging whose project and chooser both leave the merge to GitHub, unless told otherwise. */
+  const createAutoMergeTask = async (
+    pullRequest: Record<string, unknown> = { auto_merge: true }
+  ) => {
+    await setPullRequestConfig(pullRequest);
+    const taskId = await createTaskInMerging(pool, seeded);
+    await linkPullRequest(pool, taskId, 42);
+    await pool.query(
+      `update tasks set approval_plans = jsonb_set(approval_plans, '{verifying,merge}', '"auto"')
+       where id = $1`,
+      [taskId]
+    );
+    return taskId;
+  };
+
+  /** The shared test config with this `pull_request`: no spec folder, so no status commit moves the head. */
+  const setPullRequestConfig = async (pullRequest: Record<string, unknown>) => {
+    const config = Bun.YAML.parse(CONFIG_YAML) as Record<string, unknown>;
+    await pool.query('update projects set config = $2 where id = $1', [
+      seeded.projectId,
+      JSON.stringify({ ...config, pull_request: pullRequest })
+    ]);
+  };
 
   beforeEach(async () => {
     seeded = await resetAndSeed(pool);
@@ -829,20 +852,18 @@ describe.skipIf(!url)('engine', () => {
     const notExpected = async (): Promise<never> => {
       throw new Error('not expected');
     };
-    const onBehalf: OnBehalf = {
-      publicUrl: PUBLIC_URL,
-      tokenFor: async (memberId) => ({ token: `token-${memberId}`, login: 'antonio', userId: 1 }),
-      asUser: {
+    const onBehalf = onBehalfWith(
+      {
         pullRequest: notExpected,
-        reviews: async () => [],
         approve: notExpected,
         mergeWhenReady: notExpected,
         requestCopilotReview: async (...args) => {
           requests.push(args);
           return 'requested';
         }
-      }
-    };
+      },
+      async (memberId) => ({ token: `token-${memberId}`, login: 'antonio', userId: 1 })
+    );
     return { onBehalf, requests };
   };
 
@@ -2594,11 +2615,7 @@ describe.skipIf(!url)('engine', () => {
 
   test('GitHub merges on its own only when the project allows it and the chooser chose it', async () => {
     const setAutoMerge = async (allowed: boolean) => {
-      const config = Bun.YAML.parse(CONFIG_YAML) as Record<string, unknown>;
-      await pool.query('update projects set config = $2 where id = $1', [
-        seeded.projectId,
-        JSON.stringify({ ...config, pull_request: { auto_merge: allowed } })
-      ]);
+      await setPullRequestConfig({ auto_merge: allowed });
     };
     const chooseMerge = (taskId: string, merge: 'auto' | 'person') =>
       pool.query(
@@ -2607,31 +2624,20 @@ describe.skipIf(!url)('engine', () => {
         [taskId, JSON.stringify(merge)]
       );
     const userCalls: string[] = [];
-    const onBehalf = {
-      publicUrl: PUBLIC_URL,
-      tokenFor: async () => ({ token: 't', login: 'antonio', userId: 1 }),
-      asUser: {
-        pullRequest: async () => ({
-          node_id: 'PR',
-          state: 'open',
-          merged: false,
-          head: { sha: 'abc' }
-        }),
-        reviews: async () => [],
-        approve: async () => {
-          userCalls.push('approve');
-          return {};
-        },
-        mergeWhenReady: async () => {
-          userCalls.push('mergeWhenReady');
-          return 'auto_merge' as const;
-        },
-        requestCopilotReview: async () => {
-          userCalls.push('requestCopilotReview');
-          return 'requested' as const;
-        }
+    const onBehalf = onBehalfWith({
+      approve: async () => {
+        userCalls.push('approve');
+        return {};
+      },
+      mergeWhenReady: async () => {
+        userCalls.push('mergeWhenReady');
+        return 'auto_merge' as const;
+      },
+      requestCopilotReview: async () => {
+        userCalls.push('requestCopilotReview');
+        return 'requested' as const;
       }
-    };
+    });
     const types = async (taskId: string) =>
       (
         await pool.query<{ type: string }>(
@@ -2689,18 +2695,7 @@ describe.skipIf(!url)('engine', () => {
   });
 
   test('turning auto-merge on asks for no second connection while it holds the task', async () => {
-    const config = Bun.YAML.parse(CONFIG_YAML) as Record<string, unknown>;
-    await pool.query('update projects set config = $2 where id = $1', [
-      seeded.projectId,
-      JSON.stringify({ ...config, pull_request: { auto_merge: true } })
-    ]);
-    const taskId = await createTaskInMerging(pool, seeded);
-    await linkPullRequest(pool, taskId, 42);
-    await pool.query(
-      `update tasks set approval_plans = jsonb_set(approval_plans, '{verifying,merge}', '"auto"')
-       where id = $1`,
-      [taskId]
-    );
+    const taskId = await createAutoMergeTask();
     await appendTaskEvent(pool, {
       taskId,
       actor: ENGINE,
@@ -2728,43 +2723,20 @@ describe.skipIf(!url)('engine', () => {
   ])(
     'a task sent back while it is approved, auto-merge %s, is neither auto-merged nor left to a person',
     async (_, allowed) => {
-      const config = Bun.YAML.parse(CONFIG_YAML) as Record<string, unknown>;
-      await pool.query('update projects set config = $2 where id = $1', [
-        seeded.projectId,
-        JSON.stringify({ ...config, pull_request: { auto_merge: allowed } })
-      ]);
-      const taskId = await createTaskInMerging(pool, seeded);
-      await linkPullRequest(pool, taskId, 42);
-      await pool.query(
-        `update tasks set approval_plans = jsonb_set(approval_plans, '{verifying,merge}', '"auto"')
-       where id = $1`,
-        [taskId]
-      );
+      const taskId = await createAutoMergeTask({ auto_merge: allowed });
       const userCalls: string[] = [];
-      const onBehalf = {
-        publicUrl: PUBLIC_URL,
-        tokenFor: async () => ({ token: 't', login: 'antonio', userId: 1 }),
-        asUser: {
-          pullRequest: async () => ({
-            node_id: 'PR',
-            state: 'open',
-            merged: false,
-            head: { sha: 'abc' }
-          }),
-          reviews: async () => [],
-          approve: async () => {
-            userCalls.push('approve');
-            // A review's webhook lands while GitHub takes the approval.
-            await pool.query(`update tasks set stage = 'building' where id = $1`, [taskId]);
-            return {};
-          },
-          mergeWhenReady: async () => {
-            userCalls.push('mergeWhenReady');
-            return 'auto_merge' as const;
-          },
-          requestCopilotReview: async () => 'requested' as const
+      const onBehalf = onBehalfWith({
+        approve: async () => {
+          userCalls.push('approve');
+          // A review's webhook lands while GitHub takes the approval.
+          await pool.query(`update tasks set stage = 'building' where id = $1`, [taskId]);
+          return {};
+        },
+        mergeWhenReady: async () => {
+          userCalls.push('mergeWhenReady');
+          return 'auto_merge' as const;
         }
-      };
+      });
       const github = fakeGitHub({
         branchHead: 'abc',
         written: { commitSha: 'abc2', parentSha: 'abc' }
@@ -2783,49 +2755,25 @@ describe.skipIf(!url)('engine', () => {
   );
 
   test('two passes at once turn auto-merge on once', async () => {
-    const config = Bun.YAML.parse(CONFIG_YAML) as Record<string, unknown>;
-    await pool.query('update projects set config = $2 where id = $1', [
-      seeded.projectId,
-      JSON.stringify({ ...config, pull_request: { auto_merge: true } })
-    ]);
-    const taskId = await createTaskInMerging(pool, seeded);
-    await linkPullRequest(pool, taskId, 42);
-    await pool.query(
-      `update tasks set approval_plans = jsonb_set(approval_plans, '{verifying,merge}', '"auto"')
-       where id = $1`,
-      [taskId]
-    );
+    const taskId = await createAutoMergeTask();
     let second: Promise<unknown> | undefined;
     const merges: string[] = [];
     const github = fakeGitHub({
       branchHead: 'abc',
       written: { commitSha: 'abc2', parentSha: 'abc' }
     });
-    const onBehalf = {
-      publicUrl: PUBLIC_URL,
-      tokenFor: async () => ({ token: 't', login: 'antonio', userId: 1 }),
-      asUser: {
-        pullRequest: async () => ({
-          node_id: 'PR',
-          state: 'open',
-          merged: false,
-          head: { sha: 'abc' }
-        }),
-        reviews: async () => [],
-        approve: async () => ({}),
-        mergeWhenReady: async () => {
-          merges.push('mergeWhenReady');
-          if (!second) {
-            // Until the other pass waits for the task's row lock, past every check made before it.
-            const holder = await rowLockHolder(pool, 'tasks');
-            second = finishVerifiedSpecs(pool, github.port, [taskId], onBehalf);
-            await untilWaitingOn(pool, holder);
-          }
-          return 'auto_merge' as const;
-        },
-        requestCopilotReview: async () => 'requested' as const
+    const onBehalf = onBehalfWith({
+      mergeWhenReady: async () => {
+        merges.push('mergeWhenReady');
+        if (!second) {
+          // Until the other pass waits for the task's row lock, past every check made before it.
+          const holder = await rowLockHolder(pool, 'tasks');
+          second = finishVerifiedSpecs(pool, github.port, [taskId], onBehalf);
+          await untilWaitingOn(pool, holder);
+        }
+        return 'auto_merge' as const;
       }
-    };
+    });
 
     expect(await finishVerifiedSpecs(pool, github.port, [taskId], onBehalf)).toEqual([]);
     expect(await second).toEqual([]);
@@ -2834,25 +2782,12 @@ describe.skipIf(!url)('engine', () => {
 
   test('a pull request already merged or closed on GitHub is neither approved nor left to a person to merge', async () => {
     const approvals: string[] = [];
-    const onBehalf = {
-      publicUrl: PUBLIC_URL,
-      tokenFor: async () => ({ token: 't', login: 'antonio', userId: 1 }),
-      asUser: {
-        pullRequest: async () => ({
-          node_id: 'PR',
-          state: 'open',
-          merged: false,
-          head: { sha: 'abc' }
-        }),
-        reviews: async () => [],
-        approve: async () => {
-          approvals.push('approve');
-          return {};
-        },
-        mergeWhenReady: async () => 'auto_merge' as const,
-        requestCopilotReview: async () => 'requested' as const
+    const onBehalf = onBehalfWith({
+      approve: async () => {
+        approvals.push('approve');
+        return {};
       }
-    };
+    });
     for (const prState of [
       { state: 'closed', merged: true },
       { state: 'closed', merged: false }
@@ -2898,14 +2833,10 @@ describe.skipIf(!url)('engine', () => {
           : github.port.readFile(input)
     };
     let refreshes = 0;
-    const onBehalf = {
-      publicUrl: PUBLIC_URL,
-      tokenFor: async () => {
-        refreshes += 1;
-        throw new Error('the refresh was refused');
-      },
-      asUser: {} as OnBehalf['asUser']
-    };
+    const onBehalf = onBehalfWith({}, async () => {
+      refreshes += 1;
+      throw new Error('the refresh was refused');
+    });
 
     expect(await finishVerifiedSpecs(pool, port, [broken, fine], onBehalf)).toEqual([
       { taskId: broken, error: 'GitHub is down' }
@@ -2925,18 +2856,7 @@ describe.skipIf(!url)('engine', () => {
 
   /** An auto-verified task in merging whose project and chooser both want GitHub to merge. */
   const autoMergingTask = async () => {
-    const config = Bun.YAML.parse(CONFIG_YAML) as Record<string, unknown>;
-    await pool.query('update projects set config = $2 where id = $1', [
-      seeded.projectId,
-      JSON.stringify({ ...config, pull_request: { auto_merge: true } })
-    ]);
-    const taskId = await createTaskInMerging(pool, seeded);
-    await linkPullRequest(pool, taskId, 42);
-    await pool.query(
-      `update tasks set approval_plans = jsonb_set(approval_plans, '{verifying,merge}', '"auto"')
-       where id = $1`,
-      [taskId]
-    );
+    const taskId = await createAutoMergeTask();
     await appendTaskEvent(pool, {
       taskId,
       actor: { kind: 'engine' },
@@ -2998,26 +2918,17 @@ describe.skipIf(!url)('engine', () => {
   });
 
   test('auto-merge held for a bot comment that lands during a pass stays off until the comment is dealt with', async () => {
-    const config = Bun.YAML.parse(CONFIG_YAML) as Record<string, unknown>;
-    await pool.query('update projects set config = $2 where id = $1', [
-      seeded.projectId,
-      JSON.stringify({
-        ...config,
-        pull_request: { auto_merge: true, review_bots: ['claude[bot]'] }
-      })
-    ]);
-    const taskId = await createTaskInMerging(pool, seeded);
-    await linkPullRequest(pool, taskId, 42);
-    await pool.query(
-      `update tasks set approval_plans = jsonb_set(approval_plans, '{verifying,merge}', '"auto"')
-       where id = $1`,
-      [taskId]
-    );
+    const taskId = await createAutoMergeTask({ auto_merge: true, review_bots: ['claude[bot]'] });
     let webhookLands = false;
     const merges: string[] = [];
-    const onBehalf = {
-      publicUrl: PUBLIC_URL,
-      tokenFor: async () => {
+    const onBehalf = onBehalfWith(
+      {
+        mergeWhenReady: async () => {
+          merges.push('mergeWhenReady');
+          return 'auto_merge' as const;
+        }
+      },
+      async () => {
         if (webhookLands) {
           webhookLands = false;
           // What the webhook records when a bot comments, after this pass checked for comments.
@@ -3035,23 +2946,8 @@ describe.skipIf(!url)('engine', () => {
           });
         }
         return { token: 't', login: 'antonio', userId: 1 };
-      },
-      asUser: {
-        pullRequest: async () => ({
-          node_id: 'PR',
-          state: 'open',
-          merged: false,
-          head: { sha: 'abc' }
-        }),
-        reviews: async () => [],
-        approve: async () => ({}),
-        mergeWhenReady: async () => {
-          merges.push('mergeWhenReady');
-          return 'auto_merge' as const;
-        },
-        requestCopilotReview: async () => 'requested' as const
       }
-    };
+    );
     const github = fakeGitHub({
       branchHead: 'abc',
       written: { commitSha: 'abc2', parentSha: 'abc' }
