@@ -2,7 +2,7 @@ import { branchForLearning } from '@officina/core';
 import type { LearningRow, ProjectRecord } from '@officina/db';
 import type { GitHubClient, RepoRef } from '@officina/github';
 import { taskLink } from '@officina/engine';
-import { TaskCommandError } from './task-errors';
+import { APP_NOT_INSTALLED, TaskCommandError } from './task-errors';
 
 export type LearningGitHub = Pick<
   GitHubClient,
@@ -85,8 +85,7 @@ export const openLearningPullRequest = async (
   learning: LearningRow,
   context: { readonly publicUrl: string; readonly note: string | undefined; readonly hold: Hold }
 ): Promise<{ ok: true; pr: OpenedLearning } | { ok: false; why: string }> => {
-  if (project.installationId === null)
-    throw new TaskCommandError('the GitHub App is not installed on this repository');
+  if (project.installationId === null) throw new TaskCommandError(APP_NOT_INSTALLED);
   const ref = { installationId: project.installationId, repo: project.repo };
   const current = await github.readFile({
     ...ref,

@@ -25,7 +25,7 @@ import {
   type LearningGitHub,
   type OpenedLearning
 } from './learning-pull-request';
-import { TaskCommandError } from './task-errors';
+import { NO_GITHUB_APP, TaskCommandError } from './task-errors';
 
 interface Target {
   readonly projectId: string;
@@ -94,6 +94,12 @@ const refuseUnmarked = async (
   throw new TaskCommandError(now?.duplicateOf ? repeats(now.duplicateOf) : COPY_UNDER_WAY);
 };
 
+const projectOf = async (pool: Pool, { projectId }: Target) => {
+  const project = await loadProject(pool, projectId);
+  if (!project) throw new TaskCommandError('project not found', 404);
+  return project;
+};
+
 /**
  * Opens the pull request of a project learning being accepted, or hands an edit the default branch
  * has moved past back to the learner to be rewritten, and then returns null.
@@ -104,14 +110,14 @@ const acceptIntoPullRequest = async (
 ): Promise<OpenedLearning | null> => {
   const { learning } = claimed;
   if (learning.rewrite) throw new TaskCommandError(REWRITE_BLOCKS[learning.rewrite]);
-  if (!github) throw new TaskCommandError('the GitHub App is not configured');
+  if (!github) throw new TaskCommandError(NO_GITHUB_APP);
   const mark = await markAcceptAttempt(pool, {
     id: learning.id,
     claim: claimed.claim,
     memberId: target.memberId
   });
   await refuseUnmarked(pool, target, learning, mark);
-  const project = (await loadProject(pool, target.projectId))!;
+  const project = await projectOf(pool, target);
   const opened = await openLearningPullRequest(github, project, learning, {
     publicUrl: target.publicUrl,
     note,
@@ -137,7 +143,7 @@ const closeLeftPullRequest = async (
   hold: Hold
 ): Promise<void> => {
   if (!github || !editsProject(learning.target)) return;
-  const project = (await loadProject(pool, target.projectId))!;
+  const project = await projectOf(pool, target);
   if (project.installationId === null) return;
   // The branch of the edit as it stands, and the first one, which an accept before a rewrite used.
   const branches = new Set([
@@ -240,7 +246,11 @@ const pullRequestOf = (pr: OpenedLearning | undefined) =>
 const decideClaimed = async (decision: Decision, claimed: Claimed): Promise<LearningRow> => {
   const { pool, target } = decision;
   const { learning, claim } = claimed;
-  const reload = async () => (await loadLearning(pool, target.projectId, learning.id))!;
+  const reload = async () => {
+    const now = await loadLearning(pool, target.projectId, learning.id);
+    if (!now) throw new TaskCommandError('learning not found', 404);
+    return now;
+  };
   let pr: OpenedLearning | undefined;
   if (decision.decision === 'accept' && editsProject(learning.target)) {
     const opened = await acceptIntoPullRequest(decision, claimed);

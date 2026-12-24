@@ -1,3 +1,4 @@
+import { errorText, withoutTrailingSlash } from '@officina/core';
 import { migrate } from '@officina/db';
 import { createGitHubAsUser, createGitHubClient, createGitHubUserAuth } from '@officina/github';
 import { PROMPTS_DIR, anthropicAuthFrom, createModelResolver } from '@officina/runner';
@@ -7,7 +8,7 @@ import { createApp } from './app';
 import { LOOPBACK_HOSTS } from './connector';
 import { createAgentsPort, startEngine } from './engine';
 import { createGitHubAccounts } from './github-accounts';
-import type { Log } from './log';
+import { log } from './log';
 import { createPool } from './pool';
 import { startRealtime } from './realtime';
 import { stopOnSignals } from './shutdown';
@@ -48,9 +49,6 @@ const env = z
   })
   .parse(process.env);
 
-const log: Log = (message, details) =>
-  console.log(JSON.stringify({ at: new Date().toISOString(), message, ...details }));
-
 const pool = createPool({ connectionString: env.DATABASE_URL, log });
 
 const client = await pool.connect();
@@ -73,7 +71,7 @@ const githubUserAuth =
     ? createGitHubUserAuth({
         clientId: env.GITHUB_APP_CLIENT_ID,
         clientSecret: env.GITHUB_APP_CLIENT_SECRET,
-        redirectUri: `${env.OFFICINA_PUBLIC_URL.replace(/\/$/, '')}/auth/github/callback`
+        redirectUri: `${withoutTrailingSlash(env.OFFICINA_PUBLIC_URL)}/auth/github/callback`
       })
     : undefined;
 const asUser = createGitHubAsUser();
@@ -89,9 +87,7 @@ const githubAccounts =
 
 const agents = anthropicAuth
   ? createAgentsPort(anthropicAuth, (error) =>
-      log('anthropic credentials refresh failed, keeping cached token', {
-        error: (error as Error).message
-      })
+      log('anthropic credentials refresh failed, keeping cached token', { error: errorText(error) })
     )
   : undefined;
 

@@ -32,6 +32,10 @@ export const describeRequirement = (requirement: Requirement): string =>
       ? article(`${requirement.domain} approver`)
       : 'the requester';
 
+/** A member's name, or what they read as once they left. */
+export const nameOf = (names: ReadonlyMap<string, string>, memberId: string): string =>
+  names.get(memberId) ?? 'a former member';
+
 /** Who a question is asked of, in words: the member by name, a role, a domain's holders, or several. */
 export const askedOfLabel = (
   askedOf: Blocked['askedOf'],

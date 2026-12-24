@@ -17,8 +17,8 @@ import { Elysia } from 'elysia';
 import { z } from 'zod';
 import type { BoardApiDependencies } from './api-dependencies';
 import type { GitHubSignInProblem } from './github-accounts';
-import { HttpError, mutation, parse } from './http';
-import { readCookie, sessionCookie } from './session-cookie';
+import { ADDRESS_PART_MAX, HttpError, mutation, parse } from './http';
+import { cookie, readCookie, sessionCookie } from './session-cookie';
 import { signedIn } from './session-viewer';
 
 const OAUTH_COOKIE = 'officina_oauth';
@@ -58,7 +58,8 @@ const HERE = 'http://officina.invalid';
  * returned is that resolution.
  */
 const localPath = (value: unknown): string | null => {
-  if (typeof value !== 'string' || !value.startsWith('/') || value.length > 4_000) return null;
+  if (typeof value !== 'string' || !value.startsWith('/') || value.length > ADDRESS_PART_MAX)
+    return null;
   const url = URL.parse(value, HERE);
   if (!url || url.origin !== HERE) return null;
   const path = `${url.pathname}${url.search}${url.hash}`;
@@ -72,19 +73,10 @@ const redeemSchema = z.strictObject({
 
 /** A cookie only the GitHub sign-in reads, for as long as its state lives. */
 const oauthCookie = (name: string, value: string, secure: boolean) =>
-  [
-    `${name}=${value}`,
-    'Path=/auth/github',
-    'HttpOnly',
-    'SameSite=Lax',
-    `Max-Age=${OAUTH_TTL_MS / 1000}`,
-    secure ? 'Secure' : null
-  ]
-    .filter(Boolean)
-    .join('; ');
+  cookie(name, value, { path: '/auth/github', maxAgeMs: OAUTH_TTL_MS, secure });
 
 const clearedCookie = (name: string) =>
-  `${name}=; Path=/auth/github; HttpOnly; SameSite=Lax; Max-Age=0`;
+  cookie(name, '', { path: '/auth/github', maxAgeMs: 0, secure: false });
 
 const CLEAR_STATE = clearedCookie(OAUTH_COOKIE);
 const CLEAR_NEXT = clearedCookie(NEXT_COOKIE);

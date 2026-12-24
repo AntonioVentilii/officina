@@ -17,6 +17,12 @@ export interface ChosenChecklist {
   readonly userVisible: boolean;
 }
 
+/** The head a result is checked at, while the task waits for that check; `null` otherwise. */
+export const headToCheck = (
+  task: Pick<Task, 'stage' | 'headSha' | 'approvalPlans'>
+): string | null =>
+  task.stage === 'verifying' && checklistHead(task) === task.headSha ? task.headSha : null;
+
 /**
  * The verification checklist as a task page shows it: the chooser's items, every check recorded
  * for the head it was written for (oldest first; the last per item is where it stands), the
@@ -46,11 +52,7 @@ export const checklistView = async (
       at: check.at
     })),
     outcomes: CHECK_OUTCOMES.map((value) => ({ value, label: CHECK_OUTCOME_LABELS[value] })),
-    canCheck:
-      input.task.stage === 'verifying' &&
-      headSha !== null &&
-      headSha === input.task.headSha &&
-      can(input.viewer, 'verify_result')
+    canCheck: headToCheck(input.task) !== null && can(input.viewer, 'verify_result')
   };
 };
 

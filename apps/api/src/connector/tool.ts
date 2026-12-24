@@ -22,6 +22,10 @@ export interface ToolContext {
 /** A failure Claude should explain to the person, not a protocol error. */
 export class ToolError extends Error {}
 
+/** Said to a member of no project, whatever they ask for. */
+export const NO_PROJECTS =
+  'You are not a member of any project yet. Ask an Officina owner to add you.';
+
 export const PROJECT = z
   .string()
   .trim()
@@ -42,10 +46,7 @@ export const viewerFor = (context: ToolContext, project: MemberProject): BoardVi
 });
 
 export const projectFor = (context: ToolContext, wanted: string | undefined): MemberProject => {
-  if (context.projects.length === 0)
-    throw new ToolError(
-      'You are not a member of any project yet. Ask an Officina owner to add you.'
-    );
+  if (context.projects.length === 0) throw new ToolError(NO_PROJECTS);
   if (!wanted) {
     if (context.projects.length === 1) return context.projects[0]!;
     throw new ToolError(
@@ -67,22 +68,20 @@ export const projectFor = (context: ToolContext, wanted: string | undefined): Me
   return found;
 };
 
-/** Takes one action on a task of the named project, as the member, through the connector. */
-export const actOnTaskFor = async (
+/** Takes one action on a task of the project, as the member, through the connector. */
+export const actOn = (
   context: ToolContext,
-  input: { readonly project?: string | undefined; readonly number: number },
+  project: MemberProject,
+  number: number,
   action: TaskAction
-): Promise<MemberProject> => {
-  const project = projectFor(context, input.project);
-  await actOnTaskAs(context.pool, {
+) =>
+  actOnTaskAs(context.pool, {
     projectId: project.id,
     memberId: context.memberId,
     via: context.via,
-    number: input.number,
+    number,
     action
   });
-  return project;
-};
 
 interface Tool<T extends z.ZodType> {
   readonly name: string;

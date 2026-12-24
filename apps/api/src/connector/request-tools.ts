@@ -3,7 +3,7 @@ import { loadBoardTask, type MemberProject } from '@officina/db';
 import type { Pool } from 'pg';
 import { z } from 'zod';
 import { createRequestAs } from '../requests';
-import { PROJECT, projectFor, tool } from './tool';
+import { NO_PROJECTS, PROJECT, projectFor, tool } from './tool';
 
 /** The tools that open work: which projects the person has, and a new request in one of them. */
 /** What a role may do, in the permission matrix's own words. */
@@ -41,7 +41,7 @@ export const listProjectsTool = tool({
               `- ${project.name} (${project.repo}): your role is ${project.role}, so you can ${roleCan(project)}.`
           )
           .join('\n')
-      : 'You are not a member of any project yet. Ask an Officina owner to add you.'
+      : NO_PROJECTS
 });
 
 export const openRequestTool = tool({

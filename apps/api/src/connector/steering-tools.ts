@@ -1,7 +1,7 @@
 import { taskUrl } from '@officina/core';
 import { z } from 'zod';
 import { BY_RULE, MODEL_CHOICES, forcedTierFrom, modelLine } from '../forced-model';
-import { NUMBER, PROJECT, actOnTaskFor, tool } from './tool';
+import { NUMBER, PROJECT, actOn, projectFor, tool } from './tool';
 
 /** The tools that need the right to steer the work: pausing a task, and the model it runs on. */
 export const pauseTaskTool = tool({
@@ -12,7 +12,8 @@ export const pauseTaskTool = tool({
   input: z.object({ project: PROJECT, number: NUMBER }),
   readOnly: false,
   run: async (context, input) => {
-    const project = await actOnTaskFor(context, input, { type: 'pause' });
+    const project = projectFor(context, input.project);
+    await actOn(context, project, input.number, { type: 'pause' });
     return `Paused; no new agent step starts on task ${input.number} until it is resumed (resume_task), and an agent step already running is stopped, its result dropped. Any open question is kept. ${taskUrl(context.publicUrl, project.id, input.number)}`;
   }
 });
@@ -25,7 +26,8 @@ export const resumeTaskTool = tool({
   input: z.object({ project: PROJECT, number: NUMBER }),
   readOnly: false,
   run: async (context, input) => {
-    const project = await actOnTaskFor(context, input, { type: 'resume' });
+    const project = projectFor(context, input.project);
+    await actOn(context, project, input.number, { type: 'resume' });
     return `Resumed; the work on task ${input.number} goes on from where it stopped: ${taskUrl(context.publicUrl, project.id, input.number)}`;
   }
 });
@@ -38,7 +40,8 @@ export const forceModelTool = tool({
   readOnly: false,
   run: async (context, input) => {
     const tier = forcedTierFrom(input.tier);
-    const project = await actOnTaskFor(context, input, { type: 'force_model', tier });
+    const project = projectFor(context, input.project);
+    await actOn(context, project, input.number, { type: 'force_model', tier });
     return `${modelLine(tier)}, from the next agent step on task ${input.number}: ${taskUrl(context.publicUrl, project.id, input.number)}`;
   }
 });
