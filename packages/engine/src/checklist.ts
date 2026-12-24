@@ -66,7 +66,9 @@ const names = (list: readonly string[]) =>
 
 const oneLine = (text: string, max: number) => {
   const flat = text.replace(/\s+/g, ' ').trim();
-  return flat.length > max ? `${flat.slice(0, max)}...` : flat;
+  // By character: half an emoji is stored as another one, and the comment would never read as written.
+  const characters = [...flat];
+  return characters.length > max ? `${characters.slice(0, max).join('')}...` : flat;
 };
 
 const VERDICT_TEXT: { [K in Verdict['kind']]: (verdict: Extract<Verdict, { kind: K }>) => string } =
@@ -167,13 +169,19 @@ export const foldedEarlier = (stored: ChecklistCommentRow | null, headSha: strin
   return stored.earlier ? `${stored.round}${ROUND_SEPARATOR}${stored.earlier}` : stored.round;
 };
 
-/** Where the verification of a head stands, from people's decisions on it and the task's stage. */
-export const verdictOf = (input: {
+interface VerdictFacts {
   readonly stage: Task['stage'];
   readonly decisions: readonly VerifyingDecision[];
   readonly autoVerified: boolean;
-}): Verdict => {
-  if (input.autoVerified) return { kind: 'auto' };
+}
+
+/** Whether the lane let the head through and nobody was asked since: the same head can come back. */
+const passedUnchecked = ({ stage, decisions, autoVerified }: VerdictFacts): boolean =>
+  autoVerified && stage !== 'verifying' && !decisions.length;
+
+/** Where the verification of a head stands, from people's decisions on it and the task's stage. */
+export const verdictOf = (input: VerdictFacts): Verdict => {
+  if (passedUnchecked(input)) return { kind: 'auto' };
   const approvals = input.decisions.filter((decision) => decision.decision === 'approve');
   const by = [...new Set(approvals.map((decision) => decision.name))];
   // Before the last decision: a head sent back can be handed in again as it is and wait once more.
