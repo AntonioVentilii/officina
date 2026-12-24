@@ -1,9 +1,10 @@
 <script lang="ts">
+  import { keepFocus } from '#lib/keep-focus.ts';
   import { LOOKS, look, pickLook } from '#lib/state/look.svelte.ts';
   import Logo from './Logo.svelte';
 </script>
 
-<div class="looks" role="group" aria-label="Look">
+<div class="looks" role="group" aria-label="Look" {@attach keepFocus}>
   {#each LOOKS as item (item.id)}
     <button
       class="tile"

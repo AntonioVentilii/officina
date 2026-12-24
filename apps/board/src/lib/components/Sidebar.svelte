@@ -1,5 +1,6 @@
 <script lang="ts">
   import { GitMerge } from '@lucide/svelte';
+  import { keepFocus } from '#lib/keep-focus.ts';
   import { live } from '#lib/state/live.svelte.ts';
   import { session } from '#lib/state/session.svelte.ts';
   import Logo from './Logo.svelte';
@@ -48,26 +49,28 @@
     <div class="live {live.status}" title="Realtime updates">
       <span class="dot"></span>{LIVE_LABELS[live.status]}
     </div>
-    {#if session.me?.githubAvailable}
-      {#if session.me.github}
-        <div class="github" title="Approvals you give here also approve on GitHub as you">
-          <GitMerge size={13} />@{session.me.github.login}
+    <div {@attach keepFocus}>
+      {#if session.me?.githubAvailable}
+        {#if session.me.github}
+          <div class="github" title="Approvals you give here also approve on GitHub as you">
+            <GitMerge size={13} />@{session.me.github.login}
+            <button
+              class="link-button connect"
+              disabled={session.changingAccount}
+              onclick={() => session.disconnectGitHub()}>Disconnect</button
+            >
+          </div>
+        {:else}
           <button
-            class="link-button connect"
+            class="link-button github connect"
             disabled={session.changingAccount}
-            onclick={() => session.disconnectGitHub()}>Disconnect</button
+            onclick={() => session.connectGitHub()}
           >
-        </div>
-      {:else}
-        <button
-          class="link-button github connect"
-          disabled={session.changingAccount}
-          onclick={() => session.connectGitHub()}
-        >
-          <GitMerge size={13} />Connect GitHub
-        </button>
+            <GitMerge size={13} />Connect GitHub
+          </button>
+        {/if}
       {/if}
-    {/if}
+    </div>
     <LookPicker />
     <SidebarAccount {theme} {oncycletheme} bind:renaming />
   </div>

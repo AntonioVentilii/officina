@@ -97,9 +97,9 @@
   <ul class="list">
     {#each board.members as member (member.id)}
       <li>
-        <div class="row">
+        <div class="row" {@attach keepFocus}>
           <MemberAvatar name={member.name} size={26} />
-          <div class="who" {@attach keepFocus}>
+          <div class="who">
             <MemberName id={member.id} name={member.name} renamable={member.renamable} />
             <span class="role caps"
               >{member.role}{#if member.domains.length}, {member.domains.join(', ')}{/if}</span

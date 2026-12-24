@@ -8,6 +8,7 @@ import type { ConnectedApp } from '../src/lib/types';
 const { default: Guide } = await import('../src/lib/components/Guide.svelte');
 const { default: LearningDecide } = await import('../src/lib/components/LearningDecide.svelte');
 const { default: NewRequest } = await import('../src/lib/components/NewRequest.svelte');
+const { default: Sidebar } = await import('../src/lib/components/Sidebar.svelte');
 const { default: SidebarAccount } = await import('../src/lib/components/SidebarAccount.svelte');
 const { default: TaskDrawer } = await import('../src/lib/components/TaskDrawer.svelte');
 const { default: TaskOverview } = await import('../src/lib/components/TaskOverview.svelte');
@@ -313,4 +314,16 @@ describe('a button hidden while its action is at work', () => {
     expect(focused()).toBe('Cancel this task');
     await close();
   });
+});
+
+test('goes to Connect GitHub once the account is disconnected', async () => {
+  const connected = signedIn({ githubAvailable: true, github: { login: 'ada' } });
+  session.me = connected;
+  answer = ({ path }) => (path === '/api/me' ? { ...connected, github: null } : {});
+  const view = await mountComponent(Sidebar, { theme: 'light' as const, oncycletheme: () => {} });
+  await press(view, 'Disconnect');
+  await drawn();
+  await drawn();
+  expect(focused()).toBe('Connect GitHub');
+  await view.close();
 });

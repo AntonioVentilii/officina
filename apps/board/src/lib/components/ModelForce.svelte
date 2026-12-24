@@ -1,5 +1,6 @@
 <script lang="ts">
   import { post } from '#lib/api.ts';
+  import { keepFocus } from '#lib/keep-focus.ts';
   import { session } from '#lib/state/session.svelte.ts';
   import { toasts } from '#lib/state/toasts.svelte.ts';
   import type { TaskDetail } from '#lib/types.ts';
@@ -40,7 +41,7 @@
   };
 </script>
 
-<div class="model">
+<div class="model" {@attach keepFocus}>
   <label for="task-{task.number}-model">Model</label>
   {#if forces}
     <select
