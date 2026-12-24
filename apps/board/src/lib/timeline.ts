@@ -71,7 +71,7 @@ const sameMoment = (a: EventItem, b: EventItem): boolean =>
 
 /**
  * A task's events and comments in order. What one actor did at one moment reads as one sentence:
- * "wrote spec version 1, put it in the green lane and moved it to Spec review".
+ * "wrote spec version 1, put it in the green lane and moved it to Plan to approve".
  */
 export const timelineItems = (
   events: readonly TaskEvent[],
