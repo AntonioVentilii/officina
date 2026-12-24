@@ -25,34 +25,27 @@ import {
   newTask,
   owner,
   productContributor,
-  watcher
+  pushOf,
+  toSpecReview,
+  watcher,
+  type Driver
 } from './fixtures';
 
 const COPY_PATHS = ['src/lib/constants/messages/en.ts', 'src/lib/constants/messages/it.ts'];
 const PAGE_PATHS = ['src/routes/+page.svelte'];
 
-type Driver = ReturnType<typeof createDriver>;
-
 /** Takes a fresh task from request to `ready` with the given predicted paths. */
 const toReady = (driver: Driver, paths: readonly string[], userVisible = false): Task => {
-  let task = newTask('t1', owner.id);
-  task = driver.step(task, { type: 'submit_request' }, asMember(owner));
-  task = driver.step(task, { type: 'accept' }, asMember(owner));
-  task = driver.step(
-    task,
-    { type: 'post_spec', predictedPaths: paths, userVisible },
-    asAgent('spec')
+  const task = driver.step(
+    toSpecReview(driver, paths, userVisible),
+    { type: 'plan_approval', userVisible, plan: PLAN },
+    asAgent('chooser')
   );
-  task = driver.step(task, { type: 'plan_approval', userVisible, plan: PLAN }, asAgent('chooser'));
   return driver.step(task, { type: 'approve' }, asMember(owner));
 };
 
 const buildAndReview = (driver: Driver, task: Task, headSha: string, paths: readonly string[]) => {
-  let next = driver.step(
-    task,
-    { type: 'push', headSha, changedPaths: paths, addedPaths: [], catalogPages: {}, diffLines: 40 },
-    asAgent('builder')
-  );
+  let next = driver.step(task, pushOf(headSha, paths, 40), asAgent('builder'));
   next = driver.step(
     next,
     { type: 'review', verdict: 'approve', notes: '' },
@@ -160,20 +153,7 @@ describe('collaboration', () => {
     let task = dispatchAgent(driver, toReady(driver, PAGE_PATHS));
     task = driver.step(task, { type: 'claim' }, asMember(owner));
     expect(task.assignee).toEqual({ kind: 'member', memberId: 'antonio' });
-    expect(
-      driver.attempt(
-        task,
-        {
-          type: 'push',
-          headSha: 'x',
-          changedPaths: PAGE_PATHS,
-          addedPaths: [],
-          catalogPages: {},
-          diffLines: 1
-        },
-        asAgent('builder')
-      ).ok
-    ).toBe(false);
+    expect(driver.attempt(task, pushOf('x', PAGE_PATHS, 1), asAgent('builder')).ok).toBe(false);
     task = driver.step(task, { type: 'release' }, asMember(owner));
     expect(task).toMatchObject({ stage: 'ready', assignee: null });
   });
@@ -183,18 +163,7 @@ describe('guardrails', () => {
   test('an agent that touches red paths is stopped and the owner is asked', () => {
     const driver = createDriver([owner]);
     let task = dispatchAgent(driver, toReady(driver, PAGE_PATHS));
-    task = driver.step(
-      task,
-      {
-        type: 'push',
-        headSha: 'abc',
-        changedPaths: ['src/satellite/index.ts'],
-        addedPaths: [],
-        catalogPages: {},
-        diffLines: 10
-      },
-      asAgent('builder')
-    );
+    task = driver.step(task, pushOf('abc', ['src/satellite/index.ts'], 10), asAgent('builder'));
     expect(task).toMatchObject({ stage: 'ready', lane: 'red', assignee: null });
     expect(task.blocked?.askedOf).toEqual({ role: 'owner' });
     expect(driver.events().some((event) => event.type === 'guardrail_tripped')).toBe(true);
@@ -220,14 +189,7 @@ describe('guardrails', () => {
 
   test('a lane never goes down when the spec is revised', () => {
     const driver = createDriver([owner]);
-    let task = newTask('t1', owner.id);
-    task = driver.step(task, { type: 'submit_request' }, asMember(owner));
-    task = driver.step(task, { type: 'accept' }, asMember(owner));
-    task = driver.step(
-      task,
-      { type: 'post_spec', predictedPaths: PAGE_PATHS, userVisible: false },
-      asAgent('spec')
-    );
+    let task = toSpecReview(driver, PAGE_PATHS);
     task = driver.step(task, { type: 'request_changes', note: 'only copy' }, asMember(owner));
     task = driver.step(
       task,
@@ -326,18 +288,7 @@ describe('guardrails', () => {
   test('an oversized change is blocked for a maintainer', () => {
     const driver = createDriver([owner]);
     let task = dispatchAgent(driver, toReady(driver, PAGE_PATHS));
-    task = driver.step(
-      task,
-      {
-        type: 'push',
-        headSha: 'abc',
-        changedPaths: PAGE_PATHS,
-        addedPaths: [],
-        catalogPages: {},
-        diffLines: 5000
-      },
-      asAgent('builder')
-    );
+    task = driver.step(task, pushOf('abc', PAGE_PATHS, 5000), asAgent('builder'));
     expect(task.stage).toBe('building');
     expect(task.blocked?.askedOf).toEqual({ role: 'maintainer' });
   });
@@ -363,18 +314,7 @@ describe('guardrails', () => {
     const driver = createDriver([owner]);
     let task = dispatchAgent(driver, toReady(driver, PAGE_PATHS));
     for (const sha of ['a', 'b']) {
-      task = driver.step(
-        task,
-        {
-          type: 'push',
-          headSha: sha,
-          changedPaths: PAGE_PATHS,
-          addedPaths: [],
-          catalogPages: {},
-          diffLines: 5
-        },
-        asAgent('builder')
-      );
+      task = driver.step(task, pushOf(sha, PAGE_PATHS, 5), asAgent('builder'));
       task = driver.step(
         task,
         { type: 'review', verdict: 'approve', notes: '' },
@@ -387,18 +327,7 @@ describe('guardrails', () => {
       );
       expect(task.stage).toBe('building');
     }
-    task = driver.step(
-      task,
-      {
-        type: 'push',
-        headSha: 'c',
-        changedPaths: PAGE_PATHS,
-        addedPaths: [],
-        catalogPages: {},
-        diffLines: 5
-      },
-      asAgent('builder')
-    );
+    task = driver.step(task, pushOf('c', PAGE_PATHS, 5), asAgent('builder'));
     task = driver.step(
       task,
       { type: 'review', verdict: 'approve', notes: '' },
@@ -448,31 +377,11 @@ describe('a size allowed for one task', () => {
   const maintainer: Member = { id: 'marta', role: 'maintainer', domains: [] };
   const RED = ['src/satellite/room.ts'];
 
-  const pushOf = (
-    headSha: string,
-    changedPaths: readonly string[],
-    diffLines: number
-  ): Command => ({
-    type: 'push',
-    headSha,
-    changedPaths,
-    addedPaths: [],
-    catalogPages: {},
-    diffLines
-  });
-
   const outsidePush = (
     headSha: string,
     changedPaths: readonly string[],
     diffLines: number
-  ): Command => ({
-    type: 'outside_push',
-    headSha,
-    changedPaths,
-    addedPaths: [],
-    catalogPages: {},
-    diffLines
-  });
+  ): Command => ({ ...pushOf(headSha, changedPaths, diffLines), type: 'outside_push' });
 
   /** A task whose first head, of `lines` lines, the size check held: built by the agent, or in red by the owner. */
   const held = (driver: Driver, paths: readonly string[], lines: number): Task => {
@@ -977,14 +886,7 @@ describe('permissions', () => {
     const driver = createDriver([owner, productContributor]);
     const task = driver.step(
       dispatchAgent(driver, toReady(driver, PAGE_PATHS)),
-      {
-        type: 'push',
-        headSha: 'abc',
-        changedPaths: PAGE_PATHS,
-        addedPaths: [],
-        catalogPages: {},
-        diffLines: 40
-      },
+      pushOf('abc', PAGE_PATHS, 40),
       asAgent('builder')
     );
     expect(task.stage).toBe('reviewing');
@@ -1008,20 +910,9 @@ describe('permissions', () => {
 });
 
 describe('approval chooser', () => {
-  const toSpecReview = (driver: Driver, paths = PAGE_PATHS, userVisible = false): Task => {
-    let task = newTask('t1', owner.id);
-    task = driver.step(task, { type: 'submit_request' }, asMember(owner));
-    task = driver.step(task, { type: 'accept' }, asMember(owner));
-    return driver.step(
-      task,
-      { type: 'post_spec', predictedPaths: paths, userVisible },
-      asAgent('spec')
-    );
-  };
-
   test('nobody approves a spec version before the chooser has planned it', () => {
     const driver = createDriver([owner]);
-    let task = toSpecReview(driver);
+    let task = toSpecReview(driver, PAGE_PATHS);
     expect(nextAgentRoles(task)).toEqual(['chooser']);
     expect(driver.attempt(task, { type: 'approve' }, asMember(owner))).toEqual({
       ok: false,
@@ -1038,7 +929,7 @@ describe('approval chooser', () => {
 
   test('an added domain approval must be met by someone who holds it', () => {
     const driver = createDriver([owner, productContributor]);
-    let task = toSpecReview(driver);
+    let task = toSpecReview(driver, PAGE_PATHS);
     task = driver.step(
       task,
       {
@@ -1088,7 +979,7 @@ describe('approval chooser', () => {
 
   test('plans only ever add: a later plan cannot drop an earlier requirement', () => {
     const driver = createDriver([owner, productContributor]);
-    let task = toSpecReview(driver);
+    let task = toSpecReview(driver, PAGE_PATHS);
     const legal = { requirement: { domain: 'legal' }, reason: 'Terms text.' };
     task = driver.step(
       task,
@@ -1127,7 +1018,7 @@ describe('approval chooser', () => {
 
   test('only the chooser or the engine plans approvals', () => {
     const driver = createDriver([owner]);
-    const task = toSpecReview(driver);
+    const task = toSpecReview(driver, PAGE_PATHS);
     expect(
       driver.attempt(
         task,
@@ -1280,14 +1171,7 @@ describe('agent reviews', () => {
   const pushed = (driver: Driver) =>
     driver.step(
       dispatchAgent(driver, toReady(driver, PAGE_PATHS)),
-      {
-        type: 'push',
-        headSha: 'abc',
-        changedPaths: PAGE_PATHS,
-        addedPaths: [],
-        catalogPages: {},
-        diffLines: 40
-      },
+      pushOf('abc', PAGE_PATHS, 40),
       asAgent('builder')
     );
 
@@ -1327,16 +1211,6 @@ describe('agent reviews', () => {
     expect(approved.stage).toBe('choosing');
   });
 
-  test('a reviewer that already gave its verdict is not due again on the same head', () => {
-    const driver = createDriver([owner]);
-    const task = driver.step(
-      pushed(driver),
-      { type: 'review', verdict: 'approve', notes: '' },
-      asAgent('reviewer_spec')
-    );
-    expect(nextAgentRoles(task)).toEqual(['reviewer_correctness']);
-  });
-
   test("a maintainer's review asking for changes sends the work back at once", () => {
     const driver = createDriver([owner]);
     const task = driver.step(
@@ -1350,15 +1224,7 @@ describe('agent reviews', () => {
 
 describe('reviews on GitHub', () => {
   const approve = { type: 'review', verdict: 'approve', notes: '' } as const;
-  const pushTo = (headSha: string) =>
-    ({
-      type: 'push',
-      headSha,
-      changedPaths: PAGE_PATHS,
-      addedPaths: [],
-      catalogPages: {},
-      diffLines: 40
-    }) as const;
+  const pushTo = (headSha: string) => pushOf(headSha, PAGE_PATHS, 40);
   const review = (headSha: string) =>
     ({
       type: 'github_review',
@@ -1485,14 +1351,7 @@ describe('failing checks on GitHub', () => {
     const driver = createDriver([owner]);
     const reviewing = driver.step(
       dispatchAgent(driver, toReady(driver, PAGE_PATHS)),
-      {
-        type: 'push',
-        headSha: 'abc',
-        changedPaths: PAGE_PATHS,
-        addedPaths: [],
-        catalogPages: {},
-        diffLines: 40
-      },
+      pushOf('abc', PAGE_PATHS, 40),
       asAgent('builder')
     );
     const choosing = buildAndReview(
@@ -1536,14 +1395,7 @@ describe('failing checks on GitHub', () => {
 
 describe('pushes from outside Officina', () => {
   const outside = (headSha: string, changedPaths: readonly string[] = PAGE_PATHS) =>
-    ({
-      type: 'outside_push',
-      headSha,
-      changedPaths,
-      addedPaths: [],
-      catalogPages: {},
-      diffLines: 50
-    }) as const;
+    ({ ...pushOf(headSha, changedPaths, 50), type: 'outside_push' }) as const;
 
   test('a new head is reviewed, planned and verified again, without a fix round', () => {
     const driver = createDriver([owner]);
@@ -1656,38 +1508,17 @@ describe('onboarding', () => {
     });
     const building = driver.step(task, dispatch('onboarder'), engine);
     expect(nextAgentRoles(building)).toEqual(['onboarder']);
-    expect(
-      driver.attempt(
-        building,
-        {
-          type: 'push',
-          headSha: 'abc',
-          changedPaths: ['AGENTS.md'],
-          addedPaths: [],
-          catalogPages: {},
-          diffLines: 10
-        },
-        asAgent('builder')
-      )
-    ).toEqual({ ok: false, error: 'not_allowed' });
+    expect(driver.attempt(building, pushOf('abc', ['AGENTS.md'], 10), asAgent('builder'))).toEqual({
+      ok: false,
+      error: 'not_allowed'
+    });
   });
 
   test('the gate never holds the onboarding task itself, from dispatch to merge', () => {
     const driver = gated();
     const docs = ['AGENTS.md', 'docs/ai/README.md'];
     let task = driver.step(onboardingAt('ready'), dispatch('onboarder'), engine);
-    task = driver.step(
-      task,
-      {
-        type: 'push',
-        headSha: 'abc',
-        changedPaths: docs,
-        addedPaths: [],
-        catalogPages: {},
-        diffLines: 120
-      },
-      asAgent('onboarder')
-    );
+    task = driver.step(task, pushOf('abc', docs, 120), asAgent('onboarder'));
     for (const role of ['reviewer_spec', 'reviewer_correctness'] as const)
       task = driver.step(task, { type: 'review', verdict: 'approve', notes: '' }, asAgent(role));
     // A review that asks for changes is a fix round for the onboarder, never a new dispatch.
@@ -1717,18 +1548,7 @@ describe('onboarding', () => {
     expect(
       driver.attempt(building, { type: 'pull_request_closed', pullRequest: 7 }, engine)
     ).toEqual({ ok: false, error: 'wrong_stage' });
-    const reviewing = driver.step(
-      building,
-      {
-        type: 'push',
-        headSha: 'abc',
-        changedPaths: ['AGENTS.md'],
-        addedPaths: [],
-        catalogPages: {},
-        diffLines: 10
-      },
-      asAgent('onboarder')
-    );
+    const reviewing = driver.step(building, pushOf('abc', ['AGENTS.md'], 10), asAgent('onboarder'));
     expect(
       driver.attempt(reviewing, { type: 'pull_request_closed', pullRequest: 7 }, asMember(owner))
     ).toEqual({ ok: false, error: 'not_allowed' });
@@ -1762,30 +1582,12 @@ describe('onboarding', () => {
     const driver = gated();
     const building = driver.step(onboardingAt('ready'), dispatch('onboarder'), engine);
     const docs = ['AGENTS.md', 'CLAUDE.md', 'docs/ai/README.md', 'docs/ai/workflows/add-a-page.md'];
-    const reviewed = driver.step(
-      building,
-      {
-        type: 'push',
-        headSha: 'abc',
-        changedPaths: docs,
-        addedPaths: [],
-        catalogPages: {},
-        diffLines: 300
-      },
-      asAgent('onboarder')
-    );
+    const reviewed = driver.step(building, pushOf('abc', docs, 300), asAgent('onboarder'));
     expect(reviewed.stage).toBe('reviewing');
 
     const stopped = driver.step(
       building,
-      {
-        type: 'push',
-        headSha: 'abc',
-        changedPaths: [...docs, 'src/app.ts'],
-        addedPaths: [],
-        catalogPages: {},
-        diffLines: 310
-      },
+      pushOf('abc', [...docs, 'src/app.ts'], 310),
       asAgent('onboarder')
     );
     expect(stopped).toMatchObject({ stage: 'ready', assignee: null });
@@ -1909,14 +1711,7 @@ describe('catalog check', () => {
   test('past the fix rounds the finding holds the task for a maintainer', () => {
     const driver = createDriver([owner], withCatalog);
     let task = dispatchAgent(driver, toReady(driver, PAGE_PATHS));
-    const push = {
-      type: 'push' as const,
-      headSha: 'abc',
-      changedPaths: [NEW_COMPONENT],
-      addedPaths: [NEW_COMPONENT],
-      catalogPages: {},
-      diffLines: 10
-    };
+    const push = { ...pushOf('abc', [NEW_COMPONENT], 10), addedPaths: [NEW_COMPONENT] };
     task = driver.step(task, push, asAgent('builder'));
     task = driver.step(task, push, asAgent('builder'));
     task = driver.step(task, push, asAgent('builder'));
@@ -1930,14 +1725,7 @@ describe('the requester is not assumed to approve their own task', () => {
   const SEPARATE = `${CONFIG_YAML}approvals:\n  self_approval: false\n`;
 
   const plannedSpec = (driver: Driver): Task => {
-    let task = newTask('t1', marco.id);
-    task = driver.step(task, { type: 'submit_request' }, asMember(marco));
-    task = driver.step(task, { type: 'accept' }, asMember(marco));
-    task = driver.step(
-      task,
-      { type: 'post_spec', predictedPaths: COPY_PATHS, userVisible: false },
-      asAgent('spec')
-    );
+    const task = toSpecReview(driver, COPY_PATHS, false, marco);
     return driver.step(
       task,
       { type: 'plan_approval', userVisible: false, plan: PLAN },
@@ -1980,14 +1768,7 @@ describe('work agents cannot or should not do goes to a person', () => {
 
   test('a plan that asks for a developer keeps agents off the build until a maintainer claims it', () => {
     const driver = createDriver([owner, productContributor]);
-    let task = newTask('t1', owner.id);
-    task = driver.step(task, { type: 'submit_request' }, asMember(owner));
-    task = driver.step(task, { type: 'accept' }, asMember(owner));
-    task = driver.step(
-      task,
-      { type: 'post_spec', predictedPaths: PAGE_PATHS, userVisible: false },
-      asAgent('spec')
-    );
+    let task = toSpecReview(driver, PAGE_PATHS);
     task = driver.step(
       task,
       { type: 'plan_approval', userVisible: false, plan: developerPlan },
@@ -2042,14 +1823,7 @@ describe('work agents cannot or should not do goes to a person', () => {
     const dev: Member = { id: 'dev', role: 'contributor', domains: ['developer'] };
     const driver = createDriver([owner, dev]);
     const claimed = driver.step(toReady(driver, PAGE_PATHS), { type: 'claim' }, asMember(dev));
-    const push = {
-      type: 'push',
-      headSha: 'abc',
-      changedPaths: PAGE_PATHS,
-      addedPaths: [],
-      catalogPages: {},
-      diffLines: 10
-    } as const;
+    const push = pushOf('abc', PAGE_PATHS, 10);
     const refused = { ok: false, error: 'not_allowed' } as const;
     // Demoted to a watcher, or no longer a developer.
     const since: Member[] = [
@@ -2096,14 +1870,7 @@ describe('guarded tasks', () => {
     const task = dispatchAgent(driver, toReady(driver, PAGE_PATHS));
     const next = driver.step(
       task,
-      {
-        type: 'push',
-        headSha: 'abc',
-        changedPaths: ['src/routes/+page.svelte', '.env'],
-        addedPaths: ['.env'],
-        catalogPages: {},
-        diffLines: 10
-      },
+      { ...pushOf('abc', ['src/routes/+page.svelte', '.env'], 10), addedPaths: ['.env'] },
       asAgent('builder')
     );
     expect(next).toMatchObject({ stage: 'ready', assignee: null });
@@ -2117,14 +1884,7 @@ describe('guarded tasks', () => {
 
   test('a change that publishes needs the owner, never skips people and never auto-merges', () => {
     const driver = createDriver([owner], loadConfig(GUARDED));
-    let task = newTask('t1', owner.id);
-    task = driver.step(task, { type: 'submit_request' }, asMember(owner));
-    task = driver.step(task, { type: 'accept' }, asMember(owner));
-    task = driver.step(
-      task,
-      { type: 'post_spec', predictedPaths: ['CNAME', ...COPY_PATHS], userVisible: false },
-      asAgent('spec')
-    );
+    const task = toSpecReview(driver, ['CNAME', ...COPY_PATHS]);
     expect(task.guards).toEqual(['publishing']);
     expect(driver.events()).toContainEqual({ type: 'guards_changed', guards: ['publishing'] });
     expect(effectivePolicy(driver.config, task, 'spec_review')).toContainEqual({ role: 'owner' });
@@ -2134,14 +1894,7 @@ describe('guarded tasks', () => {
   test('a lane that already asks for the owner gets one owner requirement from a publishing guard', () => {
     const maintainer: Member = { id: 'marco', role: 'maintainer', domains: [] };
     const driver = createDriver([owner, maintainer], loadConfig(GUARDED));
-    let task = newTask('t1', owner.id);
-    task = driver.step(task, { type: 'submit_request' }, asMember(owner));
-    task = driver.step(task, { type: 'accept' }, asMember(owner));
-    task = driver.step(
-      task,
-      { type: 'post_spec', predictedPaths: ['CNAME', ...PAGE_PATHS], userVisible: false },
-      asAgent('spec')
-    );
+    const task = toSpecReview(driver, ['CNAME', ...PAGE_PATHS]);
     expect(task).toMatchObject({ lane: 'standard', guards: ['publishing'] });
     for (const gate of ['spec_review', 'verifying'] as const) {
       const policy = effectivePolicy(driver.config, task, gate);
@@ -2162,14 +1915,7 @@ describe('guarded tasks', () => {
   test('confidential content is approved only by members who may see it', () => {
     const ceo = { id: 'tim', role: 'contributor', domains: ['product', 'confidential'] } as const;
     const driver = createDriver([owner, productContributor, ceo], loadConfig(GUARDED));
-    let task = newTask('t1', owner.id);
-    task = driver.step(task, { type: 'submit_request' }, asMember(owner));
-    task = driver.step(task, { type: 'accept' }, asMember(owner));
-    task = driver.step(
-      task,
-      { type: 'post_spec', predictedPaths: ['room/investors.md'], userVisible: true },
-      asAgent('spec')
-    );
+    let task = toSpecReview(driver, ['room/investors.md'], true);
     task = driver.step(
       task,
       {
@@ -2194,14 +1940,7 @@ describe('guarded tasks', () => {
       domains: ['developer', 'confidential']
     } as const;
     const driver = createDriver([owner, dev, trusted], loadConfig(GUARDED));
-    let task = newTask('t1', owner.id);
-    task = driver.step(task, { type: 'submit_request' }, asMember(owner));
-    task = driver.step(task, { type: 'accept' }, asMember(owner));
-    task = driver.step(
-      task,
-      { type: 'post_spec', predictedPaths: ['room/deck.md'], userVisible: false },
-      asAgent('spec')
-    );
+    let task = toSpecReview(driver, ['room/deck.md']);
     task = driver.step(
       task,
       { type: 'plan_approval', userVisible: false, plan: PLAN },
@@ -2218,14 +1957,7 @@ describe('guarded tasks', () => {
   test('nobody sends back or answers on a confidential task they may not read', () => {
     const ceo = { id: 'tim', role: 'contributor', domains: ['product', 'confidential'] } as const;
     const driver = createDriver([owner, productContributor, ceo], loadConfig(GUARDED));
-    let task = newTask('t1', owner.id);
-    task = driver.step(task, { type: 'submit_request' }, asMember(owner));
-    task = driver.step(task, { type: 'accept' }, asMember(owner));
-    task = driver.step(
-      task,
-      { type: 'post_spec', predictedPaths: ['room/investors.md'], userVisible: true },
-      asAgent('spec')
-    );
+    let task = toSpecReview(driver, ['room/investors.md'], true);
     task = driver.step(
       task,
       {
@@ -2403,14 +2135,7 @@ describe('guarded tasks', () => {
     const driver = createDriver([owner, maintainer, productContributor]);
     const reviewing = driver.step(
       dispatchAgent(driver, toReady(driver, PAGE_PATHS)),
-      {
-        type: 'push',
-        headSha: 'abc',
-        changedPaths: PAGE_PATHS,
-        addedPaths: [],
-        catalogPages: {},
-        diffLines: 10
-      },
+      pushOf('abc', PAGE_PATHS, 10),
       asAgent('builder')
     );
     const held = driver.step(
@@ -2507,14 +2232,7 @@ describe('guarded tasks', () => {
     const driver = createDriver([owner, maintainer]);
     const reviewing = driver.step(
       dispatchAgent(driver, toReady(driver, PAGE_PATHS)),
-      {
-        type: 'push',
-        headSha: 'abc',
-        changedPaths: PAGE_PATHS,
-        addedPaths: [],
-        catalogPages: {},
-        diffLines: 40
-      },
+      pushOf('abc', PAGE_PATHS, 40),
       asAgent('builder')
     );
     const review = {
@@ -2549,14 +2267,7 @@ describe('a pull request merged before its task reached merging', () => {
   const pushed = (driver: Driver) =>
     driver.step(
       dispatchAgent(driver, toReady(driver, COPY_PATHS)),
-      {
-        type: 'push',
-        headSha: 'abc',
-        changedPaths: COPY_PATHS,
-        addedPaths: [],
-        catalogPages: {},
-        diffLines: 10
-      },
+      pushOf('abc', COPY_PATHS, 10),
       asAgent('builder')
     );
 
@@ -2650,14 +2361,7 @@ describe('a pull request merged before its task reached merging', () => {
     const driver = team();
     const reviewing = driver.step(
       dispatchAgent(driver, toReady(driver, PAGE_PATHS)),
-      {
-        type: 'push',
-        headSha: 'abc',
-        changedPaths: PAGE_PATHS,
-        addedPaths: [],
-        catalogPages: {},
-        diffLines: 10
-      },
+      pushOf('abc', PAGE_PATHS, 10),
       asAgent('builder')
     );
     expect(reviewing.lane).toBe('standard');

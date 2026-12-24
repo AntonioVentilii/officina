@@ -54,7 +54,8 @@ export const applyOrThrow = async (pool: Pool, taskId: string, command: Command,
   return result;
 };
 
-const agent = (
+/** An agent of this role as an actor. */
+export const agent = (
   role: 'spec' | 'builder' | 'reviewer_spec' | 'reviewer_correctness' | 'chooser'
 ): Actor => ({
   kind: 'agent',

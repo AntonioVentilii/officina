@@ -10,7 +10,7 @@ import {
   loadTask,
   startRun
 } from '../src';
-import { PLAN, resetAndSeed } from './seed';
+import { PLAN, agent, resetAndSeed } from './seed';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -36,14 +36,6 @@ describe.skipIf(!url)('task store', () => {
     if (!result.ok) throw new Error(`${command.type}: ${result.error}`);
     return result;
   };
-
-  const agent = (
-    role: 'spec' | 'builder' | 'reviewer_spec' | 'reviewer_correctness' | 'chooser'
-  ): Actor => ({
-    kind: 'agent',
-    role,
-    version: 1
-  });
 
   const copyPaths = ['src/lib/constants/messages/en.ts'];
 

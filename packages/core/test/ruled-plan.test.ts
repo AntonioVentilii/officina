@@ -1,37 +1,18 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  RULED_PLAN_RATIONALE,
-  nextAgentRoles,
-  ruledSpecPlan,
-  type Member,
-  type Task
-} from '../src';
+import { RULED_PLAN_RATIONALE, nextAgentRoles, ruledSpecPlan, type Member } from '../src';
 import {
   asAgent,
   asMember,
   createDriver,
   engine,
-  newTask,
   owner,
-  productContributor
+  productContributor,
+  toSpecReview
 } from './fixtures';
-
-type Driver = ReturnType<typeof createDriver>;
 
 const RED_PATHS = ['src/satellite/main.rs'];
 const PAGE_PATHS = ['src/routes/+page.svelte'];
 const maintainer: Member = { id: 'marta', role: 'maintainer', domains: [] };
-
-const toSpecReview = (driver: Driver, paths: readonly string[]): Task => {
-  let task = newTask('t1', owner.id);
-  task = driver.step(task, { type: 'submit_request' }, asMember(owner));
-  task = driver.step(task, { type: 'accept' }, asMember(owner));
-  return driver.step(
-    task,
-    { type: 'post_spec', predictedPaths: paths, userVisible: false },
-    asAgent('spec')
-  );
-};
 
 describe('a spec planned by rule', () => {
   test('a red-lane spec the chooser could change nothing about is planned by the engine', () => {
