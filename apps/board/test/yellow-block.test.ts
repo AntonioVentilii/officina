@@ -1,10 +1,9 @@
 /// <reference types="bun" />
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import { JSDOM } from 'jsdom';
 import { mountComponent } from './components';
 import { contrast } from './contrast';
 import { signedIn, taskDetail } from './fixtures';
-import { stylesOf } from './styles';
+import { coloursIn, stylesOf } from './styles';
 
 const { default: ActionPanel } = await import('../src/lib/components/ActionPanel.svelte');
 const { session } = await import('../src/lib/state/session.svelte.ts');
@@ -59,23 +58,10 @@ test('what the block that waits on you says can be read in every look and theme'
   const html = await waitingOnYou();
   for (const [look, ground] of Object.entries(GROUNDS))
     for (const theme of ['light', 'dark']) {
-      const { window } = new JSDOM(
-        `<html data-look="${look}" data-theme="${theme}"><style>${STYLES.join('')}</style>${html}</html>`
-      );
-      const styles = (selector: string) => {
-        const element = window.document.querySelector(selector);
-        if (!element) throw new Error(`nothing is drawn as ${selector}`);
-        return window.getComputedStyle(element);
-      };
-      const page = styles('html');
-      // jsdom settles which rule wins but leaves its variable to follow.
-      const colour = (value: string): string => {
-        const name = /^var\((--[\w-]+)\)$/.exec(value)?.[1];
-        return name ? colour(page.getPropertyValue(name).trim()) : value;
-      };
+      const colour = coloursIn(html, STYLES.join(''), look, theme);
       for (const text of ['.mine .confirm', '.mine .hand-in p'])
         expect(
-          contrast(colour(styles(text).color), colour(`var(${ground})`)),
+          contrast(colour(text, 'color'), colour('.mine', ground)),
           `${text} in ${look}, ${theme}`
           // The least WCAG asks of text (1.4.3).
         ).toBeGreaterThanOrEqual(4.5);
