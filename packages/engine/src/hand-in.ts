@@ -171,8 +171,11 @@ const handInAgain = async (
   const builder = await loadProjectMember(deps.pool, context.projectId, input.memberId);
   if (!builder || !buildsTask(builder, context.task)) return { ok: false, error: 'not_allowed' };
   const pr = await input.open();
-  const { pullRequest } = context;
-  const stage = await stageAfterChecks(deps, { ...input.checks, pullRequest }, context.task);
+  const stage = await stageAfterChecks(
+    deps,
+    { ...input.checks, pullRequest: context.pullRequest },
+    context.task
+  );
   return { ok: true, stage, pullRequest: pr?.number ?? context.pullRequest };
 };
 
