@@ -15,7 +15,6 @@ const learning = (overrides: Partial<Learning> = {}): Learning => ({
   text: 'The room is the deck.',
   status: 'proposed',
   taskNumber: 2,
-  taskTitle: 'Deck',
   decidedBy: null,
   decidedAt: null,
   decisionNote: null,

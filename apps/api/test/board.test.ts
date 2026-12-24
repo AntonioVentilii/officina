@@ -126,7 +126,6 @@ describe('agents page', () => {
           },
     startedAt: new Date(),
     finishedAt: null,
-    eventCount: 0,
     consoleUrl: null,
     result: null
   });

@@ -179,7 +179,6 @@ export interface RunRow {
   readonly startedAt: Date | null;
   readonly finishedAt: Date | null;
   readonly createdAt: Date;
-  readonly eventCount: number;
 }
 
 const RUN_COLUMNS = `
@@ -192,8 +191,7 @@ const RUN_COLUMNS = `
     'input', r.input_tokens, 'output', r.output_tokens,
     'cacheRead', r.cache_read_tokens, 'cacheWrite', r.cache_write_tokens
   ) end as tokens,
-  r.started_at as "startedAt", r.finished_at as "finishedAt", r.created_at as "createdAt",
-  (select count(*) from run_events e where e.run_id = r.id)::int as "eventCount"`;
+  r.started_at as "startedAt", r.finished_at as "finishedAt", r.created_at as "createdAt"`;
 
 export const listTaskRuns = async (db: Queryable, taskId: string): Promise<RunRow[]> =>
   (

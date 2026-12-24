@@ -41,9 +41,7 @@ export interface Run {
   readonly tokens: RunTokens | null;
   readonly startedAt: string | null;
   readonly finishedAt: string | null;
-  readonly eventCount: number;
   readonly consoleUrl: string | null;
-  readonly result: unknown;
 }
 
 export type LogEntry = { readonly id: string; readonly at: string } & (

@@ -47,7 +47,6 @@ export interface Learning {
   readonly text: string;
   readonly status: 'proposed' | 'accepted' | 'rejected' | 'applied';
   readonly taskNumber: number | null;
-  readonly taskTitle: string | null;
   readonly decidedBy: string | null;
   readonly decidedAt: string | null;
   readonly decisionNote: string | null;

@@ -69,9 +69,7 @@ export const runView = (run: RunRow, consoleWorkspace: string | undefined) => ({
   tokens: run.tokens,
   startedAt: run.startedAt,
   finishedAt: run.finishedAt,
-  eventCount: run.eventCount,
-  consoleUrl: consoleUrl(consoleWorkspace, run.sessionId),
-  result: run.result
+  consoleUrl: consoleUrl(consoleWorkspace, run.sessionId)
 });
 
 export const runsView = async (pool: Pool, viewer: BoardViewer, consoleWorkspace?: string) =>
