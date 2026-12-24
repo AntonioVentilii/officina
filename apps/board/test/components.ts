@@ -55,7 +55,7 @@ plugin({
   }
 });
 
-/** The browser the components run in. A test of plain DOM code may set a `window` of its own since. */
+/** The browser the components run in. A test of plain DOM code may put another `window` in its place later. */
 export const browser = installWindow();
 // What a component reads as a global in the browser and Bun does not have. Bun has a CustomEvent, but
 // jsdom's elements take only its own.
@@ -83,7 +83,8 @@ Object.assign(browser.HTMLDialogElement.prototype, {
   }
 });
 
-// jsdom draws nothing, so an animation is over as soon as it starts.
+// jsdom draws nothing, so no animation is under way and one is over as soon as it starts.
+browser.Element.prototype.getAnimations = () => [];
 browser.Element.prototype.animate = () => {
   const animation = new browser.EventTarget() as Animation;
   animation.cancel = () => {};
