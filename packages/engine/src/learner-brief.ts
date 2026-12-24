@@ -32,6 +32,9 @@ const sendsBack = (row: TaskEventRow, next: TaskEventRow | undefined): boolean =
       return event.stage === 'spec_review';
     case 'guardrail_tripped':
       return event.guardrail === 'fix_rounds_exhausted';
+    case 'split_asked':
+    case 'kept_whole':
+      return true;
     default:
       return false;
   }
