@@ -30,6 +30,7 @@ import { gitHubWith } from '../../../packages/engine/test/fake-github';
 import { createApp } from '../src/app';
 import { accessLogView, invite, loginLink } from '../src/people';
 import { json, present, type AccessLogAnswer, type ErrorAnswer, type TaskAnswer } from './http';
+import { inviteAs, memberIdByEmail } from './members';
 
 /** What the tests read of a tool's definition, of a grant and of what `/mcp` answers. */
 type ToolAnswer = {
@@ -575,13 +576,7 @@ describe.skipIf(!url)('connector for Claude', () => {
   });
 
   test('a request held for the owner tells its requester it waits for an owner, not an agent', async () => {
-    await invite(pool, {
-      publicUrl: PUBLIC_URL,
-      email: 'gio@example.com',
-      name: 'Gio',
-      role: 'contributor',
-      domains: []
-    });
+    await inviteAs(pool, 'Gio', 'contributor');
     const gio = (await connect('gio@example.com')).tokens.access_token as string;
     const held = (
       await tool(gio, 'open_request', {
@@ -711,13 +706,7 @@ describe.skipIf(!url)('connector for Claude', () => {
   });
 
   test('Claude forces a model tier for whoever may steer, and gives it back to the rule', async () => {
-    await invite(pool, {
-      publicUrl: PUBLIC_URL,
-      email: 'gio@example.com',
-      name: 'Gio',
-      role: 'contributor',
-      domains: []
-    });
+    await inviteAs(pool, 'Gio', 'contributor');
     const owner = (await connect()).tokens.access_token as string;
     const gio = (await connect('gio@example.com')).tokens.access_token as string;
     await tool(owner, 'open_request', { title: 'Rename the Wager button', request: 'Say it.' });
@@ -756,13 +745,7 @@ describe.skipIf(!url)('connector for Claude', () => {
   });
 
   test('Claude hands a waiting question to the member an owner names, and it reaches their inbox', async () => {
-    await invite(pool, {
-      publicUrl: PUBLIC_URL,
-      email: 'tim@example.com',
-      name: 'Tim',
-      role: 'contributor',
-      domains: ['product']
-    });
+    await inviteAs(pool, 'Tim', 'contributor', ['product']);
     const owner = (await connect()).tokens.access_token as string;
     const tim = (await connect('tim@example.com')).tokens.access_token as string;
     await tool(owner, 'open_request', { title: 'Book a call', request: 'Investors book a call.' });
@@ -799,18 +782,10 @@ describe.skipIf(!url)('connector for Claude', () => {
   });
 
   test("Claude pauses and resumes a task for whoever may steer, and a paused question is nobody's turn", async () => {
-    await invite(pool, {
-      publicUrl: PUBLIC_URL,
-      email: 'gio@example.com',
-      name: 'Gio',
-      role: 'contributor',
-      domains: []
-    });
+    await inviteAs(pool, 'Gio', 'contributor');
     const owner = (await connect()).tokens.access_token as string;
     const gio = (await connect('gio@example.com')).tokens.access_token as string;
-    const gioId = (
-      await pool.query<{ id: string }>("select id from members where email = 'gio@example.com'")
-    ).rows[0]!.id;
+    const gioId = await memberIdByEmail(pool, 'gio@example.com');
     await tool(owner, 'open_request', { title: 'Rename the Wager button', request: 'Say it.' });
     const taskId = (await findTaskIdByNumber(pool, seeded.projectId, 1))!;
     const asked = await applyCommand(pool, {
@@ -1089,9 +1064,7 @@ describe.skipIf(!url)('connector for Claude', () => {
     expect(claimed.content[0]!.text).toBe(
       `Claimed; you build task 1 now. Build the approved plan on the branch officina/task-1, push it, then hand it in with hand_in_build: ${PUBLIC_URL}/tasks/1?project=${seeded.projectId}`
     );
-    const devId = (
-      await pool.query<{ id: string }>(`select id from members where email = 'dev@example.com'`)
-    ).rows[0]!.id;
+    const devId = await memberIdByEmail(pool, 'dev@example.com');
     expect(await builderOf(taskId)).toEqual({
       stage: 'building',
       assignee: { kind: 'member', memberId: devId }
@@ -1288,13 +1261,7 @@ describe.skipIf(!url)('connector for Claude', () => {
       request: 'It should say Prediction.',
       skip_interview: true
     });
-    await invite(pool, {
-      publicUrl: PUBLIC_URL,
-      email: 'tim@example.com',
-      name: 'Tim',
-      role: 'contributor',
-      domains: ['product']
-    });
+    await inviteAs(pool, 'Tim', 'contributor', ['product']);
     const tim = (await connect('tim@example.com')).tokens.access_token as string;
 
     const listed = (await tool(tim, 'list_tasks')).content[0]!.text;
@@ -1477,13 +1444,7 @@ describe.skipIf(!url)('connector for Claude', () => {
   });
 
   test('owners read who signed in, who sent links and which apps act for whom', async () => {
-    await invite(pool, {
-      publicUrl: PUBLIC_URL,
-      email: 'gio@example.com',
-      name: 'Gio',
-      role: 'contributor',
-      domains: []
-    });
+    await inviteAs(pool, 'Gio', 'contributor');
     // Gio connects Claude; the app refreshes, then a spent refresh token is presented again.
     const { tokens, clientId } = await connect('gio@example.com');
     const refresh = { grant_type: 'refresh_token', client_id: clientId };
@@ -1533,13 +1494,7 @@ describe.skipIf(!url)('connector for Claude', () => {
   });
 
   test('a watcher reads but cannot open requests or comment', async () => {
-    await invite(pool, {
-      publicUrl: PUBLIC_URL,
-      email: 'gio@example.com',
-      name: 'Gio',
-      role: 'watcher',
-      domains: []
-    });
+    await inviteAs(pool, 'Gio', 'watcher');
     const { tokens } = await connect('gio@example.com');
     const opened = await tool(tokens.access_token, 'open_request', {
       title: 'Anything',
@@ -1600,13 +1555,7 @@ describe.skipIf(!url)('connector for Claude', () => {
     const { id } = present(listed[0]);
 
     // Someone else cannot revoke it, nor can a request the board did not send.
-    await invite(pool, {
-      publicUrl: PUBLIC_URL,
-      email: 'tim@example.com',
-      name: 'Tim',
-      role: 'contributor',
-      domains: []
-    });
+    await inviteAs(pool, 'Tim', 'contributor');
     const notTims = await revoke(await signIn('tim@example.com'), id);
     expect(notTims.status).toBe(404);
     expect(await json<ErrorAnswer>(notTims)).toEqual({ error: 'unknown_grant' });
@@ -1698,13 +1647,7 @@ describe.skipIf(!url)('connector for Claude', () => {
 
   test('removing a member from their last project ends the apps they connected', async () => {
     const owner = (await connect()).tokens.access_token as string;
-    await invite(pool, {
-      publicUrl: PUBLIC_URL,
-      email: 'tim@example.com',
-      name: 'Tim',
-      role: 'contributor',
-      domains: []
-    });
+    await inviteAs(pool, 'Tim', 'contributor');
     const tim = (await connect('tim@example.com')).tokens;
     await pool.query(
       "delete from project_roles where member_id = (select id from members where email = 'tim@example.com')"

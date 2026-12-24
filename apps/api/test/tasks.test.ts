@@ -20,6 +20,7 @@ import {
   type Seeded
 } from '../../../packages/db/test/seed';
 import { gitHubWith } from '../../../packages/engine/test/fake-github';
+import { inviteAs, memberIdByEmail } from './members';
 
 const url = process.env.TEST_DATABASE_URL;
 const COPY = 'src/lib/constants/messages/en.ts';
@@ -79,9 +80,7 @@ describe.skipIf(!url)('task commands', () => {
       domains: []
     });
     expect(other).toContain('/signin#');
-    const gio = (
-      await pool.query<{ id: string }>("select id from members where email = 'gio@example.com'")
-    ).rows[0]!.id;
+    const gio = await memberIdByEmail(pool, 'gio@example.com');
     expect(
       await createRequestAs(pool, {
         projectId: seeded.projectId,
@@ -186,13 +185,7 @@ describe.skipIf(!url)('task commands', () => {
        values ($1, 'speccing', 'managed_agents', 'spec', 1, 'succeeded', 120)`,
       [taskId]
     );
-    await invite(pool, {
-      publicUrl: 'https://officina.example',
-      email: 'visitor@example.com',
-      name: 'Visitor',
-      role: 'watcher',
-      domains: []
-    });
+    await inviteAs(pool, 'Visitor', 'watcher');
     expect(await describeTask(pool, { number: 1 })).toContain('Agent runs:');
     const asWatcher = await describeTask(pool, { number: 1, asEmail: 'visitor@example.com' });
     expect(asWatcher).not.toContain('Agent runs:');
@@ -310,16 +303,8 @@ describe.skipIf(!url)('task commands', () => {
 
   test("a contributor's comment that asks for access holds the task for the owner with the comment", async () => {
     await createRequest(pool, request);
-    await invite(pool, {
-      publicUrl: 'https://officina.example',
-      email: 'gio@example.com',
-      name: 'Gio',
-      role: 'contributor',
-      domains: []
-    });
-    const gio = (
-      await pool.query<{ id: string }>(`select id from members where email = 'gio@example.com'`)
-    ).rows[0]!.id;
+    await inviteAs(pool, 'Gio', 'contributor');
+    const gio = await memberIdByEmail(pool, 'gio@example.com');
     const as = { projectId: seeded.projectId, memberId: gio, number: 1 };
     const version = async () =>
       (await pool.query('select version from tasks where number = 1')).rows[0].version;
@@ -516,13 +501,7 @@ describe.skipIf(!url)('task commands', () => {
       { type: 'review', verdict: 'changes', notes: 'one finding' },
       { kind: 'agent', role: 'reviewer_correctness', version: 1 }
     );
-    await invite(pool, {
-      publicUrl: 'https://officina.example',
-      email: 'visitor@example.com',
-      name: 'Visitor',
-      role: 'watcher',
-      domains: []
-    });
+    await inviteAs(pool, 'Visitor', 'watcher');
 
     const shown = await describeTask(pool, { number: 1 });
     expect(shown).toContain(

@@ -21,6 +21,7 @@ import { decide } from '../src/learnings';
 import { invite } from '../src/people';
 import { TaskCommandError } from '../src/task-errors';
 import { handleWebhookAction } from '../src/webhooks';
+import { memberIdByEmail } from './members';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -781,9 +782,7 @@ describe.skipIf(!url)('learning decisions', () => {
       domains: []
     });
     expect(contributor).toContain('/signin#');
-    const gio = (
-      await pool.query<{ id: string }>("select id from members where email = 'gio@example.com'")
-    ).rows[0]!.id;
+    const gio = await memberIdByEmail(pool, 'gio@example.com');
     await expect(
       decide(
         pool,
