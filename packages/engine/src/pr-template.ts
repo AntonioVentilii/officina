@@ -28,7 +28,7 @@ const proseLines = (markdown: string): string[] => {
   let fence: string | null = null;
   return markdown
     .replace(COMMENT, '')
-    .split('\n')
+    .split(/\r?\n/)
     .map((line) => {
       const marker = FENCE.exec(line)?.[1];
       if (fence === null && marker) fence = marker;

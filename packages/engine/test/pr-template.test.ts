@@ -36,6 +36,10 @@ describe("a pull request template's headings", () => {
     ].join('\n');
     expect(headingsOf(template)).toEqual(['Motivation', 'Changes', 'Tests']);
   });
+
+  test('are found in a template saved with Windows line endings', () => {
+    expect(headingsOf('# Motivation\r\n\r\nTests\r\n-----\r\n')).toEqual(['Motivation', 'Tests']);
+  });
 });
 
 describe('the pull request body check', () => {
