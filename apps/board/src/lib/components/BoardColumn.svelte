@@ -4,7 +4,6 @@
   import { flipMs, receive, send } from '#lib/motion.ts';
   import { board } from '#lib/state/board.svelte.ts';
   import { clock } from '#lib/state/clock.svelte.ts';
-  import { session } from '#lib/state/session.svelte.ts';
   import TaskCard from './TaskCard.svelte';
 
   interface Props {
@@ -38,12 +37,7 @@
         out:send={{ key: card.number }}
         animate:flip={{ duration: flipMs() }}
       >
-        <TaskCard
-          {card}
-          repo={session.project?.repo ?? null}
-          now={clock.now}
-          active={activeNumber === card.number}
-        />
+        <TaskCard {card} now={clock.now} active={activeNumber === card.number} />
       </div>
     {:else}
       <div class="empty">{board.loaded ? column.hint : ''}</div>
