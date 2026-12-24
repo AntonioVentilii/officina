@@ -13,7 +13,7 @@
 
   const cancel = (event: SubmitEvent) => {
     event.preventDefault();
-    const value = actions.text.trim();
+    const value = actions.written.cancel.trim();
     if (value) void actions.act({ type: 'cancel', reason: value }, 'Task cancelled');
   };
 </script>
@@ -23,7 +23,7 @@
     <form class="cancel" onsubmit={cancel}>
       <textarea
         class="field"
-        bind:value={actions.text}
+        bind:value={actions.written.cancel}
         rows="2"
         placeholder="Why is this cancelled?"></textarea>
       {#if actions.work}
@@ -33,7 +33,7 @@
           <button type="button" class="btn ghost" onclick={() => (actions.mode = null)}
             >Keep it</button
           >
-          <button class="btn danger" disabled={!actions.text.trim()}>Cancel task</button>
+          <button class="btn danger" disabled={!actions.written.cancel.trim()}>Cancel task</button>
         </div>
       {/if}
     </form>

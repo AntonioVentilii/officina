@@ -49,7 +49,8 @@
           decision,
           // The edit shown here: one rewritten since is never accepted unseen.
           rewrittenAt: learning.rewrittenAt,
-          ...(note.trim() ? { note: note.trim() } : {})
+          // Written to reject: a note left there after Back never goes with an accept.
+          ...(decision === 'reject' && note.trim() ? { note: note.trim() } : {})
         }
       );
       toasts.show(

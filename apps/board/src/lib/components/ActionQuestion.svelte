@@ -20,13 +20,13 @@
 
   const closeMerged = (event: SubmitEvent) => {
     event.preventDefault();
-    const value = actions.text.trim();
+    const value = actions.written.close_merged.trim();
     if (value) void actions.act({ type: 'close_merged', reason: value }, 'Task closed as done');
   };
 
   const answer = (event: SubmitEvent) => {
     event.preventDefault();
-    const value = actions.text.trim();
+    const value = actions.written.answer.trim();
     if (value)
       void actions.act({ type: 'answer', text: value }, 'Answer sent; the step runs again');
   };
@@ -35,7 +35,7 @@
   // pins the question on screen, so an option never answers a question asked since.
   const choose = (option: string) =>
     void actions.act(
-      { type: 'answer', option, text: actions.text.trim(), version: blocked.version },
+      { type: 'answer', option, text: actions.written.answer.trim(), version: blocked.version },
       'Answer sent; the step runs again'
     );
 </script>
@@ -81,12 +81,12 @@
     <form onsubmit={closeMerged} class:away={actions.busy}>
       <textarea
         class="field"
-        bind:value={actions.text}
+        bind:value={actions.written.close_merged}
         rows="3"
         placeholder="Why is it done without verification? It is kept in the task's history."
       ></textarea>
       <div class="buttons">
-        <button class="btn primary" disabled={actions.busy || !actions.text.trim()}
+        <button class="btn primary" disabled={actions.busy || !actions.written.close_merged.trim()}
           >Close as done</button
         >
       </div>
@@ -96,7 +96,7 @@
     <form onsubmit={answer} class:away={actions.busy}>
       <textarea
         class="field"
-        bind:value={actions.text}
+        bind:value={actions.written.answer}
         rows="3"
         placeholder={blocked.options.length
           ? 'Your own answer, or a note to send with the option you choose'
@@ -110,7 +110,9 @@
             onclick={() => actions.submitAsIs()}>Submit as is</button
           >
         {/if}
-        <button class="btn primary" disabled={actions.busy || !actions.text.trim()}>Answer</button>
+        <button class="btn primary" disabled={actions.busy || !actions.written.answer.trim()}
+          >Answer</button
+        >
       </div>
     </form>
   {/if}
