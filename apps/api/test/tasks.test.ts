@@ -160,6 +160,9 @@ describe.skipIf(!url)('task commands', () => {
     expect(unplanned).toContain('Waiting for the approval chooser to decide who approves.');
     // As on the board, nobody can approve before the chooser has planned the subject.
     expect(unplanned).not.toContain('Approval needed from');
+    expect(unplanned).toEndWith(
+      'Next: the approval chooser is deciding who approves; check back with task show'
+    );
     await applyOrThrow(
       pool,
       taskId,

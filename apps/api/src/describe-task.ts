@@ -46,7 +46,10 @@ const indent = (text: string) =>
 const money = (cents: number | null) =>
   cents === null ? 'cost unknown' : `$${(cents / 100).toFixed(2)}`;
 
-/** The next step of a stage whose turn never changes hands; `TURN_STEP` has the others. */
+/**
+ * The next step of a stage whose turn never changes hands, a gate's once its approval is planned;
+ * `TURN_STEP` has the others.
+ */
 const NEXT_STEP: Partial<Record<string, string>> = {
   request: 'the interviewer is reading the request; to skip it: task submit --number {n}',
   triage: 'task accept --number {n}   (or: task decline --number {n} --reason "...")',
@@ -73,6 +76,9 @@ const TURN_STEP: Partial<Record<Stage, string>> = {
   building: 'push it, then: task hand-in --number {n} --title "<pull request title>"',
   merging: 'approve and merge the pull request there; the task closes itself'
 };
+
+/** The next step at a gate until the approval chooser has planned it: nobody can approve yet. */
+const PLANNING_STEP = 'the approval chooser is deciding who approves; check back with task show';
 
 /** The approval plan of the task's gate and who must still approve, for `describeTask`. */
 const approvalLines = (
@@ -163,18 +169,19 @@ const allowanceLines = async (
   return allowance ? ['', allowanceText(allowance)] : [];
 };
 
-const gateLines = async (
-  pool: Pool,
-  { projectId, context, names, shown }: Described
-): Promise<string[]> => {
-  const { task, rawConfig } = context;
-  const approval = await approvalState(pool, task, {
+/** Where the task's gate stands, `null` when it is not at one. */
+const gateState = async (pool: Pool, { projectId, context, names }: Described) =>
+  approvalState(pool, context.task, {
     members: await listProjectMembers(pool, projectId),
     names,
-    rawConfig
+    rawConfig: context.rawConfig
   });
-  return approval ? approvalLines(approval, task.approvalPlans[approval.gate], names, shown) : [];
-};
+
+const gateLines = (
+  approval: ApprovalState | null,
+  { context, names, shown }: Described
+): string[] =>
+  approval ? approvalLines(approval, context.task.approvalPlans[approval.gate], names, shown) : [];
 
 const pullRequestLines = ({ context, reads }: Described): string[] =>
   context.pullRequest && reads
@@ -242,10 +249,20 @@ const turnOf = async (
   );
 };
 
+/** The next step the stage itself gives, once the chooser has planned who approves at a gate. */
+const stageStep = (
+  { stage, splitProposed }: TaskContext['task'],
+  approval: ApprovalState | null
+): string => {
+  if (approval && !approval.planned) return PLANNING_STEP;
+  return NEXT_STEP[splitProposed && stage === 'spec_review' ? 'split_review' : stage] ?? '';
+};
+
 /** What moves the task on, with `{n}` where its number goes. */
 const nextStep = (
   { task, version }: TaskContext,
   sentBack: boolean,
+  approval: ApprovalState | null,
   waiting: ReturnType<typeof waitingOn>
 ): string => {
   if (task.blocked) return task.mergedEarly ? CLOSE_MERGED_HINT : answerHint(task.blocked, version);
@@ -253,8 +270,7 @@ const nextStep = (
   if (sentBack) return SENT_BACK;
   const turn = TURN_STEP[task.stage];
   if (turn) return waiting.me ? `${waiting.label}   (${turn})` : waiting.label;
-  const splitReview = task.splitProposed && task.stage === 'spec_review';
-  return NEXT_STEP[splitReview ? 'split_review' : task.stage] ?? '';
+  return stageStep(task, approval);
 };
 
 /** A human-readable status of one task: where it is, what it waits for, and what to do next. */
@@ -283,11 +299,12 @@ export const describeTask = async (
     reads,
     shown: (text) => (reads ? text : CONFIDENTIAL)
   };
+  const approval = await gateState(pool, described);
   const lines = [
     ...headerLines(context),
     ...holdLines(described),
     ...(await allowanceLines(pool, described)),
-    ...(await gateLines(pool, described)),
+    ...gateLines(approval, described),
     ...pullRequestLines(described),
     ...(await checklistSection(pool, described)),
     ...specLines(described),
@@ -295,7 +312,12 @@ export const describeTask = async (
   ];
   const reviews = await reviewFindingsFor(pool, viewer, { ...task, id: taskId });
   if (reviews?.latest) lines.push('', ...reviewLines(reviews, indent));
-  const next = nextStep(context, reviews?.sentBack ?? false, await turnOf(pool, row, described));
+  const next = nextStep(
+    context,
+    reviews?.sentBack ?? false,
+    approval,
+    await turnOf(pool, row, described)
+  );
   lines.push('', `Next: ${next.replaceAll('{n}', String(context.number))}`);
   return lines.join('\n');
 };
