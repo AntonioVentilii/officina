@@ -2,21 +2,27 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { drawn, mountComponent } from './components';
 import { proposedLearning, signedIn, taskDetail } from './fixtures';
-import { serve } from './served';
+import { serve, type SentRequest } from './served';
+import type { ConnectedApp } from '../src/lib/types';
 
 const { default: LearningDecide } = await import('../src/lib/components/LearningDecide.svelte');
 const { default: NewRequest } = await import('../src/lib/components/NewRequest.svelte');
 const { default: SidebarAccount } = await import('../src/lib/components/SidebarAccount.svelte');
 const { default: TaskDrawer } = await import('../src/lib/components/TaskDrawer.svelte');
+const { default: Connect } = await import('../src/routes/connect/+page.svelte');
+const { default: Inbox } = await import('../src/routes/inbox/+page.svelte');
+const { board } = await import('../src/lib/state/board.svelte.ts');
 const { session } = await import('../src/lib/state/session.svelte.ts');
 
 type View = Awaited<ReturnType<typeof mountComponent>>;
 
 let task = taskDetail();
+let answer: (request: SentRequest) => unknown;
 let server: ReturnType<typeof serve>;
 
 beforeEach(() => {
-  server = serve(() => task);
+  answer = () => task;
+  server = serve((request) => answer(request));
   session.me = signedIn();
   session.projectId = 'p1';
 });
@@ -25,6 +31,14 @@ afterEach(() => {
   server.restore();
   session.me = null;
   session.projectId = null;
+});
+
+const app = (id: string, returnsTo: string): ConnectedApp => ({
+  id,
+  connection: `#${id}`,
+  client: 'An app',
+  returnsTo: [returnsTo],
+  renewedAt: '2026-01-01T00:00:00Z'
 });
 
 /** Presses a button as a keyboard does, with the focus on it. */
@@ -122,6 +136,47 @@ describe('the focus', () => {
     view.find('button', 'Plan').focus();
     await view.click('Back');
     expect(focused()).toBe('Plan');
+    await view.close();
+  });
+
+  /** Presses a row's button, which is off until the answer lands. */
+  const pressAndLand = async (view: View, words: string) => {
+    let land = () => {};
+    answer = () => new Promise((resolve) => (land = () => resolve({})));
+    const button = view.find('button', words);
+    await press(view, words);
+    expect(button.disabled).toBe(true);
+    // Chrome takes the focus from a button as it is switched off; jsdom leaves it there.
+    button.disabled = false;
+    button.blur();
+    button.disabled = true;
+    await drawn();
+    expect(document.activeElement).toBe(document.body);
+    answer = () => ({ grants: [app('g2', 'cursor.com')] });
+    land();
+    await drawn();
+  };
+
+  test('goes to the next notice once one is marked as read', async () => {
+    const at = '2026-01-01T00:00:00Z';
+    board.notices = ['First', 'Second'].map((text) => ({
+      id: text,
+      kind: 'invite_accepted',
+      text,
+      createdAt: at
+    }));
+    const view = await mountComponent(Inbox, {});
+    await pressAndLand(view, 'Mark as read');
+    expect(document.activeElement?.closest('li')?.textContent).toContain('Second');
+    board.notices = [];
+    await view.close();
+  });
+
+  test('goes to the next app once one is revoked', async () => {
+    answer = () => ({ grants: [app('g1', 'claude.ai'), app('g2', 'cursor.com')] });
+    const view = await mountComponent(Connect, {});
+    await pressAndLand(view, 'Revoke');
+    expect(document.activeElement?.closest('li')?.textContent).toContain('cursor.com');
     await view.close();
   });
 

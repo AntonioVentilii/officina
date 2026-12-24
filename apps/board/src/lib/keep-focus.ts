@@ -13,8 +13,8 @@ const focusablesIn = (node: Node): HTMLElement[] =>
     : [];
 
 /**
- * An attachment for a container whose pressed button gives way to a form, or a form to its buttons:
- * the focus goes to the first control that took their place, or else to the first one left, so
+ * An attachment for a container whose pressed button gives way to a form, a form to its buttons, or
+ * whose rows go away once dealt with: the focus goes to the first control that took their place, or else to the first one left, so
  * someone on a keyboard goes on from there instead of from the top of the page.
  */
 export const keepFocus = (container: HTMLElement) => {
@@ -24,10 +24,12 @@ export const keepFocus = (container: HTMLElement) => {
   const entered = (event: FocusEvent) => {
     last = event.target instanceof Element ? event.target : null;
   };
-  // A browser may say the focus left just before it removes the element, so it is judged after.
+  // A browser may say the focus left just before it removes the element, so it is judged after. It
+  // also leaves a button switched off while its request runs, whose row may go once that lands.
   const left = () =>
     queueMicrotask(() => {
-      if (last && !gone(last) && !container.contains(document.activeElement)) last = null;
+      if (!last || gone(last) || last.matches(':disabled')) return;
+      if (!container.contains(document.activeElement)) last = null;
     });
 
   const observer = new MutationObserver((changes) => {
