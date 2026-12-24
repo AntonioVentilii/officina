@@ -66,6 +66,18 @@ describe('whose approval the merge panel waits for', () => {
   });
 });
 
+test('a pull request GitHub merged at once is not told as waiting for its checks', async () => {
+  const merged: Recorded = ['github_auto_merge', { merge: 'merged' }];
+  const approved: Recorded = ['github_approved', { login: 'alice' }];
+  const autoMerged = { autoMergeOn: true };
+  expect(await saysAfter([MERGING, approved, merged], autoMerged)).toContain('Merged on GitHub');
+  expect(await saysAfter([MERGING, merged], { ...autoMerged, autoVerified: true })).toContain(
+    'Merged on GitHub'
+  );
+  const waiting: Recorded = ['github_auto_merge', { merge: 'auto_merge' }];
+  expect(await saysAfter([MERGING, approved, waiting], autoMerged)).toContain('Auto-merge is on');
+});
+
 describe('a task that comes round to merging again', () => {
   test('a failed approval shows, not the one of the round before', async () => {
     const says = await saysAfter([

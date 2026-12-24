@@ -25,8 +25,10 @@
   );
   const latest = (...types: string[]) => handoff.findLast(({ type }) => types.includes(type));
   const githubApproved = $derived(
-    latest('github_approved')?.payload as { login: string; merge?: string } | undefined
+    latest('github_approved')?.payload as { login: string } | undefined
   );
+  // GitHub merges at once a pull request that already meets its rules; its webhook then closes the task.
+  const merged = $derived(latest('github_auto_merge')?.payload.merge === 'merged');
   const githubFailed = $derived(
     latest('github_approval_failed')?.payload as { login: string; error?: string } | undefined
   );
@@ -75,6 +77,8 @@
             The branch holds commits nobody verified. Do not merge the pull request until they are
             reviewed.
           </div>
+        {:else if merged}
+          <div class="label">Merged on GitHub; the task closes itself.</div>
         {:else if task.autoVerified}
           <div class="label">
             Agents and GitHub's checks reviewed it; no person needs to check a change like this.
@@ -85,11 +89,9 @@
         {:else if githubApproved}
           <div class="label">
             Approved on GitHub as @{githubApproved.login}.
-            {githubApproved.merge === 'merged'
-              ? 'Merged; the task closes itself.'
-              : task.autoMergeOn
-                ? AUTO_MERGES
-                : 'It waits for a person to merge it there; the task closes itself.'}
+            {task.autoMergeOn
+              ? AUTO_MERGES
+              : 'It waits for a person to merge it there; the task closes itself.'}
           </div>
         {:else if githubFailed}
           <div class="label">
