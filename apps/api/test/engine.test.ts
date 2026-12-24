@@ -1,8 +1,8 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 import { generateKeyPairSync } from 'node:crypto';
-import { linkPullRequest, recordRunRefs, startRun } from '@officina/db';
+import { linkPullRequest, recordRunRefs, saveAgentVersion, startRun } from '@officina/db';
 import { createGitHubClient } from '@officina/github';
-import { PINNED_RESOLVER, RUNNER } from '@officina/runner';
+import { PINNED_RESOLVER, RUNNER, RUNNER_ROLES } from '@officina/runner';
 import { Pool } from 'pg';
 import {
   createDoneTaskWithLearningPullRequest,
@@ -28,6 +28,13 @@ describe.skipIf(!url)('engine', () => {
     await pool.query(
       "update projects set github_installation_id = 99, agent_environment_id = 'env_1'"
     );
+    for (const role of RUNNER_ROLES)
+      await saveAgentVersion(pool, {
+        role,
+        externalAgentId: `agent_${role}`,
+        version: 1,
+        definitionHash: 'h'
+      });
   });
 
   afterAll(async () => {
@@ -64,7 +71,11 @@ describe.skipIf(!url)('engine', () => {
       publicUrl: 'https://officina.example',
       log: (message) => seen.push(message)
     });
-    while (scheduler.passes() < 1 || scheduler.inFlight()) await Bun.sleep(5);
+    const deadline = Date.now() + 20_000;
+    while (scheduler.passes() < 1 || scheduler.inFlight()) {
+      if (Date.now() > deadline) throw new Error(`the first pass did not end: ${seen.join('; ')}`);
+      await Bun.sleep(5);
+    }
     await scheduler.stop();
     return seen;
   };
@@ -109,6 +120,9 @@ describe.skipIf(!url)('engine', () => {
       'checklist comment update failed',
       'pull request state catch-up failed',
       'learning pull request catch-up failed',
+      // The due step's session gets its brief; its stream then closes for good, which interrupts it.
+      'session sesn_1 user.message',
+      'session sesn_1 user.interrupt',
       'step finished'
     ]);
   });
