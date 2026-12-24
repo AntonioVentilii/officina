@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { STALE_CLAIM_MS } from '@officina/db';
-import type { GitHubClient, WebhookDelivery } from '@officina/github';
+import { GitHubError, type GitHubClient, type WebhookDelivery } from '@officina/github';
 import { createDeliveryCatchUp } from '../src/catch-up';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -19,7 +19,8 @@ const fakeLog = (deliveries: WebhookDelivery[]) => {
   const reads: number[] = [];
   const redelivered: string[] = [];
   let listing: Error | null = null;
-  const refused = new Set<string>();
+  /** What the next requests for each delivery fail with; none left, they go through. */
+  const failing = new Map<string, Error[]>();
   const github: Pick<GitHubClient, 'webhookDeliveries' | 'redeliverWebhook'> = {
     webhookDeliveries: async (since) => {
       reads.push(since);
@@ -28,19 +29,24 @@ const fakeLog = (deliveries: WebhookDelivery[]) => {
     },
     redeliverWebhook: async (id) => {
       redelivered.push(id);
-      if (refused.has(id)) throw new Error('GitHub 422 on redelivery');
+      const error = failing.get(id)?.shift();
+      if (error) throw error;
     }
   };
   return {
     github,
     reads,
     redelivered,
-    refuse: (id: string) => refused.add(id),
+    fail: (id: string, ...errors: Error[]) => failing.set(id, errors),
     failListing: (error: Error | null) => {
       listing = error;
     }
   };
 };
+
+/** How GitHub answers a redelivery it does not make. */
+const refusal = (status: number, resetAt: number | null = null) =>
+  new GitHubError(status, '/app/hook/deliveries/1/attempts', 'no', resetAt);
 
 describe('the webhook redelivery catch-up', () => {
   test('the first sweep reads back three days and redelivers a failed delivery, the second asks for nothing', async () => {
@@ -115,16 +121,46 @@ describe('the webhook redelivery catch-up', () => {
 
   test('a refused redelivery is reported and not asked for again', async () => {
     const log = fakeLog([delivery(1, 'missed', 500)]);
-    log.refuse('1');
+    log.fail('1', refusal(422));
     const catchUp = createDeliveryCatchUp(log.github, () => DAY_MS);
     expect(await catchUp.sweep()).toEqual({
       requested: [],
-      failures: [
-        { guid: 'missed', event: 'pull_request_review', error: 'GitHub 422 on redelivery' }
-      ]
+      failures: [{ guid: 'missed', event: 'pull_request_review', error: refusal(422).message }]
     });
     expect(await catchUp.sweep()).toEqual({ requested: [], failures: [] });
     expect(log.redelivered).toEqual(['1']);
+  });
+
+  test('a request that failed on an outage or a timeout is made again, from a window kept open', async () => {
+    const clock = 10 * DAY_MS;
+    const deliveredAt = clock - DAY_MS;
+    const log = fakeLog([
+      { ...delivery(1, 'missed', 500), deliveredAt },
+      { ...delivery(2, 'other', 500), deliveredAt: deliveredAt + 1 }
+    ]);
+    log.fail('1', refusal(502), new DOMException('timed out', 'TimeoutError'));
+    const catchUp = createDeliveryCatchUp(log.github, () => clock);
+    expect((await catchUp.sweep())?.requested.map(({ guid }) => guid)).toEqual(['other']);
+    expect((await catchUp.sweep())?.failures.map(({ guid }) => guid)).toEqual(['missed']);
+    expect((await catchUp.sweep())?.requested.map(({ guid }) => guid)).toEqual(['missed']);
+    expect(await catchUp.sweep()).toEqual({ requested: [], failures: [] });
+    expect(log.reads.slice(1)).toEqual([deliveredAt, deliveredAt, clock - MARGIN_MS]);
+    expect(log.redelivered).toEqual(['1', '2', '1', '1']);
+  });
+
+  test('a spent rate limit ends the sweep, and the deliveries left are asked for by the next', async () => {
+    const clock = 10 * DAY_MS;
+    const deliveredAt = clock - DAY_MS;
+    const log = fakeLog([
+      { ...delivery(1, 'first', 500), deliveredAt },
+      { ...delivery(2, 'second', 500), deliveredAt: deliveredAt + 1 }
+    ]);
+    log.fail('1', refusal(403, clock));
+    const catchUp = createDeliveryCatchUp(log.github, () => clock);
+    await catchUp.sweep();
+    expect(log.redelivered).toEqual(['1']);
+    await catchUp.sweep();
+    expect(log.redelivered).toEqual(['1', '1', '2']);
   });
 
   test('a failed listing throws and keeps the window where it was', async () => {
