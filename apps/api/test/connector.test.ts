@@ -392,6 +392,14 @@ describe.skipIf(!url)('connector for Claude', () => {
       );
   });
 
+  test('a redirect to a site is matched whole, its port included', async () => {
+    const { client_id } = await json<ClientAnswer>(await register(['https://app.example/cb']));
+    const { query } = authorizationRequest(client_id, 'https://app.example:8443/cb');
+    expect((await handle(`/oauth/authorize?${query}`)).headers.get('location')).toBe(
+      `${PUBLIC_URL}/connect?error=unregistered_redirect`
+    );
+  });
+
   test('a code and a refresh token work only for the client they were issued to', async () => {
     const a = (await json<ClientAnswer>(await register())).client_id;
     const b = (await json<ClientAnswer>(await register())).client_id;

@@ -380,7 +380,10 @@ describe.skipIf(!url)('board api', () => {
         role,
         domains: []
       }).then(signIn);
-    expect((await call(await member('wim', 'watcher'), `${path}/checks`, check)).status).toBe(403);
+    const watcher = await member('wim', 'watcher');
+    expect((await call(watcher, `${path}/checks`, check)).status).toBe(403);
+    const watched = await json<TaskAnswer>(await call(watcher, path));
+    expect(watched.checklist).toMatchObject({ canCheck: false });
     await pool.query("update tasks set guards = '{confidential}'");
     const outside = await call(await member('gio', 'contributor'), `${path}/checks`, check);
     expect(outside.status).toBe(404);
