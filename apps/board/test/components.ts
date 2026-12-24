@@ -83,7 +83,8 @@ Object.assign(browser.HTMLDialogElement.prototype, {
   }
 });
 
-// jsdom draws nothing, so an animation is over as soon as it starts.
+// jsdom draws nothing, so no animation is under way and one is over as soon as it starts.
+browser.Element.prototype.getAnimations = () => [];
 browser.Element.prototype.animate = () => {
   const animation = new browser.EventTarget() as Animation;
   animation.cancel = () => {};
