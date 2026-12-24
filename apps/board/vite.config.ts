@@ -26,6 +26,8 @@ export default defineConfig({
       }
     })
   ],
+  // Vite writes files under 4 KB into the CSS as `data:` URLs, and `font-src` above refuses those.
+  build: { assetsInlineLimit: 0 },
   server: {
     port: 5173,
     // Logo.svelte reads the anvil from static/favicon.svg, which has to stay a plain public file.
