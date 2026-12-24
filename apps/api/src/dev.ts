@@ -26,7 +26,7 @@ const simulate = (pool: Pool) => {
 };
 
 /**
- * Local board development: a throwaway Postgres with a demo workshop in every stage, the API on
+ * Local board development: a throwaway Postgres with a demo workshop in every column, the API on
  * :8080 and simulated agents that keep working, so the board can be seen live without real runs.
  *
  *   bun run dev          # this server

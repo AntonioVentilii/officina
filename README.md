@@ -142,7 +142,7 @@ bun run dev        # throwaway Postgres, the API on :8080, a demo workshop and s
 bun run dev:board  # the board on http://localhost:5173
 ```
 
-The first command prints a one-time sign-in link. The demo has a task in every stage and agents that keep working, so you can click through the whole flow without any API key.
+The first command prints a one-time sign-in link. The demo has a task in every column of the board and agents that keep working, so you can click through the whole flow without any API key.
 
 Checks:
 
