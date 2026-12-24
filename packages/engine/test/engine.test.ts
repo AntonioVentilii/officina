@@ -1626,6 +1626,39 @@ describe.skipIf(!url)('engine', () => {
     expect((await loadTask(pool, taskId))?.task.stage).toBe('reviewing');
   });
 
+  test('a run stopped by a pause keeps the reason beside the result it submitted too late', async () => {
+    let taskId = '';
+    const github = fakeGitHub();
+    const agents = createFakePort((request) =>
+      request.metadata.role === 'builder'
+        ? [
+            async () => {
+              await applyOrThrow(pool, taskId, { type: 'pause' }, seeded.owner);
+              expect(await failPausedRuns(pool)).toHaveLength(1);
+            },
+            ...succeed(request)
+          ]
+        : succeed(request)
+    );
+    taskId = await taskInReady(github, agents);
+    await tick({ pool, github: github.port, agents, publicUrl: PUBLIC_URL }, seeded.projectId);
+
+    const { rows } = await pool.query(
+      "select status, result from runs where task_id = $1 and agent_role = 'builder'",
+      [taskId]
+    );
+    expect(rows).toEqual([
+      {
+        status: 'failed',
+        result: {
+          error: 'the task was paused while this run was in progress',
+          discarded: 'conflict',
+          output: expect.objectContaining({ outcome: 'pushed' })
+        }
+      }
+    ]);
+  });
+
   test('a run in progress when its task is paused is stopped on the next pass even once resumed, once, and only on its task', async () => {
     const paused = await taskInReady();
     const kept = await taskInReady();
