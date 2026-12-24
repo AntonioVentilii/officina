@@ -5,6 +5,7 @@ import {
   HAND_IN_LEASE,
   loadBoardTask,
   loadTask,
+  recordSpecStatus,
   setProjectRole,
   startRun,
   upsertMember
@@ -224,6 +225,45 @@ describe.skipIf(!url)('a developer hands in a build', () => {
     letGo();
     expect(await first).toMatchObject({ ok: true, stage: 'reviewing' });
     expect(await shown()).toMatchObject({ handingInBy: null, handingInSince: null });
+  });
+
+  test('a hand-in that starts as another ends reads the task that one left', async () => {
+    const taskId = await waitingForDeveloper();
+    const dev = await developer('dev@example.com', 'Dev');
+    await applyOrThrow(pool, taskId, { type: 'claim' }, dev);
+    const github = fakeGitHub();
+    const input = {
+      taskId,
+      memberId: dev.memberId,
+      prTitle: 'feat(room): port the design',
+      verified: [],
+      notVerified: []
+    };
+    const deps = { pool, github: github.port, publicUrl: PUBLIC_URL };
+    // The other hand-in runs whole between this one's first read of the task and its claim.
+    let raced = false;
+    const racing = new Proxy(pool, {
+      get: (target, key) => {
+        if (key === 'query')
+          return async (text: string, values?: unknown[]) => {
+            if (!raced && text.includes('set hand_in_claim = gen_random_uuid()')) {
+              raced = true;
+              await handInBuild(deps, input);
+            }
+            return target.query(text, values);
+          };
+        const value: unknown = Reflect.get(target, key);
+        return typeof value === 'function' ? value.bind(target) : value;
+      }
+    });
+    const second = await handInBuild({ ...deps, pool: racing }, input);
+    expect(raced).toBe(true);
+    expect(second).toEqual({
+      ok: true,
+      stage: 'reviewing',
+      pullRequest: 7
+    });
+    expect(github.calls.filter((call) => call.startsWith('openPullRequest'))).toHaveLength(1);
   });
 
   test('a hand-in whose lease ran out mid-way stops once another took it over', async () => {
@@ -486,6 +526,53 @@ describe.skipIf(!url)('a developer hands in a build', () => {
     expect(await build.events('pushed')).toBe(1);
     expect(await build.events('ci_failed')).toBe(1);
     expect((await loadTask(pool, build.taskId))?.task.fixRounds).toBe(fixRounds);
+  });
+
+  test("nor when Officina's status commit stands on the branch for what was handed in", async () => {
+    const build = await claimedBuild();
+    const github = fakeGitHub(0, ['CI: failure']);
+    await build.handIn(github.port);
+    await recordSpecStatus(pool, build.taskId, {
+      status: 'In progress (#7)',
+      commitSha: 'status1',
+      parentSha: 'dev1'
+    });
+    const onStatus = {
+      ...github.port,
+      pushFacts: async (...of: Parameters<typeof github.port.pushFacts>) => ({
+        ...(await github.port.pushFacts(...of)),
+        headSha: 'status1'
+      })
+    };
+    expect(await build.handIn(onStatus)).toMatchObject({ ok: true, stage: 'building' });
+    // Nor once somebody takes that commit off the branch again.
+    expect(await build.handIn(github.port)).toMatchObject({ ok: true, stage: 'building' });
+    expect(await build.events('pushed')).toBe(1);
+  });
+
+  test('nor is one sent back for a new file no catalog page lists', async () => {
+    await pool.query(
+      `update projects set config = jsonb_set(config, '{docs,catalogs}', $1::jsonb) where id = $2`,
+      [JSON.stringify({ 'src/components/**': 'docs/ai/reusability.md' }), seeded.projectId]
+    );
+    const build = await claimedBuild();
+    const chip = 'src/components/Chip.svelte';
+    const github = gitHubWith({
+      ...fakeGitHub().port,
+      pushFacts: async () => ({
+        headSha: 'dev1',
+        changedPaths: [chip],
+        addedPaths: [chip],
+        diffLines: 12
+      })
+    });
+    const rounds = async () => (await loadTask(pool, build.taskId))?.task.fixRounds;
+    expect(await build.handIn(github)).toMatchObject({ ok: true, stage: 'building' });
+    expect(await rounds()).toBe(1);
+
+    expect(await build.handIn(github)).toMatchObject({ ok: true, stage: 'building' });
+    expect(await rounds()).toBe(1);
+    expect(await build.events('pushed')).toBe(1);
   });
 
   test('a hand-in retried after its pull request failed to open still goes back for red checks', async () => {

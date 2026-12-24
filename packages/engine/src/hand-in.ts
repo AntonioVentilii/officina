@@ -3,6 +3,7 @@ import {
   buildsTask,
   memberActor,
   parseProjectConfig,
+  unlistedFiles,
   type ConnectedApp,
   type Stage,
   type Task
@@ -11,6 +12,7 @@ import {
   appendTaskEvent,
   applyCommand,
   claimHandIn,
+  expectedHead,
   HAND_IN_EVENT,
   holdHandIn,
   loadProjectMember,
@@ -102,18 +104,26 @@ const stageAfterChecks = async (
 };
 
 /**
- * A head the member's build already holds, still on the branch with its checks still red: taken in
- * again it would only be sent back once more, spending a fix round. So a hand-in repeated after
- * its red checks sent it back changes nothing.
+ * A head the member's build already holds, still on the branch, that would be sent back as it was
+ * before: a file it adds is still on no catalog page, or its checks are still red. Taken in again
+ * it would only spend a fix round, so a hand-in repeated after either sent it back changes nothing.
  */
-const sentBackRed = async (
-  github: HandInPort,
-  input: ChecksInput & { readonly task: Task; readonly memberId: string; readonly head: string }
+const sentBackAgain = async (
+  { pool, github }: { readonly pool: Pool; readonly github: HandInPort },
+  input: ChecksInput & {
+    readonly task: Task;
+    readonly memberId: string;
+    readonly head: string;
+    readonly unlisted: boolean;
+  }
 ): Promise<boolean> =>
   input.task.stage === 'building' &&
   theirs(input.task, input.memberId) &&
-  input.task.headSha === input.head &&
-  (await github.failedChecks({ ...input.ref, sha: input.head, branch: input.branch })).length > 0;
+  // Officina's own status commit may stand on the branch for the head it holds, or be gone again.
+  (input.task.headSha === input.head || (await expectedHead(pool, input.taskId)) === input.head) &&
+  (input.unlisted ||
+    (await github.failedChecks({ ...input.ref, sha: input.head, branch: input.branch })).length >
+      0);
 
 type Source = Extract<Awaited<ReturnType<typeof handInSource>>, { ok: true }>;
 
@@ -201,13 +211,19 @@ const handInClaimed = async (
   if (handedIn(context.task, input.memberId))
     return handInAgain(deps, { context, memberId: input.memberId, checks, open });
   if (!(await held())) return TAKEN_OVER;
+  const { catalogs } = config.docs.standards;
   const facts = await readPush(deps.github, checks.ref, {
     base: context.defaultBranch,
     branch,
-    catalogs: config.docs.standards.catalogs
+    catalogs
   });
-  const pushed = { task: context.task, memberId: input.memberId, head: facts.headSha };
-  if (await sentBackRed(deps.github, { ...checks, ...pushed })) {
+  const pushed = {
+    task: context.task,
+    memberId: input.memberId,
+    head: facts.headSha,
+    unlisted: unlistedFiles(catalogs, facts.addedPaths, facts.catalogPages).length > 0
+  };
+  if (await sentBackAgain(deps, { ...checks, ...pushed })) {
     return { ok: true, stage: context.task.stage, pullRequest: context.pullRequest };
   }
   if (!(await held())) return TAKEN_OVER;
@@ -233,8 +249,8 @@ const handInClaimed = async (
  * same `push` command an agent's build uses (lanes, guardrails, the catalog check), opens the
  * pull request, and sends it back to them when its checks were red before it was handed in. Safe
  * to repeat: once the push is applied, a second call only opens the pull request a failed first
- * call left and reads the checks again, and a head already sent back for red checks is not taken
- * in again while they stay red.
+ * call left and reads the checks again, and a head already sent back, for red checks or for a file no
+ * catalog page lists, is not taken in again while that stays so.
  */
 export const handInBuild = async (
   deps: { readonly pool: Pool; readonly github: HandInPort; readonly publicUrl: string },
@@ -249,7 +265,10 @@ export const handInBuild = async (
   const claim = await claimHandIn(deps.pool, input.taskId, input.memberId);
   if (!claim) return { ok: false, error: 'handing_in' };
   try {
-    return await handInClaimed(deps, input, source, () =>
+    // Read again under the claim: a hand-in that ended in between has moved the task on.
+    const claimed = await handInSource(deps.pool, input.taskId);
+    if (!claimed.ok) return claimed;
+    return await handInClaimed(deps, input, claimed, () =>
       holdHandIn(deps.pool, input.taskId, claim)
     );
   } finally {
