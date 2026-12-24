@@ -1,38 +1,39 @@
 import type { ManagedAgentsPort, SessionEvent } from './port';
-import { stops } from './session-stop';
 
-/** How many times a stream that closes before its session stops is opened again. */
+/** How many times a stream that closes or fails before its session stops is opened again. */
 export const MAX_STREAM_REOPENS = 5;
 
 /**
- * The session's events, each once, until it stops. A stream can close while the session still
- * works; ending the run then would revoke its token under a builder still pushing. So it is opened
- * again, first, and the history read next, which holds whatever was sent while it was closed.
+ * The session's events, each once, for a reader who leaves once one says it stopped. A stream can
+ * close while the session still works, or fail with its connection; ending the run then would revoke
+ * its token under a builder still pushing. So it is opened again, first, and the history read next, which holds whatever was
+ * sent while it was closed. Only a failure of the last attempt is the run's own.
  */
-export async function* untilStopped(
+export async function* sessionEvents(
   port: ManagedAgentsPort,
   sessionId: string,
   first: AsyncIterable<SessionEvent>
 ): AsyncGenerator<SessionEvent> {
   const seen = new Set<string>();
-  let stream = first;
-  const unseen = async function* (events: AsyncIterable<SessionEvent>) {
-    for await (const event of events) {
-      if (seen.has(event.id)) continue;
-      seen.add(event.id);
-      yield event;
+  const reopened = async function* () {
+    const stream = await port.openStream(sessionId);
+    try {
+      yield* port.listEvents(sessionId);
+      yield* stream;
+    } finally {
+      // The history may already hold the end, so the stream is closed also when it was never read.
+      await stream[Symbol.asyncIterator]().return?.();
     }
   };
-  for (let reopened = 0; ; reopened++) {
-    for await (const event of unseen(stream)) {
-      yield event;
-      if (stops(event)) return;
-    }
-    if (reopened === MAX_STREAM_REOPENS) return;
-    stream = await port.openStream(sessionId);
-    for await (const event of unseen(port.listEvents(sessionId))) {
-      yield event;
-      if (stops(event)) return;
+  for (let attempt = 0; attempt <= MAX_STREAM_REOPENS; attempt++) {
+    try {
+      for await (const event of attempt === 0 ? first : reopened()) {
+        if (seen.has(event.id)) continue;
+        seen.add(event.id);
+        yield event;
+      }
+    } catch (error) {
+      if (attempt === MAX_STREAM_REOPENS) throw error;
     }
   }
 }

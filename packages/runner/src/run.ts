@@ -1,6 +1,6 @@
 import { NO_USAGE, type RunUsage } from '@officina/core';
 import type { RunnerRole } from './definitions';
-import { untilDeadline, untilStopped } from './event-stream';
+import { sessionEvents, untilDeadline } from './event-stream';
 import type { RunOutcome, SessionError } from './outcome';
 import type { ManagedAgentsPort, SessionEvent, SessionRequest } from './port';
 import { createResultIntake, type ResultCheck } from './result-intake';
@@ -72,7 +72,7 @@ const converse = async (
 
   const intake = createResultIntake(port, sessionId, input);
   const bounded = untilDeadline(
-    untilStopped(port, sessionId, stream),
+    sessionEvents(port, sessionId, stream),
     input.deadlineMs ?? SESSION_DEADLINE_MS
   );
   const stopped = await listen(bounded.events, intake, input.onEvent);

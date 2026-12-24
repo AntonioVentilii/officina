@@ -14,6 +14,7 @@ import {
   DROP,
   FAKE_USAGE,
   idle,
+  lostStream,
   whileClosed,
   running,
   sessionError,
@@ -216,6 +217,40 @@ describe('executeRun', () => {
     ]);
   });
 
+  test('every stream opened is closed, also one whose history already held the end', async () => {
+    const port = createFakePort(() => [
+      running(),
+      toolUse(approve),
+      DROP,
+      whileClosed(idle('end_turn'))
+    ]);
+    let open = 0;
+    const report = await executeRun(
+      {
+        ...port,
+        openStream: async (sessionId) => {
+          const events = (await port.openStream(sessionId))[Symbol.asyncIterator]();
+          let closed = false;
+          open++;
+          return {
+            [Symbol.asyncIterator]: () => ({
+              next: () => events.next(),
+              return: async () => {
+                if (!closed) open--;
+                closed = true;
+                return { done: true, value: undefined };
+              }
+            })
+          };
+        }
+      },
+      { role: 'reviewer_spec', session, brief: 'Review it.' }
+    );
+    expect(report.outcome).toEqual({ kind: 'result', output: approve });
+    // The first ended by itself, which a reader does not close again.
+    expect(open).toBe(1);
+  });
+
   test('a result the session sent while the stream was closed is read from the history, once', async () => {
     const port = createFakePort(() => [
       running(),
@@ -249,6 +284,29 @@ describe('executeRun', () => {
       }
     });
     expect(seen).toEqual(['session.status_running', 'session.status_idle']);
+  });
+
+  test('a stream that fails with its connection is opened again, and its result counts', async () => {
+    const { port, report } = run([
+      running(),
+      async () => {
+        throw new Error('ECONNRESET');
+      },
+      whileClosed(toolUse(approve)),
+      idle('requires_action'),
+      idle('end_turn')
+    ]);
+    expect((await report).outcome).toEqual({ kind: 'result', output: approve });
+    expect(port.sent.flatMap((send) => send.events)).not.toContainEqual({ type: 'user.interrupt' });
+  });
+
+  test('a stream that fails every time ends the run with its error, its session interrupted', async () => {
+    const { port, report } = run([running(), ...lostStream('ECONNRESET')]);
+    await expect(report).rejects.toThrow('ECONNRESET');
+    expect(port.log.filter((line) => line === 'stream sesn_1')).toHaveLength(
+      MAX_STREAM_REOPENS + 1
+    );
+    expect(port.sent.at(-1)!.events).toEqual([{ type: 'user.interrupt' }]);
   });
 
   test('a stream that keeps closing before the session stops is given up on, without a result', async () => {

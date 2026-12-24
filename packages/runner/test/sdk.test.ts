@@ -34,6 +34,25 @@ describe('the SDK port', () => {
     expect(events).toEqual([RUNNING, TOOL_USE]);
   });
 
+  test('a stream closed before anyone read it lets go of its connection', async () => {
+    let signal: AbortSignal | null | undefined;
+    const client = new Anthropic({
+      apiKey: 'test-key',
+      maxRetries: 0,
+      dangerouslyAllowBrowser: true,
+      fetch: async (_input, init) => {
+        signal = init?.signal;
+        return new Response(new ReadableStream(), {
+          headers: { 'content-type': 'text/event-stream' }
+        });
+      }
+    });
+    const events = await createSdkPort(client).openStream('sesn_1');
+    expect(signal?.aborted).toBe(false);
+    await events[Symbol.asyncIterator]().return?.();
+    expect(signal?.aborted).toBe(true);
+  });
+
   /**
    * A real Anthropic client whose requests never leave the test: its `fetch` records each one and
    * answers with fixed ids.
