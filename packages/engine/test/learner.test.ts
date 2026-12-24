@@ -28,7 +28,7 @@ const DOCS = '# Agents\n\n## Copy\n\nKeep copy short.\n';
 
 const fakeGitHub = () =>
   gitHubWith({
-    installationToken: async () => 'token-read',
+    runToken: async () => 'token-read',
     readFile: async ({ path }) => (path === 'AGENTS.md' ? { text: DOCS, sha: 'blob1' } : null)
   });
 
@@ -409,7 +409,7 @@ describe.skipIf(!url)('learner', () => {
   test('a rewrite run lost right after its claim still counts', async () => {
     const { taskId } = await staleLearning();
     // The engine dies before the session exists: the token it asks for never comes.
-    const github = { ...fakeGitHub(), installationToken: forever };
+    const github = { ...fakeGitHub(), runToken: forever };
     const agents = createFakePort(() => []);
     const deps = { pool, github, agents, publicUrl: 'x' };
     for (const _ of [1, 2]) {

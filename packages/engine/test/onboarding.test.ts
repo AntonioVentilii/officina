@@ -37,7 +37,6 @@ const fakeGitHub = (changedPaths: readonly string[]) => {
     refActivity: async () => ({ activities: [], complete: true }),
     revokeToken: async () => undefined,
     isPullRequestMerge: async () => false,
-    installationToken: async () => 'token',
     pushFacts: async () => ({ headSha: 'sha1', changedPaths, addedPaths: [], diffLines: 200 }),
     readFile: async () => null,
     openPullRequest: async (input) => {

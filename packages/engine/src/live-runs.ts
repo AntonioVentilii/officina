@@ -97,9 +97,9 @@ export const createLiveRuns = (ports: {
 };
 
 /**
- * Runs a step's session with its GitHub token. Only the build roles get a token that can push,
- * minted for this run alone and revoked when the session ends, so nothing it pushes can land after
- * the refs are checked. The run is live meanwhile, for a shutdown to stop. A revocation GitHub
+ * Runs a step's session with its GitHub token, minted for this run alone, so it starts with its whole
+ * hour. Only the build roles get one that can push, revoked when the session ends, so nothing it
+ * pushes can land after the refs are checked. The run is live meanwhile, for a shutdown to stop. A revocation GitHub
  * refuses is recorded on the run and leaves the session's result, or its error, as it was.
  */
 export const withRunToken = async <T>(
@@ -107,9 +107,7 @@ export const withRunToken = async <T>(
   use: (token: string, live: LiveRun | undefined) => Promise<T>
 ): Promise<T> => {
   const { github, pool } = step.deps;
-  const token = step.builds
-    ? await github.runToken(step.repoRef, { contents: 'write' })
-    : await github.installationToken(step.repoRef, { contents: 'read' });
+  const token = await github.runToken(step.repoRef, { contents: step.builds ? 'write' : 'read' });
   const live = step.deps.liveRuns?.start(step.builds ? token : null);
   try {
     return await use(token, live);

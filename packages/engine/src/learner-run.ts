@@ -14,7 +14,7 @@ const runLearner = async (
   validate: (output: AgentOutput<RunnerRole>) => Promise<string[]>
 ): Promise<RunReport> => {
   const { context, agent, runId, repoRef, environmentId } = step;
-  const token = await deps.github.installationToken(repoRef, { contents: 'read' });
+  const token = await deps.github.runToken(repoRef, { contents: 'read' });
   return executeRun(deps.agents, {
     role: 'learner',
     brief,

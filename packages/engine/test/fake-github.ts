@@ -12,7 +12,6 @@ const unexpected = (method: string) => async (): Promise<never> => {
  * call fails the test, so a fake never has to be cast to the port it stands in for.
  */
 export const gitHubWith = (calls: Partial<EngineGitHub>): EngineGitHub => ({
-  installationToken: unexpected('installationToken'),
   runToken: unexpected('runToken'),
   revokeToken: unexpected('revokeToken'),
   openPullRequest: unexpected('openPullRequest'),
