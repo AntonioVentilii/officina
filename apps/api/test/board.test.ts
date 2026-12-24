@@ -2637,18 +2637,19 @@ describe.skipIf(!url)('board api', () => {
     }
   }, 30_000);
 
-  /** Listens through a relay whose second connection is held at its `LISTEN` until `then` acts on it. */
+  /** Listens through a relay whose connection number `held` waits at its `LISTEN` until `then` acts on it. */
   const listenThroughRelay = async (
+    held: number,
     then: (relay: { drop: () => void; pass: () => void }) => void
   ) => {
     const database = new URL(url!);
     let connections = 0;
     const relay = createServer((near) => {
-      const second = ++connections === 2;
+      const holds = ++connections === held;
       const far = createConnection(Number(database.port || 5432), database.hostname);
       far.pipe(near);
       near.on('data', (chunk) => {
-        if (!second || !chunk.includes('listen ')) return void far.write(chunk);
+        if (!holds || !chunk.includes('listen ')) return void far.write(chunk);
         then({ drop: () => near.destroy(), pass: () => far.write(chunk) });
       });
       near.on('close', () => far.destroy());
@@ -2692,8 +2693,25 @@ describe.skipIf(!url)('board api', () => {
     }
   }, 30_000);
 
+  test('a board opened before the hub first listens is told once it does', async () => {
+    const { hub, stop } = await listenThroughRelay(1, ({ drop }) => drop());
+    try {
+      let told = 0;
+      hub.subscribe(
+        () => {},
+        () => told++
+      );
+      await until(async () => told > 0);
+      expect(await listening()).toBe(1);
+      expect(told).toBe(1);
+    } finally {
+      await hub.close();
+      stop();
+    }
+  }, 30_000);
+
   test('a connection that drops while it starts to listen is opened again once', async () => {
-    const { hub, connections, stop } = await listenThroughRelay(({ drop }) => drop());
+    const { hub, connections, stop } = await listenThroughRelay(2, ({ drop }) => drop());
     try {
       await endListener();
       await until(async () => connections() >= 3 && (await listening()) === 1);
@@ -2709,7 +2727,7 @@ describe.skipIf(!url)('board api', () => {
 
   test('a hub closed while it connects again leaves no connection behind', async () => {
     let held: () => void = () => {};
-    const { hub, stop } = await listenThroughRelay(({ pass }) => {
+    const { hub, stop } = await listenThroughRelay(2, ({ pass }) => {
       held = pass;
     });
     try {

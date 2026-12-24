@@ -46,7 +46,6 @@ export const startRealtime = async (input: {
   const runPlaces = new Map<string, { projectId: string; number: number } | null>();
   let client: Client | null = null;
   let closed = false;
-  let listenedBefore = false;
   let retry: ReturnType<typeof setTimeout> | undefined;
 
   const place = async (notification: Exclude<Notification, { kind: 'members' }>) => {
@@ -113,9 +112,8 @@ export const startRealtime = async (input: {
       return;
     }
     client = next;
-    // Nobody sends again what changed while no connection listened.
-    if (listenedBefore) for (const onGap of gapListeners) onGap();
-    listenedBefore = true;
+    // Nobody sends again what changed while no connection listened, before the first one included.
+    for (const onGap of gapListeners) onGap();
   };
 
   await connect();
