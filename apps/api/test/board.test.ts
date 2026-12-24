@@ -232,6 +232,13 @@ describe.skipIf(!url)('board api', () => {
       label: 'Builds once the agent docs of task 2 are merged',
       me: false
     });
+
+    // Nobody asked for the onboarding task in words, so what is written on it is not its request.
+    const onboarding = `/api/projects/${seeded.projectId}/tasks/2`;
+    await call(cookie, `${onboarding}/comments`, { body: 'Leave docs/old alone.' });
+    const shown = await json<TaskAnswer>(await call(cookie, onboarding));
+    expect(shown.request).toBeNull();
+    expect(shown.comments).toMatchObject([{ body: 'Leave docs/old alone.' }]);
   });
 
   test('a maintainer approves a proposed split on the board, which opens its sub-tasks in order', async () => {
