@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
-import { Pool } from 'pg';
+import { Pool, type PoolClient } from 'pg';
 import {
   createInviteLink,
   createLoginLink,
@@ -12,7 +12,8 @@ import {
   recordFirstSignIn,
   redeemLoginLink,
   registerConnectorClient,
-  renameMember
+  renameMember,
+  upsertMember
 } from '../src';
 import { backendPid, untilWaitingOn } from './locks';
 import { resetAndSeed, type Seeded } from './seed';
@@ -30,6 +31,29 @@ describe.skipIf(!url)('member activity', () => {
 
   afterAll(async () => {
     await pool.end();
+  });
+
+  test('two invites of a new person at once land on one member, who keeps the first name', async () => {
+    const workspaceId = (
+      await pool.query<{ workspace_id: string }>(
+        'select workspace_id from projects where id = $1',
+        [seeded.projectId]
+      )
+    ).rows[0]!.workspace_id;
+    const invite = (db: Pool | PoolClient, email: string, displayName: string) =>
+      upsertMember(db, { workspaceId, email, displayName });
+    let first = '';
+    let second: Promise<string> | undefined;
+    await inTransaction(pool, async (client) => {
+      first = await invite(client, 'ana@example.com', 'Ana');
+      second = invite(pool, 'Ana@Example.com', 'Ana B.');
+      await untilWaitingOn(pool, await backendPid(client));
+    });
+    expect(await second).toBe(first);
+    const { rows } = await pool.query('select display_name, email from members where id = $1', [
+      first
+    ]);
+    expect(rows).toEqual([{ display_name: 'Ana', email: 'ana@example.com' }]);
   });
 
   const addMember = async (name: string, role: string, projectId = seeded.projectId) =>

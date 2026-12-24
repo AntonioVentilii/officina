@@ -14,22 +14,22 @@ export const upsertWorkspace = async (db: Queryable, name: string): Promise<stri
     )
   ).rows[0]!.id;
 
+/**
+ * The workspace's member with this email, added when there is none, keeping the name of one already
+ * there. One statement, so two invites of a new person at once land on the same member.
+ */
 export const upsertMember = async (
   db: Queryable,
   input: { workspaceId: string; email: string; displayName: string }
-): Promise<string> => {
-  const existing = await db.query<{ id: string }>(
-    'select id from members where workspace_id = $1 and lower(email) = lower($2)',
-    [input.workspaceId, input.email]
-  );
-  if (existing.rows[0]) return existing.rows[0].id;
-  return (
+): Promise<string> =>
+  (
     await db.query<{ id: string }>(
-      'insert into members (workspace_id, email, display_name) values ($1, $2, $3) returning id',
+      `insert into members (workspace_id, email, display_name) values ($1, $2, $3)
+       on conflict (workspace_id, lower(email)) do update set email = members.email
+       returning id`,
       [input.workspaceId, input.email, input.displayName]
     )
   ).rows[0]!.id;
-};
 
 export const upsertProject = async (
   db: Queryable,
