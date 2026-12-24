@@ -51,16 +51,20 @@ const holdFor = (task: Task, head: PushedHead, context: DecideContext, lane: Lan
       guardrail: 'secret_files',
       found: secrets,
       askedOf: 'owner',
-      question: `The branch adds or changes files that hold secrets: ${secrets.join(', ')}. Remove them from the branch and its history, rotate anything exposed, then build again or cancel.`
+      question: `The branch adds or changes files that hold secrets: ${secrets.join(', ')}. Remove them from the branch and its history, rotate anything exposed, then answer to build again, or cancel the task.`
     };
   if (task.assignee?.kind !== 'agent') return null;
   if (!context.config.lanes[lane].agentsBuild) {
     const touched = redPaths(head.changedPaths, context.config.laneMatcher);
+    // A config may keep agents out of another lane too, which no red path explains.
+    const [found, why] = touched.length
+      ? [touched, `The branch changes paths an agent may not change: ${touched.join(', ')}.`]
+      : [[`${lane} lane`], `The branch is in the ${lane} lane, where agents may not build.`];
     return {
       guardrail: 'red_paths',
-      found: touched,
+      found,
       askedOf: 'owner',
-      question: `The branch changes paths an agent may not change: ${touched.join(', ')}. Claim the task or cancel it.`
+      question: `${why} Answer, then claim the build, or cancel the task.`
     };
   }
   const outside =
@@ -72,7 +76,7 @@ const holdFor = (task: Task, head: PushedHead, context: DecideContext, lane: Lan
     guardrail: 'outside_agent_docs',
     found: outside,
     askedOf: 'maintainer',
-    question: `The branch changes files outside the agent docs: ${outside.join(', ')}. Re-dispatch, claim the task, or cancel it.`
+    question: `The branch changes files outside the agent docs: ${outside.join(', ')}. Answer to let an agent build it again (you can then claim the build), or cancel the task.`
   };
 };
 

@@ -666,6 +666,39 @@ describe('a size allowed for one task', () => {
 });
 
 describe('permissions', () => {
+  test('a lane whose config keeps agents out names itself, when no red path is touched', () => {
+    const closed = loadConfig(`
+version: 1
+docs: { entry: AGENTS.md }
+lanes:
+  green: { paths: ['src/lib/constants/messages/**'] }
+  standard: { agents_build: false }
+`);
+    const driver = createDriver([owner], closed);
+    const task = driver.step(
+      dispatchAgent(driver, toReady(driver, COPY_PATHS)),
+      {
+        type: 'push',
+        headSha: 'abc',
+        changedPaths: PAGE_PATHS,
+        addedPaths: [],
+        catalogPages: {},
+        diffLines: 10
+      },
+      asAgent('builder')
+    );
+    expect(task.blocked).toMatchObject({
+      askedOf: { role: 'owner' },
+      question:
+        'The branch is in the standard lane, where agents may not build. Answer, then claim the build, or cancel the task.'
+    });
+    expect(driver.events()).toContainEqual({
+      type: 'guardrail_tripped',
+      guardrail: 'red_paths',
+      details: 'standard lane'
+    });
+  });
+
   test('agents never approve, watchers cannot approve, contributors cannot triage', () => {
     const driver = createDriver([owner, productContributor, watcher]);
     let task = newTask('t1', productContributor.id);
