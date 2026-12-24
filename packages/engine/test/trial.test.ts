@@ -112,6 +112,23 @@ describe('a trial build', () => {
     expect(report.problems).toEqual([]);
   });
 
+  test('sends back a build that changed nothing, as a first round in production', async () => {
+    const agents = createFakePort(() => [
+      toolUse({
+        outcome: 'unchanged',
+        reviewReply: 'Nothing to do.',
+        verified: [],
+        notVerified: []
+      }),
+      toolUse(pushed),
+      idle('end_turn')
+    ]);
+    const { port } = github({ main: 'aaa', [BRANCH]: 'bbb' });
+    const report = await runTrialBuild({ github: port, agents }, await trial());
+    expect(JSON.stringify(agents.sent)).toContain('and this round has none');
+    expect(report.outcome).toMatchObject({ kind: 'result', output: { outcome: 'pushed' } });
+  });
+
   test('says which other refs moved while it ran', async () => {
     const agents = createFakePort(() => [toolUse(pushed), idle('end_turn')]);
     const { port } = github({ main: 'ccc', [BRANCH]: 'bbb', 'officina/task-3': 'ddd' });

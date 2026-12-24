@@ -18,10 +18,9 @@ import {
 import { buildBrief } from './brief';
 import { chooseModel, type StepModel } from './model-choice';
 import { revokeRunToken } from './live-runs';
-import { bodyProblems, readPrTemplate } from './pr-template';
+import { readPrTemplate } from './pr-template';
 import type { GitHubPort } from './step';
-import { taskBriefFields } from './step-session';
-import { titleProblems } from './validators';
+import { buildChecks, taskBriefFields } from './step-session';
 
 /**
  * A trial replays the first build of a past task on the commit it started from, so what a build
@@ -250,10 +249,8 @@ export const runTrialBuild = async (
     metadata: { task_id: context.task.id, base: input.base },
     checkout: { branch: context.defaultBranch, commit: input.base },
     budgetCents: input.budgetCents,
-    validate: (output) => [
-      ...titleProblems(config.pullRequest.titlePattern)(output),
-      ...bodyProblems(prTemplate)(output)
-    ]
+    // A first build has no review to answer.
+    validate: buildChecks('builder', config, { prTemplate, githubReviews: [] })
   });
   const after = await github.refSnapshot(ref);
   const otherRefsMoved = [

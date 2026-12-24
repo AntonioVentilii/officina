@@ -210,16 +210,25 @@ export const readOnlyChecks = (
   return role === 'interviewer' ? interviewProblems(inputs.questionsAsked) : undefined;
 };
 
-/** The project's checks on a result, beyond its contract; their problems go back to the agent. */
-const validatorFor = (step: Step, inputs: StepInputs) => {
-  if (!step.builds) return readOnlyChecks(step.role, gateOf(step), inputs);
-  return (output: AgentOutput<RunnerRole>) => [
-    ...titleProblems(step.config.pullRequest.titlePattern)(output),
+/** The checks on a build's result, from the project's config and what its step gathered. */
+export const buildChecks =
+  (
+    role: RunnerRole,
+    config: ProjectConfig,
+    inputs: Pick<StepInputs, 'prTemplate' | 'githubReviews'>
+  ) =>
+  (output: AgentOutput<RunnerRole>) => [
+    ...titleProblems(config.pullRequest.titlePattern)(output),
     ...bodyProblems(inputs.prTemplate)(output),
     // The onboarder's contract has no review answer, so only the builder is held to one.
-    ...(step.role === 'builder' ? reviewProblems(inputs.githubReviews)(output) : [])
+    ...(role === 'builder' ? reviewProblems(inputs.githubReviews)(output) : [])
   ];
-};
+
+/** The project's checks on a result, beyond its contract; their problems go back to the agent. */
+const validatorFor = (step: Step, inputs: StepInputs) =>
+  step.builds
+    ? buildChecks(step.role, step.config, inputs)
+    : readOnlyChecks(step.role, gateOf(step), inputs);
 
 /** The run was failed outside its step before its session started; the session is interrupted. */
 export class RunStoppedError extends Error {}
