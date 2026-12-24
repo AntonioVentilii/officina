@@ -2,7 +2,7 @@
   import { isActive } from '#lib/runs.ts';
   import { tick, untrack } from 'svelte';
   import { get } from '#lib/api.ts';
-  import { coalesce } from '#lib/coalesce.ts';
+  import { coalesce, LIVE_BURST_MS } from '#lib/coalesce.ts';
   import { refreshesAll } from '#lib/live-events.ts';
   import { foldLog } from '#lib/run-log.ts';
   import { live } from '#lib/state/live.svelte.ts';
@@ -71,7 +71,7 @@
     }
   };
 
-  const loadSoon = coalesce(() => load(), 300);
+  const loadSoon = coalesce(() => load(), LIVE_BURST_MS);
 
   $effect(() => {
     // Where the last page ended is no reason to start over.
