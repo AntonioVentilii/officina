@@ -48,6 +48,9 @@ describe.skipIf(!url)('the answer to a review left on GitHub', () => {
     const refused = async () => {
       throw new Error('GitHub 403: Resource not accessible by integration');
     };
+    const unanswered =
+      'the GitHub reviews were not answered: GitHub 403: Resource not accessible by integration; ' +
+      'the review threads were not resolved: GitHub 403: Resource not accessible by integration';
     const github = gitHubWith({
       pullRequest: async () => ({
         node_id: 'PR_1',
@@ -61,13 +64,21 @@ describe.skipIf(!url)('the answer to a review left on GitHub', () => {
       replyToReviewThreads: refused,
       resolveReviewThreads: refused
     });
-    expect(await finishVerifiedSpecs(pool, github, [taskId])).toEqual([
-      {
-        taskId,
-        error:
-          'the GitHub reviews were not answered: GitHub 403: Resource not accessible by integration; ' +
-          'the review threads were not resolved: GitHub 403: Resource not accessible by integration'
+    // The merge that cannot be handed over does not hide the answers GitHub refused.
+    let reads = 0;
+    const thenDown = {
+      ...github,
+      pullRequest: async (...args: Parameters<typeof github.pullRequest>) => {
+        if (++reads > 1) throw new Error('GitHub 502');
+        return github.pullRequest(...args);
       }
+    };
+    expect(await finishVerifiedSpecs(pool, thenDown, [taskId])).toEqual([
+      { taskId, error: `${unanswered}; GitHub 502` }
+    ]);
+
+    expect(await finishVerifiedSpecs(pool, github, [taskId])).toEqual([
+      { taskId, error: unanswered }
     ]);
     const { rowCount } = await pool.query(
       "select 1 from task_events where task_id = $1 and type = 'awaiting_merge'",

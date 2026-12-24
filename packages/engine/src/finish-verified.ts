@@ -1,6 +1,7 @@
 import {
   branchForTask,
   ENGINE,
+  errorText,
   parseProjectConfig,
   type ProjectConfig,
   type Task
@@ -221,8 +222,8 @@ const handOverMerge = async (
 /**
  * Marks the spec Implemented once the result is verified, by people or, in a green lane that opts
  * in, automatically: the final commit before merge, as the spec workflow asks. Then hands the merge
- * over (`handOverMerge`). A review left without its answer is reported last, since it must not hold
- * the merge back.
+ * over (`handOverMerge`). What failed is reported last, all of it: a review left without its answer
+ * must not hold the merge back, nor be hidden by a merge that could not be handed over.
  */
 const finishVerifiedSpec = async (
   pool: Pool,
@@ -237,9 +238,11 @@ const finishVerifiedSpec = async (
   // or threads, and the scheduler's catch-up applies what the webhook would have.
   const opened = await github.pullRequest({ ...ref, pullRequest });
   if (opened.state !== 'open') return;
-  const unanswered = await writeVerified(pool, github, merging);
-  await handOverMerge(pool, github, merging, onBehalf);
-  if (unanswered.length) throw new Error(unanswered.join('; '));
+  const problems = await writeVerified(pool, github, merging);
+  await handOverMerge(pool, github, merging, onBehalf).catch((error: unknown) =>
+    problems.push(errorText(error))
+  );
+  if (problems.length) throw new Error(problems.join('; '));
 };
 
 /** Finishes each task on its own: one that fails is reported and the others still go ahead. */
