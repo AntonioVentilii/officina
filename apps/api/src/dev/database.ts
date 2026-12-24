@@ -8,6 +8,11 @@ const sh = async (cmd: string[]) => {
   return proc.exited;
 };
 
+/** Up over TCP: while its init scripts run, the server answers on its own socket only. */
+const isReady = async () =>
+  (await sh(['docker', 'exec', CONTAINER, 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres'])) ===
+  0;
+
 export const startDatabase = async (): Promise<string> => {
   await sh(['docker', 'rm', '-f', CONTAINER]);
   const started = await sh([
@@ -25,9 +30,8 @@ export const startDatabase = async (): Promise<string> => {
   ]);
   if (started !== 0) throw new Error('could not start Postgres in Docker');
   for (let attempt = 0; attempt < 60; attempt++) {
-    if ((await sh(['docker', 'exec', CONTAINER, 'pg_isready', '-U', 'postgres'])) === 0) break;
+    if (await isReady()) return `postgres://postgres@localhost:${PORT}/postgres`;
     await Bun.sleep(500);
   }
-  await Bun.sleep(500);
-  return `postgres://postgres@localhost:${PORT}/postgres`;
+  throw new Error('Postgres did not become ready');
 };
