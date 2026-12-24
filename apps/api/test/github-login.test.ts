@@ -42,6 +42,8 @@ describe.skipIf(!url)('GitHub sign-in', () => {
 
   const fromNow = (ms: number) => new Date(Date.now() + ms);
 
+  const authorizeUrl = (state: string) => `https://github.com/login/oauth/authorize?state=${state}`;
+
   const githubAs = (
     user: { id: number; login: string },
     tokens: UserTokens = {
@@ -58,7 +60,7 @@ describe.skipIf(!url)('GitHub sign-in', () => {
       pool,
       box: createTokenBox(KEY),
       auth: {
-        authorizeUrl: (state) => `https://github.com/login/oauth/authorize?state=${state}`,
+        authorizeUrl,
         exchangeCode: async () => tokens,
         refresh
       },
@@ -76,7 +78,7 @@ describe.skipIf(!url)('GitHub sign-in', () => {
           publicUrl: 'https://officina.example',
           githubLogin: {
             accounts,
-            authorizeUrl: (state) => `https://github.com/login/oauth/authorize?state=${state}`
+            authorizeUrl
           }
         }
       })
@@ -599,7 +601,7 @@ describe.skipIf(!url)('GitHub sign-in', () => {
     );
     expect(await githubOwners()).toEqual([{ subject: '43', member_id: seeded.ownerId }]);
 
-    const old = await start(before.app, 'signin');
+    const old = await start(before.app);
     const refused = await callback(before.app, old.state, old.oauth);
     expect(refused.headers.get('location')).toBe('/signin?error=github_not_linked');
   });
