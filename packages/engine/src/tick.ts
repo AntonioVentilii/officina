@@ -23,6 +23,7 @@ import {
 } from '@officina/db';
 import { isRunnerRole, type RunnerRole } from '@officina/runner';
 import type { Pool, PoolClient } from 'pg';
+import { eachTaskOnItsOwn, type TaskFailure } from './each-task';
 import { heldForSpend } from './spend';
 import { runAgentStep, type EngineDependencies, type StepResult } from './step';
 
@@ -36,6 +37,8 @@ export interface TickReport {
   readonly steps: readonly (DueStep & {
     readonly result: StepResult | { readonly status: 'error'; readonly message: string };
   })[];
+  /** The tasks whose due steps could not be worked out. */
+  readonly failures: readonly TaskFailure[];
 }
 
 /**
@@ -43,9 +46,9 @@ export interface TickReport {
  * (`parentCloses`), read again under the parent's lock. One that no longer closes is skipped, as
  * a refused dispatch is.
  */
-const closeMergedParents = async (pool: Pool, projectId: string) => {
-  for (const parent of await listOpenParents(pool, projectId)) {
-    if (!parentCloses(parent.subtasks)) continue;
+const closeMergedParents = async (pool: Pool, projectId: string): Promise<TaskFailure[]> =>
+  eachTaskOnItsOwn(await listOpenParents(pool, projectId), async (parent) => {
+    if (!parentCloses(parent.subtasks)) return;
     const merged = parent.subtasks.filter((task) => task.stage === 'done');
     await applyCommand(pool, {
       taskId: parent.id,
@@ -53,8 +56,7 @@ const closeMergedParents = async (pool: Pool, projectId: string) => {
       actor: ENGINE,
       guard: async (_task, client) => parentCloses((await buildLinksOf(client, parent.id)).subtasks)
     });
-  }
-};
+  });
 
 /** The rule's plan for a task with the project's config and members as `db` reads them now. */
 const ruledPlanIn = async (db: Pool | PoolClient, projectId: string, task: Task) => {
@@ -135,33 +137,37 @@ const learnerDue = async (pool: Pool, projectId: string): Promise<DueStep[]> => 
 /**
  * Closes parents whose sub-tasks have merged, then hands ready tasks to the builder agent within
  * lane limits, plans the specs a rule settles, and lists every agent step now due. Starting the
- * steps is left to the caller, so a scheduler can run long sessions without blocking.
+ * steps is left to the caller, so a scheduler can run long sessions without blocking. Each task is
+ * taken on its own: one that fails is returned for the log, and the others are still collected.
  */
 export const collectDueSteps = async (
   { pool }: Pick<EngineDependencies, 'pool'>,
   projectId: string
-): Promise<{ dispatched: string[]; due: DueStep[] }> => {
+): Promise<{ dispatched: string[]; due: DueStep[]; failures: TaskFailure[] }> => {
   const dispatched: string[] = [];
   const due: DueStep[] = [];
   const dueFor = (taskId: string, roles: readonly string[]) =>
     due.push(...roles.filter(isRunnerRole).map((role) => ({ taskId, role })));
 
-  await closeMergedParents(pool, projectId);
-
-  for (const taskId of await listActiveTaskIds(pool, projectId)) {
+  const collect = async (taskId: string) => {
     const context = await loadTaskContext(pool, taskId);
-    if (!context) continue;
+    if (!context) return;
     if (context.task.stage !== 'ready') {
       dueFor(taskId, await rolesDue(pool, taskId, context));
-      continue;
+      return;
     }
     const task = await dispatchReady(pool, taskId, context);
-    if (!task) continue;
+    if (!task) return;
     dispatched.push(taskId);
     dueFor(taskId, nextAgentRoles(task));
-  }
+  };
+
+  const failures = [
+    ...(await closeMergedParents(pool, projectId)),
+    ...(await eachTaskOnItsOwn(await listActiveTaskIds(pool, projectId), collect))
+  ];
   due.push(...(await learnerDue(pool, projectId)));
-  return { dispatched, due };
+  return { dispatched, due, failures };
 };
 
 /**
@@ -169,12 +175,13 @@ export const collectDueSteps = async (
  * passes are safe because runs are claimed in the database.
  */
 export const tick = async (deps: EngineDependencies, projectId: string): Promise<TickReport> => {
-  const { dispatched, due } = await collectDueSteps(deps, projectId);
+  const { dispatched, due, failures } = await collectDueSteps(deps, projectId);
   const settled = await Promise.allSettled(
     due.map(({ taskId, role }) => runAgentStep(deps, taskId, role))
   );
   return {
     dispatched,
+    failures,
     steps: settled.map((outcome, index) => ({
       ...due[index]!,
       result:

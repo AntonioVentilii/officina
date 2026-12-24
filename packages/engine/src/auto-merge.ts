@@ -2,6 +2,7 @@ import { ENGINE } from '@officina/core';
 import { appendTaskEvent, listStaleAutoMerges, type ApplyResult } from '@officina/db';
 import type { GitHubClient, RepoRef } from '@officina/github';
 import type { Pool } from 'pg';
+import { eachTaskOnItsOwn, type TaskFailure } from './each-task';
 
 /**
  * Turns a task's auto-merge off on GitHub and records it in the task's trail, which is what tells
@@ -36,18 +37,10 @@ export const cancelStaleAutoMerges = async (
   pool: Pool,
   github: Pick<GitHubClient, 'cancelAutoMerge'>,
   projectId: string
-) => {
-  const stale = await listStaleAutoMerges(pool, projectId);
-  const failures: string[] = [];
-  for (const task of stale) {
-    try {
-      await cancelTaskAutoMerge(pool, github, task);
-    } catch (error) {
-      failures.push(`${task.repo}#${task.pullRequest}: ${(error as Error).message}`);
-    }
-  }
-  if (failures.length) throw new Error(`auto-merge still on: ${failures.join('; ')}`);
-};
+): Promise<TaskFailure[]> =>
+  eachTaskOnItsOwn(await listStaleAutoMerges(pool, projectId), (task) =>
+    cancelTaskAutoMerge(pool, github, task)
+  );
 
 /**
  * Turns auto-merge off when a command just moved a task out of `merging`, whatever moved it (a
