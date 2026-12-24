@@ -8,6 +8,7 @@ import type { Run } from '../src/lib/types';
 const { default: NewRequest } = await import('../src/lib/components/NewRequest.svelte');
 const { default: RunLog } = await import('../src/lib/components/RunLog.svelte');
 const { default: TaskDrawer } = await import('../src/lib/components/TaskDrawer.svelte');
+const { default: MembersPage } = await import('../src/routes/members/+page.svelte');
 const { live } = await import('../src/lib/state/live.svelte.ts');
 const { session } = await import('../src/lib/state/session.svelte.ts');
 
@@ -84,6 +85,37 @@ describe('a run log that cannot load', () => {
     await view.click('Try again');
     expect(view.page.textContent).toContain('Reading the plan');
     expect(view.page.textContent).not.toContain('the database is away');
+    await view.close();
+  });
+});
+
+describe('an access log that cannot load', () => {
+  beforeEach(() => {
+    const [project] = signedIn().projects;
+    session.me = signedIn({
+      projects: project ? [{ ...project, can: ['see', 'see_runs', 'see_access_log'] }] : []
+    });
+  });
+
+  test('says why in its own section and loads once tried again', async () => {
+    answer = () => refused(503, 'the database is away');
+    const view = await mountComponent(MembersPage, {});
+    expect(view.page.querySelector('.log [role=alert]')?.textContent).toContain(
+      'the database is away'
+    );
+    answer = () => ({
+      events: [{ id: '1', at: '2026-01-01T00:00:00Z', member: 'Bo', text: 'signed in' }]
+    });
+    await view.click('Try again');
+    expect(view.page.querySelector('.log [role=alert]')).toBeNull();
+    expect(view.page.querySelector('.log')?.textContent).toContain('Bo signed in');
+    await view.close();
+  });
+
+  test('sends someone whose session has ended to sign in', async () => {
+    answer = () => refused(401, 'sign in first');
+    const view = await mountComponent(MembersPage, {});
+    expect(session.status).toBe('signed-out');
     await view.close();
   });
 });
