@@ -2,7 +2,7 @@
   import { isActive } from '#lib/runs.ts';
   import { goto } from '$app/navigation';
   import { ApiError, get } from '#lib/api.ts';
-  import { coalesce } from '#lib/coalesce.ts';
+  import { coalesce, LIVE_BURST_MS } from '#lib/coalesce.ts';
   import { closesDrawer, focusAfterDrawer } from '#lib/drawer.ts';
   import { inertAround } from '#lib/inert.ts';
   import { latestOnly } from '#lib/latest.ts';
@@ -78,7 +78,7 @@
     void load();
   };
 
-  const loadSoon = coalesce(() => load(), 250);
+  const loadSoon = coalesce(() => load(), LIVE_BURST_MS);
 
   $effect(() => {
     void load();

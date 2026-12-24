@@ -1,5 +1,5 @@
 import { get, post } from '#lib/api.ts';
-import { coalesce } from '#lib/coalesce.ts';
+import { coalesce, LIVE_BURST_MS } from '#lib/coalesce.ts';
 import { latestOnly } from '#lib/latest.ts';
 import { refreshesBoard, refreshesProject } from '#lib/live-events.ts';
 import { isActive } from '#lib/runs.ts';
@@ -30,13 +30,13 @@ class Board {
   proposedLearnings = $derived(this.learnings.filter((item) => item.status === 'proposed'));
   running = $derived(this.runs.filter(isActive));
 
-  #refreshSoon = coalesce(() => this.refresh(), 250);
+  #refreshSoon = coalesce(() => this.refresh(), LIVE_BURST_MS);
 
   /** The member who changed may be the one signed in, whose rights say what a refresh asks for. */
   #refreshWithSessionSoon = coalesce(async () => {
     await session.load().catch((error: Error) => toasts.show('error', error.message));
     await this.refresh();
-  }, 250);
+  }, LIVE_BURST_MS);
 
   start(projectId: string) {
     if (this.#projectId === projectId) return;
