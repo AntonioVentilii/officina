@@ -62,7 +62,7 @@ describe('scheduler', () => {
     await scheduler.stop();
   });
 
-  test('stop can wait for running steps to settle', async () => {
+  test('stop leaves the steps already running to end on their own', async () => {
     let settled = false;
     const scheduler = startScheduler({
       intervalMs: 1000,
@@ -73,7 +73,9 @@ describe('scheduler', () => {
       }
     });
     await waitFor(() => scheduler.inFlight() === 1);
-    await scheduler.stop({ waitForSteps: true });
+    await scheduler.stop();
+    expect(scheduler.inFlight()).toBe(1);
+    while (scheduler.inFlight()) await Bun.sleep(1);
     expect(settled).toBe(true);
   });
 
@@ -149,7 +151,8 @@ describe('scheduler', () => {
     expect(scheduler.passes()).toBe(1);
     held = false;
     await waitFor(() => scheduler.passes() >= 2);
-    await scheduler.stop({ waitForSteps: true });
+    await scheduler.stop();
+    while (scheduler.inFlight()) await Bun.sleep(1);
   });
 
   test('the wait before the next pass lasts until the time it is held to, at most an hour', () => {

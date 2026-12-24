@@ -33,10 +33,11 @@ export interface SchedulerOptions {
 }
 
 export interface Scheduler {
-  /** Stops scheduling new passes; optionally waits for steps already running to settle. */
-  stop(options?: { waitForSteps?: boolean }): Promise<void>;
+  /** Stops scheduling new passes and waits for the one under way, not for the steps it started. */
+  stop(): Promise<void>;
+  /** How many steps are running now. */
   readonly inFlight: () => number;
-  /** Resolves after the next pass completes, for tests and graceful startup checks. */
+  /** How many passes have ended, failed ones included. */
   readonly passes: () => number;
 }
 
@@ -135,11 +136,10 @@ export const startScheduler = (options: SchedulerOptions): Scheduler => {
   void loop();
 
   return {
-    async stop({ waitForSteps = false } = {}) {
+    async stop() {
       stopped = true;
       clearTimeout(timer);
       await currentPass;
-      if (waitForSteps) await Promise.allSettled([...inFlight.values()]);
     },
     inFlight: () => inFlight.size,
     passes: () => passes
