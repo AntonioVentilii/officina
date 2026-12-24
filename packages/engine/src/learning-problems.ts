@@ -93,8 +93,8 @@ const agentEditProblem = async (
 
 /**
  * Checks each proposed edit can be applied exactly as written, so what people accept is what
- * lands: the file exists, it is Markdown outside protected paths, and any text to replace is found
- * exactly once.
+ * lands: it is Markdown outside protected paths, and a file with text to replace exists and holds it
+ * exactly once. An edit with nothing to replace may add a new file.
  */
 export const learningProblems =
   (input: EditCheckInput) =>

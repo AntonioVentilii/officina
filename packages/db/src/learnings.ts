@@ -271,7 +271,7 @@ export const markLearningsApplied = async (db: Queryable, repo: string, prNumber
 
 /**
  * A learning pull request closed without merging is recorded as closed, once: the task it came
- * from no longer waits on it. GitHub reopens it only as a new pull request.
+ * from no longer waits on it. One reopened later on GitHub is not followed.
  */
 export const markLearningPullRequestsClosed = async (
   db: Queryable,

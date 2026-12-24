@@ -13,7 +13,7 @@ This document is the source of truth for how Officina works. Anything that contr
 5. **Risk is mechanical.** Which lane a change belongs to is decided by path rules on the actual diff, not by a model's opinion. Lanes decide which approvals are needed.
 6. **Humans and agents are interchangeable workers.** A build goes to an agent, or to a person who claims it, and can be handed back and forth. People review at the two gates and on GitHub.
 7. **Code lives in GitHub.** Officina never replaces the repository, its CI or its branch rules. Agents push to branches of their own, and Officina opens the PRs through its GitHub App and keeps the trail there.
-8. **Everything is attributed.** Every event records a human member or an agent role at a specific version.
+8. **Everything is attributed.** Every event records a human member, an agent role at a specific version, or Officina itself, for what the engine does on its own.
 9. **Consumer-agnostic.** Nothing project-specific lives in Officina. A project brings a config file and its own docs.
 10. **Agent-legible.** Officina's own docs are written for agents as first-class readers, and Officina is built with Officina as soon as it can be.
 
@@ -324,7 +324,7 @@ One key is accepted but not used yet: `setup`. Nothing reads it; it stays in the
 | `projects`, `project_roles`                                | repositories, config snapshot, agent environment, per-project roles and approval domains                                                                                                                                                                                                                                        |
 | `tasks`                                                    | kind (request or onboarding), stage, flags, lane, guards, priority, assignee, approval plans, the size allowed over its lane's limit, linked PR (the column for a linked issue is not written yet), its PR merged before merging, the request's client id, a hand-in's claim (who makes it), the model tier a maintainer forced |
 | `task_dependencies`                                        | the tasks a task waits for before it is built (its parent is `tasks.parent_id`)                                                                                                                                                                                                                                                 |
-| `task_events`                                              | append-only audit: actor (member, with the connector app it came through, or agent role + version), type, payload, timestamp                                                                                                                                                                                                    |
+| `task_events`                                              | append-only audit: actor (member, with the connector app it came through, agent role + version, or Officina itself), type, payload, timestamp                                                                                                                                                                                   |
 | `comments`                                                 | task threads, each with its author as an actor; its `spec_version` and `anchor` columns, for a comment on a spec section, are not written yet                                                                                                                                                                                   |
 | `spec_versions`                                            | immutable spec documents per task, with the paths its spec predicted and the sub-tasks of a proposed split (the task's `split_proposed` marks its current version as one)                                                                                                                                                       |
 | `approvals`                                                | member, gate, spec version or head commit, decision, note                                                                                                                                                                                                                                                                       |
@@ -390,6 +390,6 @@ Planned, and described here so the design stays whole, but not built yet:
 
 ## 16. Open questions
 
-1. Does a GitHub App installation token work as the `github_repository` `authorization_token` (it expires after an hour; sessions support rotating it)?
+1. What happens to a session longer than an hour? It starts with a GitHub App installation token as its `authorization_token`, which expires then. Sessions support rotating it, and nothing here does yet, while a session may run for two (`SESSION_DEADLINE_MS`).
 2. Which session events should be persisted in full versus summarized, given board needs and storage growth?
 3. Preview environments: generic contract (a PR comment or deployment status the chooser reads) or runner-managed?

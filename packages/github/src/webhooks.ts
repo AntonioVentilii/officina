@@ -37,7 +37,7 @@ export type WebhookAction =
       readonly by: string | null;
       readonly at: string | null;
     }
-  /** Closed without being merged; a reopened one comes back as a new pull request. */
+  /** Closed without being merged; one reopened later is not followed. */
   | { readonly kind: 'pull_request_closed'; readonly repo: string; readonly prNumber: number }
   | {
       /** A review on a pull request that asks for changes, from a bot such as Copilot or a person. */

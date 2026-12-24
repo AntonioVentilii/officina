@@ -9,7 +9,7 @@ Infrastructure for the Vici instance of Officina. Identifiers here are not secre
 | Fly.io app          | `vici-officina` (org `vici`), deployed                                                         | `https://vici-officina.fly.dev`, live. Exactly one machine (`fly scale count 1`): the scheduler runs inside it, and Fly's default high-availability pair would mean two schedulers. IPv4 (shared) and IPv6 allocated by hand after the first deploy failed to. The name `officina` is taken on Fly.                                                                                                                                                                                                                                                                                                                                                        |
 | Postgres            | `officina-pg` (org `vici`, ams, shared-cpu-1x, 1 GB)                                           | Unmanaged Fly Postgres, attached to the app as `DATABASE_URL`. Managed Postgres was tried first and destroyed: its cheapest plan is $38 a month.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | GitHub App          | **Officina Workshop**, slug `officina-workshop`, App ID `4965437`, owned by `@AntonioVentilii` | The name "Officina" is reserved on GitHub. Installable on any account. Permissions: contents, issues, pull requests read/write; checks, commit statuses and metadata read-only; no Actions, Workflows or Administration. Callback `https://vici-officina.fly.dev/auth/github/callback` (strict matching). Installed on `ViciApp/vici-app` and `ViciApp/vici-dataroom` (installation `165108978`), and on `AntonioVentilii/officina` (installation `183979113`). Webhook active. Subscribed events: check_suite, issue_comment, issues, pull_request, pull_request_review, push (push only since 2026-11-14; see Projects), status. Nothing reads `issues`. |
-| Anthropic workspace | **Officina**, `wrkspc_01GSzPabbQGWhbSVM7LQE7oV`, geo US                                        | Agents synced; per-project environment `env_01BLpDE9hPGeGhGTRfntdrQX`. No API key anywhere (federation). Monthly spend limit set; the amount is kept only in the Console.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Anthropic workspace | **Officina** (`ANTHROPIC_WORKSPACE_ID` in `fly.toml`), geo US                                  | Agents synced; per-project environment `env_01BLpDE9hPGeGhGTRfntdrQX`. No API key anywhere (federation). Monthly spend limit set; the amount is kept only in the Console.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 ## Secrets
 
@@ -17,7 +17,7 @@ Stage them without deploying: `fly secrets set --app vici-officina --stage NAME=
 
 | Secret                     | Status     | Where it comes from                                                                                                                                                                                                                                   |
 | -------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GITHUB_APP_ID`            | set        | `4965437`                                                                                                                                                                                                                                             |
+| `GITHUB_APP_ID`            | set        | The App ID above                                                                                                                                                                                                                                      |
 | `GITHUB_APP_PRIVATE_KEY`   | set        | Generated on the GitHub App settings page and piped from the downloaded file without being read; the file was moved to the Trash.                                                                                                                     |
 | `GITHUB_APP_CLIENT_SECRET` | set        | Generated on the GitHub App settings page and copied into Fly from the clipboard without being read. With `OFFICINA_TOKEN_KEY` it turns on GitHub sign-in and approving and merging as the verifier. The client ID is public and lives in `fly.toml`. |
 | `OFFICINA_TOKEN_KEY`       | set        | `openssl rand -base64 32`, piped straight into Fly. Encrypts members' GitHub tokens at rest; rotating it only means members connect GitHub again.                                                                                                     |
@@ -34,14 +34,14 @@ Without the GitHub App credentials or any Anthropic credentials the API still ru
 
 No Anthropic API key exists in production. The machine mints a short-lived OIDC token from Fly's agent socket (issuer `https://oidc.fly.io/vici`, subject `vici:vici-officina:<machine>`, audience `https://api.anthropic.com`), and the federation rule exchanges it for a short-lived access token scoped to the Officina workspace. Each identity token is single-use, so a fresh one is minted per exchange.
 
-These identifiers are public and live in `fly.toml` under `[env]`:
+These identifiers are public and live in `fly.toml` under `[env]`, the only place their values are written:
 
-| Setting                        | Value                                                                    |
-| ------------------------------ | ------------------------------------------------------------------------ |
-| `ANTHROPIC_FEDERATION_RULE_ID` | `fdrl_018jgpUk8osKSBgzbZnAna6D` (rule `officina-fly`, issuer `fly-vici`) |
-| `ANTHROPIC_ORGANIZATION_ID`    | `b4c6858e-c21f-469d-b0e7-d615481fbc2c`                                   |
-| `ANTHROPIC_SERVICE_ACCOUNT_ID` | `svac_0186Y6oZ4rytk8sDqDJiT2sV` (service account `officina-engine`)      |
-| `ANTHROPIC_WORKSPACE_ID`       | `wrkspc_01GSzPabbQGWhbSVM7LQE7oV` (workspace Officina)                   |
+| Setting                        | What it names                              |
+| ------------------------------ | ------------------------------------------ |
+| `ANTHROPIC_FEDERATION_RULE_ID` | The rule `officina-fly`, issuer `fly-vici` |
+| `ANTHROPIC_ORGANIZATION_ID`    | The Anthropic organization                 |
+| `ANTHROPIC_SERVICE_ACCOUNT_ID` | The service account `officina-engine`      |
+| `ANTHROPIC_WORKSPACE_ID`       | The workspace Officina                     |
 
 The rule only accepts tokens whose subject starts with `vici:vici-officina:` and whose `app_name` claim is `vici-officina`, so only that Fly app can assume this identity. The boot log line `anthropic credentials` reports which mode is in use.
 
@@ -92,4 +92,4 @@ Kept as the runbook for a second instance.
 
 ## Still open
 
-- Merge `.github/officina.yml` and `docs/ai/officina.md` in vici-app, then drop the machine-local config copy.
+- Drop the machine-local copy of vici-app's config: `.github/officina.yml` and `docs/ai/officina.md` are on its default branch.

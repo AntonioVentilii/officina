@@ -49,7 +49,7 @@ A request goes in as a sentence. An interviewer agent asks the follow-up questio
   what's missing                               spec and for bugs      product                to improve
 ```
 
-A maintainer can **claim the build** from the agent, before it starts or while it runs, and hand it back. Every event records who did it: a person, or an agent role at a specific version.
+A maintainer can **claim the build** from the agent, before it starts or while it runs, and hand it back. Every event records who did it: a person, an agent role at a specific version, or Officina itself.
 
 ---
 
@@ -64,7 +64,7 @@ A maintainer can **claim the build** from the agent, before it starts or while i
 | ⚙️ **Deterministic engine**       | Scheduling, state transitions, budgets, retries and recovery are plain code. Models run only inside stage agents and return typed contracts the engine validates.                                                                                                                                                      |
 | 🔐 **No keys to steal**           | Production holds no Anthropic API key: the Fly machine proves its identity with OIDC and gets a short-lived token. GitHub tokens are scoped to one repository and the permissions a role needs.                                                                                                                        |
 | 🐙 **GitHub stays the authority** | Officina opens branches and pull requests through its GitHub App and respects your CI and branch rules. Reviews left on GitHub flow back to the builder; approvals can be submitted as the verifier.                                                                                                                   |
-| 🧪 **It learns from every merge** | After each task the learner looks at what slowed it down and proposes an exact edit to the project docs or an agent prompt. People accept it, and it lands as a pull request.                                                                                                                                          |
+| 🧪 **It learns from every merge** | After each task the learner looks at what slowed it down and proposes an exact edit to the project docs or an agent prompt. People accept it: an edit to the docs lands as a pull request, one to an agent prompt is kept for Officina's maintainers.                                                                  |
 | 💸 **Budgets per lane**           | Each lane caps work in progress, diff size and spend per step; a person may allow one task a larger change. Every task shows what its runs cost.                                                                                                                                                                       |
 
 ---

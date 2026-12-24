@@ -158,8 +158,7 @@ sub-tasks have merged.
   requests changes there, the task goes back to the builder with those comments, and comes back
   through review. Officina resolves those threads once the fix is verified. A Copilot review with no
   comment on the code but a verdict (green, blue or yellow) goes back to the builder too, once: it checks
-  each point, changes what is right or finishes without a push, and answers on the pull request
-  (always for a blue one).
+  each point, changes what is right or finishes without a push, and answers on the pull request.
 - **Asking Copilot for the review.** A pull request Officina opens is opened by the GitHub App,
   which has no Copilot seat, so a branch rule asking for Copilot's review does not start it. A
   project that sets `pull_request.copilot_review: true` in `.github/officina.yml` has Officina ask
