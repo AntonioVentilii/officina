@@ -320,8 +320,8 @@ export const answeredOverviewLast = async (
                  and $2 = any(string_to_array(payload->>'by', ', '))
                  and (payload->>'overviewOnly')::boolean is true) as last
          from task_events
-         where task_id = $1 and type = 'review_recorded' and payload->>'verdict' = 'changes'
-         order by id desc limit 1`,
+         where task_id = $1 and (type = 'review_recorded' and payload->>'verdict' = 'changes'
+           or type = 'changes_requested' and payload->>'stage' = 'verifying') order by id desc limit 1`,
         [taskId, by]
       )
     ).rows[0]?.last
