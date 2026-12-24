@@ -23,7 +23,7 @@ import {
 } from '@officina/db';
 import type { Pool } from 'pg';
 import { allowanceText, allowanceView } from './allowance';
-import { approvalState, type ApprovalState } from './approval-view';
+import { approvalState, approvalView, type ApprovalState } from './approval-view';
 import { readyWait } from './build-wait';
 import { checklistLines, checklistView, type ChosenChecklist } from './checklist-view';
 import { CONFIDENTIAL } from './confidential';
@@ -90,7 +90,7 @@ const approvalLines = (
 ): string[] => {
   if (!approval.planned) return ['', 'Waiting for the approval chooser to decide who approves.'];
   const needed = [
-    `Approval needed from: ${approval.pending.map(describeRequirement).join(', ') || 'nobody (satisfied)'}`,
+    `Approval needed from: ${approvalView(approval).pending.join(', ') || 'nobody (satisfied)'}`,
     ...(approval.waived.length
       ? [
           `Waived (nobody holds the role yet): ${approval.waived.map(describeRequirement).join(', ')}`

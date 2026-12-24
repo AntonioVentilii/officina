@@ -173,6 +173,12 @@ describe.skipIf(!url)('task commands', () => {
     expect(described).toContain('Approval plan: check depth test. Ordinary change.');
     expect(described).toContain('Stage: spec_review   Lane: green');
     expect(described).toContain('Approval needed from: the requester, a maintainer');
+    // The owner's approval covers a maintainer's, so nobody waits for both.
+    await pool.query("update tasks set guards = '{secrets}' where id = $1", [taskId]);
+    expect(await describeTask(pool, { number: 1 })).toContain(
+      'Approval needed from: the requester, an owner\n'
+    );
+    await pool.query("update tasks set guards = '{}' where id = $1", [taskId]);
     expect(described).toContain('Waived (nobody holds the role yet): a product approver');
     expect(described).toContain('Next: read the spec, then: task approve --number 1');
 
