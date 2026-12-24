@@ -7,7 +7,7 @@ const commit = { sha: 'abc', branch: BRANCH };
 const answers =
   (statuses: unknown) =>
   async <T>(path: string): Promise<T> => {
-    if (path.endsWith('/check-suites?per_page=100'))
+    if (path.includes('/check-suites?'))
       return {
         check_suites: [
           { conclusion: 'success', head_branch: BRANCH, app: { name: 'Vercel' } },
@@ -44,6 +44,30 @@ describe('what already failed on a commit', () => {
     expect(failures).toEqual(['GitHub Actions: failure', 'preview: error (Build crashed)']);
   });
 
+  test('reads every page of check suites and of commit statuses', async () => {
+    const suites = Array.from({ length: 101 }, (_, index) => ({
+      conclusion: index === 100 ? 'failure' : 'success',
+      head_branch: BRANCH,
+      app: { name: `suite ${index + 1}` }
+    }));
+    const statuses = Array.from({ length: 101 }, (_, index) => ({
+      state: index === 100 ? 'failure' : 'success',
+      context: `check ${index + 1}`
+    }));
+    const get = async <T>(path: string): Promise<T> => {
+      const query = new URLSearchParams(path.split('?')[1]);
+      // GitHub's page holds 30 unless the call asks for more.
+      const size = Number(query.get('per_page') ?? 30);
+      const from = (Number(query.get('page') ?? 1) - 1) * size;
+      const page = <I>(items: I[]) => items.slice(from, from + size);
+      return { check_suites: page(suites), statuses: page(statuses) } as T;
+    };
+    expect(await failuresOn(get, 'ViciApp/vici-app', commit)).toEqual([
+      'suite 101: failure',
+      'check 101: failure'
+    ]);
+  });
+
   test('still reads the check suites where the App may not read commit statuses yet', async () => {
     const forbidden = new GitHubError(
       403,
@@ -54,6 +78,11 @@ describe('what already failed on a commit', () => {
       'GitHub Actions: failure'
     ]);
     const down = new GitHubError(502, '/repos/x/commits/abc/status', 'Bad gateway');
-    expect(failuresOn(answers(down), 'ViciApp/vici-app', commit)).rejects.toThrow('502');
+    await expect(failuresOn(answers(down), 'ViciApp/vici-app', commit)).rejects.toThrow('502');
+  });
+
+  test('does not take a spent rate limit for statuses it may not read', async () => {
+    const limited = new GitHubError(403, '/repos/x/commits/abc/status', 'rate limit', 1_000);
+    await expect(failuresOn(answers(limited), 'ViciApp/vici-app', commit)).rejects.toBe(limited);
   });
 });

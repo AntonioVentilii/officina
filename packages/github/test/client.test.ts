@@ -429,6 +429,21 @@ describe('GitHub client', () => {
     ).toBeNull();
   });
 
+  test('a file too large for the contents answer is read whole from its blob', async () => {
+    const { fetchImpl } = fakeGitHub({
+      'POST /app/installations/99/access_tokens': tokenRoute('2099-01-01T00:00:00Z'),
+      'GET /repos/ViciApp/vici-app/contents/docs/long.md': () =>
+        json({ type: 'file', content: '', encoding: 'none', sha: 'blob1' }),
+      'GET /repos/ViciApp/vici-app/git/blobs/blob1': () =>
+        json({ content: Buffer.from('# Long\n').toString('base64'), encoding: 'base64' })
+    });
+    const client = createGitHubClient({ appId: '1', privateKeyPem, fetch: fetchImpl });
+    expect(await client.readFile({ ...ref, path: 'docs/long.md', branch: 'main' })).toEqual({
+      text: '# Long\n',
+      sha: 'blob1'
+    });
+  });
+
   test('opens pull requests and surfaces GitHub errors with status and path', async () => {
     const { fetchImpl, calls } = fakeGitHub({
       'POST /app/installations/99/access_tokens': tokenRoute('2099-01-01T00:00:00Z'),

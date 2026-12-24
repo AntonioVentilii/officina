@@ -4,6 +4,12 @@ import { GitHubError } from './http';
 const contentsPath = (repo: string, path: string) =>
   `/repos/${repo}/contents/${path.split('/').map(encodeURIComponent).join('/')}`;
 
+/** A file's content as GitHub sends it; `none` stands for one too large to send, left out. */
+interface FileContent {
+  readonly content: string;
+  readonly encoding: string;
+}
+
 /** The repository's files, read and written one at a time. */
 export const createContentCalls = ({ request, installationToken }: AppAuth) => {
   /**
@@ -14,21 +20,24 @@ export const createContentCalls = ({ request, installationToken }: AppAuth) => {
     ref: RepoRef & { readonly path: string; readonly branch: string }
   ): Promise<{ text: string; sha: string } | null> => {
     const token = await installationToken(ref, { contents: 'read' });
-    try {
-      const file = await request<
-        { type?: string; content: string; encoding: string; sha: string } | unknown[]
-      >(`${contentsPath(ref.repo, ref.path)}?ref=${encodeURIComponent(ref.branch)}`, { token });
-      if (Array.isArray(file) || file.type !== 'file') return null;
-      return {
-        text: Buffer.from(file.content, file.encoding === 'base64' ? 'base64' : 'utf8').toString(
-          'utf8'
-        ),
-        sha: file.sha
-      };
-    } catch (error) {
+    const file = await request<
+      (FileContent & { readonly type?: string; readonly sha: string }) | unknown[]
+    >(`${contentsPath(ref.repo, ref.path)}?ref=${encodeURIComponent(ref.branch)}`, {
+      token
+    }).catch((error: unknown) => {
       if (error instanceof GitHubError && error.status === 404) return null;
       throw error;
-    }
+    });
+    if (file === null || Array.isArray(file) || file.type !== 'file') return null;
+    // The contents answer leaves out a file over 1 MB; its blob holds it whole.
+    const { content, encoding } =
+      file.encoding === 'none'
+        ? await request<FileContent>(`/repos/${ref.repo}/git/blobs/${file.sha}`, { token })
+        : file;
+    return {
+      text: Buffer.from(content, encoding === 'base64' ? 'base64' : 'utf8').toString('utf8'),
+      sha: file.sha
+    };
   };
 
   /** A file's text at a branch, or `null` when no file exists there. */

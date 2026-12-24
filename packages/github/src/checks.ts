@@ -1,4 +1,4 @@
-import { GitHubError } from './http';
+import { everyPage, GitHubError } from './http';
 
 /**
  * Check suite conclusions that mean the checks failed. `action_required` is not one: it waits for
@@ -77,20 +77,26 @@ export const failuresOn = async (
   ref: { readonly sha: string; readonly branch: string }
 ): Promise<string[]> => {
   const { sha, branch } = ref;
-  const suites = await get<{ check_suites?: CheckSuite[] }>(
-    `/repos/${repo}/commits/${sha}/check-suites?per_page=100`
+  const commit = `/repos/${repo}/commits/${sha}`;
+  const suites = await everyPage(
+    async (query) =>
+      (await get<{ check_suites?: CheckSuite[] }>(`${commit}/check-suites?${query}`))
+        .check_suites ?? []
   );
-  const statuses = await get<{ statuses?: CommitStatus[] }>(
-    `/repos/${repo}/commits/${sha}/status`
+  const statuses = await everyPage(
+    async (query) =>
+      (await get<{ statuses?: CommitStatus[] }>(`${commit}/status?${query}`)).statuses ?? []
   ).catch((error: unknown) => {
-    if (error instanceof GitHubError && (error.status === 403 || error.status === 404))
-      return { statuses: [] };
+    const forbidden =
+      error instanceof GitHubError &&
+      // A spent rate limit answers 403 too, and says nothing about the statuses.
+      error.resetAt === null &&
+      (error.status === 403 || error.status === 404);
+    if (forbidden) return [];
     throw error;
   });
   return [
-    ...(suites.check_suites ?? [])
-      .filter((suite) => suiteBranch(suite) === branch)
-      .map(suiteFailure),
-    ...(statuses.statuses ?? []).map(statusFailure)
+    ...suites.filter((suite) => suiteBranch(suite) === branch).map(suiteFailure),
+    ...statuses.map(statusFailure)
   ].filter((failure): failure is string => failure !== null);
 };
