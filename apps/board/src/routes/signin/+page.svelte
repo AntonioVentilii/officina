@@ -2,6 +2,7 @@
   import { goto } from '$app/navigation';
   import { ApiError, post } from '#lib/api.ts';
   import Logo from '#lib/components/Logo.svelte';
+  import TabTitle from '#lib/components/TabTitle.svelte';
   import { wordsFor } from '#lib/format.ts';
   import { returnPath } from '#lib/return-path.ts';
   import { session } from '#lib/state/session.svelte.ts';
@@ -81,6 +82,7 @@
 <div class="page">
   <div class="card">
     <Logo size={48} />
+    <TabTitle name="Sign in" />
     <h1 class="page-title">Officina</h1>
     {#if status === 'working'}
       <p class="muted">Signing you in…</p>

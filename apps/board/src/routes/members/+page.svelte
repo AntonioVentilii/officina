@@ -4,6 +4,7 @@
   import { get, post } from '#lib/api.ts';
   import MemberAvatar from '#lib/components/MemberAvatar.svelte';
   import MemberName from '#lib/components/MemberName.svelte';
+  import PageTitle from '#lib/components/PageTitle.svelte';
   import { ago, dateTime } from '#lib/format.ts';
   import { latestOnly } from '#lib/latest.ts';
   import { refreshesProject } from '#lib/live-events.ts';
@@ -84,7 +85,7 @@
 
 <div class="page">
   <header>
-    <h1 class="page-title">Members</h1>
+    <PageTitle name="Members" />
     <p class="muted">
       Who is in this project and how far each person got: whether they used their invite, when they
       last opened the board and whether they added Officina to Claude. Owners can send a fresh link

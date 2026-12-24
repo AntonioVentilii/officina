@@ -1,6 +1,7 @@
 <script lang="ts">
   import { PlugZap } from '@lucide/svelte';
   import { get, post } from '#lib/api.ts';
+  import PageTitle from '#lib/components/PageTitle.svelte';
   import { ago, wordsFor } from '#lib/format.ts';
   import { clock } from '#lib/state/clock.svelte.ts';
   import { toasts } from '#lib/state/toasts.svelte.ts';
@@ -92,7 +93,7 @@
 
 <div class="page">
   <header>
-    <h1 class="page-title">{asking ? 'Connect an app' : 'Connected apps'}</h1>
+    <PageTitle name={asking ? 'Connect an app' : 'Connected apps'} />
   </header>
   <section>
     {#if failure}

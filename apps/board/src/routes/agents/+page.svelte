@@ -2,6 +2,7 @@
   import { goto } from '$app/navigation';
   import { session } from '#lib/state/session.svelte.ts';
   import AgentAvatar from '#lib/components/AgentAvatar.svelte';
+  import PageTitle from '#lib/components/PageTitle.svelte';
   import RunRow from '#lib/components/RunRow.svelte';
   import { money, tokenParts } from '#lib/format.ts';
   import { board } from '#lib/state/board.svelte.ts';
@@ -16,7 +17,7 @@
 
 <div class="page">
   <header>
-    <h1 class="page-title">Agents</h1>
+    <PageTitle name="Agents" />
     <p class="muted">
       {board.running.length
         ? `${board.running.length} working right now.`

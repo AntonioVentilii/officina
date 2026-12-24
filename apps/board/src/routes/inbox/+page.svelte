@@ -13,6 +13,7 @@
   } from '@lucide/svelte';
   import LaneChip from '#lib/components/LaneChip.svelte';
   import MemberAvatar from '#lib/components/MemberAvatar.svelte';
+  import PageTitle from '#lib/components/PageTitle.svelte';
   import { since } from '#lib/format.ts';
   import { board } from '#lib/state/board.svelte.ts';
   import { clock } from '#lib/state/clock.svelte.ts';
@@ -53,7 +54,7 @@
 
 <div class="page">
   <header>
-    <h1 class="page-title">Inbox</h1>
+    <PageTitle name="Inbox" />
     <p class="muted">Everything that is waiting on you, oldest first within each group.</p>
   </header>
 
