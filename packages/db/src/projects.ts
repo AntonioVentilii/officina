@@ -31,6 +31,11 @@ export const upsertMember = async (
   ).rows[0]!.id;
 };
 
+/**
+ * Registers a project, or brings the one of this repository up to date. GitHub does not tell letter
+ * case apart in a repository's name, so it is the same project however the name is typed, and keeps
+ * the spelling it was first registered with.
+ */
 export const upsertProject = async (
   db: Queryable,
   input: {
@@ -45,7 +50,8 @@ export const upsertProject = async (
   (
     await db.query<{ id: string }>(
       `insert into projects (workspace_id, name, github_repo, github_installation_id, default_branch, config)
-       values ($1, $2, $3, $4, $5, $6)
+       values ($1, $2, coalesce((select p.github_repo from projects p
+           where p.workspace_id = $1 and lower(p.github_repo) = lower($3)), $3), $4, $5, $6)
        on conflict (workspace_id, github_repo) do update set
          name = excluded.name,
          github_installation_id = excluded.github_installation_id,
