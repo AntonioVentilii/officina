@@ -625,6 +625,26 @@ describe.skipIf(!url)('learning decisions', () => {
     expect([...github.open]).toEqual([branchForLearning(rewritten!)]);
   });
 
+  test("a learning whose first word is a name keeps it in its pull request's title", async () => {
+    const learning = await propose('docs');
+    const titleOf = async (title: string) => {
+      await pool.query("update learnings set title = $2, status = 'proposed' where id = $1", [
+        learning.id,
+        title
+      ]);
+      const github = fakeGitHub();
+      await decide(pool, github.port, owner(), {
+        id: learning.id,
+        decision: 'accept',
+        rewrittenAt: null
+      });
+      return github.calls.find((call) => call.method === 'openPullRequest')?.args.title;
+    };
+    expect(await titleOf('CI runs the locale check')).toBe('docs(ai): CI runs the locale check');
+    expect(await titleOf('GitHub hides old checks')).toBe('docs(ai): GitHub hides old checks');
+    expect(await titleOf('A rule for dates')).toBe('docs(ai): a rule for dates');
+  });
+
   test('an accept that failed halfway can be accepted again, writing the edit once', async () => {
     const learning = await propose('docs');
     const github = fakeGitHub({ failOpening: 1 });

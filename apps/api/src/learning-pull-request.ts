@@ -1,4 +1,4 @@
-import { branchForLearning } from '@officina/core';
+import { INPUT_LIMITS, branchForLearning } from '@officina/core';
 import type { LearningRow, ProjectRecord } from '@officina/db';
 import type { GitHubClient, RepoRef } from '@officina/github';
 import { taskLink } from '@officina/engine';
@@ -38,9 +38,13 @@ export const applyEdit = (
 
 /** Agent docs learnings say so in their scope, so they read as changes to `docs/ai` in the history. */
 const titleFor = (learning: LearningRow) => {
-  const summary = learning.title.charAt(0).toLowerCase() + learning.title.slice(1);
+  // A first word such as "CI", "AGENTS.md" or "GitHub" is a name, not a capital that starts a sentence.
+  const name = /^\p{Lu}\S*[\p{Lu}\d]/u.test(learning.title);
+  const summary = name
+    ? learning.title
+    : learning.title.charAt(0).toLowerCase() + learning.title.slice(1);
   const scope = learning.target === 'docs' ? 'ai' : 'learning';
-  return `docs(${scope}): ${summary}`.slice(0, 120);
+  return `docs(${scope}): ${summary}`.slice(0, INPUT_LIMITS.prTitle.max);
 };
 
 /** A learning's pull request, and the commit Officina wrote on its branch when it wrote one. */
