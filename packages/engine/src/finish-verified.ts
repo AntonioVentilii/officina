@@ -10,7 +10,6 @@ import {
   expectedHead,
   handedToGitHub,
   hasTaskEvent,
-  loadTask,
   loadTaskContext,
   type StoredTaskContext
 } from '@officina/db';
@@ -18,7 +17,7 @@ import type { GitHubClient, RepoRef } from '@officina/github';
 import type { Pool } from 'pg';
 import { eachTaskOnItsOwn, type TaskFailure } from './each-task';
 import { closeForwardedReviews } from './forwarded-reviews';
-import { hasPendingBotComments } from './github-feedback';
+import { freeOfHold, hasPendingBotComments } from './github-feedback';
 import { autoMergeOnGitHub, awaitMerge, holdMerge } from './merge-handoff';
 import { approveOnGitHub, verifierAccount, type OnBehalf } from './on-behalf';
 import { implementedStatus, syncSpecStatus } from './spec-status';
@@ -183,10 +182,18 @@ const handOff = async (
   return onBehalf ? handOffVerified(pool, onBehalf, result) : true;
 };
 
+/** The task as it stands now, while it is still in merging at the head `seen` and nobody holds it. */
+const stillToHandOver = async (pool: Pool, seen: Task): Promise<Task | null> => {
+  const current = await loadTaskContext(pool, seen.id);
+  if (!freeOfHold(current) || current.task.stage !== 'merging') return null;
+  return current.task.headSha === seen.headSha ? current.task : null;
+};
+
 /**
  * Marks the spec Implemented once the result is verified, by people or, in a green lane that opts
  * in, automatically: the final commit before merge, as the spec workflow asks. Then approves as the
- * verifier and hands the merge to GitHub or to a person (`autoMergeOnGitHub`, `awaitMerge`).
+ * verifier and hands the merge to GitHub or to a person (`autoMergeOnGitHub`, `awaitMerge`). A task
+ * blocked or paused waits for all of it until the hold ends.
  */
 const finishVerifiedSpec = async (
   pool: Pool,
@@ -201,20 +208,26 @@ const finishVerifiedSpec = async (
   // or threads, and the scheduler's catch-up applies what the webhook would have.
   const opened = await github.pullRequest({ ...ref, pullRequest });
   if (opened.state !== 'open') return;
+  if (!freeOfHold(context)) {
+    // Nothing is written or handed over until the hold ends, but auto-merge may be on already, so a
+    // head nobody verified still has to turn it off.
+    await verifiedHead(pool, github, merging);
+    return;
+  }
   await writeVerified(pool, github, merging);
-  // A review may have sent the task back while the GitHub calls above ran; acting on the
-  // context loaded before them would approve a head that is no longer accepted.
-  const current = await loadTask(pool, taskId);
-  if (current?.task.stage !== 'merging' || current.task.headSha !== context.task.headSha) return;
+  // A review may have sent the task back, or a person paused it, while the GitHub calls above ran;
+  // acting on the context loaded before them would approve a head that is no longer accepted.
+  const current = await stillToHandOver(pool, context.task);
+  if (!current) return;
   // After the status commit, so the approval covers the final head.
   const head = await verifiedHead(pool, github, merging);
   if (!head) return;
   // A review bot's comment still settling may send the work back: nothing is handed to GitHub yet.
   if (await hasPendingBotComments(pool, context)) return;
-  const taskHead = current.task.headSha;
-  const autoMerge = mergesOnItsOwn(config, current.task);
-  // A bot's comment arrived after the check above, or the task moved: neither handed to GitHub
-  // nor to a person.
+  const taskHead = current.headSha;
+  const autoMerge = mergesOnItsOwn(config, current);
+  // A bot's comment arrived after the check above, or the task moved or was held: neither handed to
+  // GitHub nor to a person.
   if (!(await handOff(pool, github, { ...merging, head, taskHead, autoMerge }, onBehalf))) return;
   // Sent back while it was approved: neither handed to GitHub nor to a person (both checked under
   // the task's row lock).

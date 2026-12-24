@@ -4,11 +4,12 @@ import {
   autoMergeSpent,
   hasEventSinceMerging,
   hasTaskEvent,
+  loadTaskContext,
   whileTaskAt,
   type StoredTaskContext
 } from '@officina/db';
 import type { Pool } from 'pg';
-import { hasPendingBotComments } from './github-feedback';
+import { freeOfHold, hasPendingBotComments } from './github-feedback';
 
 /**
  * Records that the pull request holds a commit nobody verified, once per such head: it must not be
@@ -58,14 +59,14 @@ export const awaitMerge = async (
  * as unsettled and `cancelStaleAutoMerges` turns it off before a person is asked to merge.
  *
  * `false` says nothing was asked of GitHub and nothing should follow: a review bot's comment is
- * still settling, or the task moved. Checked after the attempt: the webhook records a comment
- * before the hold it turns auto-merge off for, so a hold seen here comes with its comment, and
- * auto-merge stays off until it is dealt with.
+ * still settling, or the task moved, or is blocked or paused. The comments are checked after the
+ * attempt: the webhook records a comment before the hold it turns auto-merge off for, so a hold seen
+ * here comes with its comment, and auto-merge stays off until it is dealt with.
  *
  * Only while the task is still in merging at the head it was checked at, under its row lock, and
- * both checks with it: a review that sends the work back meanwhile waits for the attempt to be
+ * every check with it: a review that sends the work back meanwhile waits for the attempt to be
  * recorded, and then turns auto-merge off, and a second pass waits for it and then finds it.
- * Nothing is asked of GitHub once the task has moved.
+ * Nothing is asked of GitHub once the task has moved or a person holds it.
  */
 export const autoMergeOnGitHub = async (
   pool: Pool,
@@ -79,6 +80,7 @@ export const autoMergeOnGitHub = async (
   const taskId = input.context.task.id;
   const at = { taskId, stage: 'merging', headSha: input.taskHead };
   const tried = await whileTaskAt(pool, at, async (client) => {
+    if (!freeOfHold(await loadTaskContext(client, taskId))) return false;
     if (await autoMergeSpent(client, taskId)) return true;
     if (await hasPendingBotComments(client, input.context)) return false;
     try {

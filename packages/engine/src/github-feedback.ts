@@ -218,7 +218,7 @@ export const forwardSettledComments = async (
 type HeldReviewPort = Pick<GitHubClient, 'cancelAutoMerge' | 'pullRequest'>;
 
 /** A task on a repository Officina is installed on, neither blocked nor paused. */
-const freeOfHold = (
+export const freeOfHold = (
   context: StoredTaskContext | null
 ): context is StoredTaskContext & { installationId: number } =>
   context !== null &&
