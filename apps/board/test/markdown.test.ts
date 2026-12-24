@@ -19,6 +19,11 @@ const attributesOf = (holder: ReturnType<typeof rendered>) =>
   [...holder.querySelectorAll('*')].flatMap((element) => element.getAttributeNames());
 
 describe('renderMarkdown', () => {
+  test('a task list says what is done and what is not', () => {
+    const items = rendered('- [x] first\n- [ ] second').querySelectorAll('li');
+    expect([...items].map((item) => item.textContent)).toEqual(['☑ first', '☐ second']);
+  });
+
   test('ordinary Markdown keeps its headings, lists, https links and code', () => {
     const holder = rendered(
       [
