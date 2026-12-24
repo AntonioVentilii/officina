@@ -1519,13 +1519,17 @@ describe.skipIf(!url)('engine', () => {
       assignee: { kind: 'member', memberId: seeded.ownerId },
       blocked: null
     });
-    const { rows } = await pool.query<{ status: string; error: string }>(
-      `select status, result->>'error' as error from runs where task_id = $1
-         and agent_role = 'builder'`,
+    const { rows } = await pool.query<{ status: string; error: string; cost: number }>(
+      `select status, result->>'error' as error, list_cost_cents as cost from runs
+       where task_id = $1 and agent_role = 'builder'`,
       [taskId]
     );
     expect(rows).toEqual([
-      { status: 'failed', error: 'a member took the build over while this run was in progress' }
+      {
+        status: 'failed',
+        error: 'a member took the build over while this run was in progress',
+        cost: 12
+      }
     ]);
   });
 
