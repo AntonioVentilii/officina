@@ -16,6 +16,7 @@ import { PINNED_MODELS, PROMPTS_DIR, trialAgent } from '@officina/runner';
 import { Pool } from 'pg';
 import {
   applyOrThrow,
+  createReadyTask,
   createTaskInChoosing,
   createTaskInMerging,
   createTaskInReviewing,
@@ -188,6 +189,54 @@ describe.skipIf(!url)('a role trial plan', () => {
     expect(plan.brief).toContain('src/lib/constants/messages/en.ts');
     expect(plan.brief).not.toContain('src/later.ts');
     expect(plan.caveats).toEqual([CONFIG_CAVEAT]);
+  });
+
+  /** A task whose first push, at `big1`, the size check held, answered with one of its options. */
+  const heldForSize = async (pick: 'split' | 'allowance') => {
+    const paths = ['src/lib/constants/messages/en.ts'];
+    const { id } = await createReadyTask(pool, seeded, 'Fix copy', paths);
+    const builder = { kind: 'agent', role: 'builder' } as const;
+    await applyOrThrow(
+      pool,
+      id,
+      { type: 'dispatch', assignee: builder, openInLane: 0 },
+      { kind: 'engine' }
+    );
+    const held = await applyOrThrow(
+      pool,
+      id,
+      {
+        type: 'push',
+        headSha: 'big1',
+        changedPaths: paths,
+        addedPaths: [],
+        catalogPages: {},
+        diffLines: 50_000
+      },
+      { ...builder, version: 1 }
+    );
+    const option = held.task.blocked?.[pick]?.option;
+    if (!option) throw new Error('the size check held nothing');
+    await applyOrThrow(pool, id, { type: 'answer', text: 'This one.', option }, seeded.owner);
+    return id;
+  };
+
+  test('the chooser of a task whose only push was held for its size reads the default branch', async () => {
+    const taskId = await heldForSize('split');
+    const runId = await pastRun(taskId, 'spec_review', 'chooser', {});
+
+    const plan = await planRoleTrial(pool, await inputFor(runId));
+
+    expect(plan.repository).toEqual({ branch: 'main', commit: null });
+  });
+
+  test('the spec reviewer reads the push a person allowed over the size limit', async () => {
+    const taskId = await heldForSize('allowance');
+    const runId = await pastRun(taskId, 'reviewing', 'reviewer_spec', { verdict: 'approve' });
+
+    const plan = await planRoleTrial(pool, await inputFor(runId));
+
+    expect(plan.repository.commit).toBe('big1');
   });
 
   test('a reviewer that started before any pull request was linked names none', async () => {
