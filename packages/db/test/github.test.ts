@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
+import { ENGINE } from '@officina/core';
 import { Pool } from 'pg';
 import {
   appendTaskEvent,
@@ -119,5 +120,10 @@ describe.skipIf(!url)('bot comments', () => {
     expect(await unhandledBotComments(pool, taskId, 0)).toEqual([
       { commentId: 31, by: 'claude[bot]', body: 'Final: one finding.' }
     ]);
+
+    // Once a push replaced the head that comment was about, a late edit of it brings nothing back.
+    await appendTaskEvent(pool, { taskId, actor: ENGINE, type: 'pushed', payload: {} });
+    await edit('Claude is still working...', '2026-11-14T10:01:00Z');
+    expect(await unhandledBotComments(pool, taskId, 0)).toEqual([]);
   });
 });
