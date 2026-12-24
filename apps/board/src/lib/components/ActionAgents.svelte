@@ -40,7 +40,7 @@
       <button class="btn" onclick={onwatch}>Watch live</button>
     {/if}
   </div>
-  {#if actions.work && actions.mode !== 'cancel'}<Working work={actions.work} />{/if}
+  {#if actions.work && !actions.cancelling}<Working work={actions.work} />{/if}
 </section>
 
 <style>

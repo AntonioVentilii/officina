@@ -96,7 +96,7 @@
     </div>
   </div>
 
-  {#if actions.work && actions.mode !== 'cancel'}<Working work={actions.work} />{/if}
+  {#if actions.work && !actions.cancelling}<Working work={actions.work} />{/if}
   <!-- Hidden, not removed, while at work: a hand-in that fails keeps what was written in it. -->
   <div class="controls" class:away={actions.busy}>
     {#if writing}

@@ -63,6 +63,14 @@ export class TaskActions {
   }
 
   /**
+   * Whether the form to cancel is on screen, with the status line of what is at work inside it. It
+   * may be open and not drawn: nobody may cancel while a build is handed in.
+   */
+  get cancelling(): boolean {
+    return this.mode === 'cancel' && this.can('cancel');
+  }
+
+  /**
    * Sends one action and shows it at work until a reload lands: only that says whether it went
    * through, so the buttons never come back on a task the server already moved. Says whether the
    * action was taken.
