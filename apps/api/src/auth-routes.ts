@@ -119,7 +119,7 @@ interface GitHubAnswer {
   readonly state: string;
 }
 
-/** GitHub's answer to the flow this browser started, or `null` when it is not one. */
+/** GitHub's answer to the flow this browser started, or why it is none, as the sign-in page words it. */
 const answerTo = (
   request: Request,
   { code, state }: Record<string, unknown>
