@@ -156,6 +156,12 @@
     color: var(--text-2);
   }
 
+  /* The ring goes round the whole box, icon included, in place of the input's own. */
+  .search:focus-within {
+    outline: 2px solid var(--focus, var(--text));
+    outline-offset: 2px;
+  }
+
   .search input {
     flex: 1;
     min-width: 0;

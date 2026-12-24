@@ -283,8 +283,9 @@ button {
   cursor: pointer;
 }
 
+/* A ground of another colour than the page's (the sidebar, the yellow block) sets its own --focus. */
 :focus-visible {
-  outline: 2px solid var(--text);
+  outline: 2px solid var(--focus, var(--text));
   outline-offset: 2px;
 }
 
