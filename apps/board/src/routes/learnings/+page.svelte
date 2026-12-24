@@ -38,7 +38,7 @@
   <div class="tabs" role="group" aria-label="Status">
     {#each FILTERS as item (item.id)}
       <button
-        class="tab"
+        class="tab counted"
         class:on={filter === item.id}
         aria-pressed={filter === item.id}
         onclick={() => (filter = item.id)}
@@ -86,20 +86,6 @@
     border-bottom: 1px solid var(--rule);
   }
 
-  .tabs button {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 6px;
-    padding: 4px 0 8px;
-    margin-bottom: -1px;
-  }
-
-  .count {
-    font-size: 15px;
-    font-weight: 300;
-    font-stretch: 75%;
-  }
-
   .list {
     display: flex;
     flex-direction: column;
@@ -112,22 +98,6 @@
     gap: 4px;
     padding: 28px 0;
     color: var(--text-2);
-  }
-
-  /* Tecnica: the tabs in condensed capitals, their numbers in mono. */
-  :global([data-look='tecnica']) .count {
-    font-size: 12px;
-    font-weight: 400;
-    font-stretch: normal;
-    line-height: 1.5;
-  }
-
-  :global([data-look='tecnica']) .tabs button {
-    font-family: var(--font-display);
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    font-size: 13px;
   }
 
   @media (max-width: 720px) {

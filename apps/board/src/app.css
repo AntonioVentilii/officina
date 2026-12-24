@@ -522,6 +522,21 @@ textarea.field {
   border-bottom-color: var(--rule);
 }
 
+/* One with how many it holds, in a row ruled underneath: the chosen one's rule covers the row's. */
+.tab.counted {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: -1px;
+  padding-bottom: 8px;
+}
+
+.tab.counted .count {
+  font-size: 15px;
+  font-weight: 300;
+  font-stretch: 75%;
+}
+
 /* Status words: narrow capitals, never a coloured lozenge. */
 .pill {
   display: inline-flex;
@@ -602,6 +617,20 @@ textarea.field {
   font-weight: 400;
   font-stretch: normal;
   line-height: 1.5;
+}
+
+:root[data-look='tecnica'] .tab.counted {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+:root[data-look='tecnica'] .tab.counted .count {
+  font-size: 12px;
+  font-weight: 400;
+  font-stretch: normal;
 }
 
 :root[data-look='tecnica'] .you {

@@ -15,16 +15,16 @@
 </script>
 
 <dl class="facts">
-  <dt>Opened</dt>
+  <dt class="narrow-caps">Opened</dt>
   <dd title={dateTime(task.createdAt)}>{ago(task.createdAt, clock.now)}</dd>
-  <dt>In this stage</dt>
+  <dt class="narrow-caps">In this stage</dt>
   <dd>since {ago(task.stageSince, clock.now)}</dd>
-  <dt>Risk</dt>
+  <dt class="narrow-caps">Risk</dt>
   <dd><LaneChip lane={task.lane} showStandard named /></dd>
-  <dt>Changes what people see</dt>
+  <dt class="narrow-caps">Changes what people see</dt>
   <dd>{task.userVisible ? 'Yes' : 'No'}</dd>
   {#if task.pullRequestUrl}
-    <dt>Pull request</dt>
+    <dt class="narrow-caps">Pull request</dt>
     <dd>
       <a class="link" href={task.pullRequestUrl} target="_blank" rel="noopener noreferrer"
         >#{task.pullRequest} on GitHub</a
@@ -32,7 +32,7 @@
     </dd>
   {/if}
   {#if task.learningPullRequests.length}
-    <dt>Learning pull requests</dt>
+    <dt class="narrow-caps">Learning pull requests</dt>
     <dd>
       {#each task.learningPullRequests as pr, index (pr.number)}{#if index},
         {/if}<a class="link" href={pr.url} target="_blank" rel="noopener noreferrer">#{pr.number}</a
@@ -41,15 +41,15 @@
     </dd>
   {/if}
   {#if session.technical}
-    <dt>Agent cost</dt>
+    <dt class="narrow-caps">Agent cost</dt>
     <dd class="num">{money(cost) || '$0.00'}</dd>
   {/if}
   {#if task.fixRounds}
-    <dt>Fix rounds</dt>
+    <dt class="narrow-caps">Fix rounds</dt>
     <dd>{task.fixRounds}</dd>
   {/if}
   {#if task.headSha && task.repo}
-    <dt>Head commit</dt>
+    <dt class="narrow-caps">Head commit</dt>
     <dd>
       <a
         class="mono link"
@@ -78,10 +78,6 @@
   }
 
   dt {
-    font-size: 11.5px;
-    font-stretch: 85%;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
     color: var(--text-2);
   }
 

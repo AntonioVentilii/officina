@@ -88,12 +88,6 @@
     width: 100%;
   }
 
-  .buttons {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-  }
-
   p {
     margin: 0;
     font-size: 13px;
