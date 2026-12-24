@@ -1,5 +1,6 @@
 import { appendRunEvent } from '@officina/db';
-import type { ManagedAgentsPort } from '@officina/runner';
+import type { ManagedAgentsPort, SessionEvent } from '@officina/runner';
+import type { Pool } from 'pg';
 import type { GitHubPort, Step } from './step';
 
 /** How many times a run's token is revoked before giving up, and the wait that grows between. */
@@ -43,6 +44,13 @@ export interface LiveRuns {
    */
   stopAll(deadlineMs: number): Promise<boolean>;
 }
+
+/**
+ * Writes a session's events to its run's log. The log is for people to read: an event it cannot
+ * hold must not end the run, which still has its refs to check and its result to apply.
+ */
+export const runEventLog = (pool: Pool, runId: string) => (event: SessionEvent) =>
+  appendRunEvent(pool, runId, event.type, event).catch(() => {});
 
 interface Run {
   readonly token: string | null;

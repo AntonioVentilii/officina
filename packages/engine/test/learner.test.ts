@@ -19,7 +19,7 @@ import { backendPid, untilWaitingOn } from '../../db/test/locks';
 import { applyOrThrow, createTaskInMerging, resetAndSeed, type Seeded } from '../../db/test/seed';
 import { createFakePort, idle, toolUse } from '../../runner/test/fake-port';
 import { parseProjectConfig, type AgentOutput } from '@officina/core';
-import { collectDueSteps, learningProblems, runAgentStep } from '../src';
+import { collectDueSteps, createLiveRuns, learningProblems, runAgentStep } from '../src';
 import { gitHubWith } from './fake-github';
 
 const url = process.env.TEST_DATABASE_URL;
@@ -330,6 +330,54 @@ describe.skipIf(!url)('learner', () => {
     expect(await learnerRunStatus(taskId)).toEqual(['failed']);
     expect((await listLearnings(pool, seeded.projectId))[0]).toMatchObject({ rewrite: 'failed' });
     expect((await collectDueSteps({ pool }, seeded.projectId)).due).toEqual([]);
+  });
+
+  test('a learner run whose log cannot be written still applies its result', async () => {
+    const { taskId } = await staleLearning();
+    await pool.query(`
+      create function refuse_event() returns trigger language plpgsql as
+        $$ begin raise exception 'the log refused the event'; end $$;
+      create trigger refuse_event before insert on run_events for each row
+        execute function refuse_event();`);
+    const agents = createFakePort(() => [
+      toolUse({ learnings: [learning({})] }),
+      idle('requires_action'),
+      idle('end_turn')
+    ]);
+    const deps = { pool, github: fakeGitHub(), agents, publicUrl: 'x' };
+    expect(await runAgentStep(deps, taskId, 'learner')).toEqual({ status: 'applied' });
+    expect(await learnerRunStatus(taskId)).toEqual(['succeeded']);
+  });
+
+  test('a run whose clean-up fails too is still finished, so the role is free again', async () => {
+    const { taskId } = await staleLearning();
+    await pool.query(`
+      create function refuse_failing() returns trigger language plpgsql as
+        $$ begin raise exception 'the store refused the failure'; end $$;
+      create trigger refuse_failing before update on learnings for each row
+        when (new.rewrite = 'failed') execute function refuse_failing();`);
+    const agents = createFakePort(() => [
+      async () => {
+        throw new Error('the stream broke');
+      }
+    ]);
+    const deps = { pool, github: fakeGitHub(), agents, publicUrl: 'x' };
+    await expect(runAgentStep(deps, taskId, 'learner')).rejects.toThrow('refused the failure');
+    expect(await learnerRunStatus(taskId)).toEqual(['failed']);
+  });
+
+  test('a shutdown during a learner run interrupts its session', async () => {
+    const { taskId } = await staleLearning();
+    const agents = createFakePort(() => [
+      async () => {
+        await liveRuns.stopAll(1_000);
+      },
+      idle('end_turn')
+    ]);
+    const github = fakeGitHub();
+    const liveRuns = createLiveRuns({ agents, github });
+    await runAgentStep({ pool, github, agents, publicUrl: 'x', liveRuns }, taskId, 'learner');
+    expect(agents.log).toContain('send sesn_1 user.interrupt');
   });
 
   test('a rewrite whose result fails to be stored still records what its session used', async () => {
