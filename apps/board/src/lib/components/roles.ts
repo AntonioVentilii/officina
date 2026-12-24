@@ -6,7 +6,8 @@ import { HUES } from '#lib/hues.ts';
  * Fucina a small drawing of what the role does, animated while it runs, on a tile of its hue. Each
  * survives greyscale, small sizes and colour blindness: in Fucina the drawing tells roles apart and
  * the hue only adds to it. The interviewer, the spec writer and the builder share the hue of the
- * column they work in (stages.ts); the others have their own.
+ * column they work in (stages.ts), and the two reviewers those of Check and Done; the others have
+ * one of their own.
  */
 const ROLE_MARKS = {
   interviewer: { shape: 'circle', code: 'INT', hue: HUES.blue },
