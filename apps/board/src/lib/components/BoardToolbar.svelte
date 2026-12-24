@@ -306,7 +306,8 @@
       padding-bottom: 16px;
     }
 
-    .toolbar :global(.page-title) {
+    /* Global, so a look's own size for its titles outranks it here as on every other page. */
+    :global(.toolbar .page-title) {
       font-size: 56px;
     }
 

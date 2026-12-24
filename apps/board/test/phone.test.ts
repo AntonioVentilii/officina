@@ -19,13 +19,13 @@ afterEach(() => {
   session.projectId = null;
 });
 
-/** What a drawn component's style comes to on a phone, in one look. */
+/** What a drawn component's style comes to on a phone, in one look, over the board's own styles. */
 const onPhone = (html: string, component: string, look: string) => {
   // jsdom has no width to match, so the phone's rules are made to apply.
-  const css = stylesOf(`lib/components/${component}.svelte`).replaceAll(
-    '@media (max-width: 720px)',
-    '@media all'
-  );
+  const css = ['app.css', `lib/components/${component}.svelte`]
+    .map(stylesOf)
+    .join('\n')
+    .replaceAll('@media (max-width: 720px)', '@media all');
   const { window } = new JSDOM(`<html data-look="${look}"><style>${css}</style>${html}</html>`);
   return (selector: string) => {
     const element = window.document.querySelector(selector);
@@ -58,5 +58,15 @@ test("the board's filters reach the edges of a phone and no further, in every lo
     const { marginLeft, marginRight } = styles('.filters');
     expect([look, marginLeft, marginRight]).toEqual([look, `-${paddingLeft}`, `-${paddingRight}`]);
   }
+  await view.close();
+});
+
+test("the board's title is no larger on a phone than the look makes it", async () => {
+  const filter = { query: '', onlyMine: false, lanes: [], showClosed: false };
+  const view = await mountComponent(BoardToolbar, { filter, onrequest: () => {} });
+  const sizes = LOOKS.map(
+    (look) => onPhone(view.page.innerHTML, 'BoardToolbar', look)('.page-title').fontSize
+  );
+  expect(sizes).toEqual(['48px', '56px', '28px']);
   await view.close();
 });
