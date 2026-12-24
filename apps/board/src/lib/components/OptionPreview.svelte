@@ -107,8 +107,13 @@
     overflow: auto;
     padding: 10px 12px;
     background: var(--panel);
-    --focus: var(--text);
     border: 1px solid var(--border);
+  }
+
+  /* What a sample holds is drawn on its panel; the ring round the sample itself, or round a mock's
+     frame, is on whatever holds the preview, so it keeps that ground's colour. */
+  .sample > :global(*) {
+    --focus: var(--text);
   }
 
   .mock {

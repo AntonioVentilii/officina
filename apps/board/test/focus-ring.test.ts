@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
+import { compile } from 'svelte/compiler';
 
 const read = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
 
@@ -80,6 +81,34 @@ describe('the ring round what has the focus', () => {
             contrast(colour(look, theme, ring), colour(look, theme, ground))
           ).toBeGreaterThanOrEqual(3);
     });
+
+  test('stands out round a preview on the yellow block, and round a link inside it', () => {
+    const preview = compile(read('lib/components/OptionPreview.svelte'), {
+      css: 'external',
+      cssHash: () => 'scoped'
+    }).css?.code;
+    const { window } = new JSDOM(`<style>${PANEL}${preview}</style>
+      <section class="action-panel next mine">
+        <iframe class="sample mock scoped"></iframe>
+        <div class="sample scoped"><p><a href="/">A link</a></p></div>
+      </section>`);
+    const ringOf = (selector: string) => {
+      const element = window.document.querySelector(selector);
+      if (!element) throw new Error(`nothing is drawn as ${selector}`);
+      return window.getComputedStyle(element).getPropertyValue('--focus').trim() || PAGE_RING;
+    };
+    for (const look of ['fucina', 'modernista'])
+      for (const theme of ['light', 'dark'])
+        for (const [selector, ground] of [
+          ['iframe', 'var(--accent)'],
+          ['div.sample', 'var(--accent)'],
+          ['a', 'var(--panel)']
+        ] as const)
+          expect(
+            contrast(colour(look, theme, ringOf(selector)), colour(look, theme, ground)),
+            `${selector} in ${look}, ${theme}`
+          ).toBeGreaterThanOrEqual(3);
+  });
 
   test('is drawn round the search box, whose input has none of its own', () => {
     expect(read('lib/components/BoardToolbar.svelte')).toMatch(
