@@ -561,6 +561,9 @@ describe.skipIf(!url)('connector for Claude', () => {
     expect(missing).toMatchObject({ isError: true });
     const invalid = await tool(token, 'show_task', { number: 'one' });
     expect(invalid.isError).toBe(true);
+    const beyond = await tool(token, 'show_task', { number: 99_999_999_999 });
+    expect(beyond.isError).toBe(true);
+    expect(beyond.content[0]!.text).toStartWith('number: ');
 
     const retried = {
       title: 'Rename the Cancel button',

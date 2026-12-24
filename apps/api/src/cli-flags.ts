@@ -1,4 +1,5 @@
 import { parseArgs } from 'node:util';
+import { isTaskNumber } from '@officina/core';
 import { USAGE } from './cli-usage';
 import { TaskCommandError } from './task-errors';
 
@@ -49,10 +50,9 @@ export const need = (value: string | undefined, flag: string): string => {
   return value;
 };
 
-/** A task number a flag names, refused unless it is a positive integer. */
+/** A task number a flag names, refused unless a task could have it. */
 export const taskNumber = (value: string, flag: string): number => {
   const parsed = Number(value);
-  if (!Number.isInteger(parsed) || parsed < 1)
-    throw new TaskCommandError(`--${flag} must be a task number`);
+  if (!isTaskNumber(parsed)) throw new TaskCommandError(`--${flag} must be a task number`);
   return parsed;
 };

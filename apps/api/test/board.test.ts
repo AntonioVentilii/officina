@@ -1637,7 +1637,18 @@ describe.skipIf(!url)('board api', () => {
       await call(cookie, `/api/runs/${run.runId}/log?after=${log.cursor}`)
     );
     expect(later.entries).toEqual([]);
+    // A cursor no event can have reads the log from its start, as any other that is not one.
+    const unreadable = await call(cookie, `/api/runs/${run.runId}/log?after=1e300`);
+    expect((await json<RunLogAnswer>(unreadable)).entries).toEqual(log.entries);
     expect((await call(null, `/api/runs/${run.runId}/log`)).status).toBe(401);
+  });
+
+  test('a task number no task can have is not found, like one no task has', async () => {
+    const cookie = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
+    for (const number of ['99', '99999999999', '0', 'one'])
+      expect((await call(cookie, `/api/projects/${seeded.projectId}/tasks/${number}`)).status).toBe(
+        404
+      );
   });
 
   test('a run log page of events the log drops still says more are left', async () => {

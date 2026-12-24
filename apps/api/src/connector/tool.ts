@@ -1,4 +1,4 @@
-import { redactSecrets, type ConnectedApp } from '@officina/core';
+import { TASK_NUMBER_MAX, redactSecrets, type ConnectedApp } from '@officina/core';
 import type { MemberProject } from '@officina/db';
 import type { HandInPort } from '@officina/engine';
 import type { Pool } from 'pg';
@@ -31,7 +31,12 @@ export const PROJECT = z
     'The project by name or repository (for example "web-app" or "acme/web-app"). Leave it out when the person belongs to one project; otherwise call list_projects and ask which one.'
   );
 
-export const NUMBER = z.number().int().min(1).describe('The task number, as in "task 12".');
+export const NUMBER = z
+  .number()
+  .int()
+  .min(1)
+  .max(TASK_NUMBER_MAX)
+  .describe('The task number, as in "task 12".');
 
 export const viewerFor = (context: ToolContext, project: MemberProject): BoardViewer => ({
   memberId: context.memberId,
