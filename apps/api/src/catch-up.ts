@@ -12,6 +12,7 @@ import {
 } from '@officina/db';
 import { eachTaskOnItsOwn, type TaskFailure } from '@officina/engine';
 import {
+  GitHubError,
   REDELIVERY_WINDOW_MS,
   deliveriesToRedeliver,
   type GitHubClient,
@@ -163,13 +164,22 @@ const DELIVERY_SETTLE_MS = 2 * 60 * 1000;
  */
 const MAX_REDELIVERIES = 3;
 
+/** Whether a spent rate limit refused the call; the same call goes through once it resets. */
+const isRateLimit = (error: unknown): boolean =>
+  error instanceof GitHubError && (error.resetAt !== null || error.status === 429);
+
+/** Whether GitHub refused a request for what it asks, so asking again would be refused again. */
+const refusedForGood = (error: unknown): boolean =>
+  error instanceof GitHubError && !isRateLimit(error) && error.status >= 400 && error.status < 500;
+
 /**
  * Asks GitHub to redeliver every delivery of the App's webhook that no attempt answered with a 2xx
  * (a deploy restart, a handler error), so it lands through the webhook route like any delivery and
  * its claim keeps it to once. The first sweep reads back as far as GitHub redelivers, each later one
  * from the previous sweep's start less a settle margin. A delivery is asked for again only once
  * the attempt the last request made has failed too, and at most `MAX_REDELIVERIES` times per
- * process; a request GitHub refused is not repeated. So a handler that failed on a passing error
+ * process; a request GitHub refused is not repeated, and one that failed on a limit, an outage or a
+ * timeout is made again by a later sweep, whose window stays open back to it. So a handler that failed on a passing error
  * gets another try, and one that keeps failing is never looped. A delivery whose last attempt is
  * no older than a claim's life (`STALE_CLAIM_MS`) waits for a later sweep, and the window stays
  * open back to it: the process that died in a deploy may still hold its claim, so asked now it
@@ -197,25 +207,32 @@ export const createDeliveryCatchUp = (
     // Strict, as `claimDelivery` takes a claim over only once it is older than its life.
     const toAsk = failed.filter((delivery) => delivery.deliveredAt < claimable);
     const waiting = failed.filter((delivery) => delivery.deliveredAt >= claimable);
-    since = Math.min(
-      start - DELIVERY_SETTLE_MS,
-      ...waiting.map((delivery) => delivery.deliveredAt)
-    );
     const requested: { guid: string; event: string }[] = [];
     const failures: { guid: string; event: string; error: string }[] = [];
     for (const { id, guid, event } of toAsk) {
-      const count = (times.get(guid) ?? 0) + 1;
-      times.set(guid, count);
-      asked.set(guid, id);
-      if (count >= MAX_REDELIVERIES) stopped.add(guid);
       try {
         await github.redeliverWebhook(id);
+        const count = (times.get(guid) ?? 0) + 1;
+        times.set(guid, count);
+        asked.set(guid, id);
+        if (count >= MAX_REDELIVERIES) stopped.add(guid);
         requested.push({ guid, event });
       } catch (error) {
-        stopped.add(guid);
         failures.push({ guid, event, error: (error as Error).message });
+        if (refusedForGood(error)) stopped.add(guid);
+        // The limit would refuse the rest too.
+        if (isRateLimit(error)) break;
       }
     }
+    const unasked = toAsk.filter(({ id, guid }) => asked.get(guid) !== id && !stopped.has(guid));
+    since = Math.max(
+      // GitHub redelivers nothing older.
+      start - REDELIVERY_WINDOW_MS,
+      Math.min(
+        start - DELIVERY_SETTLE_MS,
+        ...[...waiting, ...unasked].map((delivery) => delivery.deliveredAt)
+      )
+    );
     return { requested, failures };
   };
   let running = false;
