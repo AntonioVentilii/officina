@@ -118,8 +118,8 @@
   };
 </script>
 
-<div class="page">
-  <header>
+<div class="page-scroll">
+  <header class="page-head">
     <h1 class="page-title">{asking ? 'Connect an app' : 'Connected apps'}</h1>
   </header>
   <section>
@@ -180,22 +180,14 @@
         </div>
       </div>
     {:else}
-      <span class="loader" role="img" aria-label="Loading"></span>
+      <span class="page-loader" role="img" aria-label="Loading"></span>
     {/if}
   </section>
 </div>
 
 <style>
-  .page {
-    height: 100%;
-    overflow-y: auto;
-    padding-bottom: 48px;
-  }
-
   header {
     margin-bottom: 28px;
-    padding: 28px 32px 22px;
-    border-bottom: 3px solid var(--rule);
   }
 
   section {
@@ -255,18 +247,7 @@
     font-weight: 600;
   }
 
-  .loader {
-    display: block;
-    width: 14px;
-    height: 14px;
-    background: var(--text);
-  }
-
   @media (max-width: 720px) {
-    header {
-      padding: 20px 16px 16px;
-    }
-
     section {
       margin: 0 16px;
     }

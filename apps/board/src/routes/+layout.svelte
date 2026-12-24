@@ -119,7 +119,7 @@
     <button class="btn" onclick={() => session.load()}>Try again</button>
   </div>
 {:else}
-  <div class="state"><span class="loader" aria-label="Loading"></span></div>
+  <div class="state"><span class="page-loader" aria-label="Loading"></span></div>
 {/if}
 
 {#if session.status === 'ready' && guide.open}
@@ -183,13 +183,6 @@
     font-size: 32px;
     font-weight: 800;
     font-stretch: 75%;
-  }
-
-  .loader {
-    width: 14px;
-    height: 14px;
-    background: var(--text);
-    animation: signal 1s ease-in-out infinite;
   }
 
   @media (max-width: 720px) {

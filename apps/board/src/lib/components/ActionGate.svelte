@@ -97,7 +97,7 @@
   <!-- Hidden, not removed, while at work: a hand-in that fails keeps what was written in it. -->
   <div class="controls" class:away={actions.busy}>
     {#if actions.mode === 'changes' || actions.mode === 'decline'}
-      <form onsubmit={submitMode}>
+      <form class="written" onsubmit={submitMode}>
         <textarea
           class="field"
           bind:value={actions.text}
@@ -182,26 +182,9 @@
 </section>
 
 <style>
-  form {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  .buttons {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-
   /* The buttons stay where they are, in the section's own layout, and step aside while at work. */
   .controls {
     display: contents;
-  }
-
-  .away {
-    display: none;
   }
 
   .confirm {

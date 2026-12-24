@@ -1,7 +1,8 @@
 /* The sections of a task's action panel (ActionPanel.svelte): one is drawn at a time, each by its
    own component, and these are the rules they share. Every rule sits under .action-panel, and a
    part of the head is reached through it, so the components a section holds (the options, the
-   status line, the hand-in form) keep their own .label and .grow. */
+   status line, the hand-in form) keep their own .label and .grow. The form that cancels the task
+   (CancelTask.svelte) is drawn under the panel and shares only how a form is laid out. */
 .action-panel.next {
   display: flex;
   flex-direction: column;
@@ -73,6 +74,27 @@
   background: rgba(255, 255, 255, 0.55);
   border-bottom-color: var(--accent-text);
   color: var(--accent-text);
+}
+
+/* A form with what a person writes, and its buttons or a section's own. */
+.action-panel .written,
+.cancel.written {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.action-panel .buttons,
+.cancel.written .buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Forms and buttons step aside while at work, so what was written in them stays. */
+.action-panel.next .away {
+  display: none;
 }
 
 .action-panel .you-word {
