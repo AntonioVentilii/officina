@@ -408,6 +408,28 @@ describe('GitHub client', () => {
     });
   });
 
+  test('a new version of a file names the one it replaces', async () => {
+    const { fetchImpl, calls } = fakeGitHub({
+      'POST /app/installations/99/access_tokens': tokenRoute('2099-01-01T00:00:00Z'),
+      'PUT /repos/ViciApp/vici-app/contents/a.md': () => json({ commit: { sha: 'c1' } })
+    });
+    const client = createGitHubClient({ appId: '1', privateKeyPem, fetch: fetchImpl });
+    const file = { ...ref, path: 'a.md', branch: 'b', text: 'new', message: 'docs: a' };
+    await client.updateFile({ ...file, sha: 'blob1' });
+    expect(calls.at(-1)!.body).toMatchObject({ sha: 'blob1', branch: 'b' });
+  });
+
+  test('a comparison without its file list reports an unbounded diff', async () => {
+    const { fetchImpl } = fakeGitHub({
+      'POST /app/installations/99/access_tokens': tokenRoute('2099-01-01T00:00:00Z'),
+      'GET /repos/ViciApp/vici-app/branches/officina%2Fbig': () => json({ commit: { sha: 'h' } }),
+      'GET /repos/ViciApp/vici-app/compare/main...h': () => json({})
+    });
+    const client = createGitHubClient({ appId: '1', privateKeyPem, fetch: fetchImpl });
+    const facts = await client.pushFacts({ ...ref, base: 'main', branch: 'officina/big' });
+    expect(facts.diffLines).toBe(Number.MAX_SAFE_INTEGER);
+  });
+
   test('a possibly truncated file list reports an unbounded diff', async () => {
     const files = Array.from({ length: COMPARE_FILE_LIMIT }, (_, index) => ({
       filename: `src/file${index}.ts`,
@@ -436,7 +458,9 @@ describe('GitHub client', () => {
           sha: 'blob1'
         }),
       'GET /repos/ViciApp/vici-app/contents/docs/ai/notes.md': () =>
-        json([{ type: 'file', name: 'a.md', path: 'docs/ai/notes.md/a.md' }])
+        json([{ type: 'file', name: 'a.md', path: 'docs/ai/notes.md/a.md' }]),
+      'GET /repos/ViciApp/vici-app/contents/vendor/lib': () =>
+        json({ type: 'submodule', sha: 'commit1' })
     });
     const client = createGitHubClient({ appId: '1', privateKeyPem, fetch: fetchImpl });
     expect(await client.repoInstallationId('ViciApp/vici-app')).toBe(99);
@@ -450,6 +474,8 @@ describe('GitHub client', () => {
     expect(
       await client.fileContent({ ...ref, path: 'docs/ai/notes.md', branch: 'main' })
     ).toBeNull();
+    // Nor is another repository held at a path.
+    expect(await client.fileContent({ ...ref, path: 'vendor/lib', branch: 'main' })).toBeNull();
   });
 
   test('opens pull requests and surfaces GitHub errors with status and path', async () => {

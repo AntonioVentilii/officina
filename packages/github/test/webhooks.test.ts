@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { createHmac } from 'node:crypto';
 import { parseWebhookEvent, verifyWebhookSignature } from '../src';
 
 describe('webhook signatures', () => {
@@ -17,7 +18,9 @@ describe('webhook signatures', () => {
     expect(verifyWebhookSignature(secret, body, null)).toBe(false);
     expect(verifyWebhookSignature(secret, body, signature.replace('sha256=', 'sha1='))).toBe(false);
     expect(verifyWebhookSignature(secret, body, 'sha256=00')).toBe(false);
-    expect(verifyWebhookSignature('', body, signature)).toBe(false);
+    // Not even a body signed with it: an empty secret verifies nothing.
+    const unsigned = `sha256=${createHmac('sha256', '').update(body).digest('hex')}`;
+    expect(verifyWebhookSignature('', body, unsigned)).toBe(false);
   });
 });
 

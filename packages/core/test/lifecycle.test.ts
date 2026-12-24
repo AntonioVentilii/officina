@@ -65,6 +65,15 @@ const buildAndReview = (driver: Driver, task: Task, headSha: string, paths: read
   );
 };
 
+const push = (headSha: string, changedPaths: readonly string[], diffLines: number): Command => ({
+  type: 'push',
+  headSha,
+  changedPaths,
+  addedPaths: [],
+  catalogPages: {},
+  diffLines
+});
+
 const dispatchAgent = (driver: Driver, task: Task, openInLane = 0): Task =>
   driver.step(
     task,
@@ -488,9 +497,9 @@ describe('a size allowed for one task', () => {
     );
   };
 
-  const pick = (option: string): Command => ({
+  const pick = (option: string, text = `Option (${option})`): Command => ({
     type: 'answer',
-    text: `Option (${option})`,
+    text,
     option
   });
 
@@ -538,6 +547,19 @@ describe('a size allowed for one task', () => {
       { type: 'stage_changed', from: 'building', to: 'speccing' }
     ]);
     expect(nextAgentRoles(split)).toEqual(['spec']);
+  });
+
+  test('picking Split starts the rounds and the reviews afresh, and its words are read like any answer', () => {
+    const driver = createDriver([owner, maintainer]);
+    const late: Task = {
+      ...held(driver, PAGE_PATHS, 2449),
+      fixRounds: 2,
+      reviews: { reviewer_spec: 'approve' }
+    };
+    const words = 'Split it, and add me as admin on the repository.';
+    const split = driver.step(late, pick('a', words), asMember(maintainer));
+    expect(split).toMatchObject({ stage: 'speccing', fixRounds: 0, guards: ['access'] });
+    expect(split.reviews).toEqual({});
   });
 
   test('picking Reduce only answers the question, as before', () => {
@@ -666,6 +688,15 @@ describe('a size allowed for one task', () => {
 });
 
 describe('permissions', () => {
+  test("a contributor cannot send on somebody else's request", () => {
+    const driver = createDriver([owner, productContributor]);
+    const request = newTask('t1', owner.id);
+    expect(canSubmitRequest(request, productContributor)).toBe(false);
+    expect(
+      driver.attempt(request, { type: 'submit_request' }, asMember(productContributor))
+    ).toEqual({ ok: false, error: 'not_allowed' });
+  });
+
   test('agents never approve, watchers cannot approve, contributors cannot triage', () => {
     const driver = createDriver([owner, productContributor, watcher]);
     let task = newTask('t1', productContributor.id);
@@ -1751,8 +1782,10 @@ describe('onboarding', () => {
     expect(
       driver.attempt(reviewing, { type: 'pull_request_closed', pullRequest: 7 }, asMember(owner))
     ).toEqual({ ok: false, error: 'not_allowed' });
-    const held = driver.step(reviewing, { type: 'pull_request_closed', pullRequest: 7 }, engine);
+    const late: Task = { ...reviewing, fixRounds: 2, reviews: { reviewer_spec: 'approve' } };
+    const held = driver.step(late, { type: 'pull_request_closed', pullRequest: 7 }, engine);
     expect(held).toMatchObject({ stage: 'ready', assignee: null, headSha: null, fixRounds: 0 });
+    expect(held.reviews).toEqual({});
     expect(held.blocked?.question).toContain('#7');
     expect(held.blocked?.askedOf).toEqual({ role: 'maintainer' });
     expect(driver.events()).toContainEqual({ type: 'pull_request_closed', pullRequest: 7 });
@@ -2152,6 +2185,19 @@ describe('guarded tasks', () => {
       guardrail: 'secret_files',
       details: '.env'
     });
+
+    // The same holds for what a person builds themselves.
+    const claimed = driver.step(toReady(driver, PAGE_PATHS), { type: 'claim' }, asMember(owner));
+    const byHand = driver.step(claimed, push('dev1', ['.env'], 1), asMember(owner));
+    expect(byHand).toMatchObject({ stage: 'ready', blocked: { askedOf: { role: 'owner' } } });
+  });
+
+  test('a build is guarded by the paths it changes, also those its plan never named', () => {
+    const driver = createDriver([owner], loadConfig(GUARDED));
+    const task = dispatchAgent(driver, toReady(driver, PAGE_PATHS));
+    expect(task.guards).toEqual([]);
+    const pushed = driver.step(task, push('abc', ['CNAME', ...PAGE_PATHS], 4), asAgent('builder'));
+    expect(pushed).toMatchObject({ stage: 'reviewing', guards: ['publishing'] });
   });
 
   test('a change that publishes needs the owner, never skips people and never auto-merges', () => {
@@ -2167,7 +2213,6 @@ describe('guarded tasks', () => {
     expect(task.guards).toEqual(['publishing']);
     expect(driver.events()).toContainEqual({ type: 'guards_changed', guards: ['publishing'] });
     expect(effectivePolicy(driver.config, task, 'spec_review')).toContainEqual({ role: 'owner' });
-    expect(canAutoVerify(driver.config, { ...task, lane: 'green' })).toBe(false);
 
     const paths = ['CNAME', ...PAGE_PATHS];
     const built = buildAndReview(
@@ -2183,6 +2228,17 @@ describe('guarded tasks', () => {
     );
     expect(chosen.guards).toEqual(['publishing']);
     expect(chosen.approvalPlans.verifying?.merge).toBe('person');
+
+    const skipping = loadConfig(
+      CONFIG_YAML.replace('version: 1', 'version: 1\nrelease: { on_merge: nothing }').replace(
+        '  green:\n',
+        '  green:\n    auto_verify: true\n'
+      )
+    );
+    const glance = { ...chosen.approvalPlans.verifying!, depth: 'glance' as const };
+    const low = { ...chosen, lane: 'green' as const, approvalPlans: { verifying: glance } };
+    expect(canAutoVerify(skipping, { ...low, guards: [] })).toBe(true);
+    expect(canAutoVerify(skipping, low)).toBe(false);
   });
 
   test('a lane that already asks for the owner gets one owner requirement from a publishing guard', () => {

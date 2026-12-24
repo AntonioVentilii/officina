@@ -87,6 +87,20 @@ describe.skipIf(!url)('sub-tasks and their order', () => {
     expect(await pass()).toEqual([then.id]);
   });
 
+  test('a lane at its limit starts no other build until one of its tasks closes', async () => {
+    await pool.query(
+      `update projects set config = jsonb_set(config, '{lanes,standard,wip}', '1') where id = $1`,
+      [seeded.projectId]
+    );
+    const first = await createReadyTask(pool, seeded, 'Title', ['src/a.ts']);
+    const then = await createReadyTask(pool, seeded, 'Copy', ['src/b.ts']);
+
+    expect(await pass()).toEqual([first.id]);
+    expect(await pass()).toEqual([]);
+    await merge(first.id, ['src/a.ts']);
+    expect(await pass()).toEqual([then.id]);
+  });
+
   test('siblings that change the same file are built one after the other, in order', async () => {
     const parent = await createReadyTask(pool, seeded, 'Settings', [SHARED]);
     const first = await createReadyTask(pool, seeded, 'Title', [SHARED, 'src/a.ts']);
