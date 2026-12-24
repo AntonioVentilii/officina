@@ -790,6 +790,20 @@ describe.skipIf(!url)('connector for Claude', () => {
     expect(unknown.isError).toBe(true);
     expect(unknown.content[0]!.text).toContain('It can be handed to: Tim.');
 
+    await invite(pool, {
+      publicUrl: PUBLIC_URL,
+      email: 'other-tim@example.com',
+      name: 'Tim',
+      role: 'contributor',
+      domains: ['product']
+    });
+    expect(await text(owner, 'hand_question', { number: 1, member: 'Tim' })).toContain(
+      "More than one member who can take it is called Tim: pick which one on the task's page"
+    );
+    await pool.query(
+      "delete from project_roles where member_id = (select id from members where email = 'other-tim@example.com')"
+    );
+
     const handed = await tool(owner, 'hand_question', { number: 1, member: 'tim' });
     expect(handed.isError).toBe(false);
     expect(handed.content[0]!.text).toStartWith('Handed to Tim');
