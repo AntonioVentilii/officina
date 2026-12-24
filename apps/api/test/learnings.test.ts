@@ -583,6 +583,30 @@ describe.skipIf(!url)('learning decisions', () => {
     });
   });
 
+  test('a learning rejected while its pull request was being opened is left with none open', async () => {
+    const learning = await propose('docs');
+    const github = fakeGitHub();
+    const slow = slowAt(github, 'openPullRequest');
+    const stale = decide(pool, slow.port, owner(), {
+      id: learning.id,
+      decision: 'accept',
+      rewrittenAt: null
+    });
+    await slow.reached();
+    await expireClaim(learning.id);
+    await decide(pool, github.port, owner(), {
+      id: learning.id,
+      decision: 'reject',
+      rewrittenAt: null
+    });
+    slow.release();
+
+    await expect(stale).rejects.toThrow('someone else decided this learning meanwhile');
+    expect((await listLearnings(pool, seeded.projectId))[0]?.status).toBe('rejected');
+    expect(github.calls.some((call) => call.method === 'openPullRequest')).toBe(true);
+    expect(github.open.size).toBe(0);
+  });
+
   test('a reject that lost its claim to an accept leaves that accept and its pull request alone', async () => {
     const learning = await propose('docs');
     await handBack(learning.id);
