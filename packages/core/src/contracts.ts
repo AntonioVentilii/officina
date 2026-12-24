@@ -6,6 +6,7 @@ import { CHECKLIST_LIMITS, SPEC_BODY_MAX, pushedFields } from './limits';
 import { questionOptionsSchema } from './questions';
 import { APPROVER_ROLES } from './roles';
 import { splitOutputSchema } from './split';
+import { withoutNul } from './without-nul';
 
 /*
  * What each agent role must return. Agent output is untrusted: it is validated here, and anything
@@ -224,7 +225,7 @@ export const parseAgentOutput = <R extends ContractRole>(
   role: R,
   raw: unknown
 ): OutputResult<R> => {
-  const parsed = OUTPUT_SCHEMAS[role].safeParse(raw);
+  const parsed = OUTPUT_SCHEMAS[role].safeParse(withoutNul(raw));
   // Every word an agent hands back is stored, shown or posted somewhere: none may carry a secret.
   if (parsed.success) return { ok: true, output: redactDeep(parsed.data) as AgentOutput<R> };
   return {

@@ -1,4 +1,4 @@
-import { redactSecrets, type ConnectedApp } from '@officina/core';
+import { redactSecrets, withoutNul, type ConnectedApp } from '@officina/core';
 import type { MemberProject } from '@officina/db';
 import type { HandInPort } from '@officina/engine';
 import type { Pool } from 'pg';
@@ -101,7 +101,7 @@ export type Outcome = { readonly text: string; readonly isError: boolean };
 export const tool = <T extends z.ZodType>(definition: Tool<T>) => ({
   ...definition,
   call: async (context: ToolContext, args: unknown): Promise<Outcome> => {
-    const parsed = definition.input.safeParse(args ?? {});
+    const parsed = definition.input.safeParse(withoutNul(args ?? {}));
     if (!parsed.success)
       return {
         text: parsed.error.issues

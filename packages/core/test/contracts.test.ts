@@ -1,10 +1,33 @@
 import { describe, expect, test } from 'bun:test';
-import { commandForOutput, parseAgentOutput, type ContractRole } from '../src';
+import { commandForOutput, parseAgentOutput, withoutNul, type ContractRole } from '../src';
 import { newTask } from './fixtures';
 
 const task = newTask('t1', 'gio');
 
 describe('agent output contracts', () => {
+  test('a NUL character in a result is dropped, and a field that holds nothing else is empty', () => {
+    expect(
+      parseAgentOutput('spec', {
+        outcome: 'blocked',
+        question: 'Which\u0000 page?',
+        options: [{ label: 'Ho\u0000me' }, { label: 'Settings' }]
+      })
+    ).toMatchObject({
+      ok: true,
+      output: { question: 'Which page?', options: [{ label: 'Home' }, { label: 'Settings' }] }
+    });
+    expect(parseAgentOutput('reviewer_spec', { outcome: 'approve', summary: '\u0000' }).ok).toBe(
+      false
+    );
+  });
+
+  test('a key with a NUL character never becomes one its schema knows', () => {
+    expect(withoutNul({ 'interview\u0000': false, title: 'A\u0000B' })).toEqual({
+      'interview\uFFFD': false,
+      title: 'AB'
+    });
+  });
+
   test('spec output maps to post_spec, or to a question for the requester', () => {
     const specced = parseAgentOutput('spec', {
       outcome: 'specced',

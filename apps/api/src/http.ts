@@ -1,3 +1,4 @@
+import { withoutNul } from '@officina/core';
 import { z } from 'zod';
 
 /** A request a route refuses, with the status and the words it answers. */
@@ -30,7 +31,7 @@ export const taskNumber = (raw: string) => {
 
 /** The body as its schema reads it, or a 400 that says what is wrong with it. */
 export const parse = <T>(schema: z.ZodType<T>, body: unknown): T => {
-  const parsed = schema.safeParse(body);
+  const parsed = schema.safeParse(withoutNul(body));
   if (!parsed.success)
     throw new HttpError(400, parsed.error.issues.map((issue) => issue.message).join('; '));
   return parsed.data;
