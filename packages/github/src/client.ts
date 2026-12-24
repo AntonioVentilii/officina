@@ -805,7 +805,6 @@ export const createGitHubClient = (options: GitHubClientOptions) => {
   };
 
   return {
-    installationToken,
     runToken,
     revokeToken,
     repoInstallationId,
