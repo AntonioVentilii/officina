@@ -147,12 +147,14 @@ export const overlappingRunTasks = async (
 
 /**
  * The spec status commits Officina itself wrote on the task branches of this run's project since
- * the run started, with the number of the task whose branch each is on: Officina pushes them with
- * the App's identity, like a builder's token would, so they are told apart by sha and branch.
+ * `since`, the moment from which pushes count as made during the run, with the number of the task
+ * whose branch each is on: Officina pushes them with the App's identity, like a builder's token
+ * would, so they are told apart by sha and branch.
  */
 export const ownStatusCommitsDuring = async (
   pool: Pool,
-  runId: string
+  runId: string,
+  since: Date
 ): Promise<{ taskNumber: number; sha: string }[]> =>
   (
     await pool.query<{ taskNumber: number; sha: string }>(
@@ -162,9 +164,9 @@ export const ownStatusCommitsDuring = async (
        join tasks my_task on my_task.id = mine.task_id
        join tasks t on t.project_id = my_task.project_id
        join task_events e on e.task_id = t.id
-       where mine.id = $1 and e.type = 'spec_status_set' and e.created_at >= mine.started_at
+       where mine.id = $1 and e.type = 'spec_status_set' and e.created_at >= $2
          and coalesce(e.payload->>'commitSha', e.payload->>'unverified') is not null`,
-      [runId]
+      [runId, since]
     )
   ).rows;
 

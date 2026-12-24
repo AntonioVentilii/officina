@@ -2366,9 +2366,13 @@ describe.skipIf(!url)('engine', () => {
 
   /**
    * A build during which Officina records its own status commit `status9` on another task's
-   * branch, while the App's push of it shows on `movedOn` (by default that same branch).
+   * branch, or right before it starts, while the App's push of it shows on `movedOn` (by default
+   * that same branch).
    */
-  const buildBesideOwnStatusCommit = async (movedOn?: string) => {
+  const buildBesideOwnStatusCommit = async (
+    movedOn?: string,
+    when: 'before' | 'during' = 'during'
+  ) => {
     let other = '';
     const otherBranch = branchForTask(2);
     const moved = movedOn ?? otherBranch;
@@ -2376,23 +2380,32 @@ describe.skipIf(!url)('engine', () => {
     const github = fakeGitHub({
       refs: [before, { branches: { ...before.branches, [moved]: 'status9' }, tags: REFS.tags }],
       pushes: { [moved]: { actor: APP_LOGIN, after: 'status9' } },
-      afterBuild: () =>
-        appendTaskEvent(pool, {
-          taskId: other,
-          actor: ENGINE,
-          type: 'spec_status_set',
-          payload: { status: 'Implemented (#7)', path: SPEC, commitSha: 'status9' }
-        })
+      afterBuild: async () => {
+        if (when === 'during') await recordStatus();
+      }
     });
+    const recordStatus = () =>
+      appendTaskEvent(pool, {
+        taskId: other,
+        actor: ENGINE,
+        type: 'spec_status_set',
+        payload: { status: 'Implemented (#7)', path: SPEC, commitSha: 'status9' }
+      });
     const agents = createFakePort(succeed);
     const taskId = await taskInReady(github, agents);
     other = await taskInSpeccing();
+    if (when === 'before') await recordStatus();
     await tick({ pool, github: github.port, agents, publicUrl: PUBLIC_URL }, seeded.projectId);
     return (await loadTask(pool, taskId))?.task;
   };
 
   test("Officina's own status commit on another task's branch during the build does not stop it", async () => {
     expect(await buildBesideOwnStatusCommit()).toMatchObject({ stage: 'reviewing', blocked: null });
+  });
+
+  test('nor does one it wrote right before the build started, whose push still counts', async () => {
+    const task = await buildBesideOwnStatusCommit(undefined, 'before');
+    expect(task).toMatchObject({ stage: 'reviewing', blocked: null });
   });
 
   test("Officina's status commit counts as its own only on the branch it was recorded for", async () => {

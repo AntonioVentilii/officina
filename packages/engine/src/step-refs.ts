@@ -150,7 +150,7 @@ const branchChanges = async (
     ...(await ownLearningBranches(step, after, since))
   ]);
   const own = new Set(
-    (await ownStatusCommitsDuring(step.deps.pool, step.runId)).map(
+    (await ownStatusCommitsDuring(step.deps.pool, step.runId, since)).map(
       ({ taskNumber, sha }) => `${branchForTask(taskNumber)}@${sha}`
     )
   );
