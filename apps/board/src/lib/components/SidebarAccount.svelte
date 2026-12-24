@@ -33,14 +33,17 @@
       <span class="role caps">{session.project?.role ?? ''}</span>
     </div>
     {#if !renaming}
-      <button
-        class="btn ghost icon sm rename-me"
-        onclick={() => nameEditor?.edit()}
-        title="Change your name"
-        aria-label="Change your name"
-      >
-        <Pencil size={14} />
-      </button>
+      <!-- A name is changed through a project: without one, nothing could save it. -->
+      {#if session.projectId}
+        <button
+          class="btn ghost icon sm rename-me"
+          onclick={() => nameEditor?.edit()}
+          title="Change your name"
+          aria-label="Change your name"
+        >
+          <Pencil size={14} />
+        </button>
+      {/if}
       <LookStep />
       <button
         class="btn ghost icon sm"

@@ -5,6 +5,7 @@ import { signedIn } from './fixtures';
 import { serve } from './served';
 
 const { default: CommentForm } = await import('../src/lib/components/CommentForm.svelte');
+const { default: SidebarAccount } = await import('../src/lib/components/SidebarAccount.svelte');
 const { default: MemberName } = await import('../src/lib/components/MemberName.svelte');
 const { session } = await import('../src/lib/state/session.svelte.ts');
 
@@ -69,4 +70,20 @@ describe('Enter pressed again before the answer', () => {
     expect(posted()).toBe(0);
     await view.close();
   });
+});
+
+test('a member in no project is offered no name to change, which nothing could save', async () => {
+  const offered = async () => {
+    const view = await mountComponent(SidebarAccount, {
+      theme: 'light' as const,
+      oncycletheme: () => {},
+      renaming: false
+    });
+    const pencils = view.page.querySelectorAll('[aria-label="Change your name"]').length;
+    await view.close();
+    return pencils;
+  };
+  expect(await offered()).toBe(1);
+  session.projectId = null;
+  expect(await offered()).toBe(0);
 });
