@@ -475,7 +475,7 @@ describe.skipIf(!url)('task commands', () => {
         })
       ]
     );
-    // The other reviewer's verdict first: changes go back to the build once both have reviewed.
+    // The spec reviewer goes first and approves; the code reviewer then sends it back.
     await applyOrThrow(
       pool,
       taskId,

@@ -1158,7 +1158,7 @@ describe.skipIf(!url)('connector for Claude', () => {
       discarded: 'stale',
       output: { outcome: 'approve', summary: 'Matches the plan.' }
     });
-    // The other reviewer's verdict first: changes go back to the build once both have reviewed.
+    // The spec reviewer goes first and approves; the code reviewer then sends it back.
     await applyOrThrow(
       pool,
       taskId,
