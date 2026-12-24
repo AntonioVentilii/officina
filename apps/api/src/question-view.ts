@@ -1,7 +1,7 @@
 import {
   HANDOFF_NEEDS,
   can,
-  isAskedOf,
+  isAskedOfAll,
   openParts,
   optionKey,
   seesQuestion,
@@ -47,7 +47,7 @@ export const handoffWait = (blocked: Blocked, names: ReadonlyMap<string, string>
 
 /**
  * Whom an owner may hand the waiting question to: every member who can take it (`takesQuestion`)
- * and is not asked it already. Empty for anyone who may not hand it.
+ * and is not asked all of it already. Empty for anyone who may not hand it.
  */
 const handToView = (
   row: BoardTaskRow,
@@ -57,7 +57,7 @@ const handToView = (
 ) =>
   can(viewerMember(viewer), 'hand_question') && !row.mergedEarly
     ? facts.members
-        .filter((member) => takesQuestion(member, row) && !isAskedOf(member, blocked.askedOf))
+        .filter((member) => takesQuestion(member, row) && !isAskedOfAll(member, blocked.askedOf))
         .map((member) => ({ id: member.id, name: facts.names.get(member.id) ?? 'a member' }))
     : [];
 

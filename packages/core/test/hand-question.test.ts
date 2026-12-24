@@ -75,6 +75,28 @@ describe('handing a waiting question to a member', () => {
     expect(driver.events()).toEqual([]);
   });
 
+  test('a question in parts can go whole to someone who holds one of them', () => {
+    const driver = createDriver([owner, maintainer, tim]);
+    const held = driver.step(
+      newTask('t4', owner.id),
+      handoffCommand({
+        outcome: 'needs_person',
+        needs: ['decision', 'tooling'],
+        why: 'A product choice, and a step the tools cannot do.',
+        asks: ['Choose the wording', 'Run the import by hand']
+      }),
+      asAgent('interviewer')
+    );
+    expect(held.blocked?.askedOf).toEqual({
+      anyOf: [{ role: 'maintainer' }, { domain: 'product' }]
+    });
+    const handed = driver.step(held, { type: 'hand_question', memberId: tim.id }, asMember(owner));
+    expect(handed.blocked?.askedOf).toEqual({ memberId: tim.id });
+    expect(
+      driver.step(handed, { type: 'answer', text: 'Both done.' }, asMember(tim)).blocked
+    ).toBeNull();
+  });
+
   test('only an owner hands a question on', () => {
     const driver = createDriver([owner, maintainer, tim]);
     const held = handedOff(driver);

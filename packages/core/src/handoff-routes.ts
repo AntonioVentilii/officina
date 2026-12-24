@@ -14,6 +14,10 @@ const EVERY_DOMAIN_HELD: HoldsDomain = () => true;
 export const targetsOf = (askedOf: Blocked['askedOf']): readonly QuestionTarget[] =>
   'anyOf' in askedOf ? askedOf.anyOf : [askedOf];
 
+/** Whether every part of a question is asked of this member already, so nothing is left to hand them. */
+export const isAskedOfAll = (member: Member, askedOf: Blocked['askedOf']): boolean =>
+  targetsOf(askedOf).every((target) => isAskedOf(member, target));
+
 /** One target for one or several: itself, or any of them. */
 const askedOfAll = (targets: readonly QuestionTarget[]): Blocked['askedOf'] => {
   const [only, ...more] = targets;
