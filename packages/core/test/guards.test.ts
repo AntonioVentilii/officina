@@ -77,6 +77,9 @@ describe('the security wall, by rule', () => {
       [`GITHUB_TOKEN=${token}, then build`, `GITHUB_TOKEN=${marker}, then build`],
       [`DATABASE_URL=postgres://app:${token}@db/app now`, `DATABASE_URL=${marker} now`],
       ['DB_PASSWORD=hunter2secret', `DB_PASSWORD=${marker}`],
+      [`DB_PASSWORD=${marker}hunter2 next`, `DB_PASSWORD=${marker} next`],
+      [`DB_PASSWORD=${marker}${marker}x`, `DB_PASSWORD=${marker}`],
+      ['DB_PASSWORD="ab"hunter2 next', `DB_PASSWORD=${marker} next`],
       ['postgres://app:hunter2@db/app', `postgres://app:${marker}@db/app`]
     ] as const) {
       expect(redactSecrets(text)).toBe(redacted);

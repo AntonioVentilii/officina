@@ -115,19 +115,23 @@ const MARKER = escapeRegExp(REDACTED);
 /** One character of a bare value, outside any marker. */
 const VALUE_CHAR = `(?!${MARKER})[^\\s"'\`]`;
 
+/** More of a value glued to its quote or its marker; punctuation there belongs to the text around. */
+const VALUE_REST = `(?:(?![,;.)\\]}])(?:${MARKER}|${VALUE_CHAR})+)?`;
+
 /**
- * A bare value. One that starts with a marker was redacted already and stays as it is; a marker
- * further in goes with it, whole.
+ * A value, quoted or bare. One that is only a marker was redacted already and stays as it is; a
+ * marker with more of the value around it goes with it, whole.
  */
-const SECRET_VALUE = `(?:(?:${VALUE_CHAR})+${MARKER}(?:${MARKER}|${VALUE_CHAR})*|(?:${VALUE_CHAR}){6,})`;
+const SECRET_VALUE = [
+  `(?:"[^"\\n]*"|'[^'\\n]*'|${MARKER})${VALUE_REST}`,
+  `(?:${VALUE_CHAR})+${MARKER}(?:${MARKER}|${VALUE_CHAR})*`,
+  `(?:${VALUE_CHAR}){6,}`
+].join('|');
 
 /** `NAME=value` where the name says it is a secret: the name stays, the value goes. */
 const SECRET_NAME =
   /\b([A-Z0-9_]*(SECRET|TOKEN|PASSWORD|PASSWD|API_KEY|PRIVATE_KEY|ACCESS_KEY|DATABASE_URL|DSN)[A-Z0-9_]*)(\s*[=:]\s*)/;
-const SECRET_ASSIGNMENT = new RegExp(
-  `${SECRET_NAME.source}("[^"\\n]*"|'[^'\\n]*'|${SECRET_VALUE})`,
-  'g'
-);
+const SECRET_ASSIGNMENT = new RegExp(`${SECRET_NAME.source}(${SECRET_VALUE})`, 'g');
 
 /** A URL with a password in it: the password goes. */
 const URL_PASSWORD = /\b([a-z][a-z0-9+.-]*:\/\/[^\s:@/]+:)[^\s@/]+@/gi;
