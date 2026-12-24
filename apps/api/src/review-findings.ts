@@ -103,9 +103,41 @@ const written = (
         text: reviewNotes(output.items)
       };
 
-const reviewOf = (run: ReviewRun): Review => {
+type ReviewEvent = Pick<TaskEventRow, 'type' | 'createdAt' | 'payload'>;
+
+/**
+ * Whether the task took this run's result: it then records the review in the same transaction, and
+ * a role has one run at a time, so one recorded before the role's next run is this run's.
+ */
+const wasApplied = (
+  run: ReviewRun,
+  runs: readonly ReviewRun[],
+  events: readonly ReviewEvent[]
+): boolean => {
+  const nextRun = runs
+    .filter((other) => other.role === run.role && other.createdAt > run.createdAt)
+    .map((other) => other.createdAt.getTime());
+  const until = Math.min(...nextRun);
+  return events.some(
+    ({ type, createdAt, payload }) =>
+      type === 'review_recorded' &&
+      payload.reviewer === run.role &&
+      createdAt >= run.createdAt &&
+      createdAt.getTime() < until
+  );
+};
+
+/** A stored result without the error a stopped run gets beside it. */
+const beforeTheStop = (result: unknown): unknown => {
+  if (typeof result !== 'object' || result === null) return result;
+  const { error: _stopped, ...stored } = result as Record<string, unknown>;
+  return stored;
+};
+
+const reviewOf = (run: ReviewRun, applied: boolean): Review => {
   const label = roleLabel(run.role);
-  const direct = reviewerOutputSchema.safeParse(run.result);
+  // A process that ends right after a result was applied leaves its run failed: the review counts.
+  const direct = reviewerOutputSchema.safeParse(applied ? beforeTheStop(run.result) : run.result);
   if (direct.success) return { label, ...written(direct.data, null) };
   const discarded = discardedSchema.safeParse(run.result);
   if (discarded.success)
@@ -128,7 +160,7 @@ const reviewOf = (run: ReviewRun): Review => {
  */
 export const reviewRounds = (
   runs: readonly ReviewRun[],
-  events: readonly Pick<TaskEventRow, 'type' | 'createdAt'>[],
+  events: readonly ReviewEvent[],
   stage: string
 ): ReviewFindings => {
   const builds = events
@@ -138,7 +170,7 @@ export const reviewRounds = (
   for (const run of runs) {
     if (!REVIEWERS.has(run.role)) continue;
     const build = builds.filter((at) => at <= run.createdAt.getTime()).length;
-    rounds.set(build, [reviewOf(run), ...(rounds.get(build) ?? [])]);
+    rounds.set(build, [reviewOf(run, wasApplied(run, runs, events)), ...(rounds.get(build) ?? [])]);
   }
   const [latest, ...earlier] = [...rounds.entries()]
     .sort(([a], [b]) => b - a)
