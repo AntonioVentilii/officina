@@ -6,7 +6,7 @@ in. Commands act as the project owner unless you pass `--as <email>`.
 
 ## The board
 
-Everything below can also be done on the board at the public URL. Get a sign-in link (it works once, for
+Most of what follows can also be done on the board at the public URL; sign-in links, inviting someone new and linking tasks are commands only. Get a sign-in link (it works once, for
 the number of minutes set by `SIGN_IN_TTL_MINUTES` in `apps/api/src/people.ts`):
 
 ```bash
@@ -37,7 +37,7 @@ Add Officina to Claude once and do everything below from a chat, in plain words.
 2. Claude opens the board's **Connect an app** page. Sign in if asked, check the name, and press **Allow**. The welcome guide waits until after this page.
 3. Ask things like "what is waiting on me in Officina?", "open a request: the Sign up button should say Join", or "show task 12 and help me check it". Claude asks what it needs, then calls Officina as you, with your role. An approval you give in chat is only a proposal: it shows in yellow on the task's page and counts once you press Approve there, or Discard to drop it. A maintainer or owner can ask Claude to pause a task that must wait (for example for another task to merge) and to resume it later, instead of answering its question with "wait".
 
-To stop it, remove the connector in Claude.
+To stop it, press **Revoke** next to it under **Connected apps** on the board. Removing the connector in Claude alone does not end its access.
 
 ## The flow at a glance
 

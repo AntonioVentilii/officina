@@ -136,8 +136,8 @@ export const projectConfigSchema = z
           }, 'must be a valid regular expression')
           .optional(),
         /**
-         * Once a result is verified (or auto-verified), turn on GitHub's auto-merge so the branch
-         * rules decide when it lands. Left out, it is off and a person merges on GitHub.
+         * Lets the chooser decide, result by result, that GitHub merges it once the branch rules
+         * pass. Left out, a person merges every result on GitHub.
          */
         auto_merge: z.boolean().optional(),
         /**
