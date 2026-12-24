@@ -71,15 +71,19 @@ const submittedLine = (payload: Payload): LogLine => ({
   )
 });
 
+/** The answer to a submitted result, when it was refused: an accepted one says nothing new. */
+const feedbackLine = (payload: Payload): LogLine | undefined =>
+  payload.is_error === true ? { kind: 'feedback', text: text(payload.content, 4_000) } : undefined;
+
 const errorLine = (payload: Payload): LogLine => ({
   kind: 'error',
   text: JSON.stringify(payload.error ?? payload).slice(0, 2_000)
 });
 
 /** Each session event the log shows, by its type; one that is not here is dropped. */
-const SESSION_LINES: ReadonlyMap<string, (payload: Payload) => LogLine> = new Map<
+const SESSION_LINES: ReadonlyMap<string, (payload: Payload) => LogLine | undefined> = new Map<
   string,
-  (payload: Payload) => LogLine
+  (payload: Payload) => LogLine | undefined
 >([
   ['agent.message', (payload) => ({ kind: 'message', text: text(payload.content, 20_000) })],
   ['agent.thinking', () => ({ kind: 'thinking' })],
@@ -89,10 +93,7 @@ const SESSION_LINES: ReadonlyMap<string, (payload: Payload) => LogLine> = new Ma
   ['agent.mcp_tool_result', toolResultLine],
   ['agent.custom_tool_use', submittedLine],
   ['user.message', (payload) => ({ kind: 'brief', text: text(payload.content, 20_000) })],
-  [
-    'user.custom_tool_result',
-    (payload) => ({ kind: 'feedback', text: text(payload.content, 4_000) })
-  ],
+  ['user.custom_tool_result', feedbackLine],
   ['session.status_running', () => ({ kind: 'status', status: 'running' })],
   ['session.status_idle', () => ({ kind: 'status', status: 'idle' })],
   ['session.status_terminated', () => ({ kind: 'status', status: 'terminated' })],

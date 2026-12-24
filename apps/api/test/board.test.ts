@@ -104,6 +104,21 @@ describe('run log', () => {
     expect(entries[3]).toMatchObject({ outcome: 'pushed' });
   });
 
+  test('a result Officina refused shows why, and an accepted one is not told as sent back', () => {
+    const answered = (id: string, words: string, refused: boolean) => ({
+      id,
+      type: 'user.custom_tool_result',
+      payload: { content: [{ type: 'text', text: words }], is_error: refused },
+      createdAt: new Date()
+    });
+    expect(
+      logEntries([
+        answered('1', 'Result rejected: no title', true),
+        answered('2', 'Result accepted. Stop here.', false)
+      ])
+    ).toMatchObject([{ id: '1', kind: 'feedback', text: 'Result rejected: no title' }]);
+  });
+
   test("a call and its result carry the same id, a connected server's too", () => {
     const event = (id: string, type: string, payload: Record<string, unknown>) => ({
       id,
