@@ -18,6 +18,9 @@
 
   let { task, blocked, actions, onchanged }: Props = $props();
 
+  /** A paused task asks nothing of anyone until it is resumed. */
+  const yourTurn = $derived(task.waitingOn.me && !task.paused && !actions.busy);
+
   const closeMerged = (event: SubmitEvent) => {
     event.preventDefault();
     const value = actions.written.close_merged.trim();
@@ -52,13 +55,9 @@
   {/if}
 {/snippet}
 
-<section
-  class="action-panel next blocked"
-  class:mine={task.waitingOn.me && !task.paused && !actions.busy}
->
+<section class="action-panel next blocked" class:mine={yourTurn}>
   <div class="head">
-    {#if task.waitingOn.me && !task.paused && !actions.busy && look.current === 'tecnica'}<strong
-        class="you-word">Question</strong
+    {#if yourTurn && look.current === 'tecnica'}<strong class="you-word">Question</strong
       >{:else}<CircleHelp size={18} />{/if}
     <div>
       <div class="kicker caps">
