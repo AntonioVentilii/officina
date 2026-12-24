@@ -2,7 +2,7 @@ import { isAgentDocsPath } from '../agent-docs';
 import { diffHold } from '../allowance';
 import { describeUnlisted, unlistedFiles } from '../catalogs';
 import { secretFiles } from '../guards';
-import { computeLane, redPaths, stricterLane, type Lane } from '../lanes';
+import { computeLane, laneOf, redPaths, stricterLane, type Lane } from '../lanes';
 import { buildsTask } from '../permissions';
 import type { Role } from '../roles';
 import { isAssignee } from './assignment';
@@ -89,7 +89,7 @@ const landPush = (
   ...before: DomainEvent[]
 ): Decision => {
   const actual = computeLane(head.changedPaths, context.config.laneMatcher);
-  const lane = stricterLane(task.lane ?? 'standard', actual);
+  const lane = stricterLane(laneOf(task), actual);
   const [guards, guardEvents] = guardedBy(task, context, head.changedPaths);
   const pushed: DomainEvent[] = [...before];
   if (lane !== task.lane) pushed.push({ type: 'lane_changed', from: task.lane, to: lane });

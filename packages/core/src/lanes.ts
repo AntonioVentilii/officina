@@ -7,6 +7,9 @@ const STRICTNESS: Record<Lane, number> = { green: 0, standard: 1, red: 2 };
 
 export const stricterLane = (a: Lane, b: Lane): Lane => (STRICTNESS[a] >= STRICTNESS[b] ? a : b);
 
+/** The lane a task is held to: one that has none yet is standard. */
+export const laneOf = ({ lane }: { readonly lane: Lane | null }): Lane => lane ?? 'standard';
+
 export interface LaneMatcher {
   readonly red: readonly Glob[];
   readonly green: readonly Glob[];

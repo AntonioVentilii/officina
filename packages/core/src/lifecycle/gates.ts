@@ -1,5 +1,6 @@
 import { isGate, type Gate, type Policy, type ProjectConfig } from '../config';
 import { OWNER_GUARDS } from '../guards';
+import { laneOf } from '../lanes';
 import { PERMISSIONS } from '../permissions';
 import {
   applicableRequirements,
@@ -58,7 +59,7 @@ export const effectivePolicy = (
   gate: Gate
 ): Policy =>
   distinctRequirements([
-    ...config.lanes[task.lane ?? 'standard'].approvals[gate],
+    ...config.lanes[laneOf(task)].approvals[gate],
     ...(task.approvalPlans[gate]?.extra.map((item) => item.requirement) ?? []),
     // Secrets, access and publishing always need whoever may `publish`, whatever the lane says.
     ...(needsOwner(task) ? [{ role: PERMISSIONS.publish }] : [])

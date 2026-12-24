@@ -1,5 +1,6 @@
 import {
   isReviewerRole,
+  laneOf,
   type AgentOutput,
   type Gate,
   type ProjectConfig,
@@ -126,7 +127,7 @@ export const chooserContextOf = (
   gate: Gate,
   members: StepInputs['members']
 ): ChooserContext => {
-  const lane = task.lane ?? 'standard';
+  const lane = laneOf(task);
   return {
     gate,
     lane,
@@ -242,7 +243,6 @@ export const runSession = async (
 ) => {
   const { context, config, role, runId, agent } = step;
   const { pool } = step.deps;
-  const lane = context.task.lane ?? 'standard';
   return executeRun(step.deps.agents, {
     role,
     brief: await briefFor(step, inputs),
@@ -261,7 +261,7 @@ export const runSession = async (
           ? { commit: inputs.reviewHead.sha }
           : {})
       },
-      budgetCents: runBudgetCents(role, config.lanes[lane].budgetUsd)
+      budgetCents: runBudgetCents(role, config.lanes[laneOf(context.task)].budgetUsd)
     },
     validate: validatorFor(step, inputs),
     onSessionCreated: (sessionId) => registerSession(step, sessionId, live),
