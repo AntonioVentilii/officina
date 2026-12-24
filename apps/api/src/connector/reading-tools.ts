@@ -4,8 +4,9 @@ import { taskPrTemplate } from '@officina/engine';
 import { z } from 'zod';
 import { boardView, taskView } from '../board';
 import { reviewFindingsFor } from '../review-findings';
+import { viewerOf } from '../viewer';
 import { cardLine, taskText } from './task-text';
-import { NUMBER, PROJECT, ToolError, projectFor, tool, viewerFor, type ToolContext } from './tool';
+import { NUMBER, PROJECT, ToolError, projectFor, tool, type ToolContext } from './tool';
 
 /** The tools that read: what waits on the person, what is in progress, one task in full. */
 /**
@@ -41,7 +42,7 @@ export const whatsWaitingOnMeTool = tool({
     const projects = input.project ? [projectFor(context, input.project)] : context.projects;
     const sections: string[] = [];
     for (const project of projects) {
-      const mine = (await boardView(context.pool, viewerFor(context, project))).filter(
+      const mine = (await boardView(context.pool, viewerOf(context, project))).filter(
         (card) => card.waitingOn.me
       );
       if (mine.length)
@@ -64,7 +65,7 @@ export const listTasksTool = tool({
   readOnly: true,
   run: async (context, input) => {
     const project = projectFor(context, input.project);
-    const open = (await boardView(context.pool, viewerFor(context, project))).filter(
+    const open = (await boardView(context.pool, viewerOf(context, project))).filter(
       (card) => !TERMINAL_STAGES.has(card.stage)
     );
     return open.length
@@ -82,7 +83,7 @@ export const showTaskTool = tool({
   readOnly: true,
   run: async (context, input) => {
     const project = projectFor(context, input.project);
-    const viewer = viewerFor(context, project);
+    const viewer = viewerOf(context, project);
     const task = await taskView(context.pool, viewer, input.number);
     const row = await loadBoardTask(context.pool, project.id, input.number);
     if (!task || !row) throw new ToolError(`There is no task ${input.number} in ${project.name}.`);
