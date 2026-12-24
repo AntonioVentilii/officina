@@ -21,7 +21,6 @@
       {#if gate.skipped}
         <span class="line faint">{gate.skipped}</span>
       {/if}
-      <!-- Two requirements can read alike (a product approver, and one only when user visible). -->
       {#each gate.requirements as requirement, index (index)}
         <span class="line">
           <span class="muted">{requirement.label}:</span>
