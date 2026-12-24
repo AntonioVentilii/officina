@@ -1,7 +1,7 @@
 import type { ProjectConfig } from './config';
 import type { Requirement } from './config-schema';
 import type { PlanInput } from './lifecycle/approval-plan';
-import { effectivePolicy, gateSubject, humanBuildReason } from './lifecycle/gates';
+import { effectivePolicy, currentPlan, humanBuildReason } from './lifecycle/gates';
 import type { Task } from './lifecycle/task';
 import { applicableRequirements, eligibleMembers, type Eligibility } from './policies';
 import { APPROVER_ROLES, type Member } from './roles';
@@ -63,7 +63,7 @@ export const ruledSpecPlan = (
   members: readonly Member[]
 ): PlanInput | null => {
   if (task.stage !== 'spec_review') return null;
-  if (task.approvalPlans.spec_review?.subject === gateSubject(task, 'spec_review')) return null;
+  if (currentPlan(task, 'spec_review')) return null;
   const buildReason = humanBuildReason(config, task);
   if (buildReason === null) return null;
   const policy = effectivePolicy(config, task, 'spec_review');
