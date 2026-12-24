@@ -1,4 +1,5 @@
-import { z } from 'zod';
+import type { z } from 'zod';
+import { issuesText } from './input-issues';
 
 /** A request a route refuses, with the status and the words it answers. */
 export class HttpError extends Error {
@@ -31,7 +32,6 @@ export const taskNumber = (raw: string) => {
 /** The body as its schema reads it, or a 400 that says what is wrong with it. */
 export const parse = <T>(schema: z.ZodType<T>, body: unknown): T => {
   const parsed = schema.safeParse(body);
-  if (!parsed.success)
-    throw new HttpError(400, parsed.error.issues.map((issue) => issue.message).join('; '));
+  if (!parsed.success) throw new HttpError(400, issuesText(parsed.error));
   return parsed.data;
 };

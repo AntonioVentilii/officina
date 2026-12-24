@@ -4,6 +4,7 @@ import type { HandInPort } from '@officina/engine';
 import type { Pool } from 'pg';
 import { z } from 'zod';
 import { actOnTaskAs, type TaskAction } from '../decisions';
+import { issuesText } from '../input-issues';
 import type { BoardViewer } from '../viewer';
 
 /** What every tool of the connector is made of: who calls it, its arguments and its refusals. */
@@ -102,13 +103,7 @@ export const tool = <T extends z.ZodType>(definition: Tool<T>) => ({
   ...definition,
   call: async (context: ToolContext, args: unknown): Promise<Outcome> => {
     const parsed = definition.input.safeParse(args ?? {});
-    if (!parsed.success)
-      return {
-        text: parsed.error.issues
-          .map((issue) => `${issue.path.join('.') || 'input'}: ${issue.message}`)
-          .join('; '),
-        isError: true
-      };
+    if (!parsed.success) return { text: issuesText(parsed.error), isError: true };
     // Whatever a task holds, nothing shaped like a secret leaves Officina through Claude.
     return { text: redactSecrets(await definition.run(context, parsed.data)), isError: false };
   }

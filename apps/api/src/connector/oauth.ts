@@ -9,6 +9,7 @@ import {
 } from '@officina/db';
 import type { Pool } from 'pg';
 import { z } from 'zod';
+import { issuesText } from '../input-issues';
 
 /**
  * Officina is its own OAuth 2.1 authorization server for the connector, as the MCP authorization
@@ -111,8 +112,7 @@ const registrationSchema = z.object({
 /** RFC 7591 dynamic client registration, for public clients only. */
 export const registerClient = async (pool: Pool, body: unknown) => {
   const parsed = registrationSchema.safeParse(body);
-  if (!parsed.success)
-    throw new OAuthError('invalid_client_metadata', 'redirect_uris must list 1 to 5 addresses');
+  if (!parsed.success) throw new OAuthError('invalid_client_metadata', issuesText(parsed.error));
   const input = parsed.data;
   if (input.token_endpoint_auth_method && input.token_endpoint_auth_method !== 'none')
     throw new OAuthError(
