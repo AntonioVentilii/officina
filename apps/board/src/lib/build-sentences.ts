@@ -12,6 +12,12 @@ const pushed = (p: Payload): string => {
     : `${what} (${p.diffLines} lines)`;
 };
 
+const reviewed = (p: Payload): string => {
+  // A review left on GitHub is recorded by Officina, so whoever wrote it is named here.
+  if (p.reviewer === 'github') return `sent @${p.by}'s review from GitHub back to the builder`;
+  return p.verdict === 'approve' ? 'approved the change' : 'asked for changes';
+};
+
 /**
  * The timeline's sentences for the build and what checks it: pushes, reviews, guardrails, failing
  * checks and the checklist people go through.
@@ -23,7 +29,7 @@ export const BUILD_SENTENCES: Sentences = {
     `checked the review and kept ${shortSha(p.headSha)}: nothing needed a change`,
   head_carried: (p) =>
     `took in ${shortSha(p.headSha)}, an update with the same change, keeping its review and verification`,
-  review_recorded: (p) => (p.verdict === 'approve' ? 'approved the change' : 'asked for changes'),
+  review_recorded: reviewed,
   guardrail_tripped: (p) =>
     p.guardrail === 'unlisted_files'
       ? 'sent it back: new files its catalog does not list'

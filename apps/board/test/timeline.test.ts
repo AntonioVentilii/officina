@@ -39,6 +39,15 @@ const says = (type: string, payload: TaskEvent['payload'] = {}) => {
 };
 
 describe('timelineItems', () => {
+  test('a review left on GitHub names who wrote it, not Officina alone', () => {
+    expect(says('review_recorded', { reviewer: 'github', verdict: 'changes', by: 'octocat' })).toBe(
+      "sent @octocat's review from GitHub back to the builder"
+    );
+    expect(says('review_recorded', { reviewer: 'reviewer_spec', verdict: 'changes' })).toBe(
+      'asked for changes'
+    );
+  });
+
   test('what one actor did at one moment is one entry, with every detail', () => {
     const items = timelineItems(
       [
