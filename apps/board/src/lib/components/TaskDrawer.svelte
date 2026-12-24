@@ -73,9 +73,10 @@
     }
   };
 
-  const tryAgain = () => {
+  const tryAgain = async () => {
     loadError = null;
-    void load();
+    // The button goes away with the words around it, and would take the focus along.
+    if (await load()) dialog?.focus();
   };
 
   const loadSoon = coalesce(() => load(), 250);
