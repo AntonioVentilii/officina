@@ -111,8 +111,17 @@ describe('checklist comment text', () => {
       })
     ).toEqual({ kind: 'verified', by: ['Gio', 'Antonio'], at: AT });
     expect(verdictOf({ stage: 'building', decisions: [], autoVerified: false })).toEqual({
-      kind: 'reopened'
+      kind: 'reopened',
+      approvedBy: []
     });
+    // Verified, then sent back from merging by a review on GitHub: people did approve it.
+    expect(
+      verdictOf({
+        stage: 'building',
+        decisions: [decision('approve', 'Gio')],
+        autoVerified: false
+      })
+    ).toEqual({ kind: 'reopened', approvedBy: ['Gio'] });
   });
 
   test('a new head folds the round written last into the earlier rounds', () => {

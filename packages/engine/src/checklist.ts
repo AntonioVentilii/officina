@@ -57,7 +57,7 @@ export type Verdict =
   | { readonly kind: 'verified'; readonly by: readonly string[]; readonly at: Date }
   | { readonly kind: 'auto' }
   | { readonly kind: 'sent_back'; readonly by: string; readonly at: Date; readonly note: string }
-  | { readonly kind: 'reopened' };
+  | { readonly kind: 'reopened'; readonly approvedBy: readonly string[] };
 
 const day = (at: Date) => at.toISOString().slice(0, 10);
 
@@ -78,7 +78,10 @@ const VERDICT_TEXT: { [K in Verdict['kind']]: (verdict: Extract<Verdict, { kind:
       "**Auto-verified**: the lane let this result skip a person's check, so nobody checked it.",
     sent_back: (verdict) =>
       `**Sent back** by ${verdict.by} on ${day(verdict.at)}: ${oneLine(verdict.note, 300)}`,
-    reopened: () => 'The work went back to the builder before its verification finished.'
+    reopened: ({ approvedBy }) =>
+      approvedBy.length
+        ? `Approved by ${names(approvedBy)}; then a new round of work started.`
+        : 'A new round of work started before its verification finished.'
   };
 
 const verdictText = (verdict: Verdict): string =>
@@ -180,7 +183,7 @@ export const verdictOf = (input: {
     return { kind: 'sent_back', by: last.name, at: last.at, note: last.note ?? '' };
   if ((input.stage === 'merging' || input.stage === 'done') && last)
     return { kind: 'verified', by, at: last.at };
-  return { kind: 'reopened' };
+  return { kind: 'reopened', approvedBy: by };
 };
 
 export type ChecklistGitHubPort = Pick<GitHubClient, 'commentOnIssue' | 'editComment'>;
