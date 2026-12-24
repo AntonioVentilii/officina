@@ -5,6 +5,7 @@ import {
   applyCommand,
   failTakenOverRuns,
   findTaskIdByNumber,
+  loadConnectorClient,
   loadTask,
   purgeConnectorCredentials,
   purgeOldAccessEvents,
@@ -314,6 +315,18 @@ describe.skipIf(!url)('connector for Claude', () => {
     );
     expect(await purgeConnectorCredentials(pool)).toBe(UNUSED_CLIENT_LIMIT);
     expect((await register()).status).toBe(201);
+  });
+
+  test('an app a member disconnected keeps its registration, to be connected again', async () => {
+    const { clientId } = await connect();
+    await pool.query('delete from connector_tokens');
+    await pool.query('update connector_codes set expires_at = now()');
+    await pool.query(
+      `update connector_clients set created_at = now() - $1::interval - interval '1 minute'`,
+      [UNUSED_CLIENT_RETENTION]
+    );
+    await purgeConnectorCredentials(pool);
+    expect(await loadConnectorClient(pool, clientId)).not.toBeNull();
   });
 
   test('a code works once, and presented again it revokes the grant it opened', async () => {
