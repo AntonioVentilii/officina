@@ -251,7 +251,10 @@ describe('a sign-in link', () => {
   });
 
   test('that was already used says to ask for a new one', async () => {
-    answer = () => refused(410, 'this sign-in link was already used or has expired');
+    answer = ({ path }) =>
+      path === '/api/me'
+        ? refused(401, 'sign in first')
+        : refused(410, 'this sign-in link was already used or has expired');
     const view = await mountComponent(SignInPage, {});
     expect(view.page.textContent).toContain('already used');
     expect(view.page.textContent).toContain('Ask an owner for a new link');
