@@ -4,6 +4,7 @@
   import { boardColumns, type BoardFilter } from '#lib/board-filter.ts';
   import { settle } from '#lib/motion.ts';
   import { board } from '#lib/state/board.svelte.ts';
+  import { session } from '#lib/state/session.svelte.ts';
   import BoardColumn from './BoardColumn.svelte';
   import BoardToolbar from './BoardToolbar.svelte';
   import NewRequest from './NewRequest.svelte';
@@ -12,7 +13,11 @@
   let creating = $state(false);
 
   const activeNumber = $derived(Number(page.params.number ?? 0));
-  const columns = $derived(boardColumns(board.tasks, filter));
+  // The view outlives a switch of project, and only those who see runs get the lane buttons: lanes
+  // picked in another project would hide cards here with nothing to say so or to undo it.
+  const columns = $derived(
+    boardColumns(board.tasks, session.technical ? filter : { ...filter, lanes: [] })
+  );
 
   $effect(() => {
     if (board.loaded) void tick().then(settle);
