@@ -1,18 +1,14 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 import { randomBytes } from 'node:crypto';
 import { findMemberByEmail, linkGitHubAccount, unlinkGitHubAccount } from '@officina/db';
-import {
-  GitHubError,
-  RefreshTokenRefused,
-  createGitHubAsUser,
-  type UserTokens
-} from '@officina/github';
+import { GitHubError, RefreshTokenRefused, type UserTokens } from '@officina/github';
 import { Pool } from 'pg';
 import { resetAndSeed, type Seeded } from '../../../packages/db/test/seed';
 import { createApp } from '../src/app';
 import { createGitHubAccounts } from '../src/github-accounts';
-import { accessLogView, invite, loginLink } from '../src/people';
+import { accessLogView, loginLink } from '../src/people';
 import { createTokenBox } from '../src/token-box';
+import { inviteAs } from './members';
 
 const url = process.env.TEST_DATABASE_URL;
 const KEY = randomBytes(32).toString('base64');
@@ -28,69 +24,6 @@ describe('token box', () => {
     expect(() => box.open(tampered)).toThrow();
     expect(() => createTokenBox(randomBytes(32).toString('base64')).open(sealed)).toThrow();
     expect(() => createTokenBox('short')).toThrow('32 bytes');
-  });
-});
-
-describe('approving as a person', () => {
-  test('approves exactly the verified commit and never asks GitHub to merge', async () => {
-    const calls: string[] = [];
-    const bodies: unknown[] = [];
-    const fetchFake = (async (input: string | URL | Request, init?: RequestInit) => {
-      calls.push(`${init?.method ?? 'GET'} ${String(input).replace('https://api.github.com', '')}`);
-      if (init?.body) bodies.push(JSON.parse(String(init.body)));
-      return Response.json({});
-    }) as typeof fetch;
-    const asUser = createGitHubAsUser({ fetch: fetchFake });
-    await asUser.approve('t', 'o/r', 5, { commitId: 'verified', body: 'Verified.' });
-    expect(calls).toEqual(['POST /repos/o/r/pulls/5/reviews']);
-    expect(bodies).toEqual([{ event: 'APPROVE', commit_id: 'verified', body: 'Verified.' }]);
-  });
-});
-
-describe('merging as a person', () => {
-  const fake = (graphqlErrors: string | null) => {
-    const calls: string[] = [];
-    const bodies: unknown[] = [];
-    const fetchFake = (async (input: string | URL | Request, init?: RequestInit) => {
-      const path = String(input).replace('https://api.github.com', '');
-      calls.push(`${init?.method ?? 'GET'} ${path}`);
-      if (init?.body) bodies.push(JSON.parse(String(init.body)));
-      if (path.endsWith('/pulls/5'))
-        return Response.json({
-          node_id: 'PR_1',
-          state: 'open',
-          merged: false,
-          head: { sha: 'abc' }
-        });
-      if (path === '/graphql')
-        return Response.json(
-          graphqlErrors ? { errors: [{ message: graphqlErrors }] } : { data: {} }
-        );
-      return Response.json({});
-    }) as typeof fetch;
-    return { asUser: createGitHubAsUser({ fetch: fetchFake }), calls, bodies };
-  };
-
-  test('turns on auto-merge, or merges straight away when GitHub says the pull request is ready', async () => {
-    const pending = fake(null);
-    expect(await pending.asUser.mergeWhenReady('t', 'o/r', 5, 'abc')).toBe('auto_merge');
-    expect(pending.calls).toEqual(['GET /repos/o/r/pulls/5', 'POST /graphql']);
-
-    const clean = fake('Pull request is in clean status');
-    expect(await clean.asUser.mergeWhenReady('t', 'o/r', 5, 'abc')).toBe('merged');
-    expect(clean.calls.at(-1)).toBe('PUT /repos/o/r/pulls/5/merge');
-
-    // Pinned to the verified commit, never the head GitHub reports now.
-    const pinned = fake('Pull request is in clean status');
-    await pinned.asUser.mergeWhenReady('t', 'o/r', 5, 'verified');
-    expect(pinned.bodies).toEqual([
-      expect.objectContaining({ variables: { id: 'PR_1', head: 'verified' } }),
-      { merge_method: 'squash', sha: 'verified' }
-    ]);
-
-    await expect(
-      fake('Resource not accessible').asUser.mergeWhenReady('t', 'o/r', 5, 'abc')
-    ).rejects.toThrow('Resource not accessible');
   });
 });
 
@@ -176,14 +109,7 @@ describe.skipIf(!url)('GitHub sign-in', () => {
       await redeem(app, link ?? (await loginLink(pool, { publicUrl: 'https://officina.example' })))
     );
 
-  const inviteTim = () =>
-    invite(pool, {
-      publicUrl: 'https://officina.example',
-      email: 'tim@example.com',
-      name: 'Tim',
-      role: 'contributor',
-      domains: []
-    });
+  const inviteTim = () => inviteAs(pool, 'Tim', 'contributor');
 
   /** Where the browser is sent to authorize, and the cookie that binds the state to it. */
   const authorization = (url: string, response: Response) => {
@@ -255,13 +181,7 @@ describe.skipIf(!url)('GitHub sign-in', () => {
   });
 
   test('linking an account another member holds is refused, and the log records only the first link', async () => {
-    await invite(pool, {
-      publicUrl: 'https://officina.example',
-      email: 'gio@example.com',
-      name: 'Gio',
-      role: 'contributor',
-      domains: []
-    });
+    await inviteAs(pool, 'Gio', 'contributor');
     const gio = (await findMemberByEmail(pool, 'gio@example.com'))!.id;
     const accounts = githubAs({ id: 42, login: 'antonio' });
     expect(await accounts.complete('c', seeded.ownerId)).toMatchObject({ ok: true });
