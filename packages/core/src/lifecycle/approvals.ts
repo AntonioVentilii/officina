@@ -44,6 +44,12 @@ const approvalFor = (
   return { ok: true, gate, subject, member };
 };
 
+/** Whether a member's approval of this subject is already recorded. */
+const hasApproved = (context: DecideContext, { memberId, subject }: Approval): boolean =>
+  context.approvals.some(
+    (approval) => approval.memberId === memberId && approval.subject === subject
+  );
+
 export const approve: Handler<'approve'> = (task, _command, actor, context) => {
   // An app acting for a member only proposes; the member confirms on the board.
   if (actor.kind === 'member' && actor.via) return fail('confirm_on_board');
@@ -65,7 +71,8 @@ export const approve: Handler<'approve'> = (task, _command, actor, context) => {
     pending: result.pending,
     waived: result.waived
   };
-  if (!result.satisfied) return ok(task, [recorded]);
+  // Approved again while others are still missing, there is nothing new to record.
+  if (!result.satisfied) return ok(task, hasApproved(context, approval) ? [] : [recorded]);
   const [moved, stageEvent] = moveTo(task, gate === 'spec_review' ? 'ready' : 'merging');
   // An approved split opens its sub-tasks (the store does, with the event); the task is then
   // built through them and never itself.
@@ -84,10 +91,10 @@ export const proposeApproval: Handler<'propose_approval'> = (task, _command, act
   // Proposed again, or already approved by the member, there is nothing to wait for: nothing new
   // to record.
   const open = (context.proposals ?? []).some((other) => sameProposal(other, proposal));
-  const approved = context.approvals.some(
-    (approval) => approval.memberId === proposal.memberId && approval.subject === proposal.subject
+  return ok(
+    task,
+    open || hasApproved(context, proposal) ? [] : [{ type: 'approval_proposed', ...proposal }]
   );
-  return ok(task, open || approved ? [] : [{ type: 'approval_proposed', ...proposal }]);
 };
 
 export const discardProposal: Handler<'discard_proposal'> = (task, _command, actor, context) => {
