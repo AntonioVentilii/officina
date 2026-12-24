@@ -1,6 +1,6 @@
 <script lang="ts">
   import '../app.css';
-  import type { Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import Guide from '#lib/components/Guide.svelte';
@@ -82,7 +82,9 @@
 
   $effect(() => {
     if (session.status !== 'ready' || !session.projectId) return;
-    board.start(session.projectId);
+    const { projectId } = session;
+    // Loading reads what the member may see: a change of that must not cut the stream.
+    untrack(() => board.start(projectId));
     live.connect();
     // Signed out (or gone): the stream closes and stops reopening itself.
     return () => live.disconnect();

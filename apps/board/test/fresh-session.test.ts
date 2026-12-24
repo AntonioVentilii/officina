@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { drawn } from './components';
+import { drawn, mountComponent } from './components';
 import { signedIn } from './fixtures';
 import { serve, type SentRequest } from './served';
 import { LIVE_BURST_MS } from '../src/lib/coalesce';
@@ -10,6 +10,8 @@ import type { Me, Permission } from '../src/lib/types';
 const { board: shared } = await import('../src/lib/state/board.svelte.ts');
 const { live } = await import('../src/lib/state/live.svelte.ts');
 const { session } = await import('../src/lib/state/session.svelte.ts');
+const { createRawSnippet } = await import('svelte');
+const { default: Layout } = await import('../src/routes/+layout.svelte');
 
 /** The member signed in, by this name and with these rights in each of two projects. */
 const member = (name: string, can: readonly Permission[]): Me => {
@@ -118,4 +120,22 @@ test('an answer on its way when someone signs out does not sign them back in', a
   await outrun;
   expect(session.me).toBeNull();
   expect(session.status).toBe('signed-out');
+});
+
+test('a change of what the member may see leaves the live stream open', async () => {
+  const { connect, disconnect } = live;
+  const { start } = shared;
+  let cuts = 0;
+  Object.assign(live, { connect: () => {}, disconnect: () => (cuts += 1) });
+  // Loading the board reads the member's rights, as the real one does before it asks the API.
+  shared.start = () => void session.technical;
+  const children = createRawSnippet(() => ({ render: () => '<p></p>' }));
+  const view = await mountComponent(Layout, { children });
+  session.me = member('Ada', ['see']);
+  await drawn();
+  expect(cuts).toBe(0);
+  await view.close();
+  expect(cuts).toBe(1);
+  Object.assign(live, { connect, disconnect });
+  shared.start = start;
 });
