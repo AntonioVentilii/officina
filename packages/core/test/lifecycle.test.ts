@@ -1214,6 +1214,25 @@ describe('auto-verify', () => {
   });
 });
 
+describe('a change people see', () => {
+  test('stays one, whatever a later spec or plan says', () => {
+    const driver = createDriver([owner]);
+    let task = driver.step(newTask('t1', owner.id), { type: 'submit_request' }, asMember(owner));
+    task = driver.step(task, { type: 'accept' }, asMember(owner));
+    const spec = (userVisible: boolean): Command => ({
+      type: 'post_spec',
+      predictedPaths: PAGE_PATHS,
+      userVisible
+    });
+    const plan: Command = { type: 'plan_approval', userVisible: false, plan: PLAN };
+    task = driver.step(task, spec(true), asAgent('spec'));
+    task = driver.step(task, plan, asAgent('chooser'));
+    expect(task.userVisible).toBe(true);
+    task = driver.step(task, { type: 'request_changes', note: 'Shorter.' }, asMember(owner));
+    expect(driver.step(task, spec(false), asAgent('spec')).userVisible).toBe(true);
+  });
+});
+
 describe('who merges', () => {
   test('the chooser decides per result, and a later plan cannot hand the merge back', () => {
     const driver = createDriver([owner]);
@@ -1963,6 +1982,26 @@ describe('the requester is not assumed to approve their own task', () => {
     expect(task.stage).toBe('ready');
   });
 
+  test('with self_approval off, a requester may still send their own work back', () => {
+    const other = { id: 'lea', role: 'owner', domains: [] } as const;
+    const driver = createDriver([owner, other], loadConfig(SEPARATE));
+    // The standard lane asks for an owner, and never names the requester.
+    let task = driver.step(newTask('t1', owner.id), { type: 'submit_request' }, asMember(owner));
+    task = driver.step(task, { type: 'accept' }, asMember(owner));
+    task = driver.step(
+      task,
+      { type: 'post_spec', predictedPaths: PAGE_PATHS, userVisible: false },
+      asAgent('spec')
+    );
+    task = driver.step(
+      task,
+      { type: 'plan_approval', userVisible: false, plan: PLAN },
+      asAgent('chooser')
+    );
+    task = driver.step(task, { type: 'request_changes', note: 'Shorter.' }, asMember(owner));
+    expect(task.stage).toBe('speccing');
+  });
+
   test('with self_approval off, a requester alone in the project is never stuck', () => {
     const driver = createDriver([marco], loadConfig(SEPARATE));
     expect(driver.step(plannedSpec(driver), { type: 'approve' }, asMember(marco)).stage).toBe(
@@ -2129,6 +2168,21 @@ describe('guarded tasks', () => {
     expect(driver.events()).toContainEqual({ type: 'guards_changed', guards: ['publishing'] });
     expect(effectivePolicy(driver.config, task, 'spec_review')).toContainEqual({ role: 'owner' });
     expect(canAutoVerify(driver.config, { ...task, lane: 'green' })).toBe(false);
+
+    const paths = ['CNAME', ...PAGE_PATHS];
+    const built = buildAndReview(
+      driver,
+      dispatchAgent(driver, toReady(driver, paths)),
+      'abc',
+      paths
+    );
+    const chosen = driver.step(
+      built,
+      { type: 'choose', userVisible: false, plan: { ...PLAN, merge: 'auto' } },
+      asAgent('chooser')
+    );
+    expect(chosen.guards).toEqual(['publishing']);
+    expect(chosen.approvalPlans.verifying?.merge).toBe('person');
   });
 
   test('a lane that already asks for the owner gets one owner requirement from a publishing guard', () => {

@@ -355,13 +355,32 @@ describe('GitHub client', () => {
     expect(await check(() => new Response('No common ancestor', { status: 404 }))).toBe(false);
   });
 
+  test('GitHub being down is an error, never an answer about a commit, a file or a person', async () => {
+    const down = () => new Response('Bad gateway', { status: 502 });
+    const { fetchImpl } = fakeGitHub({
+      'POST /app/installations/99/access_tokens': tokenRoute('2099-01-01T00:00:00Z'),
+      'GET /repos/ViciApp/vici-app/compare/t1...main': down,
+      'GET /repos/ViciApp/vici-app/contents/a.md': down,
+      'GET /repos/ViciApp/vici-app/collaborators/ada/permission': down
+    });
+    const client = createGitHubClient({ appId: '1', privateKeyPem, fetch: fetchImpl });
+    const refused = { status: 502 };
+    await expect(client.isOnBranch({ ...ref, sha: 't1', branch: 'main' })).rejects.toMatchObject(
+      refused
+    );
+    await expect(client.readFile({ ...ref, path: 'a.md', branch: 'main' })).rejects.toMatchObject(
+      refused
+    );
+    await expect(client.canWrite({ ...ref, login: 'ada' })).rejects.toMatchObject(refused);
+  });
+
   test('only a pull request merged on top of the old head counts as a merge', async () => {
-    const merged = [{ merged_at: '2026-11-01', merge_commit_sha: 'm1', base: { ref: 'main' } }];
-    const check = async (status: string) => {
+    const merged = { merged_at: '2026-11-01', merge_commit_sha: 'm1', base: { ref: 'main' } };
+    const check = async (status: string, pull: object = merged) => {
       const { fetchImpl } = fakeGitHub({
         'POST /app/installations/99/access_tokens': tokenRoute('2099-01-01T00:00:00Z'),
         'GET /repos/ViciApp/vici-app/compare/old...m1': () => json({ status }),
-        'GET /repos/ViciApp/vici-app/commits/m1/pulls': () => json(merged)
+        'GET /repos/ViciApp/vici-app/commits/m1/pulls': () => json([pull])
       });
       const client = createGitHubClient({ appId: '1', privateKeyPem, fetch: fetchImpl });
       return client.isPullRequestMerge({ ...ref, sha: 'm1', base: 'main', since: 'old' });
@@ -370,6 +389,10 @@ describe('GitHub client', () => {
     // An older merge commit: the branch was rewritten back in history.
     expect(await check('behind')).toBe(false);
     expect(await check('diverged')).toBe(false);
+    // A pull request that only holds the commit: still open, landed as another one, or elsewhere.
+    expect(await check('ahead', { ...merged, merged_at: null })).toBe(false);
+    expect(await check('ahead', { ...merged, merge_commit_sha: 'm2' })).toBe(false);
+    expect(await check('ahead', { ...merged, base: { ref: 'release' } })).toBe(false);
   });
 
   test("a commit's parents and the paths it changes, a rename under both names", async () => {
