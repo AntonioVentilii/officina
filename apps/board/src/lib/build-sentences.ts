@@ -8,6 +8,8 @@ const pushed = (p: Payload): string => {
   const what = p.outside
     ? `took in ${shortSha(p.headSha)}, pushed on GitHub from outside Officina,`
     : `pushed ${shortSha(p.headSha)}`;
+  // What the API records when GitHub cut the list of files short, so nobody knows the size.
+  if (p.diffLines === Number.MAX_SAFE_INTEGER) return `${what} (more files than GitHub lists)`;
   const lines = plural(Number(p.diffLines), 'line');
   return Array.isArray(p.changedPaths)
     ? `${what} (${lines} in ${plural(p.changedPaths.length, 'file')})`

@@ -113,6 +113,13 @@ describe('the sentences timelineItems gathers', () => {
     );
   });
 
+  test('a push too large for GitHub to list is not told as a number of lines', () => {
+    const push = { headSha: 'abcdef0123', diffLines: Number.MAX_SAFE_INTEGER };
+    const said = 'pushed abcdef0 (more files than GitHub lists)';
+    expect(says('pushed', push)).toBe(said);
+    expect(says('pushed', { ...push, changedPaths: ['a', 'b'] })).toBe(said);
+  });
+
   test('one line in one file is not told as many', () => {
     const push = { headSha: 'abcdef0123', diffLines: 1 };
     expect(says('pushed', { ...push, changedPaths: ['a'] })).toBe(
