@@ -292,6 +292,10 @@ describe.skipIf(!url)('task commands', () => {
     expect(await listTasksText(pool, {})).toEndWith('PAUSED BLOCKED Title');
     await applyOrThrow(pool, id, { type: 'answer', text: 'Preferences' }, seeded.owner);
     expect(await nextFor({ number: 1 })).toBe('the task is paused');
+    // Closed while paused, it waits for nobody to resume it.
+    await applyOrThrow(pool, id, { type: 'cancel', reason: 'Not needed.' }, seeded.owner);
+    expect(await nextFor({ number: 1 })).not.toContain('paused');
+    expect(await listTasksText(pool, {})).not.toContain('PAUSED');
   });
 
   test('task show tells a developer to claim a build agents may not do, and says why', async () => {

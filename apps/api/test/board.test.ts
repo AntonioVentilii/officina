@@ -1845,6 +1845,14 @@ describe.skipIf(!url)('board api', () => {
     await applyCommand(pool, { taskId, actor: seeded.owner, command: { type: 'resume' } });
     for (const view of await views(contributor))
       expect(view.waitingOn).toEqual({ kind: 'people', label: 'A question for Gio', me: true });
+
+    await applyCommand(pool, { taskId, actor: seeded.owner, command: { type: 'pause' } });
+    await applyCommand(pool, {
+      taskId,
+      actor: seeded.owner,
+      command: { type: 'cancel', reason: 'Not needed.' }
+    });
+    expect((await views(owner))[0]?.paused).toBe(false);
   });
 
   test('a forced model tier is set from the board by whoever may steer, and only they read it', async () => {

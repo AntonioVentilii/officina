@@ -1,5 +1,6 @@
 import {
   can,
+  isOnHold,
   mergedEarlyText,
   parseProjectConfig,
   readsTask,
@@ -152,7 +153,7 @@ interface Described {
 
 const headerLines = ({ number, title, task }: TaskContext): string[] => [
   `Task #${number}: ${title}`,
-  `Stage: ${task.stage}   Lane: ${task.lane ?? 'not set yet'}   User-visible: ${task.userVisible ? 'yes' : 'no'}${task.paused ? '   PAUSED' : ''}`
+  `Stage: ${task.stage}   Lane: ${task.lane ?? 'not set yet'}   User-visible: ${task.userVisible ? 'yes' : 'no'}${isOnHold(task) ? '   PAUSED' : ''}`
 ];
 
 /** What holds the task: an early merge on GitHub, or an open question. */
@@ -268,7 +269,7 @@ const nextStep = (
   const held =
     task.blocked && (task.mergedEarly ? CLOSE_MERGED_HINT : answerHint(task.blocked, version));
   // A paused task can still have its question answered.
-  if (task.paused) return ['the task is paused', held].filter(Boolean).join('; ');
+  if (isOnHold(task)) return ['the task is paused', held].filter(Boolean).join('; ');
   if (held) return held;
   if (sentBack) return SENT_BACK;
   const turn = TURN_STEP[task.stage];
@@ -333,7 +334,7 @@ export const listTasksText = async (pool: Pool, target: Target): Promise<string>
   return tasks
     .map(
       (task) =>
-        `#${String(task.number).padEnd(4)} ${task.stage.padEnd(12)} ${(task.lane ?? '-').padEnd(9)} ${task.paused ? 'PAUSED ' : ''}${task.blocked ? 'BLOCKED ' : ''}${task.title}`
+        `#${String(task.number).padEnd(4)} ${task.stage.padEnd(12)} ${(task.lane ?? '-').padEnd(9)} ${isOnHold(task) ? 'PAUSED ' : ''}${task.blocked ? 'BLOCKED ' : ''}${task.title}`
     )
     .join('\n');
 };
