@@ -44,8 +44,11 @@ export default tseslint.config(
     }
   },
   {
-    files: ['**/*.ts'],
+    files: ['**/*.ts', '**/*.svelte'],
+    plugins: { '@typescript-eslint': tseslint.plugin },
     rules: {
+      // The recommended set stops at .ts files: some of it misreads a component's props.
+      '@typescript-eslint/no-explicit-any': 'error',
       // A rest sibling or a `_` name drops a field on purpose.
       '@typescript-eslint/no-unused-vars': [
         'error',
