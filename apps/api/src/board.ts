@@ -10,7 +10,6 @@ import {
   type ModelTier
 } from '@officina/core';
 import {
-  latestChooserResult,
   listApprovedSubjects,
   listBoardTasks,
   listProposalHistory,
@@ -27,7 +26,7 @@ import { actorLabel, appView, viaView } from './actor-view';
 import { allowanceView } from './allowance';
 import { approvalState, approvalView, planView } from './approval-view';
 import { readyWait } from './build-wait';
-import { checklistView, type ChosenChecklist } from './checklist-view';
+import { checklistView, chosenChecklist } from './checklist-view';
 import { CONFIDENTIAL, confidentialView, type ConfidentialView } from './confidential';
 import { eventView } from './event-view';
 import { roleLabel } from './labels';
@@ -186,7 +185,7 @@ export const taskView = async (
       listTaskComments(pool, row.id),
       listTaskEvents(pool, row.id),
       listTaskRuns(pool, row.id),
-      latestChooserResult(pool, row.id),
+      chosenChecklist(pool, row.id),
       listApprovedSubjects(pool, row.id),
       listProposalHistory(pool, row.id),
       readyWait(pool, row)
@@ -226,7 +225,7 @@ export const taskView = async (
         taskId: row.id,
         task: row,
         viewer: viewerMember(viewer),
-        chosen: chooser as ChosenChecklist | null
+        chosen: chooser
       })
     ),
     reviewers: REVIEWER_ROLES.map((role) => ({ role, label: roleLabel(role) })),

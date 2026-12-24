@@ -9,7 +9,6 @@ import {
 } from '@officina/core';
 import {
   findTaskIdByNumber,
-  latestChooserResult,
   listProjectMemberProfiles,
   listProjectMembers,
   listRuns,
@@ -22,7 +21,7 @@ import type { Pool } from 'pg';
 import { allowanceText, allowanceView } from './allowance';
 import { approvalState, type ApprovalState } from './approval-view';
 import { buildWaitLabel, readyWait } from './build-wait';
-import { checklistLines, checklistView, type ChosenChecklist } from './checklist-view';
+import { checklistLines, checklistView, chosenChecklist } from './checklist-view';
 import { CONFIDENTIAL } from './confidential';
 import { modelLine } from './forced-model';
 import { askedOfLabel, describeRequirement } from './labels';
@@ -177,7 +176,7 @@ const checklistSection = async (
     taskId,
     task: context.task,
     viewer,
-    chosen: (await latestChooserResult(pool, taskId)) as ChosenChecklist | null
+    chosen: await chosenChecklist(pool, taskId)
   });
   if (!checklist?.checklist.length) return [];
   return ['', ...(reads ? checklistLines(checklist, 'Checklist:') : ['Checklist:', CONFIDENTIAL])];
