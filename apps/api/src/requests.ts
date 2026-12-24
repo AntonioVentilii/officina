@@ -1,6 +1,7 @@
 import {
   can,
   guardsInRequest,
+  heldForOwner,
   interviewsRequest,
   ownerHold,
   parseProjectConfig,
@@ -13,6 +14,7 @@ import {
   findRequestedTask,
   inTransaction,
   insertTask,
+  loadBoardTask,
   loadProjectMember,
   loadTaskContext,
   lockProjectConfig,
@@ -101,6 +103,23 @@ export const createRequestAs = async (
   });
   const { number } = (await loadTaskContext(pool, opened.id))!;
   return { number, stage: opened.stage };
+};
+
+/** What a person is told of a request held for an owner; how to follow it is each surface's own. */
+export const HELD_FOR_OWNER =
+  'It touches something only an owner may allow, so it waits for an owner to decide before any agent reads it';
+
+/**
+ * Whether a request just opened is held for an owner: it stays at `request`, like one the
+ * interviewer reads, but no agent does until the owner answers.
+ */
+export const heldAtOpening = async (
+  pool: Pool,
+  projectId: string,
+  number: number
+): Promise<boolean> => {
+  const row = await loadBoardTask(pool, projectId, number);
+  return row !== null && heldForOwner(row.blocked);
 };
 
 /** The task an earlier send of this same request opened, when the client named the request. */
