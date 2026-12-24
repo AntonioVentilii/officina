@@ -18,6 +18,19 @@ const pushed = (prBody?: string) => {
 };
 
 describe("a pull request template's headings", () => {
+  test('a line that starts with inline code opens no fence', () => {
+    expect(headingsOf('# Motivation\n\n```bun test``` passed\n\n# Tests')).toEqual([
+      'Motivation',
+      'Tests'
+    ]);
+  });
+
+  test('a fence stays open past a line with something after its marker', () => {
+    expect(
+      headingsOf('# Motivation\n\n```md\n```js\n# A comment in the code\n```\n\n# Tests')
+    ).toEqual(['Motivation', 'Tests']);
+  });
+
   test('counts ATX and setext headings, not those in comments or fenced code', () => {
     const template = [
       '<!-- # Not a heading -->',

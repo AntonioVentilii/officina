@@ -13,15 +13,20 @@ export interface PrTemplate {
 
 const COMMENT = /<!--[\s\S]*?-->/g;
 const HEADING = /^ {0,3}#{1,6}[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$/;
-const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+/** A line that opens a fence: with a backtick further on, it starts with inline code instead. */
+const FENCE = /^ {0,3}(`{3,}(?!.*`)|~{3,})/;
+/** A line that can close a fence: nothing follows the marker. */
+const CLOSING_FENCE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
 /** The line under a setext heading: `===` or `---`. */
 const UNDERLINE = /^ {0,3}(=+|-+)[ \t]*$/;
 /** A line of plain paragraph text, the only kind a setext underline turns into a heading. */
 const PARAGRAPH = /^ {0,3}(?![-*+>|#=]|\d+[.)])\S/;
 
-/** Whether a fence marker closes the open fence: the same character, at least as long. */
-const closes = (open: string, marker: string) =>
-  marker[0] === open[0] && marker.length >= open.length;
+/** Whether a line closes the open fence: the same character, at least as long. */
+const closes = (open: string, line: string) => {
+  const marker = CLOSING_FENCE.exec(line)?.[1] ?? '';
+  return marker[0] === open[0] && marker.length >= open.length;
+};
 
 /** The lines outside comments, with fences and fenced code blanked, so nothing in them counts. */
 const proseLines = (markdown: string): string[] => {
@@ -30,11 +35,12 @@ const proseLines = (markdown: string): string[] => {
     .replace(COMMENT, '')
     .split('\n')
     .map((line) => {
-      const marker = FENCE.exec(line)?.[1];
-      if (fence === null && marker) fence = marker;
-      else if (fence !== null && marker && closes(fence, marker)) fence = null;
-      else if (fence === null) return line;
-      return '';
+      if (fence !== null) {
+        if (closes(fence, line)) fence = null;
+        return '';
+      }
+      fence = FENCE.exec(line)?.[1] ?? null;
+      return fence === null ? line : '';
     });
 };
 
