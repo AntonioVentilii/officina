@@ -312,6 +312,15 @@ export const SINCE_LAST_BUILD = `id > coalesce((select max(id) from task_events 
   and type in ('pushed', 'build_unchanged')), 0)`;
 
 /**
+ * An event of a task, by its `id`, that a build round came after. A push from outside is no such
+ * round: it drops a review still waiting for one.
+ */
+export const HAD_A_BUILD_SINCE = `exists (select 1 from task_events build
+  where build.task_id = $1 and build.id > task_events.id
+    and (build.type = 'build_unchanged'
+      or (build.type = 'pushed' and not coalesce((build.payload->>'outside')::boolean, false))))`;
+
+/**
  * Review notes, change requests and CI failures since the builder last pushed or finished a round
  * unchanged, oldest first.
  */

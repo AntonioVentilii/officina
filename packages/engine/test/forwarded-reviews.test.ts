@@ -39,10 +39,20 @@ describe.skipIf(!url)('the answer to a review left on GitHub', () => {
       }
     });
 
+  /** A new head on the branch, from a build round or from outside Officina. */
+  const pushed = (taskId: string, outside = false) =>
+    appendTaskEvent(pool, {
+      taskId,
+      actor: outside ? { kind: 'engine' } : { kind: 'agent', role: 'builder', version: 1 },
+      type: 'pushed',
+      payload: { headSha: 'abc', ...(outside ? { outside } : {}) }
+    });
+
   test('that GitHub refuses is reported with the threads left open, and never holds the merge', async () => {
     const taskId = await createTaskInVerifying(pool, seeded);
     await linkPullRequest(pool, taskId, 42);
     await recordReview(taskId, 5);
+    await pushed(taskId);
     await pool.query(
       `insert into runs (task_id, stage, runner, agent_role, agent_version, status, result)
        values ($1, 'building', 'managed_agents', 'builder', 1, 'succeeded', $2)`,
@@ -96,6 +106,10 @@ describe.skipIf(!url)('the answer to a review left on GitHub', () => {
     const taskId = await createTaskInVerifying(pool, seeded);
     await linkPullRequest(pool, taskId, 42);
     await recordReview(taskId, 5);
+    await pushed(taskId);
+    // Overtaken by a push from outside before any builder read it.
+    await recordReview(taskId, 7);
+    await pushed(taskId, true);
     await applyOrThrow(pool, taskId, { type: 'approve' }, seeded.owner);
     const resolved: number[][] = [];
     const github = gitHubWith({
