@@ -12,15 +12,17 @@ export interface HeadSource {
   readonly branch: string;
 }
 
-const recordOnce = async (
+/** Whether an earlier read of the checks on this commit failed and none has answered since. */
+const isUnread = async (pool: Pool, taskId: string, headSha: string): Promise<boolean> =>
+  (await hasTaskEvent(pool, taskId, 'checks_unread', { headSha })) &&
+  !(await hasTaskEvent(pool, taskId, 'checks_read', { headSha }));
+
+const recordRead = (
   pool: Pool,
   taskId: string,
   type: 'checks_unread' | 'checks_read',
   headSha: string
-) => {
-  if (await hasTaskEvent(pool, taskId, type, { headSha })) return;
-  await appendTaskEvent(pool, { taskId, actor: ENGINE, type, payload: { headSha } });
-};
+) => appendTaskEvent(pool, { taskId, actor: ENGINE, type, payload: { headSha } });
 
 /**
  * Sends the work back when checks already failed on `sha`: the task's head, or the commit that
@@ -38,15 +40,21 @@ export const sendBackIfRed = async (
   try {
     failures = await github.failedChecks({ ...source.ref, sha: head.sha, branch: source.branch });
   } catch (error) {
-    await recordOnce(pool, source.taskId, 'checks_unread', head.sha);
+    if (!(await hasTaskEvent(pool, source.taskId, 'checks_unread', { headSha: head.sha })))
+      await recordRead(pool, source.taskId, 'checks_unread', head.sha);
     throw error;
   }
-  if (failures.length === 0) return null;
-  return applyCommand(pool, {
-    taskId: source.taskId,
-    command: { type: 'ci_failed', headSha: head.taskHead, details: failures.join('; ') },
-    actor: ENGINE
-  });
+  const sentBack = failures.length
+    ? await applyCommand(pool, {
+        taskId: source.taskId,
+        command: { type: 'ci_failed', headSha: head.taskHead, details: failures.join('; ') },
+        actor: ENGINE
+      })
+    : null;
+  // Whoever repeated the read, an earlier one that failed is made up for.
+  if (sentBack?.ok !== false && (await isUnread(pool, source.taskId, head.sha)))
+    await recordRead(pool, source.taskId, 'checks_read', head.sha);
+  return sentBack;
 };
 
 /**
@@ -76,11 +84,8 @@ export const sendBackUnreadChecks = async (
   heads: { readonly taskHead: string; readonly standing: string }
 ): Promise<ApplyResult | null> => {
   for (const sha of new Set([heads.taskHead, heads.standing])) {
-    const was = (type: string) => hasTaskEvent(pool, source.taskId, type, { headSha: sha });
-    if (!(await was('checks_unread')) || (await was('checks_read'))) continue;
+    if (!(await isUnread(pool, source.taskId, sha))) continue;
     const sentBack = await sendBackIfRed(pool, github, source, { sha, taskHead: heads.taskHead });
-    if (sentBack && !sentBack.ok) return sentBack;
-    await recordOnce(pool, source.taskId, 'checks_read', sha);
     if (sentBack) return sentBack;
   }
   return null;

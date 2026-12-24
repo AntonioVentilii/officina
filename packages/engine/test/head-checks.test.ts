@@ -3,6 +3,7 @@ import { linkPullRequest, loadTask } from '@officina/db';
 import { Pool } from 'pg';
 import { createTaskInMerging, resetAndSeed, type Seeded } from '../../db/test/seed';
 import { adoptOutsidePushes } from '../src';
+import { sendBackRedChecks } from '../src/head-checks';
 import { gitHubWith } from './fake-github';
 
 const url = process.env.TEST_DATABASE_URL;
@@ -80,6 +81,17 @@ describe.skipIf(!url)('checks already red on a head just taken in', () => {
     expect(await stageOf(taskId)).toBe('merging');
     await adoptOutsidePushes(pool, port, [taskId]);
     expect(await stageOf(taskId)).toBe('building');
+  });
+
+  test('are not read on the next pass once whoever else asked got the answer', async () => {
+    const taskId = await merging();
+    const { port, read } = github({ reads: [outage] });
+    await adoptOutsidePushes(pool, port, [taskId]);
+    const task = (await loadTask(pool, taskId))!.task;
+    const ref = { installationId: 99, repo: 'ViciApp/vici-app' };
+    await sendBackRedChecks(pool, port, { taskId, ref, branch: 'officina/task-1' }, task);
+    await adoptOutsidePushes(pool, port, [taskId]);
+    expect(read).toEqual(['new1', 'new1']);
   });
 
   test('are read until GitHub answers, then never again', async () => {
