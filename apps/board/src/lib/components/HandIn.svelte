@@ -1,23 +1,20 @@
 <script lang="ts">
   import { post } from '#lib/api.ts';
   import { session } from '#lib/state/session.svelte.ts';
+  import type { HandInDraft } from '#lib/state/task-actions.svelte.ts';
 
   interface Props {
     number: number;
     branch: string;
+    draft: HandInDraft;
     /** Sends the hand-in as an action on the task, shown at work until the task reloads. */
     send: (request: () => Promise<string>) => Promise<boolean>;
   }
 
-  let { number, branch, send }: Props = $props();
-
-  let open = $state(false);
-  let title = $state('');
-  let body = $state('');
-  let checked = $state('');
+  let { number, branch, draft = $bindable(), send }: Props = $props();
 
   const limits = $derived(session.me?.limits.prTitle);
-  const ready = $derived(limits !== undefined && title.trim().length >= limits.min);
+  const ready = $derived(limits !== undefined && draft.title.trim().length >= limits.min);
 
   const lines = (text: string) =>
     text
@@ -28,20 +25,18 @@
   const handIn = async (event: SubmitEvent) => {
     event.preventDefault();
     if (!session.projectId || !ready) return;
-    // What was written stays when the hand-in fails, to send again once fixed.
-    const taken = await send(async () => {
+    await send(async () => {
       await post(`/api/projects/${session.projectId}/tasks/${number}/hand-in`, {
-        prTitle: title.trim(),
-        ...(body.trim() ? { prBody: body.trim() } : {}),
-        verified: lines(checked)
+        prTitle: draft.title.trim(),
+        ...(draft.body.trim() ? { prBody: draft.body.trim() } : {}),
+        verified: lines(draft.checked)
       });
       return 'Handed in; the reviewers read it next';
     });
-    if (taken) open = false;
   };
 </script>
 
-{#if open}
+{#if draft.open}
   <form class="hand-in" onsubmit={handIn}>
     <p class="faint">
       Push the task branch <code>{branch}</code> first, built by hand or with your own agents. Officina
@@ -51,7 +46,7 @@
     <input
       id="hand-in-title-{number}"
       class="field"
-      bind:value={title}
+      bind:value={draft.title}
       placeholder="feat(scope): what it does"
       maxlength={limits?.max}
     />
@@ -59,7 +54,7 @@
     <textarea
       id="hand-in-body-{number}"
       class="field"
-      bind:value={body}
+      bind:value={draft.body}
       rows="6"
       maxlength={session.me?.limits.prBody}
       placeholder="Only when the project has a pull request template, and then required: write it in the template, keeping every heading"
@@ -68,16 +63,16 @@
     <textarea
       id="hand-in-checked-{number}"
       class="field"
-      bind:value={checked}
+      bind:value={draft.checked}
       rows="3"
       placeholder="One item per line"></textarea>
     <div class="buttons">
-      <button type="button" class="btn ghost" onclick={() => (open = false)}>Back</button>
+      <button type="button" class="btn ghost" onclick={() => (draft.open = false)}>Back</button>
       <button class="btn primary" disabled={!ready}>Hand in</button>
     </div>
   </form>
 {:else}
-  <button class="btn primary" onclick={() => (open = true)}>Hand in the build</button>
+  <button class="btn primary" onclick={() => (draft.open = true)}>Hand in the build</button>
 {/if}
 
 <style>

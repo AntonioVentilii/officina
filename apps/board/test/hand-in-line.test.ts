@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
-import { mountComponent } from './components';
+import { drawn, mountComponent } from './components';
 import { signedIn, taskDetail } from './fixtures';
 import { serve } from './served';
 
@@ -65,6 +65,31 @@ test('a task being cancelled shows one status line, in the form', async () => {
   await view.click('Cancel task');
   expect(view.lines()).toEqual(['Cancelling']);
   expect(view.page.querySelector('form.cancel .working')).not.toBeNull();
+  await view.close();
+  server.restore();
+  session.me = null;
+  session.projectId = null;
+});
+
+test('a hand-in refused after every board saw it start keeps what was written in its form', async () => {
+  let refuse = () => {};
+  const refused = Response.json({ error: 'the title does not match' }, { status: 409 });
+  const server = serve(() => new Promise((answer) => (refuse = () => answer(refused))));
+  session.me = signedIn();
+  session.projectId = 'p1';
+  const mine = taskDetail({ ...built, actions: ['hand_in', 'hand_back'] });
+  const view = await panel(mine);
+  await view.click('Hand in the build');
+  await view.write(view.find('input', 'feat(scope)'), 'Rename settings');
+  await view.write(view.find('textarea', 'pull request template'), 'What changed and why');
+  await view.click('Hand in');
+  await view.update({ task: handingIn });
+  expect(view.page.querySelector('form')).toBeNull();
+  refuse();
+  await drawn();
+  await view.update({ task: mine });
+  expect(view.find('input', 'feat(scope)').value).toBe('Rename settings');
+  expect(view.find('textarea', 'pull request template').value).toBe('What changed and why');
   await view.close();
   server.restore();
   session.me = null;

@@ -97,7 +97,7 @@
   </div>
 
   {#if actions.work && !actions.cancelling}<Working work={actions.work} />{/if}
-  <!-- Hidden, not removed, while at work: a hand-in that fails keeps what was written in it. -->
+  <!-- Hidden, not removed, while at work: the buttons come back as they were if it fails. -->
   <div class="controls" class:away={actions.busy}>
     {#if writing}
       <form onsubmit={submitMode}>
@@ -128,6 +128,7 @@
         {/if}
         {#if actions.can('hand_in')}
           <HandIn
+            bind:draft={actions.handIn}
             number={task.number}
             branch={task.branch}
             send={(request) => actions.send('hand_in', request)}

@@ -7,6 +7,10 @@ import { sentNow, taskWork, type SentAction, type TaskAction } from '#lib/workin
 /** The actions sent with words the member writes; each keeps its own, and none goes with another. */
 const NOTHING_WRITTEN = { answer: '', close_merged: '', changes: '', decline: '', cancel: '' };
 
+/** The hand-in's form: whether it is open, and what is written in each of its fields. */
+const NO_HAND_IN = { open: false, title: '', body: '', checked: '' };
+export type HandInDraft = typeof NO_HAND_IN;
+
 /**
  * What a member is doing on one task: what they are writing, and the action this board sent, shown
  * at work until a reload says where the task is. One per open action panel, made while the panel is
@@ -20,6 +24,8 @@ export class TaskActions {
   /** The form open in place of the buttons, if any. */
   mode = $state<'changes' | 'decline' | 'cancel' | null>(null);
   written = $state({ ...NOTHING_WRITTEN });
+  /** Kept here because a hand-in under way takes its own form off the panel, and it may fail. */
+  handIn = $state<HandInDraft>({ ...NO_HAND_IN });
   /** Whether "Looks good" was pressed over items still open, and waits to be pressed again. */
   confirming = $state(false);
 
@@ -56,6 +62,7 @@ export class TaskActions {
     this.confirming = false;
     if (this.mode !== 'cancel') this.mode = null;
     this.written = { ...NOTHING_WRITTEN, cancel: this.written.cancel };
+    this.handIn = { ...NO_HAND_IN };
   }
 
   can(action: BoardAction): boolean {
@@ -83,6 +90,7 @@ export class TaskActions {
       toasts.show('ok', await request());
       this.mode = null;
       this.written = { ...NOTHING_WRITTEN };
+      this.handIn = { ...NO_HAND_IN };
       taken = true;
     } catch (error) {
       toasts.show('error', (error as Error).message);
