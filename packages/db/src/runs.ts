@@ -1,10 +1,4 @@
-import {
-  TERMINAL_STAGES,
-  chosenChecklistIn,
-  redactDeep,
-  type ChosenChecklist,
-  type RunUsage
-} from '@officina/core';
+import { TERMINAL_STAGES, redactDeep, type RunUsage } from '@officina/core';
 import type { StoredTaskContext } from './types';
 import type { Pool, PoolClient } from 'pg';
 import { runJson } from './run-json';
@@ -355,18 +349,3 @@ export const hasTaskEvent = async (pool: Pool, taskId: string, type: string, pay
       [taskId, type, JSON.stringify(payload)]
     )
   ).rowCount ?? 0) > 0;
-
-/** The checklist of the task's latest successful chooser result; `null` when it has none to read. */
-export const latestChosenChecklist = async (
-  pool: Pool,
-  taskId: string
-): Promise<ChosenChecklist | null> =>
-  chosenChecklistIn(
-    (
-      await pool.query<{ result: unknown }>(
-        `select result from runs where task_id = $1 and agent_role = 'chooser' and status = 'succeeded'
-         order by created_at desc limit 1`,
-        [taskId]
-      )
-    ).rows[0]?.result
-  );

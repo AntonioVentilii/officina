@@ -1,6 +1,8 @@
 import {
+  chosenChecklistIn,
   memberActor,
   type ChecklistCheck,
+  type ChosenChecklist,
   type CheckChannel,
   type CheckOutcome,
   type ConnectedApp
@@ -205,3 +207,18 @@ export const saveChecklistComment = async (
     ]
   );
 };
+
+/** The checklist of the task's latest successful chooser result; `null` when it has none to read. */
+export const latestChosenChecklist = async (
+  pool: Pool,
+  taskId: string
+): Promise<ChosenChecklist | null> =>
+  chosenChecklistIn(
+    (
+      await pool.query<{ result: unknown }>(
+        `select result from runs where task_id = $1 and agent_role = 'chooser' and status = 'succeeded'
+         order by created_at desc limit 1`,
+        [taskId]
+      )
+    ).rows[0]?.result
+  );
