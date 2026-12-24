@@ -1,10 +1,10 @@
 import { TrialError } from '@officina/engine';
 import { PROMPTS_DIR } from '@officina/runner';
 import { agentsPort, githubClient, required } from './cli-clients';
-import { need } from './cli-flags';
+import { checked, need } from './cli-flags';
 import { taskCommand, type CommandInput } from './cli-tasks';
 import { USAGE } from './cli-usage';
-import { accessLogText, invite, loginLink, membersText } from './people';
+import { accessLogText, invite, loginLink, memberNameSchema, membersText } from './people';
 import { SetupError, addProject, resolveModels, setupAgents } from './setup';
 import { TaskCommandError } from './task-errors';
 import { isTrialCommand, trialCommand } from './trial';
@@ -28,15 +28,15 @@ const printAccessLog = async ({ pool, flags }: CommandInput) =>
 const inviteMember = async ({ pool, flags }: CommandInput) =>
   console.log(
     await invite(pool, {
-      publicUrl: required('OFFICINA_PUBLIC_URL'),
       email: need(flags.email, 'email'),
-      name: need(flags.name, 'name'),
+      ...checked(memberNameSchema, { name: need(flags.name, 'name') }, { name: 'name' }),
       role: need(flags.role, 'role'),
       domains: (flags.domains ?? '')
         .split(',')
         .map((domain) => domain.trim())
         .filter(Boolean),
-      repo: flags.repo
+      repo: flags.repo,
+      publicUrl: required('OFFICINA_PUBLIC_URL')
     })
   );
 

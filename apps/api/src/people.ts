@@ -1,4 +1,4 @@
-import { ROLES, can, managesEverywhere, type Role } from '@officina/core';
+import { INPUT_LIMITS, ROLES, can, managesEverywhere, type Role } from '@officina/core';
 import {
   createInviteLink,
   createLoginLink,
@@ -18,6 +18,7 @@ import {
   type MemberActivity
 } from '@officina/db';
 import type { Pool } from 'pg';
+import { z } from 'zod';
 import { TaskCommandError } from './task-errors';
 
 /** How long a sign-in link and an invite link each work; the CLI help states both lifetimes. */
@@ -25,6 +26,11 @@ export const SIGN_IN_TTL_MINUTES = 30;
 export const INVITE_TTL_DAYS = 7;
 const SIGN_IN_TTL_MS = SIGN_IN_TTL_MINUTES * 60 * 1000;
 const INVITE_TTL_MS = INVITE_TTL_DAYS * 24 * 60 * 60 * 1000;
+
+/** A member's display name, held to the same limit when they are invited and when it changes. */
+export const memberNameSchema = z.strictObject({
+  name: z.string().trim().min(1).max(INPUT_LIMITS.memberName)
+});
 
 /** The token rides in the fragment, which browsers never send to servers or put in referrers. */
 export const signInUrl = (publicUrl: string, token: string) =>

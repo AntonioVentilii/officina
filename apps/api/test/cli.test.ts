@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { INPUT_LIMITS } from '@officina/core';
 import { decodeArgs } from '../src/cli';
 import { taskActionFor } from '../src/cli-decisions';
 
@@ -75,5 +76,20 @@ describe('cli arguments', () => {
     expect(() => taskActionFor('answer', { option: 'c' })).toThrow('missing --version');
     expect(() => taskActionFor('answer', { option: 'c', version: 'seven' })).toThrow('--version');
     expect(() => taskActionFor('answer', {})).toThrow('missing --text');
+  });
+
+  test('a note, a reason and an answer are held to the limits the board does, and trimmed', () => {
+    for (const [subcommand, flag, limit] of [
+      ['changes', 'note', INPUT_LIMITS.note],
+      ['decline', 'reason', INPUT_LIMITS.reason],
+      ['cancel', 'reason', INPUT_LIMITS.reason],
+      ['answer', 'text', INPUT_LIMITS.answer]
+    ] as const) {
+      const action = (value: string) => () => taskActionFor(subcommand, { [flag]: value });
+      expect(action('x'.repeat(limit + 1))).toThrow(`--${flag}: `);
+      expect(action(' Use Send. ')()).toMatchObject({ [flag]: 'Use Send.' });
+    }
+    expect(() => taskActionFor('changes', { note: '   ' })).toThrow('--note: ');
+    expect(() => taskActionFor('cancel', { reason: '   ' })).toThrow('--reason: ');
   });
 });

@@ -6,7 +6,7 @@ import type { BoardApiDependencies } from './api-dependencies';
 import { boardView, taskView } from './board';
 import { checklistCheckSchema, recordCheckAs } from './checks';
 import { commentAs } from './comments';
-import { actOnTaskAs, type TaskAction } from './decisions';
+import { actOnTaskAs, answerSchema, noteSchema, reasonSchema, type TaskAction } from './decisions';
 import { handInAs, handInSchema } from './hand-in';
 import { HttpError, mutation, parse, taskNumber } from './http';
 import { roleLabels } from './labels';
@@ -14,8 +14,6 @@ import { createRequestAs, requestTextSchema } from './requests';
 import { runLog } from './run-log';
 import { agentsView, runsView } from './runs-view';
 import { projectViewer, signedIn, technicalViewer, viewerFor } from './session-viewer';
-
-const reason = z.string().trim().min(1).max(INPUT_LIMITS.reason);
 
 const actionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('submit') }),
@@ -27,22 +25,12 @@ const actionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('discard_proposal') }),
   // A proposed split, sent back to be specced as one task.
   z.strictObject({ type: z.literal('keep_whole') }),
-  z.strictObject({
-    type: z.literal('changes'),
-    note: z.string().trim().min(1).max(INPUT_LIMITS.note)
-  }),
-  // A free answer is its text; a picked option is its letter, with `text` as an optional note and
-  // `version` the task version the question was read at.
-  z.strictObject({
-    type: z.literal('answer'),
-    text: z.string().trim().max(INPUT_LIMITS.answer).default(''),
-    option: z.string().trim().min(1).max(INPUT_LIMITS.option).optional(),
-    version: z.number().int().positive().optional()
-  }),
-  z.strictObject({ type: z.literal('decline'), reason }),
-  z.strictObject({ type: z.literal('cancel'), reason }),
+  noteSchema.extend({ type: z.literal('changes') }),
+  answerSchema.extend({ type: z.literal('answer') }),
+  reasonSchema.extend({ type: z.literal('decline') }),
+  reasonSchema.extend({ type: z.literal('cancel') }),
   // A task whose pull request merged before it was verified is closed as done, with why.
-  z.strictObject({ type: z.literal('close_merged'), reason }),
+  reasonSchema.extend({ type: z.literal('close_merged') }),
   // A maintainer forces the tier the task's agent steps run on; `null` gives it back to the rule.
   z.strictObject({ type: z.literal('force_model'), tier: z.enum(MODEL_TIERS).nullable() }),
   // An owner hands the waiting question to one member of the project.

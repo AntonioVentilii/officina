@@ -5,6 +5,7 @@ import type { HandInPort } from '@officina/engine';
 import { GitHubError } from '@officina/github';
 import { Pool } from 'pg';
 import { taskActionFor } from '../src/cli-decisions';
+import { runCommand } from '../src/cli-commands';
 import { taskCommand } from '../src/cli-tasks';
 import type { CommandFlags } from '../src/cli-flags';
 import { commentAs } from '../src/comments';
@@ -593,5 +594,12 @@ describe.skipIf(!url)('task commands', () => {
     await expect(
       run('hand-in', { number: '1', title: 'fix(copy): wording', body: ' ', checked: [''] })
     ).rejects.toThrow(/^--body: .+\n--checked: /);
+  });
+
+  test('the CLI holds the name of whoever it invites to the limit the board does', async () => {
+    const inviting = (name: string) =>
+      runCommand({ pool, flags: { email: 'mia@example.com', name, role: 'watcher' } }, ['invite']);
+    await expect(inviting('x'.repeat(INPUT_LIMITS.memberName + 1))).rejects.toThrow('--name: ');
+    await expect(inviting('   ')).rejects.toThrow('--name: ');
   });
 });
