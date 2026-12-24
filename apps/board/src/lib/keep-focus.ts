@@ -14,8 +14,9 @@ const focusablesIn = (node: Node): HTMLElement[] =>
 
 /**
  * An attachment for a container whose pressed button gives way to a form, a form to its buttons, or
- * whose rows go away once dealt with: the focus goes to the first control that took their place, or else to the first one left, so
- * someone on a keyboard goes on from there instead of from the top of the page.
+ * whose rows go away once dealt with: the focus goes to the first control that took their place, or
+ * else to the first one left, so someone on a keyboard goes on from there instead of from the top
+ * of the page.
  */
 export const keepFocus = (container: HTMLElement) => {
   const document = container.ownerDocument;
