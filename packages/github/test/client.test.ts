@@ -85,7 +85,7 @@ describe('GitHub client', () => {
     const minted = () => calls.filter((call) => call.url.endsWith('/access_tokens'));
     // Whatever GitHub answers, the token each call went with is what counts here.
     const comment = async () => {
-      await client.commentOnIssue({ ...ref, issueNumber: 1, body: 'Hi' }).catch(() => {});
+      await client.editComment({ ...ref, commentId: 1, body: 'Hi' }).catch(() => {});
       return calls.at(-1)!.authorization;
     };
     const first = await comment();
