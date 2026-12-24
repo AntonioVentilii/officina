@@ -22,11 +22,12 @@ import { actorNames, runLine, timeBetween, timelineLines } from './learner-timel
  * Whether the work went back with this event: to the build, to the plan, or to a maintainer once the
  * fix rounds ran out. Several reviews may share one round, and red checks start one with no review.
  */
-const sendsBack = (row: TaskEventRow): boolean => {
+const sendsBack = (row: TaskEventRow, next: TaskEventRow | undefined): boolean => {
   const event = domainEventOf(row);
   switch (event.type) {
     case 'stage_changed':
-      return event.to === 'building' && event.from !== 'ready';
+      // A push from outside passes through the build on its way to review; nobody sent it back.
+      return event.to === 'building' && event.from !== 'ready' && !next?.payload.outside;
     case 'changes_requested':
       return event.stage === 'spec_review';
     case 'guardrail_tripped':
@@ -37,7 +38,7 @@ const sendsBack = (row: TaskEventRow): boolean => {
 };
 
 export const roundsOfChanges = (events: readonly TaskEventRow[]): number =>
-  events.filter(sendsBack).length;
+  events.filter((row, index) => sendsBack(row, events[index + 1])).length;
 
 const totalsSection = (events: readonly TaskEventRow[], runs: readonly RunRow[]): string => {
   const first = events[0]?.createdAt;

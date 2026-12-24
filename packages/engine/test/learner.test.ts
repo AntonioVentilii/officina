@@ -60,6 +60,7 @@ test('a round of changes is each time the work went back, however many asked for
   expect(rounds({ type: 'stage_changed', from: 'ready', to: 'building' })).toBe(0);
   expect(rounds(review, review, back('reviewing'))).toBe(1);
   expect(rounds({ type: 'ci_failed' }, back('reviewing'), back('building'))).toBe(2);
+  expect(rounds(back('verifying'), { type: 'pushed', outside: true })).toBe(0);
   expect(rounds({ type: 'changes_requested', stage: 'spec_review' })).toBe(1);
   expect(rounds({ type: 'changes_requested', stage: 'verifying' }, back('verifying'))).toBe(1);
   expect(rounds(review, { type: 'guardrail_tripped', guardrail: 'fix_rounds_exhausted' })).toBe(1);
