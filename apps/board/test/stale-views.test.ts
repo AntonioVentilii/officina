@@ -147,7 +147,7 @@ describe('a run log', () => {
     const view = await mountComponent(RunLog, { run });
     expect(asked('/log?after=')).toBe(1);
     expect(view.page.querySelector('[aria-label=Running]')).not.toBeNull();
-    await view.update({ run: { ...run, status: 'cancelled' } });
+    await view.update({ run: { ...run, status: 'failed' } });
     expect(view.page.querySelector('[aria-label=Running]')).toBeNull();
     await view.close();
   });
