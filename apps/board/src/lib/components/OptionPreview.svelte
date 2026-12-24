@@ -70,8 +70,10 @@
 </div>
 
 <style>
-  /* A preview shows the product as people would see it, so it keeps the page's own colours. */
-  .preview,
+  /* A preview shows the product as people would see it, so it keeps the page's own colours. A link
+     has no ground of its own: it takes the ink of the block it sits on, yellow or not. */
+  .words,
+  .sample,
   .preview .sample :global(.md) {
     color: var(--text);
   }
@@ -128,6 +130,8 @@
   }
 
   .open .faint {
+    color: inherit;
+    opacity: 0.75;
     text-decoration: none;
     font-size: 12px;
   }
