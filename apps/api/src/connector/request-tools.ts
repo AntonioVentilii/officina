@@ -101,7 +101,7 @@ After it is opened, tell the person the task link and what happens next, as the 
       via: context.via,
       title: input.title,
       request: input.request,
-      skipInterview: input.skip_interview,
+      interview: input.skip_interview === undefined ? undefined : !input.skip_interview,
       requestId: input.request_id
     });
     const next = await afterOpening(context.pool, project.id, created);

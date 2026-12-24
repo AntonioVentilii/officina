@@ -72,7 +72,7 @@ const refreshConfigs = async (
       outcomes.push({ projectId: project.id, config: 'invalid', errors: parsed.errors });
       continue;
     }
-    await updateProjectConfig(pool, project.id, Bun.YAML.parse(text));
+    await updateProjectConfig(pool, project.id, parsed.raw);
     outcomes.push({ projectId: project.id, config: 'updated' });
   }
   return outcomes;
@@ -118,6 +118,9 @@ const reviewNotes = async (
   return { notes, overviewOnly: false };
 };
 
+const outcomeOf = (taskId: string, result: ApplyResult): WebhookOutcome =>
+  result.ok ? { taskId, ok: true } : { taskId, ok: false, error: result.error };
+
 /** The auto-merge call, when this deployment's GitHub client has one. */
 const cancelPort = (github: ConfigReader | undefined) =>
   github?.cancelAutoMerge ? { cancelAutoMerge: github.cancelAutoMerge } : undefined;
@@ -129,10 +132,11 @@ const stopAutoMerge = async (
   input: { taskId: string; installationId: number; repo: string; prNumber: number },
   result: ApplyResult
 ) => {
-  if (!github?.cancelAutoMerge) return;
+  const cancel = cancelPort(github);
+  if (!cancel) return;
   await stopAutoMergeOnLeaving(
     pool,
-    { cancelAutoMerge: github.cancelAutoMerge },
+    cancel,
     {
       taskId: input.taskId,
       ref: { installationId: input.installationId, repo: input.repo },
@@ -228,7 +232,6 @@ const handleChecksFailed = async (
   github: ConfigReader | undefined,
   action: Extract<WebhookAction, { kind: 'checks_failed' }>
 ): Promise<WebhookOutcome[]> => {
-  const installationId = await installationOf(pool, action.repo);
   const outcomes: WebhookOutcome[] = [];
   for (const taskId of await findTasksByCommit(pool, action.repo, action.headSha)) {
     const context = await loadTaskContext(pool, taskId);
@@ -243,8 +246,8 @@ const handleChecksFailed = async (
       },
       actor: ENGINE
     });
-    outcomes.push(result.ok ? { taskId, ok: true } : { taskId, ok: false, error: result.error });
-    const prNumber = context.pullRequest;
+    outcomes.push(outcomeOf(taskId, result));
+    const { installationId, pullRequest: prNumber } = context;
     if (installationId && prNumber)
       await stopAutoMerge(
         pool,
@@ -277,7 +280,7 @@ const handleClosed = async (
       actor: ENGINE,
       onApplied: (client) => unlinkPullRequest(client, taskId)
     });
-    outcomes.push(result.ok ? { taskId, ok: true } : { taskId, ok: false, error: result.error });
+    outcomes.push(outcomeOf(taskId, result));
   }
   return outcomes;
 };
@@ -304,7 +307,7 @@ export const handleWebhookAction = async (
   for (const taskId of await findTasksByPullRequest(pool, action.repo, action.prNumber)) {
     const command = { type: 'merged', pullRequest, by, at } as const;
     const result = await applyCommand(pool, { taskId, command, actor: ENGINE });
-    outcomes.push(result.ok ? { taskId, ok: true } : { taskId, ok: false, error: result.error });
+    outcomes.push(outcomeOf(taskId, result));
   }
   return outcomes;
 };

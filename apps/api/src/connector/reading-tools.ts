@@ -14,12 +14,11 @@ import { NUMBER, PROJECT, ToolError, projectFor, tool, viewerFor, type ToolConte
  */
 const templateLines = async (
   context: ToolContext,
-  task: { readonly projectId: string; readonly number: number; readonly actions: readonly string[] }
+  task: { readonly id: string; readonly actions: readonly string[] }
 ): Promise<string[]> => {
   const { github } = context;
   if (!github || (!task.actions.includes('claim') && !task.actions.includes('hand_in'))) return [];
-  const row = await loadBoardTask(context.pool, task.projectId, task.number);
-  const template = row ? await taskPrTemplate(context.pool, github, row.id) : null;
+  const template = await taskPrTemplate(context.pool, github, task.id);
   return template
     ? [
         '',
@@ -87,11 +86,7 @@ export const showTaskTool = tool({
     const row = await loadBoardTask(context.pool, project.id, input.number);
     if (!task || !row) throw new ToolError(`There is no task ${input.number} in ${project.name}.`);
     const reviews = await reviewFindingsFor(context.pool, viewer, row);
-    const template = await templateLines(context, {
-      projectId: project.id,
-      number: task.number,
-      actions: task.actions
-    });
+    const template = await templateLines(context, { id: row.id, actions: task.actions });
     return taskText(context, project, task, { reviews, template });
   }
 });

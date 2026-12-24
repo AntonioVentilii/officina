@@ -1,6 +1,7 @@
 import {
   can,
   mergedEarlyText,
+  parseProjectConfig,
   readsTask,
   type ApprovalPlan,
   type Blocked,
@@ -155,11 +156,12 @@ const gateLines = async (
   pool: Pool,
   { projectId, context, names, shown }: Described
 ): Promise<string[]> => {
-  const { task, rawConfig } = context;
+  const { task } = context;
+  const config = parseProjectConfig(context.rawConfig);
   const approval = await approvalState(pool, task, {
     members: await listProjectMembers(pool, projectId),
     names,
-    rawConfig
+    config: config.ok ? config.config : null
   });
   return approval ? approvalLines(approval, task.approvalPlans[approval.gate], names, shown) : [];
 };

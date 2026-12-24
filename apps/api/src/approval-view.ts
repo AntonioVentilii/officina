@@ -6,8 +6,8 @@ import {
   gatePlanned,
   gateSubject,
   isGate,
-  parseProjectConfig,
   policyContext,
+  type Approval,
   type ApprovalPlan,
   type Gate,
   type ProjectConfig,
@@ -33,11 +33,9 @@ export interface ApprovalState {
  * still approve, and who has. `null` when the task is not at a gate. The board and `describeTask`
  * both read it.
  */
-export const approvalState = async (
-  pool: Pool,
+export const approvalStateOf = (
   task: Pick<
     BoardTaskRow,
-    | 'id'
     | 'stage'
     | 'lane'
     | 'approvalPlans'
@@ -48,19 +46,18 @@ export const approvalState = async (
     | 'guards'
     | 'splitProposed'
   >,
-  facts: Pick<ProjectFacts, 'members' | 'names' | 'rawConfig'>
-): Promise<ApprovalState | null> => {
-  if (!isGate(task.stage) || !task.lane) return null;
-  const config = parseProjectConfig(facts.rawConfig);
-  if (!config.ok) return null;
+  facts: Pick<ProjectFacts, 'members' | 'names' | 'config'>,
+  approvals: readonly Approval[]
+): ApprovalState | null => {
+  const { config } = facts;
+  if (!isGate(task.stage) || !task.lane || !config) return null;
   const gate = task.stage;
   const subject = gateSubject(task, gate);
   // Until the approval chooser has planned this subject, nobody can approve it yet.
   if (!subject || !gatePlanned(task, gate))
     return { gate, planned: false, pending: [], waived: [], approvedBy: [], canApprove: [] };
-  const approvals = await listApprovedSubjects(pool, task.id);
-  const context = policyContext(config.config, task, gate, { members: facts.members, subject });
-  const policy = effectivePolicy(config.config, task, gate);
+  const context = policyContext(config, task, gate, { members: facts.members, subject });
+  const policy = effectivePolicy(config, task, gate);
   const result = evaluatePolicy(policy, approvals, context);
   // Only approvals that count are shown as approvals: someone the policy does not name (or who may
   // not see a confidential task) can record one, but it meets nothing.
@@ -87,6 +84,16 @@ export const approvalState = async (
   };
 };
 
+/** `approvalStateOf` with the approvals read, for a task none were read for yet. */
+export const approvalState = async (
+  pool: Pool,
+  task: Parameters<typeof approvalStateOf>[0] & { readonly id: string },
+  facts: Parameters<typeof approvalStateOf>[1]
+): Promise<ApprovalState | null> =>
+  isGate(task.stage)
+    ? approvalStateOf(task, facts, await listApprovedSubjects(pool, task.id))
+    : null;
+
 /** Where the gate stands as the task's page shows it. */
 export const approvalView = (approval: ApprovalState) => ({
   gate: approval.gate,
@@ -112,11 +119,10 @@ export const planView = (row: BoardTaskRow, facts: ProjectFacts) => {
     row.stage === 'spec_review' ? 'spec_review' : row.approvalPlans.verifying ? 'verifying' : null;
   const plan = gate ? row.approvalPlans[gate] : undefined;
   if (!gate || !plan) return null;
-  const config = parseProjectConfig(facts.rawConfig);
   return {
     gate,
     current: plan.subject === gateSubject(row, gate),
-    merge: gate === 'verifying' ? mergedBy(plan, config.ok ? config.config : null) : null,
+    merge: gate === 'verifying' ? mergedBy(plan, facts.config) : null,
     depth: plan.depth,
     depthLabel: DEPTH_LABELS[plan.depth],
     rationale: plan.rationale,
