@@ -72,13 +72,16 @@ describe('run log', () => {
       {
         id: '3',
         type: 'agent.tool_use',
-        payload: { name: 'bash', input: { command: 'npm run check' } },
+        payload: { id: 'sevt_call', name: 'bash', input: { command: 'npm run check' } },
         createdAt: at
       },
       {
         id: '4',
         type: 'agent.tool_result',
-        payload: { content: [{ type: 'text', text: 'x'.repeat(5_000) }] },
+        payload: {
+          tool_use_id: 'sevt_call',
+          content: [{ type: 'text', text: 'x'.repeat(5_000) }]
+        },
         createdAt: at
       },
       {
@@ -99,6 +102,28 @@ describe('run log', () => {
     expect(entries[1]).toMatchObject({ name: 'bash', summary: 'npm run check' });
     expect((entries[2] as { text: string }).text).toContain('1000 more characters');
     expect(entries[3]).toMatchObject({ outcome: 'pushed' });
+  });
+
+  test("a call and its result carry the same id, a connected server's too", () => {
+    const event = (id: string, type: string, payload: Record<string, unknown>) => ({
+      id,
+      type,
+      payload,
+      createdAt: new Date()
+    });
+    expect(
+      logEntries([
+        event('1', 'agent.tool_use', { id: 'sevt_a', name: 'read', input: {} }),
+        event('2', 'agent.mcp_tool_use', { id: 'sevt_b', name: 'search', input: {} }),
+        event('3', 'agent.mcp_tool_result', { id: 'sevt_c', mcp_tool_use_id: 'sevt_b' }),
+        event('4', 'agent.tool_result', { id: 'sevt_d', tool_use_id: 'sevt_a' })
+      ])
+    ).toMatchObject([
+      { kind: 'tool', callId: 'sevt_a' },
+      { kind: 'tool', callId: 'sevt_b' },
+      { kind: 'tool_result', callId: 'sevt_b' },
+      { kind: 'tool_result', callId: 'sevt_a' }
+    ]);
   });
 });
 

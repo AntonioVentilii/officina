@@ -56,25 +56,46 @@ ${goal}
 
 export const SCRIPT: [string, unknown][] = [
   ['agent.message', text("I'll start by reading the project's entry document and the spec.")],
-  ['agent.tool_use', { name: 'bash', input: { command: 'cat AGENTS.md | head -80' } }],
+  [
+    'agent.tool_use',
+    { id: 'call_1', name: 'bash', input: { command: 'cat AGENTS.md | head -80' } }
+  ],
   [
     'agent.tool_result',
-    text('# AGENTS.md\n\nRead this first. Conventions, commands and boundaries...')
+    {
+      tool_use_id: 'call_1',
+      ...text('# AGENTS.md\n\nRead this first. Conventions, commands and boundaries...')
+    }
   ],
   ['agent.thinking', {}],
-  ['agent.tool_use', { name: 'read', input: { file_path: 'src/lib/components/Card.svelte' } }],
-  ['agent.tool_result', text('<script lang="ts">\n  interface Props { ... }\n</script>\n...')],
-  ['agent.tool_use', { name: 'grep', input: { pattern: 'battle.detail.wager' } }],
+  [
+    'agent.tool_use',
+    { id: 'call_2', name: 'read', input: { file_path: 'src/lib/components/Card.svelte' } }
+  ],
   [
     'agent.tool_result',
-    text('src/lib/i18n/en.ts:412\nsrc/lib/i18n/it.ts:412\nsrc/lib/i18n/de.ts:412')
+    {
+      tool_use_id: 'call_2',
+      ...text('<script lang="ts">\n  interface Props { ... }\n</script>\n...')
+    }
+  ],
+  ['agent.tool_use', { id: 'call_3', name: 'grep', input: { pattern: 'battle.detail.wager' } }],
+  [
+    'agent.tool_result',
+    {
+      tool_use_id: 'call_3',
+      ...text('src/lib/i18n/en.ts:412\nsrc/lib/i18n/it.ts:412\nsrc/lib/i18n/de.ts:412')
+    }
   ],
   ['agent.message', text('The keys are used in two components. Updating the catalogs now.')],
-  ['agent.tool_use', { name: 'edit', input: { file_path: 'src/lib/i18n/en.ts' } }],
-  ['agent.tool_result', text('Edited 3 lines.')],
-  ['agent.tool_use', { name: 'bash', input: { command: 'npm run check' } }],
+  ['agent.tool_use', { id: 'call_4', name: 'edit', input: { file_path: 'src/lib/i18n/en.ts' } }],
+  ['agent.tool_result', { tool_use_id: 'call_4', ...text('Edited 3 lines.') }],
+  ['agent.tool_use', { id: 'call_5', name: 'bash', input: { command: 'npm run check' } }],
   ['agent.thinking', {}],
-  ['agent.tool_result', text('svelte-check found 0 errors and 0 warnings')]
+  [
+    'agent.tool_result',
+    { tool_use_id: 'call_5', ...text('svelte-check found 0 errors and 0 warnings') }
+  ]
 ];
 
 export const COPY = 'src/lib/i18n/en.ts';

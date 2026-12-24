@@ -49,8 +49,19 @@ export interface Run {
 export type LogEntry = { readonly id: string; readonly at: string } & (
   | { readonly kind: 'message' | 'brief'; readonly text: string }
   | { readonly kind: 'thinking' }
-  | { readonly kind: 'tool'; readonly name: string; readonly summary: string }
-  | { readonly kind: 'tool_result'; readonly text: string; readonly isError: boolean }
+  | {
+      readonly kind: 'tool';
+      /** The session's id for the call, which its result names: calls made at once end in any order. */
+      readonly callId: string;
+      readonly name: string;
+      readonly summary: string;
+    }
+  | {
+      readonly kind: 'tool_result';
+      readonly callId: string;
+      readonly text: string;
+      readonly isError: boolean;
+    }
   | { readonly kind: 'submitted'; readonly outcome: string }
   | { readonly kind: 'feedback' | 'error'; readonly text: string }
   | { readonly kind: 'status'; readonly status: string }
