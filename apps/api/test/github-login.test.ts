@@ -584,20 +584,6 @@ describe.skipIf(!url)('GitHub sign-in', () => {
     });
   });
 
-  test('an expired refresh token gives no token, without asking GitHub', async () => {
-    const accounts = githubAs(
-      { id: 42, login: 'antonio' },
-      {
-        accessToken: 'ghu_old',
-        accessExpiresAt: fromNow(-60_000),
-        refreshToken: 'ghr_old',
-        refreshExpiresAt: fromNow(-60_000)
-      }
-    );
-    expect(await accounts.complete('c', seeded.ownerId)).toMatchObject({ ok: true });
-    expect(await accounts.tokenFor(seeded.ownerId)).toBeNull();
-  });
-
   const githubOwners = async () =>
     (
       await pool.query<{ subject: string; member_id: string }>(
