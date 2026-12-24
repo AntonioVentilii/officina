@@ -3,33 +3,10 @@
 import { describe, expect, test } from 'bun:test';
 import type { Learning } from '../src/lib/learning-types';
 import { learningWork, taskWork } from '../src/lib/working';
+import { proposedLearning } from './fixtures';
 
-const learning = (overrides: Partial<Learning> = {}): Learning => ({
-  id: 'l1',
-  title: 'Say what the deck is',
-  lesson: 'The deck is the room.',
-  evidence: 'Asked twice.',
-  target: 'project',
-  file: 'docs/SPEC.md',
-  find: null,
-  text: 'The room is the deck.',
-  status: 'proposed',
-  taskNumber: 2,
-  taskTitle: 'Deck',
-  decidedBy: null,
-  decidedAt: null,
-  decisionNote: null,
-  prNumber: null,
-  prUrl: null,
-  prState: null,
-  rewrite: null,
-  rewrittenAt: null,
-  duplicateOf: null,
-  createdAt: '2026-11-17T10:00:00Z',
-  canDecide: true,
-  deciding: null,
-  ...overrides
-});
+const learning = (extra: Partial<Learning> = {}) =>
+  proposedLearning({ target: 'project', ...extra });
 
 const SINCE = '2026-11-20T09:00:00Z';
 

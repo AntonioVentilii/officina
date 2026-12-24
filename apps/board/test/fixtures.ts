@@ -1,10 +1,10 @@
-import type { Learning, Me, TaskDetail } from '../src/lib/types';
+import type { Card, Learning, Me, Stage, TaskDetail } from '../src/lib/types';
 
-/** A task as the API sends its detail: a request nobody has done anything with yet. */
-export const taskDetail = (extra: Partial<TaskDetail> = {}): TaskDetail => ({
-  number: 1,
-  title: 'Rename settings',
-  stage: 'triage',
+/** A task as the API sends its card, at a stage where it waits on nobody here. */
+export const card = (number: number, stage: Stage, extra: Partial<Card> = {}): Card => ({
+  number,
+  title: `Task ${number}`,
+  stage,
   lane: 'standard',
   blocked: null,
   paused: false,
@@ -23,8 +23,17 @@ export const taskDetail = (extra: Partial<TaskDetail> = {}): TaskDetail => ({
   autoMergeOn: false,
   learningPullRequests: [],
   handingIn: null,
-  waitingOn: { kind: 'people', label: 'Waiting on you', me: true },
+  waitingOn: { kind: 'agent', label: 'An agent works on it', me: false },
   guards: [],
+  ...extra
+});
+
+/** A task as the API sends its detail: a request nobody has done anything with yet. */
+export const taskDetail = (extra: Partial<TaskDetail> = {}): TaskDetail => ({
+  ...card(1, 'triage'),
+  title: 'Rename settings',
+  waitingOn: { kind: 'people', label: 'Waiting on you', me: true },
+  blocked: null,
   repo: null,
   branch: 'officina/1',
   pullRequestUrl: null,

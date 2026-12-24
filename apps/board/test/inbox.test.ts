@@ -1,34 +1,7 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
 import { inboxGroups } from '../src/lib/inbox';
-import type { Card, Stage } from '../src/lib/types';
-
-const card = (number: number, stage: Stage, extra: Partial<Card> = {}): Card => ({
-  number,
-  title: `Task ${number}`,
-  stage,
-  lane: 'standard',
-  blocked: null,
-  paused: false,
-  userVisible: false,
-  requester: 'Antonio',
-  pullRequest: null,
-  costCents: null,
-  forcedModel: null,
-  running: [],
-  fixRounds: 0,
-  specVersion: 1,
-  createdAt: '2026-01-01T00:00:00Z',
-  updatedAt: '2026-01-01T00:00:00Z',
-  stageSince: '2026-01-01T00:00:00Z',
-  autoVerified: false,
-  autoMergeOn: false,
-  learningPullRequests: [],
-  handingIn: null,
-  waitingOn: { kind: 'people', label: 'Waiting on you', me: true },
-  guards: [],
-  ...extra
-});
+import { card } from './fixtures';
 
 describe('inboxGroups', () => {
   test('every card waiting on the viewer is listed once, so the page never disagrees with the badge', () => {
