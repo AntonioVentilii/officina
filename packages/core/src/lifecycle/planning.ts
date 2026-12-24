@@ -74,7 +74,7 @@ const withPlan = (
 };
 
 /** The event of a task that turned visible to users, or stopped being, if it did. */
-const userVisibleChange = (task: Task, userVisible: boolean): DomainEvent[] =>
+export const userVisibleChange = (task: Task, userVisible: boolean): DomainEvent[] =>
   userVisible !== task.userVisible ? [{ type: 'user_visible_changed', userVisible }] : [];
 
 export const planApproval: Handler<'plan_approval'> = (task, command, actor, context) => {

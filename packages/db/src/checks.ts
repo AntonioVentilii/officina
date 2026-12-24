@@ -24,8 +24,6 @@ export interface CheckInput {
   readonly via?: ConnectedApp | undefined;
 }
 
-const CHECK_COLUMNS = `item, outcome, evidence, member_id as "memberId", channel, created_at as at`;
-
 /** A recorded check with the name of the person who made it, as people read it. */
 export type RecordedCheck = ChecklistCheck & { readonly name: string };
 
@@ -67,8 +65,8 @@ export const recordCheck = (pool: Pool, input: CheckInput): Promise<CheckRecordi
     ).rows[0];
     if (!task?.current) return 'moved';
     const latest = (
-      await client.query<ChecklistCheck>(
-        `select ${CHECK_COLUMNS} from checklist_checks
+      await client.query<Pick<ChecklistCheck, 'memberId' | 'outcome' | 'evidence'>>(
+        `select member_id as "memberId", outcome, evidence from checklist_checks
          where task_id = $1 and head_sha = $2 and item = $3 order by id desc limit 1`,
         [input.taskId, input.headSha, input.item]
       )

@@ -41,10 +41,13 @@ interface NewTask {
 }
 
 /** Opens a task at `request` inside the caller's transaction, so what follows lands with it. */
-export const insertTask = async (client: PoolClient, input: NewTask): Promise<StoredTask> => {
+export const insertTask = async (
+  client: PoolClient,
+  input: NewTask
+): Promise<StoredTask & { readonly number: number }> => {
   // Locking the project serializes task numbering per project.
   await client.query('select id from projects where id = $1 for update', [input.projectId]);
-  const { rows } = await client.query<TaskRow>(
+  const { rows } = await client.query<TaskRow & { number: number }>(
     `insert into tasks (project_id, number, title, requester_id, stage, guards, blocked)
      values ($1, $2, $3, $4, $7, $5, $6)
      returning *`,
@@ -79,7 +82,7 @@ export const insertTask = async (client: PoolClient, input: NewTask): Promise<St
   if (input.request !== undefined) {
     await addComment(client, row.id, requester, input.request);
   }
-  return toStored(row);
+  return { ...toStored(row), number: row.number };
 };
 
 /** `insertTask` in a transaction of its own. */

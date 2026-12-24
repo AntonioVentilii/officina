@@ -3,6 +3,7 @@ import { fail, memberCan, memberFor, moveTo, ok, type Handler } from './decision
 import type { DomainEvent } from './events';
 import { canRequestChanges } from './gates';
 import { guardedBy } from './owner-hold';
+import { userVisibleChange } from './planning';
 
 export const postSpec: Handler<'post_spec'> = (task, command, actor, context) => {
   if (task.stage !== 'speccing') return fail('wrong_stage');
@@ -24,8 +25,7 @@ export const postSpec: Handler<'post_spec'> = (task, command, actor, context) =>
   const events: DomainEvent[] = [{ type: 'spec_versioned', version: specVersion }];
   if (lane !== task.lane) events.push({ type: 'lane_changed', from: task.lane, to: lane });
   events.push(...guardEvents);
-  if (userVisible !== task.userVisible) events.push({ type: 'user_visible_changed', userVisible });
-  events.push(stageEvent);
+  events.push(...userVisibleChange(task, userVisible), stageEvent);
   return ok(moved, events);
 };
 
