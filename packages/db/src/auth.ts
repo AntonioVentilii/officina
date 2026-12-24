@@ -112,7 +112,6 @@ export const createSession = async (db: Queryable, memberId: string): Promise<st
 export interface SessionMember {
   readonly id: string;
   readonly displayName: string;
-  readonly email: string;
   readonly workspaceId: string;
 }
 
@@ -124,7 +123,7 @@ export const memberForSession = async (
     `update sessions s set last_seen_at = now()
      from members m
      where s.token_hash = $1 and s.expires_at > now() and m.id = s.member_id
-     returning m.id, m.display_name as "displayName", m.email, m.workspace_id as "workspaceId"`,
+     returning m.id, m.display_name as "displayName", m.workspace_id as "workspaceId"`,
     [hashToken(sessionToken)]
   );
   return rows[0] ?? null;
@@ -137,7 +136,7 @@ export const loadSessionMember = async (
 ): Promise<SessionMember | null> =>
   (
     await db.query<SessionMember>(
-      `select id, display_name as "displayName", email, workspace_id as "workspaceId"
+      `select id, display_name as "displayName", workspace_id as "workspaceId"
        from members where id = $1`,
       [memberId]
     )

@@ -35,7 +35,6 @@ export interface BoardTaskRow {
   readonly costCents: number;
   readonly runningRoles: readonly string[];
   readonly createdAt: Date;
-  readonly updatedAt: Date;
   readonly stageSince: Date;
   /** The latest way into merging skipped people's verification. */
   readonly autoVerified: boolean;
@@ -63,7 +62,7 @@ const BOARD_COLUMNS = `
      where r.task_id = t.id and r.status ${RUN_IS_ACTIVE}),
     '{}'
   ) as "runningRoles",
-  t.created_at as "createdAt", t.updated_at as "updatedAt",
+  t.created_at as "createdAt",
   coalesce(
     (select max(e.created_at) from task_events e where e.task_id = t.id and e.type = 'stage_changed'),
     t.created_at

@@ -33,7 +33,7 @@ const totalsSection = (events: readonly TaskEventRow[], runs: readonly RunRow[])
 };
 
 const threadSection = (
-  comments: Awaited<ReturnType<typeof listTaskComments>>,
+  comments: Readonly<Awaited<ReturnType<typeof listTaskComments>>>,
   who: ReturnType<typeof actorNames>
 ): string =>
   `## Thread\n\n${comments.length ? comments.map((comment) => fence(`${who(comment.author)}: ${clip(comment.body, 2000)}`)).join('\n\n') : 'No comments.'}`;

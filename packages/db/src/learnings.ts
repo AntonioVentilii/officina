@@ -23,7 +23,6 @@ export interface LearningRow {
   readonly projectId: string;
   readonly taskId: string | null;
   readonly taskNumber: number | null;
-  readonly taskTitle: string | null;
   readonly title: string;
   readonly lesson: string;
   readonly evidence: string;
@@ -55,7 +54,7 @@ export interface LearningRow {
 
 const COLUMNS = `
   l.id, l.project_id as "projectId", l.task_id as "taskId", t.number as "taskNumber",
-  t.title as "taskTitle", l.title, l.text as lesson, l.evidence->>'text' as evidence, l.target,
+  l.title, l.text as lesson, l.evidence->>'text' as evidence, l.target,
   l.file, l.find, l.proposed_change as text, l.status, l.decided_by as "decidedBy",
   l.decided_at as "decidedAt", l.decision_note as "decisionNote", l.pr_number as "prNumber",
   l.pr_url as "prUrl", case when l.pr_number is null then null else ${prStateOf('l')} end as "prState",

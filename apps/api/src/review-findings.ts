@@ -15,9 +15,9 @@ import { z } from 'zod';
 import { roleLabel } from './labels';
 
 /**
- * What the reviewer agents found on each build of a task, read from their runs' results, the rows
- * the board's Agent runs tab shows, for `show_task` and `task show`, so a developer's Claude reads
- * why a build came back without opening the board.
+ * What the reviewer agents found on each build of a task, read from their runs' results, for
+ * `show_task` and `task show`, so a developer's Claude reads why a build came back without opening
+ * the board.
  */
 
 /** How much of the reviews one reply prints, so a long result never floods it. */

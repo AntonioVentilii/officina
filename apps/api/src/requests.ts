@@ -77,7 +77,7 @@ export const createRequestAs = async (
   return inTransaction(pool, async (client) => {
     const config = parseProjectConfig(await lockProjectConfig(client, projectId));
     const before = await openedBefore(client, input);
-    if (before) return { number: before.number, stage: before.stage };
+    if (before) return before;
     const { guards, hold } = guardRequest(config, member, input);
     const { task, number } = await insertTask(client, {
       projectId,

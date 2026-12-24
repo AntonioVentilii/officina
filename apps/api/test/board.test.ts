@@ -126,8 +126,7 @@ describe('agents page', () => {
           },
     startedAt: new Date(),
     finishedAt: null,
-    consoleUrl: null,
-    result: null
+    consoleUrl: null
   });
 
   test('each role counts its runs, its share of finished ones that succeeded, their cost and tokens', () => {

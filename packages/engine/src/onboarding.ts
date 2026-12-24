@@ -97,6 +97,5 @@ export const ensureOnboarding = async (
     }
     return null;
   }
-  const task = await createOnboardingTask(pool, onboardingTask(input));
-  return task.number;
+  return (await createOnboardingTask(pool, onboardingTask(input))).number;
 };
