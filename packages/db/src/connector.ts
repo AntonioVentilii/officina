@@ -22,9 +22,15 @@ export const UNUSED_CLIENT_RETENTION = '1 day';
  */
 export const UNUSED_CLIENT_LIMIT = 1_000;
 
-/** A client `c` that never completed an authorization: no code was issued to it, no token. */
+/**
+ * A client `c` that never completed an authorization: no code was issued to it, no token, and the
+ * access log has no use of it. Its codes and tokens alone do not say: they go once they expire or
+ * the member disconnects the app, which then comes back with the registration it kept.
+ */
 const UNUSED_CLIENT = `not exists (select 1 from connector_tokens t where t.client_id = c.id)
-  and not exists (select 1 from connector_codes k where k.client_id = c.id)`;
+  and not exists (select 1 from connector_codes k where k.client_id = c.id)
+  and not exists (select 1 from access_events a
+    where a.type = 'connector_used' and a.detail->>'clientId' = c.id)`;
 
 /**
  * Registers a client, or `null` when `UNUSED_CLIENT_LIMIT` clients already wait for their first
