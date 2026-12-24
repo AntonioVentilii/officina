@@ -61,7 +61,7 @@ interface RunInput {
 const interrupt = (port: ManagedAgentsPort, sessionId: string): Promise<void> =>
   port.send(sessionId, [{ type: 'user.interrupt' }]).catch(() => {});
 
-/** Sends the brief and takes in the session's events, to how the run ended. */
+/** Sends the brief, takes in the session's events until it stops, and says how the run ended. */
 const converse = async (
   port: ManagedAgentsPort,
   sessionId: string,

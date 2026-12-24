@@ -224,8 +224,12 @@ export const runAgentStep = async (
   try {
     return await runClaimed(step, (used) => (usage = used));
   } catch (error) {
-    // Failed already, by whoever stopped it, with the reason recorded on the run.
-    if (error instanceof RunStoppedError) return { status: 'discarded', reason: error.message };
+    if (error instanceof RunStoppedError) {
+      // Failed already, by whoever stopped it, with the reason recorded on the run: only what its
+      // session used is missing there.
+      await finishRun(deps.pool, step.runId, { status: 'failed', usage, result: {} });
+      return { status: 'discarded', reason: error.message };
+    }
     const message = errorText(error);
     // Blocking stops the scheduler from retrying a step that fails the same way every time;
     // answering the question retries it. Blocked first, while the run is still in progress.
