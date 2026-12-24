@@ -21,8 +21,10 @@ export const createResultIntake = (
 ) => {
   let result: AgentOutput<RunnerRole> | null = null;
   let attempts = 0;
-  /** The problems of the last submission rejected once the attempts were spent. */
-  let spentOn: readonly string[] | null = null;
+  /** Whether the last attempt was rejected too, which ends the session. */
+  let spent = false;
+  /** The problems of the last submission rejected. */
+  let refused: readonly string[] | null = null;
 
   const answer = (call: SessionEvent, reply: { text: string; isError: boolean }) =>
     port.send(sessionId, [{ type: 'user.custom_tool_result', toolUseId: call.id, ...reply }]);
@@ -49,16 +51,20 @@ export const createResultIntake = (
       text: `Result rejected:\n${problems.map((error) => `- ${error}`).join('\n')}`,
       isError: true
     });
+    refused = problems;
     if (attempts < MAX_RESULT_ATTEMPTS) return;
     await port.send(sessionId, [{ type: 'user.interrupt' }]);
-    spentOn = problems;
+    spent = true;
   };
+
+  /** Why the last submission was rejected, or `null` when none was. */
+  const refusal = (): RunOutcome | null => refused && { kind: 'invalid_result', errors: refused };
 
   /** How the submissions settled the run, or `null` when none of them did. */
   const outcome = (): RunOutcome | null => {
-    if (spentOn !== null) return { kind: 'invalid_result', errors: spentOn };
+    if (spent) return refusal();
     return result === null ? null : { kind: 'result', output: result };
   };
 
-  return { take, outcome };
+  return { take, outcome, refusal };
 };

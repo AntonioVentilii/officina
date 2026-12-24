@@ -139,6 +139,16 @@ describe('executeRun', () => {
     expect(port.sent.at(-1)!.events).toEqual([{ type: 'user.interrupt' }]);
   });
 
+  test('an agent that stops after a refused result ends the run with why it was refused', async () => {
+    const { report } = run([toolUse(approve), idle('end_turn')], {
+      validate: () => ['summary: name the spec items checked']
+    });
+    expect((await report).outcome).toEqual({
+      kind: 'invalid_result',
+      errors: ['summary: name the spec items checked']
+    });
+  });
+
   test('interrupts after three invalid results', async () => {
     const invalid = { outcome: 'maybe' };
     const { port, report } = run([
