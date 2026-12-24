@@ -149,7 +149,6 @@
 }
 
 :root[data-look='fucina'] .stage-track .past .bar::before {
-  height: 100%;
   background: var(--hue, var(--rule));
 }
 
@@ -158,7 +157,6 @@
 }
 
 :root[data-look='fucina'] .stage-track .current .bar::before {
-  height: 100%;
   background: color-mix(in srgb, var(--hue, var(--rule)) 35%, transparent);
 }
 

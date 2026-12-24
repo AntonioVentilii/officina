@@ -20,7 +20,7 @@
 
 {#if actions.can('cancel') && isOpen(task.stage)}
   {#if actions.mode === 'cancel'}
-    <form class="cancel" onsubmit={cancel}>
+    <form class="cancel written" onsubmit={cancel}>
       <textarea
         class="field"
         bind:value={actions.text}
@@ -46,17 +46,7 @@
 
 <style>
   .cancel {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
     margin-top: 12px;
-  }
-
-  .buttons {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-    flex-wrap: wrap;
   }
 
   .cancel-row {

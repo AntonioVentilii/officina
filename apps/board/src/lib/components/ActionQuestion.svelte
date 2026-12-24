@@ -78,7 +78,7 @@
   {/if}
   {#if actions.work && actions.mode !== 'cancel'}<Working work={actions.work} />{/if}
   {#if actions.can('close_merged')}
-    <form onsubmit={closeMerged} class:away={actions.busy}>
+    <form class="written" onsubmit={closeMerged} class:away={actions.busy}>
       <textarea
         class="field"
         bind:value={actions.text}
@@ -93,7 +93,7 @@
     </form>
   {/if}
   {#if actions.can('answer')}
-    <form onsubmit={answer} class:away={actions.busy}>
+    <form class="written" onsubmit={answer} class:away={actions.busy}>
       <textarea
         class="field"
         bind:value={actions.text}
@@ -130,23 +130,5 @@
     margin: 4px 0 6px;
     font-size: 13.5px;
     font-weight: 700;
-  }
-
-  form {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  .buttons {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-
-  /* The forms step aside while at work, so what was written in them stays. */
-  .away {
-    display: none;
   }
 </style>

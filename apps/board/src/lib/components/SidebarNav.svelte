@@ -233,7 +233,7 @@
     }
 
     /* Past four tabs (a maintainer's or an owner's) words no longer fit: the tabs show their icons,
-       and the label is still read aloud, hidden as app.css's .sr-only hides text. */
+       and the label is only out of sight, so it is still read aloud. */
     .nav:has(> li:nth-child(5)) .label {
       position: absolute;
       width: 1px;

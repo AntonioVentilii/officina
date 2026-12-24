@@ -82,8 +82,8 @@
   });
 </script>
 
-<div class="page">
-  <header>
+<div class="page-scroll">
+  <header class="page-head">
     <h1 class="page-title">Members</h1>
     <p class="muted">
       Who is in this project and how far each person got: whether they used their invite, when they
@@ -141,7 +141,7 @@
 
   {#if accessLog}
     <section class="log">
-      <h2>Access log</h2>
+      <h2 class="section-head">Access log</h2>
       <p class="muted">
         Sign-ins and sign-outs, sign-in links and who sent them, GitHub accounts, and the apps each
         member let act as them through the Claude connector. Kept for a year.
@@ -165,15 +165,8 @@
 </div>
 
 <style>
-  .page {
-    height: 100%;
-    overflow-y: auto;
-    padding-bottom: 48px;
-  }
-
   header {
-    padding: 28px 32px 22px;
-    border-bottom: 3px solid var(--rule);
+    display: block;
   }
 
   header p {
@@ -248,11 +241,6 @@
 
   .log h2 {
     margin: 0;
-    padding-bottom: 10px;
-    border-bottom: 1px solid var(--rule);
-    font-size: 22px;
-    font-weight: 800;
-    font-stretch: 75%;
   }
 
   .log > p {
@@ -279,17 +267,9 @@
     color: var(--text-2);
   }
 
-  /* Tecnica: a ruled header strip and a ruled list on panels. */
-  :global([data-look='tecnica']) :is(header, .list) {
-    background: var(--panel);
-  }
-
-  :global([data-look='tecnica']) header {
-    padding: 18px 24px;
-    border-bottom-width: 1.5px;
-  }
-
+  /* Tecnica: a ruled list on a panel. */
   :global([data-look='tecnica']) .list {
+    background: var(--panel);
     border: 1.5px solid var(--rule);
   }
 
@@ -309,14 +289,6 @@
     .log li {
       grid-template-columns: minmax(0, 1fr);
       gap: 2px;
-    }
-
-    header {
-      padding: 20px 16px 16px;
-    }
-
-    header :global(.page-title) {
-      font-size: 56px;
     }
 
     .row {
