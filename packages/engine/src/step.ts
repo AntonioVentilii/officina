@@ -69,18 +69,18 @@ export type StepResult =
   | { readonly status: 'discarded'; readonly reason: string }
   | { readonly status: 'skipped'; readonly reason: SkipReason };
 
-/** Asks a maintainer; with a `guard`, only while the task is still in the state it allows. */
+/** Asks a maintainer, only while the task is still in the state `guard` allows. */
 const blockTask = (
   pool: Pool,
   taskId: string,
   question: string,
-  guard?: (task: Task, client: PoolClient) => Promise<boolean>
+  guard: (task: Task, client: PoolClient) => Promise<boolean>
 ) =>
   applyCommand(pool, {
     taskId,
     command: { type: 'block', question, askedOf: { role: 'maintainer' } },
     actor: ENGINE,
-    ...(guard ? { guard } : {})
+    guard
   });
 
 /** One claimed run of a role on a task, and what every phase of the step reads. */
