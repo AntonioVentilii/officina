@@ -41,3 +41,17 @@ export const ERROR_TEXT: Record<StoreError, string> = {
   not_answerer:
     'that member cannot take the question: they must be able to answer questions and read the task'
 };
+
+/** What a refusal answers when it is not a conflict with where the task is now. */
+const ERROR_STATUS: ReadonlyMap<string, number> = new Map<StoreError, number>([
+  ['not_allowed', 403],
+  ['agents_cannot_approve', 403],
+  ['not_found', 404]
+]);
+
+/** The HTTP status of a refusal by its name: a conflict, unless `ERROR_STATUS` says otherwise. */
+export const refusalStatus = (error: string): number => ERROR_STATUS.get(error) ?? 409;
+
+/** A command the task did not take, in words and with its status. */
+export const refusedCommand = (error: StoreError): TaskCommandError =>
+  new TaskCommandError(ERROR_TEXT[error], refusalStatus(error));

@@ -2,7 +2,7 @@ import { findTaskIdByNumber } from '@officina/db';
 import { handInBuild, type HandInPort } from '@officina/engine';
 import { GitHubError } from '@officina/github';
 import type { Pool } from 'pg';
-import { ERROR_TEXT, TaskCommandError } from './task-errors';
+import { ERROR_TEXT, refusalStatus, TaskCommandError } from './task-errors';
 import { resolveTarget, type ProjectActor, type Target } from './task-target';
 
 /** What a developer hands in with the build they pushed. */
@@ -48,7 +48,7 @@ export const handInAs = async (
       { pool, github, publicUrl: input.publicUrl },
       { ...input, taskId }
     );
-    if (!result.ok) throw new TaskCommandError(refusalText(result));
+    if (!result.ok) throw new TaskCommandError(refusalText(result), refusalStatus(result.error));
     return { stage: result.stage, pullRequest: result.pullRequest };
   } catch (error) {
     if (error instanceof GitHubError)

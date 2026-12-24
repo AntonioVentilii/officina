@@ -15,7 +15,7 @@ import {
   loadTask
 } from '@officina/db';
 import type { Pool } from 'pg';
-import { ERROR_TEXT, TaskCommandError } from './task-errors';
+import { refusedCommand, TaskCommandError } from './task-errors';
 import { actorOf, type ProjectActor } from './task-target';
 
 /**
@@ -40,7 +40,7 @@ const writeComment = async (
     actor,
     onApplied: (client) => addComment(client, input.taskId, actor, input.text)
   });
-  if (!result.ok) throw new TaskCommandError(ERROR_TEXT[result.error]);
+  if (!result.ok) throw refusedCommand(result.error);
 };
 
 /** A member's comment on a task's conversation; watchers read but do not comment. */

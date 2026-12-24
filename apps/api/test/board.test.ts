@@ -806,7 +806,7 @@ describe.skipIf(!url)('board api', () => {
     expect(forTim.actions).toContain('approve');
     expect(forTim.actions).not.toContain('changes');
     const refused = await call(tim, `${path}/actions`, { type: 'changes', note: 'Too short.' });
-    expect(refused.status).toBe(409);
+    expect(refused.status).toBe(403);
     expect((await json<TaskAnswer>(await call(tim, path))).stage).toBe('spec_review');
   });
 
@@ -1083,7 +1083,7 @@ describe.skipIf(!url)('board api', () => {
     const version = (await json<TaskAnswer>(await call(tim, path))).blocked?.version;
     const pick = { type: 'answer', text: '', option: 'a', version };
     const answered = await call(gio, `${path}/actions`, pick);
-    expect(answered.status).toBe(409);
+    expect(answered.status).toBe(403);
     const comments = await pool.query<{ body: string }>(
       'select body from comments where task_id = $1 order by created_at',
       [taskId]
@@ -1201,7 +1201,7 @@ describe.skipIf(!url)('board api', () => {
     const timId = asOwner.blocked?.handTo[0]?.id;
     const handOn = { type: 'hand_question', memberId: timId };
     // Only an owner hands a question on.
-    expect((await call(tim, `${path}/actions`, handOn)).status).toBe(409);
+    expect((await call(tim, `${path}/actions`, handOn)).status).toBe(403);
     expect((await call(owner, `${path}/actions`, handOn)).status).toBe(200);
 
     const handed = await json<TaskAnswer>(await call(tim, path));
@@ -1313,7 +1313,7 @@ describe.skipIf(!url)('board api', () => {
       who: ['Antonio']
     });
     expect((await json<TaskAnswer>(await call(contributor, path))).actions).not.toContain('claim');
-    expect((await call(contributor, `${path}/actions`, { type: 'claim' })).status).toBe(409);
+    expect((await call(contributor, `${path}/actions`, { type: 'claim' })).status).toBe(403);
 
     // A developer is a contributor with the `developer` domain: they claim it and hand it in.
     const developer = await signIn(
@@ -1453,7 +1453,7 @@ describe.skipIf(!url)('board api', () => {
     );
     expect((await json<TaskAnswer>(await call(other, path))).actions).not.toContain('hand_back');
     const refused = await handBack(other);
-    expect(refused.status).toBe(409);
+    expect(refused.status).toBe(403);
     expect(await json<ErrorAnswer>(refused)).toEqual({
       error: 'you do not have the role needed for that'
     });
@@ -1518,7 +1518,7 @@ describe.skipIf(!url)('board api', () => {
     expect(held.blocked?.options[2]?.label).toBe('Allow 2449 lines for this task');
     const pick = { type: 'answer', option: 'c', version: held.blocked?.version };
     const refused = await call(maintainer, `${path}/actions`, pick);
-    expect(refused.status).toBe(409);
+    expect(refused.status).toBe(403);
     expect(await json<ErrorAnswer>(refused)).toEqual({
       error: 'you do not have the role needed for that'
     });
@@ -1564,7 +1564,7 @@ describe.skipIf(!url)('board api', () => {
     expect(
       (await call(watcher, `/api/projects/${seeded.projectId}/tasks/1/actions`, { type: 'accept' }))
         .status
-    ).toBe(409);
+    ).toBe(403);
     expect(
       (await call(watcher, '/api/projects/00000000-0000-0000-0000-000000000000/board')).status
     ).toBe(404);
@@ -1598,7 +1598,7 @@ describe.skipIf(!url)('board api', () => {
           text: 'spam'
         })
       ).status
-    ).toBe(409);
+    ).toBe(403);
     expect(await comments()).toBe(before);
   });
 
@@ -1855,7 +1855,7 @@ describe.skipIf(!url)('board api', () => {
       return { task, card };
     };
 
-    expect((await force(contributor, 'opus')).status).toBe(409);
+    expect((await force(contributor, 'opus')).status).toBe(403);
     expect((await force(owner, 'gpt')).status).toBe(400);
     expect((await force(owner, 'opus')).status).toBe(200);
 
@@ -1969,7 +1969,7 @@ describe.skipIf(!url)('board api', () => {
       ).status
     ).toBe(404);
     const crossed = await decideThroughOwn();
-    expect(crossed.status).toBe(409);
+    expect(crossed.status).toBe(404);
     expect(await json<ErrorAnswer>(crossed)).toEqual({ error: 'learning not found' });
     expect(await state()).toEqual(before);
 
@@ -1980,7 +1980,7 @@ describe.skipIf(!url)('board api', () => {
       [other, seeded.ownerId]
     );
     for (const path of reads) expect((await call(cookie, path)).status).toBe(200);
-    expect((await decideThroughOwn()).status).toBe(409);
+    expect((await decideThroughOwn()).status).toBe(404);
     expect(
       (
         await call(cookie, `${theirs}/learnings/${learningId}`, {
