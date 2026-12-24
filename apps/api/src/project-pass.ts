@@ -1,3 +1,4 @@
+import { errorText } from '@officina/core';
 import { listActiveTaskIds } from '@officina/db';
 import {
   adoptOutsidePushes,
@@ -40,7 +41,7 @@ interface PassStep {
 
 /** The failures a step returns or, when it throws as a whole, that one: the steps after it still run. */
 const caught = (work: Promise<readonly Failure[]>): Promise<readonly Failure[]> =>
-  work.catch((error: unknown) => [{ error: (error as Error).message }]);
+  work.catch((error: unknown) => [{ error: errorText(error) }]);
 
 /** The tasks active now, for a step that acts on what the steps before it moved. */
 const activeNow = ({ pool, projectId }: ProjectPass) => listActiveTaskIds(pool, projectId);

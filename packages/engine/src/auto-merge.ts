@@ -31,7 +31,8 @@ export const cancelTaskAutoMerge = async (
  * it on (turned on, or an attempt with an unknown outcome) when it must not be: the task left
  * merging (sent back to building, or cancelled), the attempt failed, or the pull request was held
  * for commits nobody verified. The webhook that moved a task already tried once; this makes it
- * stick when that call failed.
+ * stick when that call failed. Each task on its own; the failures are returned for the log and
+ * tried again on the next pass.
  */
 export const cancelStaleAutoMerges = async (
   pool: Pool,
