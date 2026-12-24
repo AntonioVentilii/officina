@@ -21,8 +21,7 @@
   const STATUS = {
     running: { label: 'Running', tone: 'accent' },
     succeeded: { label: 'Done', tone: 'ok' },
-    failed: { label: 'Failed', tone: 'danger' },
-    cancelled: { label: 'Cancelled', tone: '' }
+    failed: { label: 'Failed', tone: 'danger' }
   } as const;
 </script>
 

@@ -4,8 +4,8 @@ import type { HandoffNeed } from './handoff-needs';
 /**
  * The security wall. A guard marks a task that touches something no agent may handle on its own:
  * secrets, who has access, publishing, or the project's confidential content. Guards are set by
- * rule (the request's words, the paths the spec predicts and the push changes), never by a model,
- * and only ever grow. Their effects are in `effectivePolicy`, `canAutoVerify`, the plan's merge,
+ * rule (the words people write on it, the paths the spec predicts and the push changes, what an
+ * agent hands over as needed), never by a model, and only ever grow. Their effects are in `effectivePolicy`, `canAutoVerify`, the plan's merge,
  * the policy context and the board's views.
  */
 export const GUARDS = ['secrets', 'access', 'publishing', 'confidential'] as const;

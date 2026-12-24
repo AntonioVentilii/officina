@@ -5,7 +5,7 @@ import { runJson } from './run-json';
 import { RUN_IS_ACTIVE } from './run-status';
 import { loadTask } from './store';
 
-export type RunStatus = 'running' | 'succeeded' | 'failed' | 'cancelled';
+export type RunStatus = 'running' | 'succeeded' | 'failed';
 
 const UNIQUE_VIOLATION = '23505';
 

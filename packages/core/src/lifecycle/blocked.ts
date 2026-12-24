@@ -38,7 +38,7 @@ export interface Blocked {
     readonly needs: readonly HandoffNeed[];
     readonly parts?: readonly HandoffPart[];
   };
-  /** Choices an agent offered, each with an optional preview; people may still answer freely. */
+  /** Choices offered by the agent that asks, or by the size check, each with an optional preview; people may still answer freely. */
   readonly options?: readonly QuestionOption[];
   /** Set on the size check's question: the size its own option allows for this task. */
   readonly allowance?: AllowanceOffer;

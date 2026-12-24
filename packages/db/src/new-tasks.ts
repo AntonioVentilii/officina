@@ -40,7 +40,10 @@ interface NewTask {
   readonly stage?: 'speccing';
 }
 
-/** Opens a task at `request` inside the caller's transaction, so what follows lands with it. */
+/**
+ * Opens a task inside the caller's transaction, so what follows lands with it: at `request`, or
+ * where `stage` says.
+ */
 export const insertTask = async (
   client: PoolClient,
   input: NewTask

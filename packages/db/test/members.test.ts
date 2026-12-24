@@ -100,6 +100,7 @@ describe.skipIf(!url)('member activity', () => {
       redirectUris: ['https://claude.ai/callback']
     }))!;
     await issueConnectorTokens(pool, {
+      grantId: crypto.randomUUID(),
       clientId: client.id,
       memberId: tim,
       resource: 'https://officina.example/mcp',
@@ -263,6 +264,7 @@ describe.skipIf(!url)('member activity', () => {
       redirectUris: ['https://claude.ai/cb']
     }))!;
     await issueConnectorTokens(pool, {
+      grantId: crypto.randomUUID(),
       clientId: client.id,
       memberId: gio,
       resource: 'https://officina.example/mcp',

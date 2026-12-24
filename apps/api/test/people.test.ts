@@ -72,6 +72,7 @@ describe.skipIf(!url)('members command', () => {
       redirectUris: ['https://claude.ai/callback']
     }))!;
     await issueConnectorTokens(pool, {
+      grantId: crypto.randomUUID(),
       clientId: client.id,
       memberId: seeded.ownerId,
       resource: `${PUBLIC_URL}/mcp`,

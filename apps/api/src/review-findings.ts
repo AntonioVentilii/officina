@@ -52,14 +52,13 @@ const failureText = (result: unknown): string | null => {
   return wrapped.success ? describeOutcome(wrapped.data.outcome) : null;
 };
 
-type Verdict = 'approve' | 'changes' | 'running' | 'failed' | 'cancelled';
+type Verdict = 'approve' | 'changes' | 'running' | 'failed';
 
 const VERDICT_WORDS: Readonly<Record<Verdict, string>> = {
   approve: 'approved',
   changes: 'asked for changes',
   running: 'is still reviewing',
-  failed: 'failed',
-  cancelled: 'was cancelled'
+  failed: 'failed'
 };
 
 interface Review {
@@ -110,8 +109,7 @@ const reviewOf = (run: ReviewRun): Review => {
   const discarded = discardedSchema.safeParse(run.result);
   if (discarded.success)
     return { label, ...written(discarded.data.output, discarded.data.discarded) };
-  const verdict: Verdict =
-    run.status === 'running' || run.status === 'cancelled' ? run.status : 'failed';
+  const verdict: Verdict = run.status === 'running' ? 'running' : 'failed';
   return {
     label,
     verdict,

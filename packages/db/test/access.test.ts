@@ -28,6 +28,7 @@ describe.skipIf(!url)('access log', () => {
 
   const use = (clientId: string) =>
     issueConnectorTokens(pool, {
+      grantId: crypto.randomUUID(),
       clientId,
       memberId: seeded.ownerId,
       resource: 'https://officina.example/mcp',
