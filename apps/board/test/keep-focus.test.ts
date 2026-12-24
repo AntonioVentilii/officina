@@ -206,6 +206,29 @@ describe('the focus', () => {
     await decideFirstOf(view, '.learned');
   });
 
+  test('stays by a learning being decided, and goes on once it leaves the list', async () => {
+    board.learnings = ['First', 'Second', 'Third'].map((title) =>
+      proposedLearning({ id: title, title, taskNumber: 1 })
+    );
+    answer = () => new Promise(() => {});
+    const view = await mountComponent(Learnings, {});
+    const accept = view.page.querySelectorAll<HTMLButtonElement>('.list .btn.primary')[1];
+    accept?.focus();
+    accept?.click();
+    await drawn();
+    expect(accept?.isConnected).toBe(false);
+    const row = () =>
+      [...view.page.querySelectorAll('.list > *')].find((each) =>
+        each.contains(document.activeElement)
+      )?.textContent;
+    expect(row()).toContain('Second');
+    board.learnings = board.learnings.filter(({ title }) => title !== 'Second');
+    await drawn();
+    expect(row()).toBeDefined();
+    board.learnings = [];
+    await view.close();
+  });
+
   test('goes to the next app once one is revoked', async () => {
     answer = () => ({ grants: [app('g1', 'claude.ai'), app('g2', 'cursor.com')] });
     const view = await mountComponent(Connect, {});
