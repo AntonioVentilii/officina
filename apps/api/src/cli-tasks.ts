@@ -7,8 +7,9 @@ import { actOnTask } from './decisions';
 import { describeTask, listTasksText } from './describe-task';
 import { handIn } from './hand-in';
 import { linkTask } from './link-task';
-import { createRequest } from './requests';
+import { HELD_FOR_OWNER, createRequest, heldAtOpening } from './requests';
 import { TaskCommandError } from './task-errors';
+import { resolveTarget } from './task-target';
 
 /** What a command of the CLI runs with. */
 export interface CommandInput {
@@ -32,17 +33,28 @@ const showTask = async ({ pool, flags }: CommandInput) =>
     })
   );
 
-const createTask = async ({ pool, flags }: CommandInput) => {
-  const { number, stage } = await createRequest(pool, {
+/** What happens next to the request just opened, with the command that moves it on. */
+const afterCreating = async (
+  { pool, flags }: CommandInput,
+  { number, stage }: Awaited<ReturnType<typeof createRequest>>
+): Promise<string> => {
+  if (stage !== 'request') return `Next: task accept --number ${number}`;
+  const { projectId } = await resolveTarget(pool, targetOf(flags));
+  return (await heldAtOpening(pool, projectId, number))
+    ? `${HELD_FOR_OWNER}; task show --number ${number} says where it stands.`
+    : `The interviewer asks follow-up questions first: answer with task answer --number ${number} --text "...", or skip with task submit --number ${number}.`;
+};
+
+const createTask = async (input: CommandInput) => {
+  const { pool, flags } = input;
+  const created = await createRequest(pool, {
     ...targetOf(flags),
     title: need(flags.title, 'title'),
     request: need(flags.request, 'request'),
     skipInterview: flags['skip-interview'] || (flags.interview ? false : undefined)
   });
   console.log(
-    stage === 'request'
-      ? `Created task #${number}. The interviewer asks follow-up questions first: answer with task answer --number ${number} --text "...", or skip with task submit --number ${number}.`
-      : `Created task #${number} (${stage}). Next: task accept --number ${number}`
+    `Created task #${created.number} (${created.stage}). ${await afterCreating(input, created)}`
   );
 };
 

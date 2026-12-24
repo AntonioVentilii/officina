@@ -1,8 +1,8 @@
-import { ACTION_LABELS, INPUT_LIMITS, allowedActions, heldForOwner, taskUrl } from '@officina/core';
-import { loadBoardTask, type MemberProject } from '@officina/db';
+import { ACTION_LABELS, INPUT_LIMITS, allowedActions, taskUrl } from '@officina/core';
+import type { MemberProject } from '@officina/db';
 import type { Pool } from 'pg';
 import { z } from 'zod';
-import { createRequestAs } from '../requests';
+import { HELD_FOR_OWNER, createRequestAs, heldAtOpening } from '../requests';
 import { PROJECT, projectFor, tool } from './tool';
 
 /** The tools that open work: which projects the person has, and a new request in one of them. */
@@ -20,9 +20,8 @@ const afterOpening = async (
 ): Promise<string> => {
   if (created.stage !== 'request')
     return 'It waits for a maintainer to accept it; then an agent writes the plan.';
-  const row = await loadBoardTask(pool, projectId, created.number);
-  return row && heldForOwner(row.blocked)
-    ? 'It touches something only an owner may allow, so it waits for an owner to decide before any agent reads it; show_task says where it stands.'
+  return (await heldAtOpening(pool, projectId, created.number))
+    ? `${HELD_FOR_OWNER}; show_task says where it stands.`
     : 'An agent reads it now and may ask a few questions; they show up in whats_waiting_on_me and on the board.';
 };
 
