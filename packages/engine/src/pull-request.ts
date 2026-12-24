@@ -336,8 +336,8 @@ const adoptOutsidePush = async (pool: Pool, github: AdoptPort, taskId: string) =
   if (build && stillRunning(build)) return;
   const ref = { installationId: context.installationId, repo: context.repo };
   const expected = await expectedHead(pool, taskId);
-  const prHead = (await github.pullRequest({ ...ref, pullRequest: context.pullRequest })).head.sha;
   if (!expected) return;
+  const prHead = (await github.pullRequest({ ...ref, pullRequest: context.pullRequest })).head.sha;
   const branch = branchForTask(context.number);
   const source = { taskId, ref, branch, pullRequest: context.pullRequest };
   if (prHead === expected) return readMissedChecks(pool, github, source, { task, expected });
