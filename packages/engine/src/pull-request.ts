@@ -329,7 +329,7 @@ const outsideHead = async (
     catalogs: config.docs.standards.catalogs
   });
   if (head.headSha === input.expected) return null;
-  const path = specPathIn(head.changedPaths, config.docs.specDir);
+  const path = specPathIn(head, config.docs.specDir);
   if (context.task.stage !== 'merging' || !path) return head;
   const own = await recordOwnStatusCommit(pool, github, {
     taskId: context.task.id,

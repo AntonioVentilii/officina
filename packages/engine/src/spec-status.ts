@@ -1,3 +1,4 @@
+import type { PushFacts } from '@officina/core';
 import {
   expectedHead,
   hasTaskEvent,
@@ -8,16 +9,19 @@ import {
 import { GitHubError, type GitHubClient, type RepoRef } from '@officina/github';
 import type { Pool } from 'pg';
 
-/** The spec file a task's branch adds, found by the project's spec directory. */
+/**
+ * A task's spec among what its branch changes, found by the project's spec directory: the one it
+ * adds, or, for a task that goes on with an existing spec, the first it changes.
+ */
 export const specPathIn = (
-  changedPaths: readonly string[],
+  { addedPaths, changedPaths }: Pick<PushFacts, 'addedPaths' | 'changedPaths'>,
   specDir: string | null
 ): string | null => {
   if (!specDir) return null;
   const pattern = new RegExp(
     `^${specDir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\/$/, '')}/[^/]+\\.md$`
   );
-  return changedPaths.find((path) => pattern.test(path)) ?? null;
+  return [...addedPaths, ...changedPaths].find((path) => pattern.test(path)) ?? null;
 };
 
 /** The spec status a task's pull request gets once its result is verified. */
@@ -161,7 +165,7 @@ const writeSpecStatus = async (
   }
   const facts = await github.pushFacts({ ...input.ref, base: input.base, branch: input.branch });
   const expected = await expectedHead(pool, input.taskId);
-  const path = specPathIn(facts.changedPaths, input.specDir);
+  const path = specPathIn(facts, input.specDir);
   if (facts.headSha !== expected) {
     return recordUnexpectedHead(pool, github, { ...input, head: facts.headSha, expected, path });
   }
