@@ -119,7 +119,7 @@ const gateWait =
     return {
       kind: 'people',
       label: pending.length
-        ? `${noun} by ${[...new Set(readable(pending).map(describeRequirement))].join(' and ')}`
+        ? `${noun} by ${readable(pending).map(describeRequirement).join(' and ')}`
         : noun,
       me:
         Boolean(approval?.canApprove.includes(input.viewer.memberId)) ||

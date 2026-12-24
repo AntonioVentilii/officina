@@ -136,6 +136,14 @@ describe('approval policies', () => {
     expect(applicable).toEqual([{ role: 'owner' }, { domain: 'product' }, APPROVAL_FLOOR]);
     expect(applicable.at(-1)).toBe(APPROVAL_FLOOR);
   });
+
+  test('a domain asked for always and when people see the change is asked for once', () => {
+    const whenVisible = { domain: 'product', when: 'user_visible' } as const;
+    const always = { domain: 'product' } as const;
+    const both: Policy = [whenVisible, always];
+    expect(applicableRequirements(both, true)).toEqual([whenVisible, APPROVAL_FLOOR]);
+    expect(applicableRequirements(both, false)).toEqual([always, APPROVAL_FLOOR]);
+  });
 });
 
 describe('without self-approval', () => {

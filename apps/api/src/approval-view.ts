@@ -91,7 +91,7 @@ export const approvalState = async (
 export const approvalView = (approval: ApprovalState) => ({
   gate: approval.gate,
   planned: approval.planned,
-  pending: [...new Set(readable(approval.pending).map(describeRequirement))],
+  pending: readable(approval.pending).map(describeRequirement),
   waived: approval.waived.map(describeRequirement),
   approvedBy: approval.approvedBy
 });
