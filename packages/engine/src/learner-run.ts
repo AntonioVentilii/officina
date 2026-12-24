@@ -76,7 +76,8 @@ export const learnerRun = async (
     });
     usage = report.usage;
     if (report.outcome.kind !== 'result') {
-      // A run a shutdown stopped lost nothing: what it was for is still asked, for the next boot.
+      // A shutdown is not the agent giving up: a rewrite it stopped stays asked, for the next boot. A
+      // look back it stopped is not run again, as any failed one.
       if (live?.end() !== false) await input.lose();
       await finishRun(pool, runId, {
         status: 'failed',
