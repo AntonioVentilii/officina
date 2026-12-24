@@ -25,6 +25,7 @@ describe.skipIf(!url)('approving on GitHub for the verifier', () => {
       linked?: boolean;
       fail?: boolean;
       head?: string;
+      state?: 'open' | 'closed';
       noSeat?: boolean;
       reviews?: { userId: number; login: string; state: string; commitId: string | null }[];
     } = {}
@@ -45,7 +46,7 @@ describe.skipIf(!url)('approving on GitHub for the verifier', () => {
           calls.push({ method: 'pullRequest', args });
           return {
             node_id: 'PR_1',
-            state: 'open',
+            state: options.state ?? 'open',
             merged: false,
             head: { sha: options.head ?? 'abc' }
           };
@@ -195,6 +196,38 @@ describe.skipIf(!url)('approving on GitHub for the verifier', () => {
     });
     await approveOnGitHub(pool, onBehalf, input(taskId));
     expect(calls.map((call) => call.method)).toEqual(['pullRequest', 'reviews', 'approve']);
+  });
+
+  test('an approval of an earlier head does not stand for this one, and a comment never does', async () => {
+    const taskId = await createTaskInMerging(pool, seeded);
+    const { onBehalf, calls } = fake({
+      reviews: [
+        { userId: 7, login: 'antonio', state: 'COMMENTED', commitId: 'abc' },
+        { userId: 7, login: 'antonio', state: 'APPROVED', commitId: 'older' }
+      ]
+    });
+    await approveOnGitHub(pool, onBehalf, input(taskId));
+    expect(calls.map((call) => call.method)).toEqual(['pullRequest', 'reviews', 'approve']);
+  });
+
+  test('a comment after the approval leaves it standing', async () => {
+    const taskId = await createTaskInMerging(pool, seeded);
+    const { onBehalf, calls } = fake({
+      reviews: [
+        { userId: 7, login: 'antonio', state: 'APPROVED', commitId: 'abc' },
+        { userId: 7, login: 'antonio', state: 'COMMENTED', commitId: 'abc' }
+      ]
+    });
+    await approveOnGitHub(pool, onBehalf, input(taskId));
+    expect(calls.map((call) => call.method)).toEqual(['pullRequest', 'reviews']);
+  });
+
+  test('a pull request closed meanwhile is neither approved nor recorded', async () => {
+    const taskId = await createTaskInMerging(pool, seeded);
+    const { onBehalf, calls } = fake({ state: 'closed' });
+    await approveOnGitHub(pool, onBehalf, input(taskId));
+    expect(calls.map((call) => call.method)).toEqual(['pullRequest']);
+    expect(await events(taskId)).toEqual([]);
   });
 
   test('a head pushed after the verification is recorded and never approved', async () => {

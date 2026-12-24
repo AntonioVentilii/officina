@@ -179,6 +179,13 @@ describe('a trial build', () => {
     expect(agents.sessions).toEqual([]);
   });
 
+  test('refuses a task without a spec, or whose project has no GitHub installation', async () => {
+    const plan = async (changes: Partial<StoredTaskContext>) =>
+      planTrialBuild(gitHubWith({}), { ...(await trial()), context: { ...context, ...changes } });
+    await expect(plan({ latestSpec: null })).rejects.toThrow('task #9 has no spec');
+    await expect(plan({ installationId: null })).rejects.toThrow('no GitHub installation');
+  });
+
   test('refuses a base that is not a full commit sha', async () => {
     await expect(planTrialBuild(gitHubWith({}), await trial({ base: '1febbe1' }))).rejects.toThrow(
       'full commit sha'

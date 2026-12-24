@@ -148,6 +148,8 @@ const fakeGitHub = (
     failed?: string[];
     /** Heads whose change is the same as the verified one's; any other head's change differs. */
     sameChangeAs?: string[];
+    /** GitHub cut the lists of those, so nothing can be said of what they change. */
+    changeUnknown?: boolean;
     cancelFails?: boolean;
     /** How many times opening the pull request fails before it works. */
     openFails?: number;
@@ -275,7 +277,9 @@ const fakeGitHub = (
       calls.push({ method: 'changeOf', args });
       const { head } = args[0] as { head: string };
       return head === 'abc' || options.sameChangeAs?.includes(head)
-        ? 'change of abc'
+        ? options.changeUnknown
+          ? null
+          : 'change of abc'
         : `change of ${head}`;
     }
   };
@@ -3324,6 +3328,17 @@ describe.skipIf(!url)('engine', () => {
     const failures = await forwardSettledComments(pool, fakeGitHub().port, ['not-a-task', taskId]);
     expect(failures.map((failure) => failure.taskId)).toEqual(['not-a-task']);
     expect((await loadTask(pool, taskId))?.task.stage).toBe('building');
+  });
+
+  test('two changes GitHub cut short are never taken for the same one', async () => {
+    const taskId = await createTaskInMerging(pool, seeded);
+    await linkPullRequest(pool, taskId, 42);
+    const github = fakeGitHub({ branchHead: 'upd1', sameChangeAs: ['upd1'], changeUnknown: true });
+    await adoptOutsidePushes(pool, github.port, [taskId]);
+    expect((await loadTask(pool, taskId))?.task).toMatchObject({
+      stage: 'reviewing',
+      headSha: 'upd1'
+    });
   });
 
   test('an update from the default branch with the same change keeps the verification, and merges as the new head', async () => {
