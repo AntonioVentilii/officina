@@ -49,6 +49,9 @@ export type ReviewHead =
       readonly differingHead: { readonly pullRequestHead: string; readonly expected: string };
     };
 
+/** A head to review that its pull request agrees with. */
+type AgreedHead = Extract<ReviewHead, { differingHead: null }>;
+
 /** What the step gathered before the session that its checks and its follow-up still need. */
 export interface StepInputs {
   readonly members: Awaited<ReturnType<typeof listProjectMemberProfiles>>;
@@ -60,7 +63,7 @@ export interface StepInputs {
   /** The template a build writes its pull request body in, `null` when there is none to read. */
   readonly prTemplate: PrTemplate | null;
   /** For a reviewer of a recorded head, the head it reviews; `null` for every other step. */
-  readonly reviewHead: ReviewHead | null;
+  readonly reviewHead: AgreedHead | null;
 }
 
 /** What the session needs besides the step's inputs: the task branch's head as the run starts. */
@@ -79,7 +82,7 @@ const onTaskBranch = (step: Step, inputs: SessionInputs): boolean =>
 const REVIEWERS: ReadonlySet<RunnerRole> = new Set(REVIEWER_ROLES);
 
 /** The head a reviewer reviews, checked against the pull request's head when one is linked. */
-const reviewHeadOf = async (step: Step): Promise<ReviewHead | null> => {
+export const reviewHeadOf = async (step: Step): Promise<ReviewHead | null> => {
   const { task, pullRequest } = step.context;
   if (!REVIEWERS.has(step.role) || task.headSha === null) return null;
   const sha = task.headSha;
@@ -97,7 +100,10 @@ const reviewHeadOf = async (step: Step): Promise<ReviewHead | null> => {
   };
 };
 
-export const gatherInputs = async (step: Step): Promise<StepInputs> => ({
+export const gatherInputs = async (
+  step: Step,
+  reviewHead: StepInputs['reviewHead']
+): Promise<StepInputs> => ({
   members:
     step.role === 'chooser'
       ? await listProjectMemberProfiles(step.deps.pool, step.context.projectId)
@@ -112,7 +118,7 @@ export const gatherInputs = async (step: Step): Promise<StepInputs> => ({
         branch: step.context.defaultBranch
       })
     : null,
-  reviewHead: await reviewHeadOf(step)
+  reviewHead
 });
 
 /** The gate a run at this stage plans or reviews for: the spec's, or the result's after it. */
@@ -158,7 +164,7 @@ export const taskBriefFields = (context: StoredTaskContext, config: ProjectConfi
   prTitlePattern: config.pullRequest.titlePattern
 });
 
-const briefHeadOf = (head: ReviewHead | null) =>
+const briefHeadOf = (head: AgreedHead | null) =>
   head ? { sha: head.sha, pullRequest: head.pullRequest } : undefined;
 
 const briefFor = async (step: Step, inputs: SessionInputs) => {
@@ -259,9 +265,7 @@ export const runSession = async (
         url: `https://github.com/${context.repo}`,
         token,
         branch: onTaskBranch(step, inputs) ? step.taskBranch : context.defaultBranch,
-        ...(inputs.reviewHead && !inputs.reviewHead.differingHead
-          ? { commit: inputs.reviewHead.sha }
-          : {})
+        ...(inputs.reviewHead ? { commit: inputs.reviewHead.sha } : {})
       },
       budgetCents: runBudgetCents(role, config.lanes[lane].budgetUsd)
     },

@@ -27,6 +27,7 @@ import { withRunToken, type LiveRuns } from './live-runs';
 import { guardRefs, recordStartingRefs } from './step-refs';
 import {
   gatherInputs,
+  reviewHeadOf,
   runSession,
   RunStoppedError,
   type ReviewHead,
@@ -142,9 +143,9 @@ const refuseReviewHead = (step: Step, head: Extract<ReviewHead, { differingHead:
  * session used as soon as it ends, so a failure after it still records that.
  */
 const runClaimed = async (step: Step, reported: (usage: RunUsage) => void): Promise<StepResult> => {
-  const inputs = await gatherInputs(step);
-  if (inputs.reviewHead?.differingHead) return refuseReviewHead(step, inputs.reviewHead);
-  return runWithInputs(step, inputs, reported);
+  const reviewHead = await reviewHeadOf(step);
+  if (reviewHead?.differingHead) return refuseReviewHead(step, reviewHead);
+  return runWithInputs(step, await gatherInputs(step, reviewHead), reported);
 };
 
 /** The session and what follows it, once the step's inputs allow a run. */
