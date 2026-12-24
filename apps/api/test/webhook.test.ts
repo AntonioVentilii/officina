@@ -875,10 +875,12 @@ describe.skipIf(!url)('api', () => {
 
   test('a config push to the default branch refreshes a valid config and keeps the last one otherwise', async () => {
     let served = 'version: 1\ndocs: { entry: CONTRIBUTING.md }\n';
+    const logged: [string, unknown][] = [];
     const withGitHub = createApp({
       pool,
       webhookSecret: SECRET,
-      github: { fileContent: async () => served }
+      github: { fileContent: async () => served },
+      log: (message, details) => logged.push([message, details])
     });
     await pool.query('update projects set github_installation_id = 99 where id = $1', [
       seeded.projectId
@@ -901,10 +903,21 @@ describe.skipIf(!url)('api', () => {
       outcomes: [{ projectId: seeded.projectId, config: 'updated' }]
     });
     expect(await entry()).toBe('CONTRIBUTING.md');
+    expect(logged).toEqual([]);
 
     served = 'version: 7';
     const invalid = (await (await push('d-6')).json()) as { outcomes: { config: string }[] };
     expect(invalid.outcomes[0]!.config).toBe('invalid');
+    expect(logged).toEqual([
+      [
+        'project config not applied, keeping the last valid one',
+        {
+          projectId: seeded.projectId,
+          config: 'invalid',
+          errors: expect.arrayContaining([expect.stringContaining('version')])
+        }
+      ]
+    ]);
     expect(await entry()).toBe('CONTRIBUTING.md');
 
     expect(await (await push('d-7', 'feature')).json()).toEqual({
@@ -915,10 +928,12 @@ describe.skipIf(!url)('api', () => {
 
   test('a config deleted from the default branch is reported missing and the last one stays', async () => {
     let served: string | null = 'version: 1\ndocs: { entry: CONTRIBUTING.md }\n';
+    const logged: [string, unknown][] = [];
     const withGitHub = createApp({
       pool,
       webhookSecret: SECRET,
-      github: { fileContent: async () => served }
+      github: { fileContent: async () => served },
+      log: (message, details) => logged.push([message, details])
     });
     await pool.query('update projects set github_installation_id = 99 where id = $1', [
       seeded.projectId
@@ -940,6 +955,12 @@ describe.skipIf(!url)('api', () => {
       status: 'applied',
       outcomes: [{ projectId: seeded.projectId, config: 'missing' }]
     });
+    expect(logged).toEqual([
+      [
+        'project config not applied, keeping the last valid one',
+        { projectId: seeded.projectId, config: 'missing' }
+      ]
+    ]);
     const entry = await pool.query(`select config->'docs'->>'entry' as entry from projects`);
     expect(entry.rows[0].entry).toBe('CONTRIBUTING.md');
   });

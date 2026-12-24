@@ -46,7 +46,8 @@ export type ConfigReader = Pick<GitHubClient, 'fileContent'> &
 
 /**
  * A push to a project's default branch that touches its config refreshes the stored config. An
- * invalid or deleted config is reported and the last valid one stays in force.
+ * invalid or deleted config is reported as this action's outcome, which the webhook route logs, and
+ * the last valid one stays in force.
  */
 const refreshConfigs = async (
   pool: Pool,

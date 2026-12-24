@@ -5,8 +5,9 @@ import type { Pool } from 'pg';
 import { createBoardApi } from './api';
 import type { BoardApiDependencies } from './api-dependencies';
 import { createConnector } from './connector';
+import type { Log } from './log';
 import { createBoardServer } from './static';
-import { handleWebhookAction, type ConfigReader } from './webhooks';
+import { handleWebhookAction, type ConfigReader, type WebhookOutcome } from './webhooks';
 
 export interface AppDependencies {
   readonly pool: Pool;
@@ -17,6 +18,8 @@ export interface AppDependencies {
   readonly board?: Omit<BoardApiDependencies, 'pool'>;
   /** The board's static build, served for every other path. */
   readonly boardDir?: string;
+  /** The server's log; without it a config push that could not be applied leaves no trace. */
+  readonly log?: Log;
 }
 
 /**
@@ -27,7 +30,21 @@ export interface AppDependencies {
  */
 export const MAX_REQUEST_BYTES = 10 * 1024 * 1024;
 
-export const createApp = ({ pool, webhookSecret, github, board, boardDir }: AppDependencies) => {
+/** A config push that changed nothing is said in the log: the old rules stay in force meanwhile. */
+const logRefusedConfigs = (outcomes: readonly WebhookOutcome[], log: Log) => {
+  for (const outcome of outcomes)
+    if ('config' in outcome && outcome.config !== 'updated')
+      log('project config not applied, keeping the last valid one', outcome);
+};
+
+export const createApp = ({
+  pool,
+  webhookSecret,
+  github,
+  board,
+  boardDir,
+  log = () => {}
+}: AppDependencies) => {
   const serveBoard = boardDir ? createBoardServer(boardDir) : null;
   return (
     new Elysia({ serve: { maxRequestBodySize: MAX_REQUEST_BYTES } })
@@ -87,6 +104,8 @@ export const createApp = ({ pool, webhookSecret, github, board, boardDir }: AppD
           try {
             const action = parseWebhookEvent(event, payload);
             const outcomes = action ? await handleWebhookAction(pool, action, github) : [];
+            // Before the delivery is settled: GitHub does not send it again after that.
+            logRefusedConfigs(outcomes, log);
             await markDeliveryHandled(pool, deliveryId, claim);
             return { status: action ? 'applied' : 'ignored', outcomes };
           } catch (error) {
