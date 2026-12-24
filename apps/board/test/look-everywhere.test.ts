@@ -1,6 +1,7 @@
 /// <reference types="bun" />
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
+import { JSDOM } from 'jsdom';
 import { drawn, mountComponent } from './components';
 import { serve } from './served';
 
@@ -43,6 +44,30 @@ test("the browser's bar takes the colour of the look on screen", async () => {
   await drawn();
   expect(bars()).toEqual(['rgb(2, 2, 2)', 'rgb(2, 2, 2)']);
   await view.close();
+});
+
+test("the browser's bar has the colour of the saved look and theme before the board runs", () => {
+  const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+  const shell = read('src/app.html').replace(
+    /<script src="[^"]*prepaint\.js"><\/script>/,
+    () => `<script>${read('static/prepaint.js')}</script>`
+  );
+  const barsWith = (saved: Record<string, string>) => {
+    const { document: started } = new JSDOM(shell, {
+      url: 'http://localhost/',
+      runScripts: 'dangerously',
+      beforeParse: ({ localStorage: storage }) => {
+        for (const [key, value] of Object.entries(saved)) storage.setItem(key, value);
+      }
+    }).window;
+    return [...started.querySelectorAll('meta[name="theme-color"]')].map((bar) =>
+      bar.getAttribute('content')
+    );
+  };
+  const tecnica = barsWith({ 'officina.look': 'tecnica', 'officina.theme': 'light' });
+  expect(tecnica).toEqual(['rgb(237, 239, 235)', 'rgb(237, 239, 235)']);
+  const nothingSaved = barsWith({});
+  expect(nothingSaved).toEqual(['rgb(21, 18, 27)', 'rgb(21, 18, 27)']);
 });
 
 test("Tecnica draws the menu's Guide button as it draws the pages beside it", () => {
