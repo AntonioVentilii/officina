@@ -40,34 +40,30 @@ const verdictsIn = (
   return ok(moved, [...events, stageEvent]);
 };
 
-/** Records a review. A maintainer's own review stands in for the agent reviewers and decides at once. */
-const reviewed = (
-  task: Task,
-  context: DecideContext,
+const recordedReview = (
   reviewer: ReviewerRole | 'member',
-  command: Extract<Command, { type: 'review' }>
-): Decision => {
-  const recorded: DomainEvent = {
-    type: 'review_recorded',
-    reviewer,
-    verdict: command.verdict,
-    notes: command.notes
-  };
-  if (reviewer !== 'member') {
-    return verdictsIn(task, context, { ...task.reviews, [reviewer]: command.verdict }, [recorded]);
-  }
-  if (command.verdict === 'changes') return backToBuilding(task, context, recorded);
-  const [moved, stageEvent] = moveTo(task, 'choosing');
-  return ok(moved, [recorded, stageEvent]);
-};
+  { verdict, notes }: Extract<Command, { type: 'review' }>
+): DomainEvent => ({ type: 'review_recorded', reviewer, verdict, notes });
+
+const isReviewer = (role: string): role is ReviewerRole =>
+  (REVIEWER_ROLES as readonly string[]).includes(role);
 
 export const review: Handler<'review'> = (task, command, actor, context) => {
   if (task.stage !== 'reviewing') return fail('wrong_stage');
-  if (actor.kind === 'agent' && (REVIEWER_ROLES as readonly string[]).includes(actor.role))
-    return reviewed(task, context, actor.role as ReviewerRole, command);
+  if (actor.kind === 'agent' && isReviewer(actor.role)) {
+    const reviews = { ...task.reviews, [actor.role]: command.verdict };
+    return verdictsIn(task, context, reviews, [recordedReview(actor.role, command)]);
+  }
   const member = memberFor(actor, context);
   if (member === undefined || !can(member, 'steer')) return fail('not_allowed');
-  return withWordsOf(reviewed(task, context, 'member', command), context, member, command.notes);
+  // A maintainer's own review stands in for the agent reviewers and decides at once.
+  const recorded = recordedReview('member', command);
+  const decided = () => {
+    if (command.verdict === 'changes') return backToBuilding(task, context, recorded);
+    const [moved, stageEvent] = moveTo(task, 'choosing');
+    return ok(moved, [recorded, stageEvent]);
+  };
+  return withWordsOf(decided(), context, member, command.notes);
 };
 
 export const githubReview: Handler<'github_review'> = (task, command, actor, context) => {
