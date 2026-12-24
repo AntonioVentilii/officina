@@ -339,7 +339,7 @@ describe('GitHub client', () => {
       });
       const client = createGitHubClient({ appId: '1', privateKeyPem, fetch: fetchImpl });
       const on = await client.isOnBranch({ ...ref, sha: 't1', branch: 'main' });
-      expect(calls.at(-1)!.url).toBe('/repos/ViciApp/vici-app/compare/t1...main');
+      expect(calls.map((call) => call.url)).toContain('/repos/ViciApp/vici-app/compare/t1...main');
       return on;
     };
     expect(await check(() => json({ status: 'identical' }))).toBe(true);
@@ -347,6 +347,24 @@ describe('GitHub client', () => {
     expect(await check(() => json({ status: 'behind' }))).toBe(false);
     expect(await check(() => json({ status: 'diverged' }))).toBe(false);
     expect(await check(() => new Response('No common ancestor', { status: 404 }))).toBe(false);
+  });
+
+  test('an annotated tag is on a branch when the commit it points at is', async () => {
+    // GitHub's compare answers 404 for the sha of a tag object, and a tag can point at another tag.
+    const check = async (status: string) => {
+      const { fetchImpl } = fakeGitHub({
+        'POST /app/installations/99/access_tokens': tokenRoute('2099-01-01T00:00:00Z'),
+        'GET /repos/ViciApp/vici-app/git/tags/outer': () =>
+          json({ object: { type: 'tag', sha: 'inner' } }),
+        'GET /repos/ViciApp/vici-app/git/tags/inner': () =>
+          json({ object: { type: 'commit', sha: 'c1' } }),
+        'GET /repos/ViciApp/vici-app/compare/c1...main': () => json({ status })
+      });
+      const client = createGitHubClient({ appId: '1', privateKeyPem, fetch: fetchImpl });
+      return client.isOnBranch({ ...ref, sha: 'outer', branch: 'main' });
+    };
+    expect(await check('ahead')).toBe(true);
+    expect(await check('diverged')).toBe(false);
   });
 
   test('only a pull request merged on top of the old head counts as a merge', async () => {
