@@ -578,6 +578,21 @@ describe.skipIf(!url)('engine', () => {
     expect(await linkedPullRequest(taskId)).toBe(42);
   });
 
+  test('red checks of a pull request opened once its task is merging also turn auto-merge off', async () => {
+    const github = fakeGitHub({ openFails: 1, failed: ['CI: failure'] });
+    const taskId = await taskInReady(github, createFakePort(succeed));
+    await tick(
+      { pool, github: github.port, agents: createFakePort(succeed), publicUrl: PUBLIC_URL },
+      seeded.projectId
+    );
+    expect(await linkedPullRequest(taskId)).toBeNull();
+    await pool.query("update tasks set stage = 'merging', blocked = null where id = $1", [taskId]);
+
+    expect(await openMissingPullRequests(pool, github.port, [taskId], PUBLIC_URL)).toEqual([]);
+    expect((await loadTask(pool, taskId))?.task.stage).toBe('building');
+    expect(github.calls.filter((call) => call.method === 'cancelAutoMerge')).toHaveLength(1);
+  });
+
   test('checks that failed before a build push was applied send it back to the builder, with its pull request open', async () => {
     const github = fakeGitHub({ failed: ['CI: failure'] });
     const agents = createFakePort(succeed);
@@ -3366,11 +3381,14 @@ describe.skipIf(!url)('engine', () => {
   test('a carry at merging waits until GitHub confirms auto-merge off, and a push meanwhile wins', async () => {
     const taskId = await createTaskInMerging(pool, seeded);
     await linkPullRequest(pool, taskId, 42);
-    await adoptOutsidePushes(
-      pool,
-      fakeGitHub({ branchHead: 'upd4', sameChangeAs: ['upd4'], cancelFails: true }).port,
-      [taskId]
-    );
+    // The refusal stops the carry and is returned for the log.
+    expect(
+      await adoptOutsidePushes(
+        pool,
+        fakeGitHub({ branchHead: 'upd4', sameChangeAs: ['upd4'], cancelFails: true }).port,
+        [taskId]
+      )
+    ).toEqual([{ taskId, error: 'GitHub 502 on /graphql' }]);
     expect(await expectedHead(pool, taskId)).toBe('abc');
     // Compared at merging with head abc; the task moved on before the carry was written.
     expect(

@@ -161,7 +161,7 @@ export const openTaskPullRequest = async (
  */
 export const openMissingPullRequests = async (
   pool: Pool,
-  github: PullRequestPort & Pick<GitHubClient, 'failedChecks'>,
+  github: PullRequestPort & Pick<GitHubClient, 'failedChecks' | 'cancelAutoMerge'>,
   taskIds: readonly string[],
   publicUrl: string
 ): Promise<TaskFailure[]> =>
@@ -170,21 +170,25 @@ export const openMissingPullRequests = async (
     // A step still running opens its own pull request.
     const built = recordedPush(await latestBuild(pool, taskId, BUILD_ROLES));
     if (!built) return;
-    if (!(await openTaskPullRequest(pool, github, { taskId, publicUrl, built }))) return;
+    const opened = await openTaskPullRequest(pool, github, { taskId, publicUrl, built });
+    if (!opened) return;
     // No build round read the checks of a head that reached review this way (a size a person
     // allowed, a build whose pull request failed to open), and GitHub will not report them again.
     const context = await loadTaskContext(pool, taskId);
     if (!context || context.installationId === null) return;
-    await sendBackRedChecks(
-      pool,
-      github,
-      {
-        taskId,
-        ref: { installationId: context.installationId, repo: context.repo },
-        branch: branchForTask(context.number)
-      },
-      context.task
-    );
+    const source = {
+      taskId,
+      ref: { installationId: context.installationId, repo: context.repo },
+      branch: branchForTask(context.number)
+    };
+    const sentBack = await sendBackRedChecks(pool, github, source, context.task);
+    if (sentBack)
+      await stopAutoMergeOnLeaving(
+        pool,
+        github,
+        { ...source, pullRequest: opened.number },
+        sentBack
+      );
   });
 
 /** A task whose open pull request holds a head Officina took in, which someone else may move. */
@@ -269,17 +273,12 @@ const carryHead = async (
   const { context, ref } = input;
   const { task, pullRequest } = context;
   if (!task.headSha) return;
-  if (task.stage === 'merging') {
-    const off = await cancelTaskAutoMerge(pool, github, {
+  if (task.stage === 'merging')
+    await cancelTaskAutoMerge(pool, github, {
       id: task.id,
       ...ref,
       pullRequest
-    }).then(
-      () => true,
-      () => false
-    );
-    if (!off) return;
-  }
+    });
   const carried = await recordHeadCarried(pool, {
     taskId: task.id,
     stage: task.stage,
