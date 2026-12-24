@@ -49,7 +49,10 @@
 
   const locales = $derived([...new Set(beforeAfter.map((row) => row.locale))]);
   let locale = $state<string | null>(null);
-  const shownLocale = $derived(locale ?? locales[0] ?? null);
+  // The language picked stays only while the checklist of the latest build still has it.
+  const shownLocale = $derived(
+    locale !== null && locales.includes(locale) ? locale : (locales[0] ?? null)
+  );
   const rows = $derived(beforeAfter.filter((row) => row.locale === shownLocale));
 </script>
 

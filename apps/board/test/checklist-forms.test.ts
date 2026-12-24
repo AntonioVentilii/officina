@@ -59,3 +59,21 @@ test("a form is never left under another build's item, nor for someone who may n
   expect(forms()).toBe(0);
   await view.close();
 });
+
+test("the language picked gives way when a new build's checklist does not have it", async () => {
+  const row = (locale: string) => ({
+    key: 'title',
+    locale,
+    before: 'Old',
+    after: `New ${locale}`
+  });
+  const view = await mountComponent(Checklist, {
+    ...props,
+    beforeAfter: [row('en'), row('it')]
+  });
+  await view.click('it');
+  expect(view.page.textContent).toContain('New it');
+  await view.update({ beforeAfter: [row('en')] });
+  expect(view.page.textContent).toContain('New en');
+  await view.close();
+});
