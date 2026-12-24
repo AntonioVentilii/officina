@@ -4,12 +4,9 @@
  */
 const SUITES = ['packages/db', 'packages/engine', 'apps/api'];
 const name = `officina-test-${process.pid}`;
-const port = 55_432;
 
-const run = async (cmd: string[], quiet = false) => {
-  const proc = Bun.spawn(cmd, { stdout: quiet ? 'ignore' : 'inherit', stderr: 'inherit' });
-  return proc.exited;
-};
+/** Runs a command for its exit code; what it prints on stdout is of no use here. */
+const run = (cmd: string[]) => Bun.spawn(cmd, { stdout: 'ignore', stderr: 'inherit' }).exited;
 
 const runSuites = (url: string) =>
   Bun.spawn(['bun', 'test', ...SUITES], {
@@ -18,35 +15,40 @@ const runSuites = (url: string) =>
     env: { ...process.env, TEST_DATABASE_URL: url }
   }).exited;
 
+/** Up over TCP: while its init scripts run, the server answers on its own socket only. */
+const isReady = async () =>
+  (await run(['docker', 'exec', name, 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres'])) === 0;
+
+const waitUntilReady = async () => {
+  for (let attempt = 0; attempt < 60; attempt++) {
+    if (await isReady()) return;
+    await Bun.sleep(500);
+  }
+  throw new Error('postgres did not become ready');
+};
+
 const withContainer = async (): Promise<number> => {
-  await run(
-    [
-      'docker',
-      'run',
-      '-d',
-      '--rm',
-      '--name',
-      name,
-      '-e',
-      'POSTGRES_HOST_AUTH_METHOD=trust',
-      '-p',
-      `${port}:5432`,
-      'postgres:17-alpine'
-    ],
-    true
-  );
+  const started = await run([
+    'docker',
+    'run',
+    '-d',
+    '--rm',
+    '--name',
+    name,
+    '-e',
+    'POSTGRES_HOST_AUTH_METHOD=trust',
+    // Docker picks a free port, so two checkouts can run their tests at once.
+    '-p',
+    '127.0.0.1::5432',
+    'postgres:17-alpine'
+  ]);
+  if (started !== 0) throw new Error('docker could not start postgres');
   try {
-    let ready = false;
-    for (let attempt = 0; attempt < 60 && !ready; attempt++) {
-      ready = (await run(['docker', 'exec', name, 'pg_isready', '-U', 'postgres'], true)) === 0;
-      if (!ready) await Bun.sleep(500);
-    }
-    if (!ready) throw new Error('postgres did not become ready');
-    // pg_isready passes before the init script restarts the server; give it a moment.
-    await Bun.sleep(1500);
-    return await runSuites(`postgres://postgres@localhost:${port}/postgres`);
+    await waitUntilReady();
+    const address = (await Bun.$`docker port ${name} 5432/tcp`.text()).trim();
+    return await runSuites(`postgres://postgres@${address}/postgres`);
   } finally {
-    await run(['docker', 'rm', '-f', name], true);
+    await run(['docker', 'rm', '-f', name]);
   }
 };
 
