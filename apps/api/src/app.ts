@@ -104,8 +104,9 @@ export const createApp = ({
           try {
             const action = parseWebhookEvent(event, payload);
             const outcomes = action ? await handleWebhookAction(pool, action, github) : [];
-            await markDeliveryHandled(pool, deliveryId, claim);
+            // Before the delivery is settled: GitHub does not send it again after that.
             logRefusedConfigs(outcomes, log);
+            await markDeliveryHandled(pool, deliveryId, claim);
             return { status: action ? 'applied' : 'ignored', outcomes };
           } catch (error) {
             // Released so GitHub's redelivery of a delivery that failed mid-way is processed.
