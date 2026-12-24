@@ -55,7 +55,7 @@
 
   // Owners only: who signed in, who sent links and which apps act for whom.
   let accessLog = $state<readonly AccessEvent[] | null>(null);
-  // Bumped when a member changes (a rename, which the log records), so it is read again.
+  // Bumped when the log gains a line, from a link just sent or a member who changed, so it is read again.
   let logVersion = $state(0);
   $effect(() =>
     live.subscribe((event) => {
