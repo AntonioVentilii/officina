@@ -61,11 +61,16 @@
     decline: 'Why is this declined? The requester sees it.'
   };
 
+  /** The form open in place of the buttons, if it is one of this section's. */
+  const writing = $derived(
+    actions.mode === 'changes' || actions.mode === 'decline' ? actions.mode : null
+  );
+
   const submitMode = (event: SubmitEvent) => {
     event.preventDefault();
-    const value = actions.text.trim();
+    const value = writing && actions.written[writing].trim();
     if (!value) return;
-    if (actions.mode === 'changes')
+    if (writing === 'changes')
       void actions.act({ type: 'changes', note: value }, 'Sent back with your notes');
     else void actions.act({ type: 'decline', reason: value }, 'Request declined');
   };
@@ -94,18 +99,18 @@
   {#if actions.work && actions.mode !== 'cancel'}<Working work={actions.work} />{/if}
   <!-- Hidden, not removed, while at work: a hand-in that fails keeps what was written in it. -->
   <div class="controls" class:away={actions.busy}>
-    {#if actions.mode === 'changes' || actions.mode === 'decline'}
+    {#if writing}
       <form onsubmit={submitMode}>
         <textarea
           class="field"
-          bind:value={actions.text}
+          bind:value={actions.written[writing]}
           rows="4"
-          placeholder={PLACEHOLDERS[actions.mode]}></textarea>
+          placeholder={PLACEHOLDERS[writing]}></textarea>
         <div class="buttons">
           <button type="button" class="btn ghost" onclick={() => (actions.mode = null)}>Back</button
           >
-          <button class="btn primary" disabled={!actions.text.trim()}>
-            {actions.mode === 'changes' ? 'Send back' : 'Decline'}
+          <button class="btn primary" disabled={!actions.written[writing].trim()}>
+            {writing === 'changes' ? 'Send back' : 'Decline'}
           </button>
         </div>
       </form>

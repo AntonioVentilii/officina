@@ -4,6 +4,9 @@ import { toasts } from '#lib/state/toasts.svelte.ts';
 import type { BoardAction, TaskDetail } from '#lib/types.ts';
 import { sentNow, taskWork, type SentAction, type TaskAction } from '#lib/working.ts';
 
+/** The actions sent with words the member writes; each keeps its own, and none goes with another. */
+const NOTHING_WRITTEN = { answer: '', close_merged: '', changes: '', decline: '', cancel: '' };
+
 /**
  * What a member is doing on one task: what they are writing, and the action this board sent, shown
  * at work until a reload says where the task is. One per open action panel, made while the panel is
@@ -16,7 +19,7 @@ export class TaskActions {
 
   /** The form open in place of the buttons, if any. */
   mode = $state<'changes' | 'decline' | 'cancel' | null>(null);
-  text = $state('');
+  written = $state({ ...NOTHING_WRITTEN });
   /** Whether "Looks good" was pressed over items still open, and waits to be pressed again. */
   confirming = $state(false);
 
@@ -40,6 +43,19 @@ export class TaskActions {
       this.#heldOver = null;
       this.#sent = null;
     });
+    let stage = task().stage;
+    $effect(() => {
+      if (this.#task().stage === stage) return;
+      stage = this.#task().stage;
+      this.#leaveStage();
+    });
+  }
+
+  /** What was written or confirmed at one stage says nothing at the next; a task cancels at any. */
+  #leaveStage() {
+    this.confirming = false;
+    if (this.mode !== 'cancel') this.mode = null;
+    this.written = { ...NOTHING_WRITTEN, cancel: this.written.cancel };
   }
 
   can(action: BoardAction): boolean {
@@ -58,7 +74,7 @@ export class TaskActions {
     try {
       toasts.show('ok', await request());
       this.mode = null;
-      this.text = '';
+      this.written = { ...NOTHING_WRITTEN };
       taken = true;
     } catch (error) {
       toasts.show('error', (error as Error).message);
