@@ -21,7 +21,8 @@
     sending = true;
     try {
       await post(`/api/projects/${session.projectId}/tasks/${number}/comments`, { body });
-      comment = '';
+      // The box stays open meanwhile: what was written in it since is not sent yet.
+      if (comment.trim() === body) comment = '';
       await onsent();
     } catch (error) {
       toasts.show('error', (error as Error).message);
