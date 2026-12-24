@@ -1,4 +1,5 @@
 import {
+  buildWait,
   buildRoleFor,
   ENGINE,
   humanBuildReason,
@@ -98,6 +99,8 @@ const dispatchReady = async (
   const config = parseProjectConfig(rawConfig);
   // A task a person must build waits for a maintainer to claim it.
   if (!config.ok || humanBuildReason(config.config, task) !== null) return null;
+  // Nor does an agent build one that waits for other tasks, a parent above all: it spends nothing.
+  if (buildWait(await buildLinksOf(pool, taskId))) return null;
   if (await heldForSpend(pool, taskId)) return null;
   const result = await applyCommand(pool, {
     taskId,
