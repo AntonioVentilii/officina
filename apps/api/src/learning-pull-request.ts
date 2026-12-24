@@ -10,8 +10,8 @@ export type LearningGitHub = Pick<
 >;
 
 /**
- * The output contract trims the text, so a replaced line would lose the line break that ended it
- * and the next line would join the addition. The break comes back as the replaced line had it, so a
+ * A text written without its last line break, as every one stored before the contract kept them, would
+ * lose the one that ended the replaced line, and the next line would join the addition. The break comes back as the replaced line had it, so a
  * file with CRLF line endings keeps them.
  */
 const withLineBreakOf = (find: string, text: string) =>

@@ -195,7 +195,12 @@ export const learnerOutputSchema = z.strictObject({
           file: text.max(300),
           /** Exact text to replace, found once in the file; without it the text is appended. */
           find: z.string().min(1).max(3000).optional(),
-          text: text.max(4000)
+          /** Kept as written: trimmed, an indented excerpt would come back without its indentation. */
+          text: z
+            .string()
+            .min(1)
+            .max(4000)
+            .refine((value) => value.trim() !== '', 'must not be blank')
         })
       })
     )
