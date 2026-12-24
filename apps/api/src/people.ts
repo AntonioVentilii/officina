@@ -30,11 +30,6 @@ const INVITE_TTL_MS = INVITE_TTL_DAYS * 24 * 60 * 60 * 1000;
 export const signInUrl = (publicUrl: string, token: string) =>
   `${withoutTrailingSlash(publicUrl)}/signin#${token}`;
 
-const projectFor = async (pool: Pool, repo: string | undefined) => {
-  const projectId = await projectNamed(pool, repo);
-  return { projectId, workspaceId: (await loadProject(pool, projectId))!.workspaceId };
-};
-
 /** A one-time sign-in link for an existing member (the project owner by default). */
 export const loginLink = async (
   pool: Pool,
@@ -44,8 +39,7 @@ export const loginLink = async (
   if (input.email) {
     memberId = (await findMemberByEmail(pool, input.email))?.id ?? null;
   } else {
-    const { projectId } = await projectFor(pool, input.repo);
-    memberId = await resolveProjectMember(pool, projectId);
+    memberId = await resolveProjectMember(pool, await projectNamed(pool, input.repo));
   }
   if (!memberId) throw new TaskCommandError(`${input.email ?? 'the owner'} is not a member`);
   const token = await createLoginLink(pool, memberId, SIGN_IN_TTL_MS);
@@ -68,9 +62,11 @@ export const invite = async (
 ): Promise<string> => {
   if (!(ROLES as readonly string[]).includes(input.role))
     throw new TaskCommandError(`--role must be one of ${ROLES.join(', ')}`);
-  const { projectId, workspaceId } = await projectFor(pool, input.repo);
+  const projectId = await projectNamed(pool, input.repo);
+  const project = await loadProject(pool, projectId);
+  if (!project) throw new TaskCommandError('project not found', 404);
   const memberId = await upsertMember(pool, {
-    workspaceId,
+    workspaceId: project.workspaceId,
     email: input.email,
     displayName: input.name
   });
@@ -85,7 +81,7 @@ export const invite = async (
     memberId,
     projectId,
     type: 'invited',
-    detail: { role: input.role, project: (await loadProject(pool, projectId))!.repo },
+    detail: { role: input.role, project: project.repo },
     actor: 'cli'
   });
   return signInUrl(input.publicUrl, token);
@@ -203,7 +199,7 @@ const table = (rows: readonly (readonly string[])[]): string => {
  * whether they used it, their last request to the board (while a session is live) and Claude.
  */
 export const membersText = async (pool: Pool, input: { repo?: string | undefined }) => {
-  const { projectId } = await projectFor(pool, input.repo);
+  const projectId = await projectNamed(pool, input.repo);
   const members = await listMemberActivity(pool, projectId);
   return table([
     ['NAME', 'ROLE', 'JOINED', 'LINK SENT', 'LINK USED', 'LAST SEEN', 'CLAUDE'],
@@ -275,7 +271,7 @@ export const accessLogView = async (pool: Pool, projectId: string) =>
 
 /** The `access-log` command: the same log for owners at the server. */
 export const accessLogText = async (pool: Pool, input: { repo?: string | undefined }) => {
-  const { projectId } = await projectFor(pool, input.repo);
+  const projectId = await projectNamed(pool, input.repo);
   const events = await accessLogView(pool, projectId);
   if (events.length === 0) return 'No access events yet.';
   return table([
