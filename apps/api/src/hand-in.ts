@@ -1,7 +1,7 @@
 import { findTaskIdByNumber } from '@officina/db';
 import { handInBuild, type HandInPort } from '@officina/engine';
-import { GitHubError } from '@officina/github';
 import type { Pool } from 'pg';
+import { gitHubFailure } from './github-failure';
 import { ERROR_TEXT, TaskCommandError } from './task-errors';
 import { resolveTarget, type ProjectActor, type Target } from './task-target';
 
@@ -22,6 +22,8 @@ const refusalText = (refused: RefusedHandIn): string => {
   switch (refused.error) {
     case 'bad_pull_request':
       return refused.problems.join('; ');
+    case 'not_pushed':
+      return `could not read the task branch on GitHub; push it first (${refused.why})`;
     case 'not_installed':
       return 'the GitHub App is not installed on this repository';
     case 'handing_in':
@@ -51,11 +53,7 @@ export const handInAs = async (
     if (!result.ok) throw new TaskCommandError(refusalText(result));
     return { stage: result.stage, pullRequest: result.pullRequest };
   } catch (error) {
-    if (error instanceof GitHubError)
-      throw new TaskCommandError(
-        `could not read the task branch on GitHub; push it first (${error.message})`
-      );
-    throw error;
+    throw gitHubFailure(error, 'nothing you pushed is lost: hand the build in again in a moment');
   }
 };
 

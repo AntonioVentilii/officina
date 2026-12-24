@@ -13,7 +13,7 @@ import {
 } from '@officina/db';
 import { Pool } from 'pg';
 import { createTaskInMerging, resetAndSeed, type Seeded } from '../../../packages/db/test/seed';
-import type { GitHubClient } from '@officina/github';
+import { GitHubError, type GitHubClient } from '@officina/github';
 import { catchUpLearningPullRequests, catchUpLeftAccepts } from '../src/catch-up';
 import { applyEdit, type LearningGitHub } from '../src/learning-pull-request';
 import { learningsView } from '../src/learnings-view';
@@ -116,7 +116,7 @@ describe.skipIf(!url)('learning decisions', () => {
       openPullRequest: async (args) => {
         note('openPullRequest', args);
         open.add(args.branch);
-        if (failOpening-- > 0) throw new Error('GitHub 502 on /pulls');
+        if (failOpening-- > 0) throw new GitHubError(502, '/pulls', 'Bad gateway');
         return { number: 77, url: 'https://github.com/x/pull/77' };
       },
       closePullRequestsFrom: async (args) => {
@@ -630,7 +630,11 @@ describe.skipIf(!url)('learning decisions', () => {
     const github = fakeGitHub({ failOpening: 1 });
     await expect(
       decide(pool, github.port, owner(), { id: learning.id, decision: 'accept', rewrittenAt: null })
-    ).rejects.toThrow('GitHub 502');
+    ).rejects.toEqual(
+      new TaskCommandError(
+        'GitHub did not complete it (GitHub 502 on /pulls: Bad gateway); try again in a moment'
+      )
+    );
     expect((await listLearnings(pool, seeded.projectId))[0]!.status).toBe('proposed');
 
     const decided = await decide(pool, github.port, owner(), {

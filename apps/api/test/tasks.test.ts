@@ -576,4 +576,36 @@ describe.skipIf(!url)('task commands', () => {
     ]);
     expect(stage.rows[0]!.stage).toBe('building');
   });
+
+  test('a hand-in GitHub fails after the push was read never asks to push again', async () => {
+    await pool.query('update projects set github_installation_id = 99 where id = $1', [
+      seeded.projectId
+    ]);
+    await claimedBuild();
+    let down = true;
+    const github = gitHubWith({
+      pushFacts: async () => ({
+        headSha: 'dev1',
+        changedPaths: [COPY],
+        addedPaths: [],
+        diffLines: 2
+      }),
+      readFile: async () => null,
+      openPullRequest: async () => {
+        if (down) throw new GitHubError(502, '/repos/ViciApp/vici-app/pulls', 'Bad gateway');
+        return { number: 9, url: 'https://github.com/ViciApp/vici-app/pull/9' };
+      },
+      updateFile: async () => ({ commitSha: null, parentSha: null }),
+      commentOnIssue: async () => ({ id: 1 }),
+      failedChecks: async () => []
+    });
+    const refused = await handIn(pool, github, handInInput).catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(TaskCommandError);
+    expect(refused).toMatchObject({
+      message:
+        'GitHub did not complete it (GitHub 502 on /repos/ViciApp/vici-app/pulls: Bad gateway); nothing you pushed is lost: hand the build in again in a moment'
+    });
+    down = false;
+    expect(await handIn(pool, github, handInInput)).toEqual({ stage: 'reviewing', pullRequest: 9 });
+  });
 });

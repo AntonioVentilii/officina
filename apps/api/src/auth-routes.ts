@@ -98,6 +98,18 @@ const redirect = (location: string, cookies: readonly string[] = []) => {
 const signInFailed = (problem: GitHubSignInProblem) =>
   redirect(`/signin?error=${problem}`, [CLEAR_STATE, CLEAR_NEXT]);
 
+/** Where the person was going when they signed in, or the board when the cookie holds no such path. */
+const nextPath = (request: Request): string => {
+  const raw = readCookie(request, NEXT_COOKIE);
+  if (!raw) return '/';
+  try {
+    return localPath(decodeURIComponent(raw)) ?? '/';
+  } catch {
+    // Not a value `/auth/github/start` wrote: it does not decode.
+    return '/';
+  }
+};
+
 /** What GitHub sent back: its code, and the state this browser started the sign-in with. */
 interface GitHubAnswer {
   readonly code: string;
@@ -205,12 +217,10 @@ export const createAuthRoutes = (deps: BoardApiDependencies) => {
       .get('/auth/github/callback', async ({ request, query }) => {
         // Refused before anything is read, when GitHub sign-in is off.
         githubLogin();
-        const rawNext = readCookie(request, NEXT_COOKIE);
-        const next = (rawNext && localPath(decodeURIComponent(rawNext))) || '/';
         const answer = answerTo(request, query);
         if (!answer) return signInFailed('github_mismatch');
         return answer.state.startsWith(SIGNIN_PREFIX)
-          ? finishSignIn(answer, next)
+          ? finishSignIn(answer, nextPath(request))
           : finishLink(answer);
       })
       .post('/auth/github/unlink', async ({ request }) => {

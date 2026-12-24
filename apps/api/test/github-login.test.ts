@@ -133,23 +133,18 @@ describe.skipIf(!url)('GitHub sign-in', () => {
     return accounts;
   };
 
-  const appFor = (user: { id: number; login: string }) => {
-    const accounts = githubAs(user);
-    return {
-      accounts,
-      app: createApp({
-        pool,
-        webhookSecret: 'x'.repeat(32),
-        board: {
-          publicUrl: 'https://officina.example',
-          githubLogin: {
-            accounts,
-            authorizeUrl: (state) => `https://github.com/login/oauth/authorize?state=${state}`
-          }
-        }
-      })
-    };
-  };
+  const authorizeUrl = (state: string) => `https://github.com/login/oauth/authorize?state=${state}`;
+
+  const appWith = (accounts: ReturnType<typeof createGitHubAccounts>) => ({
+    accounts,
+    app: createApp({
+      pool,
+      webhookSecret: 'x'.repeat(32),
+      board: { publicUrl: 'https://officina.example', githubLogin: { accounts, authorizeUrl } }
+    })
+  });
+
+  const appFor = (user: { id: number; login: string }) => appWith(githubAs(user));
 
   const redeem = (
     app: ReturnType<typeof appFor>['app'],
@@ -310,6 +305,39 @@ describe.skipIf(!url)('GitHub sign-in', () => {
     ]) {
       expect(await landing(elsewhere)).toBe('/');
     }
+  });
+
+  test('a sign-in or a link GitHub does not complete goes back to the sign-in page', async () => {
+    const { app } = appFor({ id: 42, login: 'antonio' });
+    const session = await signIn(app);
+    const refuses = async () => {
+      throw new GitHubError(200, '/login/oauth/access_token', 'bad_verification_code');
+    };
+    const { app: down } = appWith(
+      createGitHubAccounts({
+        pool,
+        box: createTokenBox(KEY),
+        auth: { authorizeUrl, exchangeCode: refuses, refresh: refuses },
+        asUser: { user: async () => ({ id: 42, login: 'antonio' }) }
+      })
+    );
+    for (const { state, oauth } of [await start(down, 'signin'), await link(down, session)]) {
+      const response = await callback(down, state, oauth);
+      expect(response.status).toBe(302);
+      expect(response.headers.get('location')).toBe('/signin?error=github_not_completed');
+      expect(response.headers.getSetCookie().every((cookie) => cookie.includes('Max-Age=0'))).toBe(
+        true
+      );
+    }
+  });
+
+  test('a sign-in whose return path does not decode lands on the board', async () => {
+    const { app } = appFor({ id: 42, login: 'antonio' });
+    const linked = await link(app, await signIn(app));
+    await callback(app, linked.state, linked.oauth);
+    const { state, oauth } = await start(app, 'signin');
+    const response = await callback(app, state, `${oauth}; officina_next=%`);
+    expect(response.headers.get('location')).toBe('/');
   });
 
   test('a state from another browser, or an unknown GitHub account, never signs anyone in', async () => {
