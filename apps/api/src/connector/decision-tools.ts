@@ -5,7 +5,7 @@ import { checklistCheckSchema, recordCheckAs } from '../checks';
 import { commentAs } from '../comments';
 import type { TaskAction } from '../decisions';
 import { viewerOf } from '../viewer';
-import { NUMBER, PROJECT, ToolError, actOn, projectFor, tool } from './tool';
+import { NUMBER, PROJECT, ToolError, actOn, projectFor, tool, noSuchTask } from './tool';
 
 /** The member a question is handed to, named as `show_task` lists whom it can be handed to. */
 const handTarget = (
@@ -207,7 +207,7 @@ export const handQuestionTool = tool({
   run: async (context, input) => {
     const project = projectFor(context, input.project);
     const task = await taskView(context.pool, viewerOf(context, project), input.number);
-    if (!task) throw new ToolError(`There is no task ${input.number} in ${project.name}.`);
+    if (!task) throw noSuchTask(project, input.number);
     const to = handTarget(task, input.member);
     await actOn(context, project, input.number, { type: 'hand_question', memberId: to.id });
     return `Handed to ${to.name}: the question on task ${input.number} now waits on them, in their whats_waiting_on_me and on the board. ${taskUrl(context.publicUrl, project.id, input.number)}`;

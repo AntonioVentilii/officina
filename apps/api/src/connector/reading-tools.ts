@@ -6,7 +6,7 @@ import { boardView, taskView } from '../board';
 import { reviewFindingsFor } from '../review-findings';
 import { viewerOf } from '../viewer';
 import { cardLine, taskText } from './task-text';
-import { NUMBER, PROJECT, ToolError, projectFor, tool, type ToolContext } from './tool';
+import { NUMBER, PROJECT, projectFor, tool, type ToolContext, noSuchTask } from './tool';
 
 /** The tools that read: what waits on the person, what is in progress, one task in full. */
 /**
@@ -86,7 +86,7 @@ export const showTaskTool = tool({
     const viewer = viewerOf(context, project);
     const task = await taskView(context.pool, viewer, input.number);
     const row = await loadBoardTask(context.pool, project.id, input.number);
-    if (!task || !row) throw new ToolError(`There is no task ${input.number} in ${project.name}.`);
+    if (!task || !row) throw noSuchTask(project, input.number);
     const reviews = await reviewFindingsFor(context.pool, viewer, row);
     const template = await templateLines(context, {
       projectId: project.id,

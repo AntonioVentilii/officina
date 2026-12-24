@@ -59,6 +59,10 @@ export const projectFor = (context: ToolContext, wanted: string | undefined): Me
   return found;
 };
 
+/** Said for a number no task of the project has. */
+export const noSuchTask = (project: MemberProject, number: number): ToolError =>
+  new ToolError(`There is no task ${number} in ${project.name}.`);
+
 /** Takes one action on a task of the project, as the member, through the connector. */
 export const actOn = (
   context: ToolContext,
