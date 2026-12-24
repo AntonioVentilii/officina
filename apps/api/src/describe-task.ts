@@ -271,10 +271,10 @@ const nextStep = (
   // A paused task can still have its question answered.
   if (isOnHold(task)) return ['the task is paused', held].filter(Boolean).join('; ');
   if (held) return held;
-  if (sentBack) return SENT_BACK;
   const turn = TURN_STEP[task.stage];
-  if (turn) return waiting.me ? `${waiting.label}   (${turn})` : waiting.label;
-  return stageStep(task, approval);
+  if (!turn) return stageStep(task, approval);
+  const next = waiting.me ? `${waiting.label}   (${turn})` : waiting.label;
+  return sentBack ? `${next}; ${SENT_BACK}` : next;
 };
 
 /** A human-readable status of one task: where it is, what it waits for, and what to do next. */

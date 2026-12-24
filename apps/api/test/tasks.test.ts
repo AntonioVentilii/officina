@@ -620,8 +620,9 @@ describe.skipIf(!url)('task commands', () => {
         `    1. ${COPY}:4 Wager is still there.`
       ].join('\n')
     );
+    // Whose turn it is stays in the line, with the command for the member who has the build.
     expect(shown).toEndWith(
-      'Next: the reviewers sent the latest build back with changes; what to fix is under Reviews'
+      'Next: Antonio is building it, then hands it in   (push it, then: task hand-in --number 1 --title "<pull request title>"); the reviewers sent the latest build back with changes; what to fix is under Reviews'
     );
     const asWatcher = await describeTask(pool, { number: 1, asEmail: 'visitor@example.com' });
     expect(asWatcher).not.toContain('Reviews of build');
