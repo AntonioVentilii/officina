@@ -84,8 +84,9 @@ const cardView = (
         needs: handoffNeeds(row.blocked)
       }
     : null,
-  // Only what calls for the owner: a confidential task is decided by whoever may read it.
   guards: row.guards.filter((guard) => OWNER_GUARDS.has(guard)).map((guard) => GUARD_LABELS[guard]),
+  // No owner's call by itself: whoever may read the task decides on it.
+  confidential: row.guards.includes('confidential'),
   paused: row.paused,
   userVisible: row.userVisible,
   requester: row.requesterName,

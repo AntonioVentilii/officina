@@ -6,9 +6,10 @@
   interface Props {
     people: TaskDetail['people'];
     guards: TaskDetail['guards'];
+    confidential: boolean;
   }
 
-  let { people, guards }: Props = $props();
+  let { people, guards, confidential }: Props = $props();
 </script>
 
 <dl class="people">
@@ -59,6 +60,11 @@
   {#if guards.length}
     <dt>Owner's call</dt>
     <dd>Touches {guards.join(', ')}</dd>
+  {/if}
+
+  {#if confidential}
+    <dt>Confidential</dt>
+    <dd>Only members who may see it read it and decide on it</dd>
   {/if}
 
   <dt>Merges it</dt>

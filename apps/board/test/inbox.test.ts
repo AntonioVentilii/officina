@@ -27,6 +27,7 @@ const card = (number: number, stage: Stage, extra: Partial<Card> = {}): Card => 
   handingIn: null,
   waitingOn: { kind: 'people', label: 'Waiting on you', me: true },
   guards: [],
+  confidential: false,
   ...extra
 });
 

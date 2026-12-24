@@ -356,12 +356,14 @@ describe.skipIf(!url)('board api', () => {
     const guardsShown = async (guards: string) => {
       await pool.query('update tasks set guards = $1', [guards]);
       const path = `/api/projects/${seeded.projectId}/tasks/1`;
-      return (await json<TaskAnswer>(await call(cookie, path))).guards;
+      const { guards: owners, confidential } = await json<TaskAnswer>(await call(cookie, path));
+      return { owners, confidential };
     };
-    expect(await guardsShown('{confidential}')).toEqual([]);
-    expect(await guardsShown('{confidential,publishing}')).toEqual([
-      'publishing, deploying or making something public'
-    ]);
+    expect(await guardsShown('{confidential}')).toEqual({ owners: [], confidential: true });
+    expect(await guardsShown('{publishing}')).toEqual({
+      owners: ['publishing, deploying or making something public'],
+      confidential: false
+    });
   });
 
   test('a verifier records checks on the board, and the task page shows each with who and how', async () => {

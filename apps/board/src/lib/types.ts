@@ -155,6 +155,8 @@ export interface Card {
   readonly waitingOn: WaitingOn;
   /** What the task touches that only the owner may let through, in words. */
   readonly guards: readonly string[];
+  /** Only the members who may see the project's confidential content read it and decide on it. */
+  readonly confidential: boolean;
 }
 
 export interface TaskEvent {
