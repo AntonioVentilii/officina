@@ -224,7 +224,7 @@ const handInClaimed = async (
   if (!applied.ok) return applied;
   const pr = await open();
   const stage = await stageAfterChecks(deps, checks, applied.task);
-  return { ok: true, stage, pullRequest: pr?.number ?? null };
+  return { ok: true, stage, pullRequest: pr?.number ?? context.pullRequest };
 };
 
 /**
