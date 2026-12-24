@@ -25,19 +25,32 @@ const secondsIn = (headers: Headers, name: string): number | null => {
   return Number(value);
 };
 
+/** How long GitHub asks to wait over a secondary limit when its answer does not say. */
+const UNSAID_WAIT_MS = 60_000;
+
+/** Whether an answer without the headers of a limit is one all the same: a 403 says so in words. */
+const saysLimited = (status: number, message: string): boolean =>
+  status === 429 || /secondary rate limit/i.test(message);
+
 /**
  * When a rate limit that refused a call lets calls through again (epoch ms), read from GitHub's
  * answer: `retry-after` (seconds from now) for a secondary limit, or `x-ratelimit-reset` (epoch
- * seconds) once `x-ratelimit-remaining` is 0 for the primary one. `null` for any other answer, a
- * 403 for a missing right included.
+ * seconds) once `x-ratelimit-remaining` is 0 for the primary one; a limit that says neither waits
+ * `UNSAID_WAIT_MS`. `null` for any other answer, a 403 for a missing right included.
  */
-export const rateLimitResetAt = (status: number, headers: Headers, now: number): number | null => {
+export const rateLimitResetAt = (
+  status: number,
+  headers: Headers,
+  now: number,
+  message = ''
+): number | null => {
   if (!RATE_LIMIT_STATUSES.has(status)) return null;
   const retryAfter = secondsIn(headers, 'retry-after');
   if (retryAfter !== null) return now + retryAfter * 1000;
-  if (headers.get('x-ratelimit-remaining')?.trim() !== '0') return null;
-  const reset = secondsIn(headers, 'x-ratelimit-reset');
-  return reset === null ? null : reset * 1000;
+  const spent = headers.get('x-ratelimit-remaining')?.trim() === '0';
+  const reset = spent ? secondsIn(headers, 'x-ratelimit-reset') : null;
+  if (reset !== null) return reset * 1000;
+  return saysLimited(status, message) ? now + UNSAID_WAIT_MS : null;
 };
 
 /** The path and query of a `Link` header's `rel="next"` URL, without GitHub's origin; `null` when there is none. */
@@ -100,7 +113,7 @@ export const githubRequestPage = async <T>(
       response.status,
       path,
       text.slice(0, 300),
-      rateLimitResetAt(response.status, response.headers, (init.now ?? Date.now)())
+      rateLimitResetAt(response.status, response.headers, (init.now ?? Date.now)(), text)
     );
   return {
     body: (text ? parseBody(text, init.exactDigits) : {}) as T,

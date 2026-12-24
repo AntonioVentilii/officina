@@ -142,6 +142,14 @@ describe('when a rate limit resets', () => {
     ).toBe(1_700_000_900_000);
   });
 
+  test('a limit that does not say when waits a minute', () => {
+    const left = headers({ 'x-ratelimit-remaining': '4200' });
+    const said = 'You have exceeded a secondary rate limit.';
+    expect(rateLimitResetAt(403, left, now, said)).toBe(now + 60_000);
+    expect(rateLimitResetAt(429, left, now)).toBe(now + 60_000);
+    expect(rateLimitResetAt(429, headers({ 'retry-after': 'soon' }), now)).toBe(now + 60_000);
+  });
+
   test('any other answer is not a rate limit', () => {
     // Calls left: a 403 for a missing right, which carries the same headers.
     expect(
@@ -152,8 +160,9 @@ describe('when a rate limit resets', () => {
       )
     ).toBeNull();
     expect(rateLimitResetAt(403, headers({}), now)).toBeNull();
+    const missing = 'Resource not accessible by integration';
+    expect(rateLimitResetAt(403, headers({}), now, missing)).toBeNull();
     expect(rateLimitResetAt(500, headers({ 'retry-after': '60' }), now)).toBeNull();
-    expect(rateLimitResetAt(429, headers({ 'retry-after': 'soon' }), now)).toBeNull();
     expect(rateLimitResetAt(403, headers({ 'x-ratelimit-remaining': '0' }), now)).toBeNull();
   });
 });
