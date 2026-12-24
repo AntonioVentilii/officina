@@ -153,7 +153,8 @@
     padding: 8px 0;
   }
 
-  :global([data-look='tecnica']) .nav a {
+  :global([data-look='tecnica']) .nav a,
+  :global([data-look='tecnica']) .nav button {
     padding: 10px 20px;
     border: 0;
     border-top: 1px solid transparent;
@@ -207,7 +208,8 @@
 
     .nav a,
     .nav button,
-    :global([data-look='tecnica']) .nav a {
+    :global([data-look='tecnica']) .nav a,
+    :global([data-look='tecnica']) .nav button {
       position: relative;
       flex: 1;
       flex-direction: column;
@@ -220,7 +222,8 @@
 
     .nav a,
     .nav button,
-    :global([data-look='tecnica']) .nav a {
+    :global([data-look='tecnica']) .nav a,
+    :global([data-look='tecnica']) .nav button {
       border-left: 0;
       border-top: 3px solid transparent;
     }
