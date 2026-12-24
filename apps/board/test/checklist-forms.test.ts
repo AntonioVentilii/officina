@@ -1,9 +1,12 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
 import { drawn, mountComponent } from './components';
+import { signedIn, taskDetail } from './fixtures';
 import { serve } from './served';
 
 const { default: Checklist } = await import('../src/lib/components/Checklist.svelte');
+const { default: TaskDrawer } = await import('../src/lib/components/TaskDrawer.svelte');
+const { session } = await import('../src/lib/state/session.svelte.ts');
 
 const props = {
   path: '/checks',
@@ -76,4 +79,29 @@ test("the language picked gives way when a new build's checklist does not have i
   await view.update({ beforeAfter: [row('en')] });
   expect(view.page.textContent).toContain('New en');
   await view.close();
+});
+
+test('what is typed for a check is still there after a look at another tab', async () => {
+  const task = taskDetail({ stage: 'verifying', checklist: props.view });
+  const server = serve(() => task);
+  session.me = signedIn();
+  session.projectId = 'p1';
+  const view = await mountComponent(TaskDrawer, { number: task.number });
+  await drawn();
+  const evidence = () => view.page.querySelector('input.field') as HTMLInputElement;
+  await view.click('Check');
+  await view.write(evidence(), 'It opens');
+  const tab = async (label: string) => {
+    [...view.page.querySelectorAll<HTMLButtonElement>('.tab')]
+      .find((button) => button.textContent?.includes(label))
+      ?.click();
+    await drawn();
+  };
+  await tab('Plan');
+  await tab('Summary');
+  expect(evidence()?.value).toBe('It opens');
+  await view.close();
+  server.restore();
+  session.me = null;
+  session.projectId = null;
 });

@@ -168,13 +168,15 @@
         </nav>
 
         <div class="content">
-          {#if tab === 'overview'}
+          <!-- Kept while another tab shows, with what is typed in its forms. -->
+          <div hidden={tab !== 'overview'}>
             <TaskOverview {task} onchecked={() => void load()} />
-          {:else if tab === 'spec'}
+          </div>
+          {#if tab === 'spec'}
             <TaskPlan specs={task.specs} bind:version={specVersion} />
           {:else if tab === 'agents'}
             <TaskRuns {task} bind:openRuns onchanged={onChanged} />
-          {:else}
+          {:else if tab === 'activity'}
             <Timeline events={task.events} comments={task.comments} />
             {#if canComment}
               <CommentForm {number} bind:comment bind:sending onsent={load} />
