@@ -141,7 +141,7 @@
 
   {#if accessLog}
     <section class="log">
-      <h2>Access log</h2>
+      <h2 class="section-head">Access log</h2>
       <p class="muted">
         Sign-ins and sign-outs, sign-in links and who sent them, GitHub accounts, and the apps each
         member let act as them through the Claude connector. Kept for a year.
@@ -241,11 +241,6 @@
 
   .log h2 {
     margin: 0;
-    padding-bottom: 10px;
-    border-bottom: 1px solid var(--rule);
-    font-size: 22px;
-    font-weight: 800;
-    font-stretch: 75%;
   }
 
   .log > p {

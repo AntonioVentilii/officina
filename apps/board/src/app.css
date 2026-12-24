@@ -370,6 +370,15 @@ button {
   line-height: 0.75;
 }
 
+/* What a page shows until it has loaded: a square that blinks. */
+.page-loader {
+  display: block;
+  width: 14px;
+  height: 14px;
+  background: var(--text);
+  animation: signal 1s ease-in-out infinite;
+}
+
 @media (max-width: 720px) {
   .page-head {
     padding: 20px 16px 16px;
