@@ -250,8 +250,9 @@ const checkSuiteAction: EventReader = (repo, payload) => {
 
 const statusAction: EventReader = (repo, payload) => {
   const status = payload as CommitStatus & { sha?: string };
-  const details = status.sha ? statusFailure(status) : null;
-  return details && status.sha
+  if (!status.sha) return null;
+  const details = statusFailure(status);
+  return details
     ? { kind: 'checks_failed', repo, headSha: status.sha, branch: null, details }
     : null;
 };

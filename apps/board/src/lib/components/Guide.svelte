@@ -50,7 +50,6 @@
     }
   ] as const;
 
-  const project = $derived(session.project);
   const canRequest = $derived(session.can('request'));
   const connectorUrl = $derived(session.me?.connectorUrl ?? '');
 
@@ -84,7 +83,7 @@
           </button>
         {/each}
       </div>
-      {#if !project}
+      {#if !session.project}
         <p class="faint">Ask an owner to add you to a project first.</p>
       {:else if !canRequest}
         <p class="faint">You can read this project; ask an owner to let you open requests.</p>

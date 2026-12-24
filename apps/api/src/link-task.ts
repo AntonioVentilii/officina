@@ -1,4 +1,4 @@
-import { can, type LinkProblem } from '@officina/core';
+import { can, memberActor, type LinkProblem } from '@officina/core';
 import { findTaskIdByNumber, inTransaction, loadProjectMember, setTaskLinks } from '@officina/db';
 import type { Pool } from 'pg';
 import { tasksInWords } from './build-wait';
@@ -37,7 +37,7 @@ export const linkTask = async (
     readonly after: readonly number[];
   }
 ): Promise<string> => {
-  const { projectId, memberId, actor } = await resolveTarget(pool, input);
+  const { projectId, memberId } = await resolveTarget(pool, input);
   const member = await loadProjectMember(pool, projectId, memberId);
   if (!member || !can(member, 'triage'))
     throw new TaskCommandError('only maintainers and owners link tasks', 403);
@@ -50,7 +50,7 @@ export const linkTask = async (
   const parentId = input.parent === undefined ? null : await idOf(input.parent);
   const after = await Promise.all(input.after.map(idOf));
   const { problem } = await inTransaction(pool, (client) =>
-    setTaskLinks(client, { projectId, taskId, parentId, after, actor })
+    setTaskLinks(client, { projectId, taskId, parentId, after, actor: memberActor(memberId) })
   );
   if (problem) throw new TaskCommandError(LINK_PROBLEM_TEXT[problem]);
   return linkSummary(input.number, input.parent, input.after);

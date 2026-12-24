@@ -30,20 +30,22 @@ export const askCopilotToReview = async (
       type: 'github_copilot_review_failed',
       payload: { pullRequest: input.pullRequest, login, error }
     });
+  if (!onBehalf) {
+    await failed(ENGINE, null, 'connecting GitHub accounts is not set up on this server');
+    return;
+  }
   let account: { token: string; login: string } | null = null;
   try {
-    account = onBehalf ? await onBehalf.tokenFor(input.requesterId) : null;
+    account = await onBehalf.tokenFor(input.requesterId);
   } catch (error) {
     await failed(ENGINE, null, errorText(error));
     return;
   }
-  if (!onBehalf || !account) {
+  if (!account) {
     await failed(
       ENGINE,
       null,
-      onBehalf
-        ? 'the requester has not connected GitHub, or their GitHub authorization expired'
-        : 'connecting GitHub accounts is not set up on this server'
+      'the requester has not connected GitHub, or their GitHub authorization expired'
     );
     return;
   }

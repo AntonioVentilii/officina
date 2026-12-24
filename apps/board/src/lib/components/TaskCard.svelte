@@ -34,7 +34,7 @@
   style:--hue={hue}
   class:sensitive={card.lane === 'red'}
   href="/tasks/{card.number}"
-  data-sveltekit-noscroll
+  data-sveltekit-reset="false"
 >
   <span class="band" aria-hidden="true"></span>
   <div class="top caps">

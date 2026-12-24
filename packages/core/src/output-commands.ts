@@ -91,26 +91,19 @@ const reviewCommand = (output: AgentOutput<ReviewerRole>): Command =>
     ? { type: 'review', verdict: 'approve', notes: output.summary }
     : { type: 'review', verdict: 'changes', notes: reviewNotes(output.items) };
 
-const chooserCommand = (
-  task: Task,
-  { approval, userVisible }: AgentOutput<'chooser'>
-): Command => ({
-  type: task.stage === 'spec_review' ? 'plan_approval' : 'choose',
-  userVisible,
-  plan: {
+const chooserCommand = (task: Task, { approval, userVisible }: AgentOutput<'chooser'>): Command => {
+  const plan = {
     depth: approval.depth,
     rationale: approval.rationale,
     extra: approval.extraApprovals.map(({ reason, ...requirement }) => ({ requirement, reason })),
     verifiers: approval.verifiers,
-    merge: approval.merge,
-    ...(task.stage === 'spec_review' && approval.build === 'person'
-      ? {
-          build: approval.build,
-          ...(approval.buildReason ? { buildReason: approval.buildReason } : {})
-        }
-      : {})
-  }
-});
+    merge: approval.merge
+  };
+  if (task.stage !== 'spec_review') return { type: 'choose', userVisible, plan };
+  const { build, buildReason } = approval;
+  const byPerson = build === 'person' ? { build, ...(buildReason ? { buildReason } : {}) } : {};
+  return { type: 'plan_approval', userVisible, plan: { ...plan, ...byPerson } };
+};
 
 /** Translates a validated agent output into the lifecycle command the engine applies for it. */
 export const commandForOutput = (task: Task, result: RoleOutput): CommandResult => {
