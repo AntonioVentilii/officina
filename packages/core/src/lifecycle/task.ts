@@ -34,7 +34,10 @@ export interface Task {
   readonly assignee: Assignee | null;
   readonly blocked: Blocked | null;
   readonly paused: boolean;
-  /** Times work went back to building since the last dispatch. */
+  /**
+   * Times work went back to building. It starts over once the rounds run out, when the pull request
+   * is closed and when Split is picked; a new dispatch keeps it.
+   */
   readonly fixRounds: number;
   /**
    * The verdicts on the head under review so far: each agent reviewer's, and `github` once a review

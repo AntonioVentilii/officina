@@ -5,7 +5,8 @@ import { HUES } from '#lib/hues.ts';
  * Modernista it is a black silhouette, in Tecnica a three-letter code as on a drawing's legend, in
  * Fucina a small drawing of what the role does, animated while it runs, on a tile of its hue. Each
  * survives greyscale, small sizes and colour blindness: in Fucina the drawing tells roles apart and
- * the hue only adds to it. A role's hue is that of the column it works in (stages.ts).
+ * the hue only adds to it. The interviewer, the spec writer and the builder share the hue of the
+ * column they work in (stages.ts); the others have their own.
  */
 const ROLE_MARKS = {
   interviewer: { shape: 'circle', code: 'INT', hue: HUES.blue },
