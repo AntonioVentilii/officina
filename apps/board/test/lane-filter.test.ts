@@ -1,10 +1,7 @@
 /// <reference types="bun" />
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import { browser, drawn, mountComponent } from './components';
+import { drawn, mountComponent } from './components';
 import { signedIn, taskDetail } from './fixtures';
-
-// The board slides its cards into place, which jsdom has nothing to say about.
-Object.assign(browser.Element.prototype, { getAnimations: () => [] });
 
 const { default: BoardView } = await import('../src/lib/components/BoardView.svelte');
 const { board } = await import('../src/lib/state/board.svelte.ts');
