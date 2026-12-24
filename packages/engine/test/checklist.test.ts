@@ -164,17 +164,19 @@ describe.skipIf(!url)('checklist comment on the pull request', () => {
 
   const fakeGitHub = () => {
     const posted: string[] = [];
+    const openings: (string | undefined)[] = [];
     const edited: { commentId: number; body: string }[] = [];
     const port = gitHubWith({
       commentOnIssue: async (ref) => {
         posted.push(ref.body);
+        openings.push(ref.opening);
         return { id: 555 };
       },
       editComment: async (ref) => {
         edited.push({ commentId: ref.commentId, body: ref.body });
       }
     });
-    return { port, posted, edited };
+    return { port, posted, openings, edited };
   };
 
   const taskAtVerification = async () => {
@@ -206,6 +208,9 @@ describe.skipIf(!url)('checklist comment on the pull request', () => {
     expect(await sync(github, taskId)).toBe('unchanged');
     expect(github.posted).toHaveLength(1);
     expect(github.posted[0]).toContain('- [ ] **1.** Read the title\n  - not checked');
+    // What tells the comment again, whatever is checked meanwhile, if its record is lost.
+    expect(github.openings).toEqual([github.posted[0]!.split('\n')[0]!]);
+    expect(github.openings[0]).toStartWith('### Verification checklist for [Officina task 1]');
 
     await tick(taskId, 0, 'ok');
     expect(await sync(github, taskId)).toBe('edited');
