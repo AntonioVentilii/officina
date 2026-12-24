@@ -180,29 +180,54 @@ describe('a session that cannot be read again', () => {
     await session.load();
     expect(session.status).toBe('error');
   });
+});
 
-  test('is found out when the live stream is refused, so the board does not stay offline', async () => {
-    const { EventSource } = globalThis;
-    const opened: { onerror: (() => void) | null }[] = [];
-    /** A stream the server answers with an error, which closes it for good. */
-    class RefusedStream extends browser.EventTarget {
-      static readonly CLOSED = 2;
-      readonly readyState = RefusedStream.CLOSED;
-      onerror: (() => void) | null = null;
-      constructor() {
-        super();
-        opened.push(this);
-      }
-      close() {}
+describe('a live stream the server refuses', () => {
+  const { EventSource } = globalThis;
+  const opened: RefusedStream[] = [];
+  /** A stream the server answers with an error, which closes it for good. */
+  class RefusedStream extends browser.EventTarget {
+    static readonly CLOSED = 2;
+    readonly readyState = RefusedStream.CLOSED;
+    onopen: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    constructor() {
+      super();
+      opened.push(this);
     }
+    close() {}
+  }
+
+  beforeEach(() => {
     Object.assign(globalThis, { EventSource: RefusedStream });
+  });
+
+  afterEach(() => {
+    live.disconnect();
+    opened.length = 0;
+    Object.assign(globalThis, { EventSource });
+  });
+
+  test('finds out that the session ended, so the board does not stay offline', async () => {
     answer = () => refused(401, 'signed out');
     live.connect();
     opened[0]?.onerror?.();
     await drawn();
     expect(session.status).toBe('signed-out');
-    live.disconnect();
-    Object.assign(globalThis, { EventSource });
+  });
+
+  test('refreshes every view once it opens, though it never had before', async () => {
+    answer = () => refused(503, 'restarting');
+    let refreshes = 0;
+    const unsubscribe = live.subscribe(() => refreshes++);
+    live.connect();
+    opened[0]?.onerror?.();
+    live.connect();
+    opened[1]?.onopen?.();
+    await drawn();
+    unsubscribe();
+    expect(live.status).toBe('live');
+    expect(refreshes).toBe(1);
   });
 });
 
