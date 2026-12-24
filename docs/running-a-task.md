@@ -2,7 +2,8 @@
 
 How to take a change from request to merged pull request with Officina, today. Every command runs on
 the deployed server through `scripts/officina`, from a clone of this repository, with `fly` logged
-in. Commands act as the project owner unless you pass `--as <email>`.
+in. Commands act as the project owner unless you pass `--as <email>`. When the server holds several
+projects, as ours does, every command about one also needs `--repo <owner/name>`, left out below.
 
 ## The board
 
@@ -21,7 +22,7 @@ To bring someone in, give them a role and send them the link it prints (valid fo
 scripts/officina invite --email gio@example.com --name "Gio" --role contributor --domains product
 ```
 
-To see who accepted and who is active, list the project's members: their role, when they first signed in, when their latest link was sent and whether it was used, is still pending or expired, when they last opened the board and whether they added Officina to Claude. Pass `--repo <owner/name>` when there are several projects.
+To see who accepted and who is active, list the project's members: their role, when they first signed in, when their latest link was sent and whether it was used, is still pending or expired, when they last opened the board and whether they added Officina to Claude.
 
 ```bash
 scripts/officina members --repo ViciApp/vici-app
