@@ -171,14 +171,15 @@ export const verdictOf = (input: {
   readonly autoVerified: boolean;
 }): Verdict => {
   if (input.autoVerified) return { kind: 'auto' };
+  const approvals = input.decisions.filter((decision) => decision.decision === 'approve');
+  const by = [...new Set(approvals.map((decision) => decision.name))];
+  // Before the last decision: a head sent back can be handed in again as it is and wait once more.
+  if (input.stage === 'verifying') return { kind: 'waiting', approvedBy: by };
   const last = input.decisions.at(-1);
   if (last?.decision === 'changes')
     return { kind: 'sent_back', by: last.name, at: last.at, note: last.note ?? '' };
-  const approvals = input.decisions.filter((decision) => decision.decision === 'approve');
-  const by = [...new Set(approvals.map((decision) => decision.name))];
   if ((input.stage === 'merging' || input.stage === 'done') && last)
     return { kind: 'verified', by, at: last.at };
-  if (input.stage === 'verifying') return { kind: 'waiting', approvedBy: by };
   return { kind: 'reopened' };
 };
 

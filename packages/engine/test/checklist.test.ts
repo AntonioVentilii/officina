@@ -95,6 +95,14 @@ describe('checklist comment text', () => {
         autoVerified: false
       })
     ).toEqual({ kind: 'waiting', approvedBy: ['Gio'] });
+    // Handed in again as it was, a head sent back waits for people once more.
+    expect(
+      verdictOf({
+        stage: 'verifying',
+        decisions: [decision('approve', 'Antonio'), decision('changes', 'Gio', 'Not yet')],
+        autoVerified: false
+      })
+    ).toEqual({ kind: 'waiting', approvedBy: ['Antonio'] });
     expect(
       verdictOf({
         stage: 'merging',
