@@ -229,6 +229,42 @@ describe.skipIf(!url)('connector for Claude', () => {
     expect((await handle('/mcp')).status).toBe(405);
   });
 
+  test('a message it cannot serve is refused with why, before any tool runs', async () => {
+    const token = (await connect()).tokens.access_token as string;
+    const send = async (body: string, version?: string) => {
+      const response = await handle('/mcp', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${token}`,
+          ...(version ? { 'mcp-protocol-version': version } : {})
+        },
+        body
+      });
+      const { error, result } = await json<{
+        error?: { code: number };
+        result?: { protocolVersion?: string };
+      }>(response);
+      return { status: response.status, code: error?.code, version: result?.protocolVersion };
+    };
+    const message = (method: string, params = {}) =>
+      JSON.stringify({ jsonrpc: '2.0', id: 1, method, params });
+
+    expect(await send('{')).toMatchObject({ status: 400, code: -32700 });
+    const unserved: [string, string?][] = [
+      [`[${message('tools/list')}]`],
+      [JSON.stringify({ id: 1, method: 'tools/list' })],
+      [message('tools/list'), '1999-01-01']
+    ];
+    for (const [body, version] of unserved)
+      expect(await send(body, version)).toMatchObject({ status: 400, code: -32600 });
+
+    // The first message is where the revision is agreed, so one that is not known gets the latest.
+    const newer = '2999-01-01';
+    const agreed = await send(message('initialize', { protocolVersion: newer }), newer);
+    expect(agreed).toMatchObject({ status: 200, version: '2025-11-25' });
+  });
+
   test('registration accepts https and loopback redirects only', async () => {
     expect((await register(['http://evil.example/cb'])).status).toBe(400);
     expect((await register(['https://claude.ai/cb#frag'])).status).toBe(400);

@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 import { randomBytes } from 'node:crypto';
-import { findMemberByEmail, linkGitHubAccount, unlinkGitHubAccount } from '@officina/db';
+import { linkGitHubAccount, unlinkGitHubAccount } from '@officina/db';
 import { GitHubError, RefreshTokenRefused, type UserTokens } from '@officina/github';
 import { Pool } from 'pg';
 import { resetAndSeed, type Seeded } from '../../../packages/db/test/seed';
@@ -9,7 +9,7 @@ import { createGitHubAccounts } from '../src/github-accounts';
 import { accessLogView, loginLink } from '../src/people';
 import { createTokenBox } from '../src/token-box';
 import { json } from './http';
-import { inviteAs } from './members';
+import { inviteAs, memberIdByEmail } from './members';
 
 const url = process.env.TEST_DATABASE_URL;
 const KEY = randomBytes(32).toString('base64');
@@ -179,9 +179,30 @@ describe.skipIf(!url)('GitHub sign-in', () => {
     expect(replay.headers.get('location')).toContain('/signin?error=');
   });
 
+  test('disconnecting GitHub on the board takes the account and its sign-in away', async () => {
+    const { app, accounts } = appFor({ id: 42, login: 'antonio' });
+    const session = await signIn(app);
+    const linked = await link(app, session);
+    await callback(app, linked.state, linked.oauth);
+
+    const unlinked = await app.handle(
+      new Request('http://local/auth/github/unlink', {
+        method: 'POST',
+        headers: { 'x-officina-request': '1', cookie: session }
+      })
+    );
+    expect(unlinked.status).toBe(200);
+    expect(await accounts.tokenFor(seeded.ownerId)).toBeNull();
+    const { state, oauth } = await start(app);
+    const refused = await callback(app, state, oauth);
+    expect(refused.headers.get('location')).toBe('/signin?error=github_not_linked');
+    const [latest] = await accessLogView(pool, seeded.projectId);
+    expect(latest?.text).toBe('disconnected GitHub @antonio');
+  });
+
   test('linking an account another member holds is refused, and the log records only the first link', async () => {
     await inviteAs(pool, 'Gio', 'contributor');
-    const gio = (await findMemberByEmail(pool, 'gio@example.com'))!.id;
+    const gio = await memberIdByEmail(pool, 'gio@example.com');
     const accounts = githubAs({ id: 42, login: 'antonio' });
     expect(await accounts.complete('c', seeded.ownerId)).toMatchObject({ ok: true });
     // Signing in with the account stores fresh tokens but links nothing new.
