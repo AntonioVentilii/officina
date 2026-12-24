@@ -39,9 +39,9 @@ for (const path of tracked) {
 const migrationBase = async (): Promise<string | null> => {
   const sha = process.env.GITHUB_SHA;
   if (process.env.GITHUB_EVENT_NAME === 'pull_request' && sha) {
-    await Bun.$`git fetch --no-tags --quiet --depth=2 origin ${sha}`.quiet().nothrow();
-    const parent = await Bun.$`git rev-parse --verify --quiet HEAD^1`.quiet().nothrow();
-    return parent.exitCode === 0 ? parent.text().trim() : null;
+    // A failure here ends the script: skipped, an edited migration would pass the gate.
+    await Bun.$`git fetch --no-tags --quiet --depth=2 origin ${sha}`;
+    return (await Bun.$`git rev-parse --verify HEAD^1`.text()).trim();
   }
   const base = await Bun.$`git merge-base HEAD origin/main`.quiet().nothrow();
   return base.exitCode === 0 ? base.text().trim() : null;
