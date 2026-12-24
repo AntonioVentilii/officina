@@ -246,8 +246,8 @@ export const applyResult = async (
     return { status: 'discarded', reason: applied.error };
   }
   const pullRequest = await mirrorToGitHub(step, output, applied.task);
-  // A head whose pull request failed to open stays in review, where the catch-up opens it: sent
-  // back to the build it would wait for a pull request nothing opens.
+  // A head whose pull request failed to open is left to the catch-up, which opens it: sent back to
+  // the build it would wait for a pull request nothing opens.
   if (pullRequest !== null) await redChecksAfter(step, output, applied.task);
   await finishRun(pool, step.runId, {
     status: 'succeeded',
