@@ -1,4 +1,5 @@
 import { ApiError, get, post } from '#lib/api.ts';
+import { latestOnly } from '#lib/latest.ts';
 import type { Me, Permission, Project } from '#lib/types.ts';
 import { toasts } from './toasts.svelte';
 
@@ -46,10 +47,15 @@ class Session {
     return true;
   }
 
+  // A rename reads the session again and so does the event it sends; only the latest may land.
+  readonly #latest = latestOnly();
+
   /** Loads who is signed in. Throws when that fails with someone already shown, whose board stays. */
   async load() {
+    const newer = this.#latest();
     try {
       const me = await get<Me>('/api/me');
+      if (newer()) return;
       this.me = me;
       // The project on screen first: another tab may have stored its own choice since.
       const preferred = [this.projectId, stored(PROJECT_KEY)].find((id) =>
@@ -58,7 +64,7 @@ class Session {
       this.projectId = preferred ?? me.projects[0]?.id ?? null;
       this.status = 'ready';
     } catch (error) {
-      if (this.expired(error)) return;
+      if (newer() || this.expired(error)) return;
       if (this.me) throw error;
       this.status = 'error';
       this.error = (error as Error).message;

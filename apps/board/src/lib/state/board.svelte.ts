@@ -1,11 +1,12 @@
 import { get, post } from '#lib/api.ts';
 import { coalesce } from '#lib/coalesce.ts';
 import { latestOnly } from '#lib/latest.ts';
-import { refreshesBoard } from '#lib/live-events.ts';
+import { refreshesBoard, refreshesProject } from '#lib/live-events.ts';
 import { isActive } from '#lib/runs.ts';
 import type { AgentRoleInfo, Card, Learning, MemberActivity, Notice, Run } from '#lib/types.ts';
 import { live } from './live.svelte';
 import { session } from './session.svelte';
+import { toasts } from './toasts.svelte';
 
 class Board {
   tasks = $state<Card[]>([]);
@@ -31,6 +32,12 @@ class Board {
 
   #refreshSoon = coalesce(() => this.refresh(), 250);
 
+  /** The member who changed may be the one signed in, whose rights say what a refresh asks for. */
+  #refreshWithSessionSoon = coalesce(async () => {
+    await session.load().catch((error: Error) => toasts.show('error', error.message));
+    await this.refresh();
+  }, 250);
+
   start(projectId: string) {
     if (this.#projectId === projectId) return;
     this.#projectId = projectId;
@@ -46,7 +53,8 @@ class Board {
     this.error = null;
     this.#unsubscribe?.();
     this.#unsubscribe = live.subscribe((event) => {
-      if (refreshesBoard(event, this.#projectId)) this.#refreshSoon();
+      if (refreshesProject(event, this.#projectId)) this.#refreshWithSessionSoon();
+      else if (refreshesBoard(event, this.#projectId)) this.#refreshSoon();
     });
     void this.refresh();
   }
