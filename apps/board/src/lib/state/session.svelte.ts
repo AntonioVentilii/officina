@@ -39,11 +39,17 @@ class Session {
   /** Who sees costs, commits and agent runs; everyone else sees the essentials. */
   technical = $derived(this.project?.can.includes('see_runs') ?? false);
 
+  /** Nobody is signed in any more, whatever a read still on its way answers. */
+  #signedOut() {
+    this.#latest();
+    this.me = null;
+    this.status = 'signed-out';
+  }
+
   /** Sends someone whose session has ended to sign in; says whether that is why the request failed. */
   expired(error: unknown): boolean {
     if (!(error instanceof ApiError && error.status === 401)) return false;
-    this.me = null;
-    this.status = 'signed-out';
+    this.#signedOut();
     return true;
   }
 
@@ -112,8 +118,7 @@ class Session {
   signOut() {
     return this.#changeAccount(async () => {
       await post('/auth/sign-out');
-      this.me = null;
-      this.status = 'signed-out';
+      this.#signedOut();
     });
   }
 }

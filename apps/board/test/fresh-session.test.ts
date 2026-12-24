@@ -105,3 +105,16 @@ test('an older answer about who is signed in never replaces a newer one', async 
   await outrun;
   expect(session.me?.member.name).toBe('Ada Byron');
 });
+
+test('an answer on its way when someone signs out does not sign them back in', async () => {
+  let land = () => {};
+  answer = ({ path }) =>
+    path === '/api/me' ? new Promise((resolve) => (land = () => resolve(me))) : {};
+  const outrun = session.load();
+  await drawn();
+  await session.signOut();
+  land();
+  await outrun;
+  expect(session.me).toBeNull();
+  expect(session.status).toBe('signed-out');
+});
