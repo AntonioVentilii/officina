@@ -8,6 +8,7 @@ import { createApp } from '../src/app';
 import { createGitHubAccounts } from '../src/github-accounts';
 import { accessLogView, loginLink } from '../src/people';
 import { createTokenBox } from '../src/token-box';
+import { json } from './http';
 import { inviteAs } from './members';
 
 const url = process.env.TEST_DATABASE_URL;
@@ -135,7 +136,7 @@ describe.skipIf(!url)('GitHub sign-in', () => {
       })
     );
     expect(response.status).toBe(200);
-    const { redirect } = (await response.json()) as { redirect: string };
+    const { redirect } = await json<{ redirect: string }>(response);
     return authorization(redirect, response);
   };
 
@@ -160,9 +161,9 @@ describe.skipIf(!url)('GitHub sign-in', () => {
     const stored = await pool.query('select access_token_enc from github_accounts');
     expect(stored.rows[0].access_token_enc).not.toContain('ghu_access');
 
-    const me = (await (
+    const me = await json<{ github: unknown }>(
       await app.handle(new Request('http://local/api/me', { headers: { cookie: session } }))
-    ).json()) as { github: unknown };
+    );
     expect(me.github).toEqual({ login: 'antonio' });
 
     const second = await start(app, 'signin');
@@ -527,11 +528,11 @@ describe.skipIf(!url)('GitHub sign-in', () => {
     // The link was not spent: confirming signs in as Tim.
     const confirmed = await redeem(app, timLink, owner, true);
     expect(confirmed.status).toBe(200);
-    const me = (await (
+    const me = await json<{ member: { name: string } }>(
       await app.handle(
         new Request('http://local/api/me', { headers: { cookie: sessionFrom(confirmed) } })
       )
-    ).json()) as { member: { name: string } };
+    );
     expect(me.member.name).toBe('Tim');
 
     // A link for the member already signed in needs no confirmation.
