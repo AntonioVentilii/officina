@@ -1,13 +1,11 @@
 import {
   GUARD_LABELS,
   MODEL_TIERS,
-  MODEL_TIER_LABELS,
   REVIEWER_ROLES,
   branchForTask,
   mergedEarlyText,
   openProposals,
-  readsTask,
-  type ModelTier
+  readsTask
 } from '@officina/core';
 import {
   latestChooserResult,
@@ -30,6 +28,7 @@ import { readyWait } from './build-wait';
 import { checklistView, type ChosenChecklist } from './checklist-view';
 import { CONFIDENTIAL, confidentialView, type ConfidentialView } from './confidential';
 import { eventView } from './event-view';
+import { tierView } from './forced-model';
 import { roleLabel } from './labels';
 import { learningPullRequestsFor } from './learnings-view';
 import { peopleView } from './people-view';
@@ -39,9 +38,6 @@ import { runView } from './runs-view';
 import { actionsFor } from './task-actions';
 import { seesTechnical, viewerMember, type BoardViewer } from './viewer';
 import { waitingOn, type TaskFacts } from './waiting-on';
-
-/** A model tier with its name, as the board shows and offers it. */
-const tierView = (tier: ModelTier) => ({ tier, label: MODEL_TIER_LABELS[tier] });
 
 /** The tier forced on a task, for viewers who see the runs it decides: the model is technical. */
 const forcedModelView = (row: Pick<BoardTaskRow, 'forcedModel'>, viewer: BoardViewer) =>

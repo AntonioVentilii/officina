@@ -1,4 +1,9 @@
 import type { Sentences } from '#lib/event-sentences.ts';
+import type { ModelTierOption } from '#lib/types.ts';
+
+/** What forcing a tier means for the task's steps, with what it leaves on a stronger one. */
+export const forEveryStep = ({ label, except }: ModelTierOption): string =>
+  `${label} for every step${except && `; ${except}`}`;
 
 /**
  * The timeline's sentence for a tier forced on a task, or given back to the rule. Contributors read
@@ -10,5 +15,5 @@ export const MODEL_SENTENCES: Sentences = {
       ? 'changed the model its agents run on'
       : payload.to === null
         ? 'gave the choice of model back to the rule'
-        : `forced every agent step onto ${String(payload.to)}`
+        : `forced ${String(payload.to)} on its agents`
 };

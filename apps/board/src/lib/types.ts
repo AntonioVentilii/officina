@@ -107,6 +107,8 @@ export interface WaitingOn {
 export interface ModelTierOption {
   readonly tier: string;
   readonly label: string;
+  /** What stays on a stronger tier when this one is forced; empty when nothing does. */
+  readonly except: string;
 }
 
 export interface RunningAgent {

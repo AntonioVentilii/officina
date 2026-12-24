@@ -1860,8 +1860,10 @@ describe.skipIf(!url)('board api', () => {
     expect((await force(owner, 'opus')).status).toBe(200);
 
     const forOwner = await views(owner);
-    expect(forOwner.card.forcedModel).toEqual({ tier: 'opus', label: 'Opus' });
-    expect(forOwner.task.forcedModel).toEqual({ tier: 'opus', label: 'Opus' });
+    const forced = { tier: 'opus', label: 'Opus', except: '' } as const;
+    expect(forOwner.card.forcedModel).toEqual(forced);
+    expect(forOwner.task.forcedModel).toEqual(forced);
+    expect(forOwner.task.modelTiers[0]?.except).toBe('Code reviewer stays on Sonnet');
     expect(forOwner.task.modelTiers.map((option: { tier: string }) => option.tier)).toEqual([
       'haiku',
       'sonnet',

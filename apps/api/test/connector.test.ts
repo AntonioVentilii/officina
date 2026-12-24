@@ -747,6 +747,9 @@ describe.skipIf(!url)('connector for Claude', () => {
       'Model: Opus for every agent step, forced by a maintainer'
     );
     expect(await text(gio, 'show_task', { number: 1 })).not.toContain('Model:');
+    expect(await text(owner, 'force_model', { number: 1, tier: 'haiku' })).toStartWith(
+      'Model: Haiku for every agent step, forced by a maintainer; Code reviewer stays on Sonnet'
+    );
 
     expect((await tool(owner, 'force_model', { number: 1, tier: 'rule' })).isError).toBe(false);
     expect(await forced()).toBeNull();

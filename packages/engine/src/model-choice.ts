@@ -61,6 +61,12 @@ const TIER_FLOORS: Readonly<Partial<Record<RunnerRole, ModelTier>>> = {
   reviewer_correctness: 'sonnet'
 };
 
+/** The roles a forced tier is too weak for, each with the weakest it runs on instead. */
+export const rolesAbove = (forced: ModelTier): (readonly [role: string, tier: ModelTier])[] =>
+  Object.entries(TIER_FLOORS).filter(
+    ([, floor]) => rank(MODEL_TIERS, floor) > rank(MODEL_TIERS, forced)
+  );
+
 /** Why a step runs on the tier it does when a maintainer chose it. */
 const FORCED_REASON = 'forced by a maintainer';
 
