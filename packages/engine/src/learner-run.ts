@@ -76,7 +76,8 @@ export const learnerRun = async (
     });
     usage = report.usage;
     if (report.outcome.kind !== 'result') {
-      await input.lose();
+      // A run a shutdown stopped lost nothing: what it was for is still asked, for the next boot.
+      if (live?.end() !== false) await input.lose();
       await finishRun(pool, runId, {
         status: 'failed',
         usage: report.usage,

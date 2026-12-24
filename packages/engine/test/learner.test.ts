@@ -378,6 +378,10 @@ describe.skipIf(!url)('learner', () => {
     const liveRuns = createLiveRuns({ agents, github });
     await runAgentStep({ pool, github, agents, publicUrl: 'x', liveRuns }, taskId, 'learner');
     expect(agents.log).toContain('send sesn_1 user.interrupt');
+    // The deploy is not the agent giving up: the rewrite still waits for a run.
+    expect((await listLearnings(pool, seeded.projectId))[0]).toMatchObject({
+      rewrite: 'requested'
+    });
   });
 
   test('a rewrite whose result fails to be stored still records what its session used', async () => {
