@@ -7,6 +7,7 @@ import type { MemberActivity, Project, Run, TaskDetail } from '../src/lib/types'
 
 const { page } = await import('./app.svelte.ts');
 const { default: ActionPanel } = await import('../src/lib/components/ActionPanel.svelte');
+const { default: Checklist } = await import('../src/lib/components/Checklist.svelte');
 const { default: ModelForce } = await import('../src/lib/components/ModelForce.svelte');
 const { default: RunLog } = await import('../src/lib/components/RunLog.svelte');
 const { default: ConnectPage } = await import('../src/routes/connect/+page.svelte');
@@ -14,6 +15,7 @@ const { default: MembersPage } = await import('../src/routes/members/+page.svelt
 const { default: SignInPage } = await import('../src/routes/signin/+page.svelte');
 const { receive, settle, unsettle } = await import('../src/lib/motion.ts');
 const { board } = await import('../src/lib/state/board.svelte.ts');
+const { clock } = await import('../src/lib/state/clock.svelte.ts');
 const { live } = await import('../src/lib/state/live.svelte.ts');
 const { look } = await import('../src/lib/state/look.svelte.ts');
 const { session } = await import('../src/lib/state/session.svelte.ts');
@@ -122,6 +124,30 @@ describe('a run log', () => {
     expect(view.page.querySelector('[aria-label=Running]')).toBeNull();
     await view.close();
   });
+});
+
+test('how long ago an item was checked moves on with the clock', async () => {
+  const { now } = clock;
+  const at = new Date(now - 60_000).toISOString();
+  const view = await mountComponent(Checklist, {
+    path: '/checks',
+    onchanged: () => {},
+    beforeAfter: [],
+    view: {
+      checklist: ['Open the page'],
+      userVisible: true,
+      headSha: 'abc',
+      checks: [{ item: 0, outcome: 'ok', outcomeLabel: 'Works', by: 'Ada', evidence: '', at }],
+      outcomes: [],
+      canCheck: false
+    }
+  });
+  expect(view.page.textContent).toContain('1 minute ago');
+  clock.now = now + 60_000;
+  await drawn();
+  expect(view.page.textContent).toContain('2 minutes ago');
+  clock.now = now;
+  await view.close();
 });
 
 test('"Still open" goes away once nothing is', async () => {
