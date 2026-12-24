@@ -8,4 +8,6 @@ try {
     look === 'modernista' || look === 'tecnica' ? look : 'fucina';
   var theme = localStorage.getItem('officina.theme');
   if (theme === 'dark' || theme === 'light') document.documentElement.dataset.theme = theme;
-} catch (error) {}
+} catch (error) {
+  // Storage refused: the page starts without a look, and takes one when the board runs.
+}

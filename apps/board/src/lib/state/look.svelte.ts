@@ -79,13 +79,17 @@ class LookState {
           }
         )
       )
-      .catch(() => {});
+      .catch(() => {
+        // The browser skipped the animation, for example in a hidden tab: the look changed anyway.
+      });
     transition.finished
       .finally(() => {
         delete root.dataset.lookSwitching;
         this.switching = false;
       })
-      .catch(() => {});
+      .catch(() => {
+        // Only `apply` failing ends here, and the browser has reported that already.
+      });
   }
 }
 
