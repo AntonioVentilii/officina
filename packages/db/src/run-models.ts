@@ -21,13 +21,16 @@ export const recordRunModel = async (pool: Pool, runId: string, choice: RunModel
  * Earlier runs of a role on a task that left nothing usable: a result the contract kept refusing,
  * a session that stopped without one, or a result saying the agent failed, whether recorded as it
  * ended or under the refs a build moved (`guardRefs` keeps it in `outcome`). A session's own error
- * (the spend limit, a closed stream) says nothing about the model, so it does not count.
+ * (the spend limit, a closed stream) says nothing about the model, so it does not count. Nor does a
+ * run stopped from outside, by a pause or a member who took the build over: its reason is kept as
+ * text in `error`, beside the empty end of the session it interrupted.
  */
 export const failedAttempts = async (db: Pool, taskId: string, role: string): Promise<number> =>
   (
     await db.query<{ count: number }>(
       `select count(*)::int as count from runs
        where task_id = $1 and agent_role = $2 and status <> 'running'
+         and coalesce(jsonb_typeof(result->'error'), '') <> 'string'
          and (result->>'kind' in ('invalid_result', 'no_result')
            or result->'outcome'->>'kind' in ('invalid_result', 'no_result')
            or result->>'outcome' = 'failed'

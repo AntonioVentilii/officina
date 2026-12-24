@@ -45,7 +45,7 @@ describe.skipIf(!url)('failed attempts', () => {
     expect(await failedAttempts(pool, taskId, 'spec')).toBe(0);
   });
 
-  test("a session's own error, an unexpected one or a result applied does not count", async () => {
+  test("a session's own error, an unexpected one, a stop from outside or a result applied does not count", async () => {
     const { id: taskId } = await createReadyTask(pool, seeded, 'Rename settings', ['src/a.ts']);
     await finished(taskId, 'builder', {
       kind: 'failed',
@@ -53,6 +53,11 @@ describe.skipIf(!url)('failed attempts', () => {
       error: { type: 'billing_error', message: 'usage limits' }
     });
     await finished(taskId, 'builder', { error: 'GitHub 502' });
+    // Paused while it ran: the reason first, then what the interrupted session left.
+    await finished(taskId, 'builder', {
+      error: 'the task was paused while this run was in progress',
+      kind: 'no_result'
+    });
     await finished(taskId, 'builder', {
       outcome: { kind: 'result', output: { outcome: 'pushed' } }
     });
