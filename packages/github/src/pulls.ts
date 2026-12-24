@@ -1,6 +1,6 @@
 import type { AppAuth, RepoRef } from './app-auth';
 import { failuresOn } from './checks';
-import { GitHubError, everyPage } from './http';
+import { GitHubError, PAGE_SIZE, everyPage } from './http';
 import { mergeWhenReadyWith } from './merge';
 
 /** The `head` filter GitHub lists pull requests by, for one of the repository's own branches. */
@@ -67,7 +67,7 @@ export const createPullRequestCalls = ({ request, installationToken, graphql }: 
       { number: number; html_url: string; state: string; merged_at: string | null }[]
     >(
       `/repos/${ref.repo}/pulls?state=all&head=${headOf(ref)}&base=${encodeURIComponent(ref.base)}` +
-        '&sort=created&direction=desc&per_page=100',
+        `&sort=created&direction=desc&per_page=${PAGE_SIZE}`,
       { token: await installationToken(ref) }
     );
     const pull = pulls.find((each) => each.state === 'open') ?? pulls[0];

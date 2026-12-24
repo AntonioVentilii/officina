@@ -109,7 +109,7 @@ export const githubRequestPage = async <T>(
 };
 
 /** The most items GitHub lists per page. */
-const PAGE_SIZE = 100;
+export const PAGE_SIZE = 100;
 
 /** Every item of a listing GitHub pages by number: `read` gets each page by its query. */
 export const everyPage = async <T>(read: (query: string) => Promise<T[]>): Promise<T[]> => {
