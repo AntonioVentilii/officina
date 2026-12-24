@@ -3,7 +3,7 @@ import { reviewLines, reviewRounds, SENT_BACK } from '../src/review-findings';
 
 const at = (minute: number) => new Date(Date.UTC(2026, 10, 19, 9, minute));
 
-const pushed = (minute: number) => ({ type: 'pushed', createdAt: at(minute) });
+const pushed = (minute: number) => ({ type: 'pushed', createdAt: at(minute), payload: {} });
 
 const changes = (minute: number) => ({
   role: 'reviewer_correctness',
@@ -39,6 +39,27 @@ describe('reviewer findings', () => {
       '> Matches the plan.'
     ]);
     expect(SENT_BACK).toContain('Reviews');
+  });
+
+  test('a review the task took counts though its run was stopped before it was closed', () => {
+    const run = changes(2);
+    const error = 'the engine restarted while this run was in progress';
+    const stopped = { ...run, status: 'failed', result: { ...run.result, error } };
+    const recorded = {
+      type: 'review_recorded',
+      createdAt: at(3),
+      payload: { reviewer: run.role, verdict: 'changes' }
+    };
+    const taken = reviewRounds([stopped], [pushed(1), recorded], 'building');
+    expect(taken.sentBack).toBe(true);
+    expect(taken.latest?.reviews[0]).toMatchObject({ verdict: 'changes', findings: 2 });
+    // Stopped before the task took it, or with the review of a later run: this one failed.
+    for (const runs of [[stopped], [stopped, { ...run, createdAt: at(4) }]]) {
+      const events =
+        runs.length === 1 ? [pushed(1)] : [pushed(1), { ...recorded, createdAt: at(5) }];
+      const { latest } = reviewRounds(runs, events, 'building');
+      expect(latest?.reviews.at(-1)).toMatchObject({ verdict: 'failed', text: error });
+    }
   });
 
   test('a build is sent back only while the task builds and nothing was built since', () => {
