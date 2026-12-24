@@ -12,6 +12,7 @@ const { default: SidebarAccount } = await import('../src/lib/components/SidebarA
 const { default: TaskDrawer } = await import('../src/lib/components/TaskDrawer.svelte');
 const { default: Connect } = await import('../src/routes/connect/+page.svelte');
 const { default: Inbox } = await import('../src/routes/inbox/+page.svelte');
+const { default: Learnings } = await import('../src/routes/learnings/+page.svelte');
 const { board } = await import('../src/lib/state/board.svelte.ts');
 const { session } = await import('../src/lib/state/session.svelte.ts');
 
@@ -170,6 +171,22 @@ describe('the focus', () => {
     await pressAndLand(view, 'Mark as read');
     expect(document.activeElement?.closest('li')?.textContent).toContain('Second');
     board.notices = [];
+    await view.close();
+  });
+
+  test('goes to the next learning once one is decided', async () => {
+    board.learnings = ['First', 'Second'].map((title) => proposedLearning({ id: title, title }));
+    const view = await mountComponent(Learnings, {});
+    // By its place: the tabs above are named after the same decisions.
+    const accept = view.page.querySelector<HTMLButtonElement>('.list .btn.primary');
+    accept?.focus();
+    accept?.click();
+    await drawn();
+    board.learnings = board.learnings.slice(1);
+    await drawn();
+    expect(view.page.textContent).not.toContain('First');
+    expect(document.activeElement?.closest('.list')?.textContent).toContain('Second');
+    board.learnings = [];
     await view.close();
   });
 
