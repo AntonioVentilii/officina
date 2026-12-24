@@ -1,5 +1,6 @@
 <script lang="ts">
   import { GitMerge } from '@lucide/svelte';
+  import { look } from '#lib/state/look.svelte.ts';
   import { session } from '#lib/state/session.svelte.ts';
   import type { TaskActions } from '#lib/state/task-actions.svelte.ts';
   import type { TaskDetail } from '#lib/types.ts';
@@ -31,12 +32,23 @@
   const openLearning = $derived(
     task.stage === 'done' ? task.learningPullRequests.filter((pr) => pr.state === 'open') : []
   );
+
+  const yourTurn = $derived(task.waitingOn.me && !actions.busy);
 </script>
 
+<!-- Tecnica says whose turn it is with a yellow tag, not with a yellow panel. -->
+{#snippet turn()}
+  {#if yourTurn && look.current === 'tecnica'}
+    <strong class="you-word">Your turn</strong>
+  {:else}
+    <GitMerge size={18} />
+  {/if}
+{/snippet}
+
 {#if openLearning.length}
-  <section class="action-panel next github" class:mine={task.waitingOn.me && !actions.busy}>
+  <section class="action-panel next github" class:mine={yourTurn}>
     <div class="head">
-      <GitMerge size={18} />
+      {@render turn()}
       <div class="grow">
         <div class="kicker caps">Done; a learning is left to merge</div>
         <div class="label">{task.waitingOn.label}</div>
@@ -49,9 +61,9 @@
     </div>
   </section>
 {:else}
-  <section class="action-panel next github">
+  <section class="action-panel next github" class:mine={yourTurn}>
     <div class="head">
-      <GitMerge size={18} />
+      {@render turn()}
       <div class="grow">
         <div class="kicker caps">
           {held ? 'Do not merge yet' : task.autoVerified ? 'Low-risk change' : 'Checked'}
