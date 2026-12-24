@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { commandForOutput, parseAgentOutput, withoutNul, type ContractRole } from '../src';
+import { clip, commandForOutput, parseAgentOutput, withoutNul, type ContractRole } from '../src';
 import { newTask } from './fixtures';
 
 const task = newTask('t1', 'gio');
@@ -26,6 +26,16 @@ describe('agent output contracts', () => {
       'interview\uFFFD': false,
       title: 'AB'
     });
+  });
+
+  test('half of a character cut in two never stays in a text', () => {
+    const half = '👍'.slice(0, 1);
+    expect(withoutNul({ title: `Nice ${half}`, [half]: '👍' })).toEqual({
+      title: 'Nice \uFFFD',
+      '\uFFFD': '👍'
+    });
+    expect(clip('ab👍', 3)).toBe('ab\uFFFD … (1 more characters)');
+    expect(clip('ab👍', 4)).toBe('ab👍');
   });
 
   test('spec output maps to post_spec, or to a question for the requester', () => {

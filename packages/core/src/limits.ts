@@ -37,9 +37,14 @@ export const INPUT_LIMITS = {
   checks: 30
 } as const;
 
-/** Text cut to `max` characters, saying how many were left out, for a brief or a log to show. */
+/**
+ * Text cut to `max` characters, saying how many were left out, for a brief or a log to show. A
+ * character the cut leaves in half (an emoji, say) becomes U+FFFD, since Postgres refuses half of one.
+ */
 export const clip = (text: string, max: number): string =>
-  text.length > max ? `${text.slice(0, max)} … (${text.length - max} more characters)` : text;
+  text.length > max
+    ? `${text.slice(0, max).toWellFormed()} … (${text.length - max} more characters)`
+    : text;
 
 /**
  * How much of an error's message a task event, a run event or a run's result keeps: enough to read
