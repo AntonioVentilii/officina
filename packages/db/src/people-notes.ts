@@ -44,7 +44,7 @@ export const answersToBuild = async (
        ) asked
        left join comments said
          on said.task_id = answered.task_id and said.created_at = answered.created_at
-       where answered.type in ('unblocked', 'question_part_answered')
+       where answered.task_id = $1 and answered.type in ('unblocked', 'question_part_answered')
          and asked.role is distinct from 'spec'
          ${since === 'last_build' ? `and answered.id in (select id from task_events where task_id = $1 and ${SINCE_LAST_BUILD})` : ''}
          and answered.id > coalesce((select max(id) from task_events

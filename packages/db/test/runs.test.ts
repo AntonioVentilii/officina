@@ -157,6 +157,24 @@ describe.skipIf(!url)('what a build round has to address', () => {
       { question: asked.question, answer: 'Key set.' }
     ]);
   });
+
+  test('a task reads its own answers alone, however far back it asks for them', async () => {
+    const seeded = await resetAndSeed(pool);
+    const taskId = await createTaskInVerifying(pool, seeded);
+    const other = await createTaskInVerifying(pool, seeded);
+    const answered = async (id: string, question: string, answer: string) => {
+      const blocked = { question, askedOf: { role: 'owner' } };
+      const from = { taskId: id, actor: seeded.owner };
+      await appendTaskEvent(pool, { ...from, type: 'blocked', payload: { blocked } });
+      await appendTaskEvent(pool, { ...from, type: 'unblocked', payload: { answer } });
+    };
+    await answered(taskId, 'Which title?', 'Preferences.');
+    await answered(other, 'Which colour?', 'Blue.');
+    for (const since of ['plan', 'last_build'] as const)
+      expect(await answersToBuild(pool, taskId, since)).toEqual([
+        { question: 'Which title?', answer: 'Preferences.' }
+      ]);
+  });
 });
 
 describe.skipIf(!url)('builds still running', () => {
