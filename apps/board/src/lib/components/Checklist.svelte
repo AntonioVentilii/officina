@@ -34,7 +34,8 @@
     busy = true;
     try {
       await post(path, { item: index + 1, outcome, evidence: evidence.trim() });
-      open = null;
+      // Another item's form may have been opened meanwhile, with something typed in it.
+      if (open === index) open = null;
       onchanged();
     } catch (error) {
       toasts.show('error', (error as Error).message);
