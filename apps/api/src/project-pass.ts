@@ -42,8 +42,14 @@ interface PassStep {
 const caught = (work: Promise<readonly Failure[]>): Promise<readonly Failure[]> =>
   work.catch((error: unknown) => [{ error: (error as Error).message }]);
 
-/** The tasks active now, for a step that acts on what the steps before it moved. */
-const activeNow = ({ pool, projectId }: ProjectPass) => listActiveTaskIds(pool, projectId);
+/**
+ * A step over the tasks active now, since it acts on what the steps before it moved. Reading them is
+ * part of the step: when that fails, the due steps already collected still run.
+ */
+const withActive = (
+  { pool, projectId }: ProjectPass,
+  work: (active: readonly string[]) => Promise<readonly Failure[]>
+) => caught(listActiveTaskIds(pool, projectId).then(work));
 
 /**
  * Before the due steps are collected, so they follow the head taken in, and before the merge work,
@@ -83,7 +89,7 @@ const AFTER_DUE_STEPS: readonly PassStep[] = [
   // the same pass.
   {
     failed: 'pull request state catch-up failed',
-    run: async (pass) => caught(catchUpPullRequests(pass.pool, pass.github, await activeNow(pass)))
+    run: (pass) => withActive(pass, (active) => catchUpPullRequests(pass.pool, pass.github, active))
   },
   {
     failed: 'learning pull request catch-up failed',
@@ -96,13 +102,18 @@ const AFTER_DUE_STEPS: readonly PassStep[] = [
   },
   {
     failed: 'pull request catch-up failed',
-    run: async (pass) =>
-      caught(openMissingPullRequests(pass.pool, pass.github, await activeNow(pass), pass.publicUrl))
+    run: (pass) =>
+      withActive(pass, (active) =>
+        openMissingPullRequests(pass.pool, pass.github, active, pass.publicUrl)
+      )
   },
   {
     failed: 'copilot review request failed',
-    run: async (pass) =>
-      caught(requestCopilotReviews(pass.pool, await activeNow(pass), pass.onBehalf).then(() => []))
+    run: (pass) =>
+      withActive(pass, async (active) => {
+        await requestCopilotReviews(pass.pool, active, pass.onBehalf);
+        return [];
+      })
   },
   {
     failed: 'auto-merge cancel failed',
