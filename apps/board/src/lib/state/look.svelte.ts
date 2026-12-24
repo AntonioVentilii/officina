@@ -41,8 +41,8 @@ class LookState {
   /** True while the page animates from one look to the other; picks wait until it is done. */
   switching = $state(false);
 
-  /** `from` is where the pick happened: the new look grows out of it in a circle. */
-  choose(look: Look, from?: { x: number; y: number }) {
+  /** `x` and `y` are where the pick happened: the new look grows out of it in a circle. */
+  choose(look: Look, { x, y }: { x: number; y: number }) {
     if (this.switching || look === this.current) return;
     const apply = () => {
       // The view transition snapshots the page right after this returns, so every component and
@@ -64,8 +64,6 @@ class LookState {
     }
     this.switching = true;
     root.dataset.lookSwitching = '';
-    const x = from?.x ?? innerWidth / 2;
-    const y = from?.y ?? innerHeight / 2;
     const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
     const transition = document.startViewTransition(apply);
     transition.ready

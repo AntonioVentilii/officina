@@ -45,7 +45,8 @@ export interface BriefInput {
   /** For the spec agent: each lane's `diff_lines` and the task's lane so far, to judge a split. */
   readonly sizeLimits?: SizeLimits | undefined;
   /** For a reviewer: the head its workspace has checked out as `HEAD`, and the pull request it was checked against. */
-  readonly reviewHead?: { readonly sha: string; readonly pullRequest: number | null } | undefined;
+  readonly reviewHead?:
+    { readonly sha: string; readonly pullRequest: number | null } | null | undefined;
 }
 
 export interface SizeLimits {

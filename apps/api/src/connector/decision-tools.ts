@@ -79,8 +79,6 @@ export const answerQuestionTool = tool({
   readOnly: false,
   run: async (context, input) => {
     const project = projectFor(context, input.project);
-    if (!input.option && !input.answer)
-      throw new ToolError('Pass the chosen option, the answer in words, or both.');
     await actOnTaskAs(context.pool, {
       projectId: project.id,
       memberId: context.memberId,

@@ -32,7 +32,6 @@ export type SyncGitHubPort = Pick<
   | 'commentOnIssue'
   | 'editComment'
   | 'mergeWhenReady'
-  | 'cancelAutoMerge'
   | 'pullRequest'
   | 'resolveReviewThreads'
   | 'replyToReviewThreads'

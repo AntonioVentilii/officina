@@ -164,9 +164,6 @@ export const taskBriefFields = (context: StoredTaskContext, config: ProjectConfi
   prTitlePattern: config.pullRequest.titlePattern
 });
 
-const briefHeadOf = (head: AgreedHead | null) =>
-  head ? { sha: head.sha, pullRequest: head.pullRequest } : undefined;
-
 const briefFor = async (step: Step, inputs: SessionInputs) => {
   const { context, config, role, taskId } = step;
   const { pool } = step.deps;
@@ -199,7 +196,7 @@ const briefFor = async (step: Step, inputs: SessionInputs) => {
       role === 'spec'
         ? { lanes: config.lanes, lane: context.task.lane, shape: inputs.specShape }
         : undefined,
-    reviewHead: briefHeadOf(inputs.reviewHead)
+    reviewHead: inputs.reviewHead
   });
 };
 

@@ -27,7 +27,7 @@
 
   const handIn = async (event: SubmitEvent) => {
     event.preventDefault();
-    if (!session.projectId || !ready) return;
+    if (!ready) return;
     // What was written stays when the hand-in fails, to send again once fixed.
     const taken = await send(async () => {
       await post(`/api/projects/${session.projectId}/tasks/${number}/hand-in`, {
