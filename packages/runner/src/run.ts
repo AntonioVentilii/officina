@@ -81,9 +81,11 @@ export const executeRun = async (
   if (!stopped) await port.send(sessionId, [{ type: 'user.interrupt' }]).catch(() => {});
 
   const usage = await port.sessionUsage(sessionId).catch(() => NO_USAGE);
+  const ended = stopped ?? (bounded.passed() ? PAST_DEADLINE : NO_RESULT);
   return {
     sessionId,
     usage,
-    outcome: intake.outcome() ?? stopped ?? (bounded.passed() ? PAST_DEADLINE : NO_RESULT)
+    // An agent that stops after a refused result did submit one: people read why it was refused.
+    outcome: intake.outcome() ?? (ended === NO_RESULT ? intake.refusal() : null) ?? ended
   };
 };
