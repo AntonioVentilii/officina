@@ -10,6 +10,7 @@ const { default: LearningDecide } = await import('../src/lib/components/Learning
 const { default: NewRequest } = await import('../src/lib/components/NewRequest.svelte');
 const { default: SidebarAccount } = await import('../src/lib/components/SidebarAccount.svelte');
 const { default: TaskDrawer } = await import('../src/lib/components/TaskDrawer.svelte');
+const { default: TaskOverview } = await import('../src/lib/components/TaskOverview.svelte');
 const { default: Connect } = await import('../src/routes/connect/+page.svelte');
 const { default: Inbox } = await import('../src/routes/inbox/+page.svelte');
 const { default: Learnings } = await import('../src/routes/learnings/+page.svelte');
@@ -174,20 +175,35 @@ describe('the focus', () => {
     await view.close();
   });
 
-  test('goes to the next learning once one is decided', async () => {
-    board.learnings = ['First', 'Second'].map((title) => proposedLearning({ id: title, title }));
-    const view = await mountComponent(Learnings, {});
+  /** Accepts the first of two learnings with the focus on its button, then checks where it is. */
+  const decideFirstOf = async (view: View, list: string) => {
     // By its place: the tabs above are named after the same decisions.
-    const accept = view.page.querySelector<HTMLButtonElement>('.list .btn.primary');
+    const accept = view.page.querySelector<HTMLButtonElement>(`${list} .btn.primary`);
     accept?.focus();
     accept?.click();
     await drawn();
     board.learnings = board.learnings.slice(1);
     await drawn();
     expect(view.page.textContent).not.toContain('First');
-    expect(document.activeElement?.closest('.list')?.textContent).toContain('Second');
+    expect(document.activeElement?.closest(list)?.textContent).toContain('Second');
     board.learnings = [];
     await view.close();
+  };
+
+  const twoLearnings = () =>
+    ['First', 'Second'].map((title) =>
+      proposedLearning({ id: title, title, taskNumber: task.number })
+    );
+
+  test('goes to the next learning once one is decided', async () => {
+    board.learnings = twoLearnings();
+    await decideFirstOf(await mountComponent(Learnings, {}), '.list');
+  });
+
+  test("goes to the next learning in a task's drawer too", async () => {
+    board.learnings = twoLearnings();
+    const view = await mountComponent(TaskOverview, { task, onchecked: () => {} });
+    await decideFirstOf(view, '.learned');
   });
 
   test('goes to the next app once one is revoked', async () => {
