@@ -47,10 +47,10 @@ const buildActions = (
   if (!buildsTask(viewer, row)) return [];
   // A task that waits for other tasks is claimed once it waits for nothing, as it is dispatched.
   if (row.stage === 'ready') return wait ? [] : ['claim'];
-  if (row.stage === 'building' && row.assignee?.kind === 'agent') return ['claim'];
-  return row.stage === 'building' && row.assignee?.kind === 'member'
-    ? heldBuildActions(row.assignee.memberId, viewer)
-    : [];
+  if (row.stage !== 'building' || !row.assignee) return [];
+  return row.assignee.kind === 'agent'
+    ? ['claim']
+    : heldBuildActions(row.assignee.memberId, viewer);
 };
 
 /** What may be done with a build a member holds: theirs, or another's for whoever may steer. */

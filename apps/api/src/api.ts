@@ -17,11 +17,7 @@ export const createBoardApi = (deps: BoardApiDependencies) => {
       // Before the routes, so it covers every group of them.
       .error({ HttpError, TaskCommandError })
       .onError(({ code, error, set }) => {
-        if (code === 'HttpError') {
-          set.status = error.status;
-          return { error: error.message };
-        }
-        if (code === 'TaskCommandError') {
+        if (code === 'HttpError' || code === 'TaskCommandError') {
           set.status = error.status;
           return { error: error.message };
         }

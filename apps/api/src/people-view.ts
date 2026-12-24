@@ -117,15 +117,14 @@ export const peopleView = (
           current: row.stage === gate,
           skipped,
           requirements: shown.map((requirement) => {
+            const eligible = eligibleMembers(requirement, context);
             const waived = waivedThen
               ? waivedThen.some((other) => sameRequirement(other, requirement))
-              : eligibleMembers(requirement, context).length === 0 &&
-                requirement !== APPROVAL_FLOOR;
-            const eligible = waived ? [] : eligibleMembers(requirement, context);
+              : eligible.length === 0 && requirement !== APPROVAL_FLOOR;
             return {
               label: describeRequirement(requirement),
               // Each person says whether they approved: a name alone could be two members.
-              who: eligible.map((member) => ({
+              who: (waived ? [] : eligible).map((member) => ({
                 name: name(member.id),
                 approved: approved.has(member.id)
               })),

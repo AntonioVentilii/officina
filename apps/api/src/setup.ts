@@ -53,13 +53,9 @@ export const setupAgents = async (
   models: TierModels
 ): Promise<{ changed: string[] }> => {
   const definitions = await loadDefinitions(promptsDir, models);
-  const { changed } = await syncAgents(
-    agents,
-    definitions,
-    await loadAgentVersions(pool),
-    (record) => saveAgentVersion(pool, record)
+  return syncAgents(agents, definitions, await loadAgentVersions(pool), (record) =>
+    saveAgentVersion(pool, record)
   );
-  return { changed };
 };
 
 export class SetupError extends Error {}

@@ -23,28 +23,27 @@ const answerFor = (flags: ActionFlags): TaskAction => {
 };
 
 /** The `task` subcommands that apply a decision, each from the flags it takes. */
-const TASK_ACTIONS: Readonly<Record<string, (flags: ActionFlags) => TaskAction>> = {
-  submit: () => ({ type: 'submit' }),
-  accept: () => ({ type: 'accept' }),
-  claim: () => ({ type: 'claim' }),
-  approve: () => ({ type: 'approve' }),
-  'hand-back': () => ({ type: 'release' }),
-  changes: (flags) => ({ type: 'changes', note: need(flags.note, 'note') }),
-  answer: answerFor,
-  decline: (flags) => ({ type: 'decline', reason: need(flags.reason, 'reason') }),
-  cancel: (flags) => ({ type: 'cancel', reason: need(flags.reason, 'reason') }),
-  'force-model': (flags) => ({
-    type: 'force_model',
-    tier: forcedTierFrom(need(flags.tier, 'tier'))
-  })
-};
+const TASK_ACTIONS: ReadonlyMap<string | undefined, (flags: ActionFlags) => TaskAction> = new Map<
+  string,
+  (flags: ActionFlags) => TaskAction
+>([
+  ['submit', () => ({ type: 'submit' })],
+  ['accept', () => ({ type: 'accept' })],
+  ['claim', () => ({ type: 'claim' })],
+  ['approve', () => ({ type: 'approve' })],
+  ['hand-back', () => ({ type: 'release' })],
+  ['changes', (flags) => ({ type: 'changes', note: need(flags.note, 'note') })],
+  ['answer', answerFor],
+  ['decline', (flags) => ({ type: 'decline', reason: need(flags.reason, 'reason') })],
+  ['cancel', (flags) => ({ type: 'cancel', reason: need(flags.reason, 'reason') })],
+  [
+    'force-model',
+    (flags) => ({ type: 'force_model', tier: forcedTierFrom(need(flags.tier, 'tier')) })
+  ]
+]);
 
 /** The decision a `task` subcommand applies, or null for a subcommand that applies none. */
 export const taskActionFor = (
   subcommand: string | undefined,
   flags: ActionFlags
-): TaskAction | null => {
-  // Only the table's own keys: a name like `constructor` is no subcommand.
-  if (subcommand === undefined || !Object.hasOwn(TASK_ACTIONS, subcommand)) return null;
-  return TASK_ACTIONS[subcommand]!(flags);
-};
+): TaskAction | null => TASK_ACTIONS.get(subcommand)?.(flags) ?? null;
