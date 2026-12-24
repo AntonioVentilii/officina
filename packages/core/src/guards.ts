@@ -110,9 +110,28 @@ const SECRET_PATTERNS: readonly RegExp[] = [
   /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g
 ];
 
+const MARKER = escapeRegExp(REDACTED);
+
+/** One character of a bare value, outside any marker. */
+const VALUE_CHAR = `(?!${MARKER})[^\\s"'\`]`;
+
+/** More of a value glued to its quote or its marker; punctuation there belongs to the text around. */
+const VALUE_REST = `(?:(?![,;.)\\]}])(?:${MARKER}|${VALUE_CHAR})+)?`;
+
+/**
+ * A value, quoted or bare. One that is only a marker was redacted already and stays as it is; a
+ * marker with more of the value around it goes with it, whole.
+ */
+const SECRET_VALUE = [
+  `(?:"[^"\\n]*"|'[^'\\n]*'|${MARKER})${VALUE_REST}`,
+  `(?:${VALUE_CHAR})+${MARKER}(?:${MARKER}|${VALUE_CHAR})*`,
+  `(?:${VALUE_CHAR}){6,}`
+].join('|');
+
 /** `NAME=value` where the name says it is a secret: the name stays, the value goes. */
-const SECRET_ASSIGNMENT =
-  /\b([A-Z0-9_]*(SECRET|TOKEN|PASSWORD|PASSWD|API_KEY|PRIVATE_KEY|ACCESS_KEY|DATABASE_URL|DSN)[A-Z0-9_]*)(\s*[=:]\s*)("[^"\n]*"|'[^'\n]*'|[^\s"'`]{6,})/g;
+const SECRET_NAME =
+  /\b([A-Z0-9_]*(SECRET|TOKEN|PASSWORD|PASSWD|API_KEY|PRIVATE_KEY|ACCESS_KEY|DATABASE_URL|DSN)[A-Z0-9_]*)(\s*[=:]\s*)/;
+const SECRET_ASSIGNMENT = new RegExp(`${SECRET_NAME.source}(${SECRET_VALUE})`, 'g');
 
 /** A URL with a password in it: the password goes. */
 const URL_PASSWORD = /\b([a-z][a-z0-9+.-]*:\/\/[^\s:@/]+:)[^\s@/]+@/gi;

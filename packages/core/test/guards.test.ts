@@ -67,6 +67,26 @@ describe('the security wall, by rule', () => {
     ]);
   });
 
+  test('a redacted text reads whole, and redacting it again changes nothing', () => {
+    const marker = '[redacted: looks like a secret]';
+    const token = `ghp_${'a'.repeat(36)}`;
+    for (const [text, redacted] of [
+      [`GITHUB_TOKEN=${token}`, `GITHUB_TOKEN=${marker}`],
+      [`GITHUB_TOKEN: "${token}" is set`, `GITHUB_TOKEN: ${marker} is set`],
+      ['{GITHUB_TOKEN:"v1.abcdef",port:5432}', `{GITHUB_TOKEN:${marker},port:5432}`],
+      [`GITHUB_TOKEN=${token}, then build`, `GITHUB_TOKEN=${marker}, then build`],
+      [`DATABASE_URL=postgres://app:${token}@db/app now`, `DATABASE_URL=${marker} now`],
+      ['DB_PASSWORD=hunter2secret', `DB_PASSWORD=${marker}`],
+      [`DB_PASSWORD=${marker}hunter2 next`, `DB_PASSWORD=${marker} next`],
+      [`DB_PASSWORD=${marker}${marker}x`, `DB_PASSWORD=${marker}`],
+      ['DB_PASSWORD="ab"hunter2 next', `DB_PASSWORD=${marker} next`],
+      ['postgres://app:hunter2@db/app', `postgres://app:${marker}@db/app`]
+    ] as const) {
+      expect(redactSecrets(text)).toBe(redacted);
+      expect(redactSecrets(redacted)).toBe(redacted);
+    }
+  });
+
   test('anything shaped like a secret is redacted, the rest stays readable', () => {
     const text = [
       'Use ANTHROPIC_API_KEY=sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123',
