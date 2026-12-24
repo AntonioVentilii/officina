@@ -41,3 +41,8 @@ export const ERROR_TEXT: Record<StoreError, string> = {
   not_answerer:
     'that member cannot take the question: they must be able to answer questions and read the task'
 };
+
+/** Refusals more than one action gives. */
+export const HANDING_IN = 'this build is being handed in; wait for it to finish';
+export const NO_GITHUB_APP = 'the GitHub App is not configured';
+export const APP_NOT_INSTALLED = 'the GitHub App is not installed on this repository';

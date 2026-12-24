@@ -18,7 +18,7 @@ import {
 import { domainEventOf, type BoardTaskRow, type TaskEventRow } from '@officina/db';
 import { mergedBy } from './approval-view';
 import { buildReasonFor } from './confidential';
-import { describeRequirement, readable } from './labels';
+import { describeRequirement, nameOf, readable } from './labels';
 import type { ProjectFacts } from './project-facts';
 import type { BoardViewer } from './viewer';
 
@@ -94,7 +94,7 @@ export const peopleView = (
   recorded: { readonly approvals: readonly Approval[]; readonly events: readonly TaskEventRow[] }
 ) => {
   const config = parseProjectConfig(facts.rawConfig);
-  const name = (id: string) => facts.names.get(id) ?? 'a former member';
+  const name = (id: string) => nameOf(facts.names, id);
   const gates = config.ok
     ? GATE_PEOPLE.map(({ gate, does }) => {
         const subject = gateSubject(row, gate);

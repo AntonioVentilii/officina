@@ -8,14 +8,20 @@ export const readCookie = (request: Request, cookie = COOKIE): string | null => 
   return null;
 };
 
-export const sessionCookie = (value: string, maxAgeMs: number, secure: boolean) =>
+/** A cookie no script reads and no other site's form sends, for `path` and what is under it. */
+export const cookie = (
+  name: string,
+  value: string,
+  options: { readonly path: string; readonly maxAgeMs: number; readonly secure: boolean }
+): string =>
   [
-    `${COOKIE}=${value}`,
-    'Path=/',
+    `${name}=${value}`,
+    `Path=${options.path}`,
     'HttpOnly',
     'SameSite=Lax',
-    `Max-Age=${Math.floor(maxAgeMs / 1000)}`,
-    secure ? 'Secure' : null
-  ]
-    .filter(Boolean)
-    .join('; ');
+    `Max-Age=${Math.floor(options.maxAgeMs / 1000)}`,
+    ...(options.secure ? ['Secure'] : [])
+  ].join('; ');
+
+export const sessionCookie = (value: string, maxAgeMs: number, secure: boolean) =>
+  cookie(COOKIE, value, { path: '/', maxAgeMs, secure });

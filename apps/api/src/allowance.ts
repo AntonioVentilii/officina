@@ -1,5 +1,6 @@
 import type { Task } from '@officina/core';
 import type { TaskEventRow } from '@officina/db';
+import { nameOf } from './labels';
 
 /**
  * The size allowed for this task over its lane's limit, who allowed it and when, while it is in force:
@@ -17,7 +18,7 @@ export const allowanceView = (
   return {
     lines: allowance.lines,
     lane: allowance.lane,
-    by: names.get(allowance.memberId) ?? 'a former member',
+    by: nameOf(names, allowance.memberId),
     at: granted?.createdAt ?? null
   };
 };

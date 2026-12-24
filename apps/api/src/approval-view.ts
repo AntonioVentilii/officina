@@ -15,7 +15,7 @@ import {
 } from '@officina/core';
 import { listApprovedSubjects, type BoardTaskRow } from '@officina/db';
 import type { Pool } from 'pg';
-import { describeRequirement, readable } from './labels';
+import { describeRequirement, nameOf, readable } from './labels';
 import type { ProjectFacts } from './project-facts';
 
 export interface ApprovalState {
@@ -76,7 +76,7 @@ export const approvalState = async (
     waived: result.waived,
     approvedBy: approvals
       .filter((approval) => approval.subject === subject && counting.has(approval.memberId))
-      .map((approval) => facts.names.get(approval.memberId) ?? 'a former member'),
+      .map((approval) => nameOf(facts.names, approval.memberId)),
     canApprove: [
       ...new Set(
         result.pending.flatMap((requirement) =>
@@ -125,7 +125,7 @@ export const planView = (row: BoardTaskRow, facts: ProjectFacts) => {
       reason: item.reason
     })),
     verifiers: plan.verifiers.map((verifier) => ({
-      name: facts.names.get(verifier.memberId) ?? 'a former member',
+      name: nameOf(facts.names, verifier.memberId),
       reason: verifier.reason
     }))
   };

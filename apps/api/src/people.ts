@@ -1,4 +1,4 @@
-import { ROLES, can, managesEverywhere, type Role } from '@officina/core';
+import { ROLES, can, managesEverywhere, withoutTrailingSlash, type Role } from '@officina/core';
 import {
   createInviteLink,
   createLoginLink,
@@ -6,7 +6,6 @@ import {
   listAccessEvents,
   listMemberActivity,
   recordAccessEvent,
-  resolveProjectId,
   resolveProjectMember,
   setProjectRole,
   upsertMember,
@@ -19,6 +18,7 @@ import {
 } from '@officina/db';
 import type { Pool } from 'pg';
 import { TaskCommandError } from './task-errors';
+import { projectNamed } from './task-target';
 
 /** How long a sign-in link and an invite link each work; the CLI help states both lifetimes. */
 export const SIGN_IN_TTL_MINUTES = 30;
@@ -28,14 +28,10 @@ const INVITE_TTL_MS = INVITE_TTL_DAYS * 24 * 60 * 60 * 1000;
 
 /** The token rides in the fragment, which browsers never send to servers or put in referrers. */
 export const signInUrl = (publicUrl: string, token: string) =>
-  `${publicUrl.replace(/\/$/, '')}/signin#${token}`;
+  `${withoutTrailingSlash(publicUrl)}/signin#${token}`;
 
 const projectFor = async (pool: Pool, repo: string | undefined) => {
-  const projectId = await resolveProjectId(pool, repo);
-  if (!projectId)
-    throw new TaskCommandError(
-      repo ? `no project for ${repo}` : 'several projects exist; pass --repo'
-    );
+  const projectId = await projectNamed(pool, repo);
   return { projectId, workspaceId: (await loadProject(pool, projectId))!.workspaceId };
 };
 

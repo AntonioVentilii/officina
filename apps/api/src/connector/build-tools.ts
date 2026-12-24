@@ -1,8 +1,7 @@
 import { INPUT_LIMITS, branchForTask, checksSchema, taskUrl } from '@officina/core';
 import { z } from 'zod';
-import { actOnTaskAs } from '../decisions';
 import { handInAs } from '../hand-in';
-import { NUMBER, PROJECT, projectFor, tool } from './tool';
+import { NUMBER, PROJECT, actOn, projectFor, tool } from './tool';
 
 /** The tools of a developer who builds a task themselves: claim it, hand it in, hand it back. */
 export const claimBuildTool = tool({
@@ -13,13 +12,7 @@ export const claimBuildTool = tool({
   readOnly: false,
   run: async (context, input) => {
     const project = projectFor(context, input.project);
-    await actOnTaskAs(context.pool, {
-      projectId: project.id,
-      memberId: context.memberId,
-      via: context.via,
-      number: input.number,
-      action: { type: 'claim' }
-    });
+    await actOn(context, project, input.number, { type: 'claim' });
     return `Claimed; you build task ${input.number} now. Build the approved plan on the branch ${branchForTask(input.number)}, push it, then hand it in with hand_in_build: ${taskUrl(context.publicUrl, project.id, input.number)}`;
   }
 });
@@ -78,13 +71,7 @@ export const handBackBuildTool = tool({
   readOnly: false,
   run: async (context, input) => {
     const project = projectFor(context, input.project);
-    const result = await actOnTaskAs(context.pool, {
-      projectId: project.id,
-      memberId: context.memberId,
-      via: context.via,
-      number: input.number,
-      action: { type: 'release' }
-    });
+    const result = await actOn(context, project, input.number, { type: 'release' });
     return `Handed back; task ${input.number} is now ${result.stage}: ${taskUrl(context.publicUrl, project.id, input.number)}`;
   }
 });

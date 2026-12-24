@@ -3,8 +3,8 @@ import { z } from 'zod';
 import { taskView, type TaskView } from '../board';
 import { checklistCheckSchema, recordCheckAs } from '../checks';
 import { commentAs } from '../comments';
-import { actOnTaskAs, type TaskAction } from '../decisions';
-import { NUMBER, PROJECT, ToolError, actOnTaskFor, projectFor, tool, viewerFor } from './tool';
+import type { TaskAction } from '../decisions';
+import { NUMBER, PROJECT, ToolError, actOn, projectFor, tool, viewerFor } from './tool';
 
 /** The member a question is handed to, named as `show_task` lists whom it can be handed to. */
 const handTarget = (
@@ -81,17 +81,11 @@ export const answerQuestionTool = tool({
     const project = projectFor(context, input.project);
     if (!input.option && !input.answer)
       throw new ToolError('Pass the chosen option, the answer in words, or both.');
-    await actOnTaskAs(context.pool, {
-      projectId: project.id,
-      memberId: context.memberId,
-      via: context.via,
-      number: input.number,
-      action: {
-        type: 'answer',
-        text: input.answer ?? '',
-        option: input.option,
-        version: input.version
-      }
+    await actOn(context, project, input.number, {
+      type: 'answer',
+      text: input.answer ?? '',
+      option: input.option,
+      version: input.version
     });
     return `Answered; the work on task ${input.number} continues: ${taskUrl(context.publicUrl, project.id, input.number)}`;
   }
@@ -189,13 +183,7 @@ Always call show_task first, show the person the plan or the list of what to che
     const project = projectFor(context, input.project);
     if (input.decision === 'changes' && !input.note)
       throw new ToolError('Say what should change: the note is required to ask for changes.');
-    await actOnTaskAs(context.pool, {
-      projectId: project.id,
-      memberId: context.memberId,
-      via: context.via,
-      number: input.number,
-      action: REVIEW_ACTIONS[input.decision](input.note ?? '')
-    });
+    await actOn(context, project, input.number, REVIEW_ACTIONS[input.decision](input.note ?? ''));
     const outcome = REVIEW_OUTCOMES[input.decision];
     return `${outcome} Task ${input.number}: ${taskUrl(context.publicUrl, project.id, input.number)}`;
   }
@@ -222,7 +210,7 @@ export const handQuestionTool = tool({
     const task = await taskView(context.pool, viewerFor(context, project), input.number);
     if (!task) throw new ToolError(`There is no task ${input.number} in ${project.name}.`);
     const to = handTarget(task, input.member);
-    await actOnTaskFor(context, input, { type: 'hand_question', memberId: to.id });
+    await actOn(context, project, input.number, { type: 'hand_question', memberId: to.id });
     return `Handed to ${to.name}: the question on task ${input.number} now waits on them, in their whats_waiting_on_me and on the board. ${taskUrl(context.publicUrl, project.id, input.number)}`;
   }
 });

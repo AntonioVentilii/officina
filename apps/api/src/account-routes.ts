@@ -17,11 +17,11 @@ import { Elysia } from 'elysia';
 import { z } from 'zod';
 import type { BoardApiDependencies } from './api-dependencies';
 import { checkAuthorization, consentRedirect, mcpResource } from './connector';
-import { HttpError, mutation, parse } from './http';
+import { ADDRESS_PART_MAX, HttpError, mutation, parse, pathId } from './http';
 import { signedIn } from './session-viewer';
 
 const consentSchema = z.strictObject({
-  params: z.record(z.string(), z.string().max(4_000)),
+  params: z.record(z.string(), z.string().max(ADDRESS_PART_MAX)),
   allow: z.boolean()
 });
 
@@ -119,10 +119,9 @@ export const createAccountRoutes = (deps: BoardApiDependencies) => {
       .post('/api/notifications/:notificationId/read', async ({ request, params }) => {
         mutation(request);
         const signed = await signedIn(pool, request);
-        const found =
-          z.uuid().safeParse(params.notificationId).success &&
-          (await markNotificationRead(pool, signed.member.id, params.notificationId));
-        if (!found) throw new HttpError(404, 'notification not found');
+        const id = pathId(params.notificationId, 'notification');
+        if (!(await markNotificationRead(pool, signed.member.id, id)))
+          throw new HttpError(404, 'notification not found');
         return { ok: true };
       })
   );

@@ -28,6 +28,18 @@ export const taskNumber = (raw: string) => {
   return number;
 };
 
+/** The longest path or parameter taken from an address, far above any this site or a client writes. */
+export const ADDRESS_PART_MAX = 4_000;
+
+const uuid = z.uuid();
+
+/** The id a path names, refused as not found when it is not one: `what` says of what. */
+export const pathId = (raw: string, what: string): string => {
+  const id = uuid.safeParse(raw);
+  if (!id.success) throw new HttpError(404, `${what} not found`);
+  return id.data;
+};
+
 /** The body as its schema reads it, or a 400 that says what is wrong with it. */
 export const parse = <T>(schema: z.ZodType<T>, body: unknown): T => {
   const parsed = schema.safeParse(body);

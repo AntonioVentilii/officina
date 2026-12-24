@@ -1,3 +1,4 @@
+import { withoutTrailingSlash } from '@officina/core';
 import { listMemberProjects, loadSessionMember, memberForConnectorToken } from '@officina/db';
 import type { HandInPort } from '@officina/engine';
 import { Elysia } from 'elysia';
@@ -53,7 +54,7 @@ export const createConnector = (deps: {
 }) => {
   const { pool, publicUrl } = deps;
   const resource = mcpResource(publicUrl);
-  const board = publicUrl.replace(/\/$/, '');
+  const board = withoutTrailingSlash(publicUrl);
 
   const challenge = `Bearer resource_metadata="${protectedResourceMetadataUrl(publicUrl)}", scope="${SCOPE}"`;
   /** No token sent: the challenge tells the client where to start authorizing. */

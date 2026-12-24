@@ -1,9 +1,9 @@
 import { can, type LinkProblem } from '@officina/core';
-import { findTaskIdByNumber, inTransaction, loadProjectMember, setTaskLinks } from '@officina/db';
+import { inTransaction, loadProjectMember, setTaskLinks } from '@officina/db';
 import type { Pool } from 'pg';
 import { tasksInWords } from './build-wait';
 import { TaskCommandError } from './task-errors';
-import { resolveTarget, type Target } from './task-target';
+import { resolveTarget, taskIdOf, type Target } from './task-target';
 
 const LINK_PROBLEM_TEXT: Record<LinkProblem, string> = {
   self: 'a task cannot be its own parent or wait for itself',
@@ -41,11 +41,7 @@ export const linkTask = async (
   const member = await loadProjectMember(pool, projectId, memberId);
   if (!member || !can(member, 'triage'))
     throw new TaskCommandError('only maintainers and owners link tasks', 403);
-  const idOf = async (number: number) => {
-    const id = await findTaskIdByNumber(pool, projectId, number);
-    if (!id) throw new TaskCommandError(`task #${number} not found`, 404);
-    return id;
-  };
+  const idOf = (number: number) => taskIdOf(pool, projectId, number);
   const taskId = await idOf(input.number);
   const parentId = input.parent === undefined ? null : await idOf(input.parent);
   const after = await Promise.all(input.after.map(idOf));

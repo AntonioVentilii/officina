@@ -6,6 +6,7 @@ import {
   branchForTask,
   mergedEarlyText,
   openProposals,
+  pullRequestUrl,
   readsTask,
   type ModelTier
 } from '@officina/core';
@@ -30,7 +31,7 @@ import { readyWait } from './build-wait';
 import { checklistView, type ChosenChecklist } from './checklist-view';
 import { CONFIDENTIAL, confidentialView, type ConfidentialView } from './confidential';
 import { eventView } from './event-view';
-import { roleLabel } from './labels';
+import { nameOf, roleLabel } from './labels';
 import { learningPullRequestsFor } from './learnings-view';
 import { peopleView } from './people-view';
 import { projectFacts, type ProjectFacts } from './project-facts';
@@ -59,7 +60,7 @@ const handingInView = (
 ) =>
   row.handingInSince
     ? {
-        by: row.handingInBy ? (names.get(row.handingInBy) ?? 'a former member') : null,
+        by: row.handingInBy ? nameOf(names, row.handingInBy) : null,
         you: row.handingInBy === viewer.memberId,
         since: row.handingInSince
       }
@@ -166,8 +167,8 @@ const conversationView = (
 };
 
 /** Where the task's pull request is, once the task has one. */
-const pullRequestUrl = (repo: string | undefined, pullRequest: number | null): string | null =>
-  repo && pullRequest ? `https://github.com/${repo}/pull/${pullRequest}` : null;
+const pullRequestOf = (repo: string | undefined, pullRequest: number | null): string | null =>
+  repo && pullRequest ? pullRequestUrl(repo, pullRequest) : null;
 
 export const taskView = async (
   pool: Pool,
@@ -202,7 +203,7 @@ export const taskView = async (
     blocked: row.blocked && blockedView(row, row.blocked, viewer, facts),
     repo: context?.repo ?? null,
     branch: branchForTask(row.number),
-    pullRequestUrl: shown.value(pullRequestUrl(context?.repo, row.pullRequest)),
+    pullRequestUrl: shown.value(pullRequestOf(context?.repo, row.pullRequest)),
     headSha: shown.value(row.headSha),
     mergedEarly: mergedEarlyView(row, viewer),
     allowance: allowanceView(row, events, facts.names),

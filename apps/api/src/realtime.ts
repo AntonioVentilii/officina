@@ -1,3 +1,4 @@
+import { errorText } from '@officina/core';
 import { listenForChanges, locateRun, locateTask, pingConnection } from '@officina/db';
 import { Client, type Pool } from 'pg';
 import type { Log } from './log';
@@ -80,7 +81,7 @@ export const startRealtime = async (input: {
     });
     next.on('notification', (message) => {
       emit(message.payload).catch((error: unknown) =>
-        input.log('realtime event dropped', { error: (error as Error).message })
+        input.log('realtime event dropped', { error: errorText(error) })
       );
     });
     next.on('error', (error) => {

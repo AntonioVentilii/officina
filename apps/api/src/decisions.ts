@@ -11,7 +11,7 @@ import {
   openSplitSubtasks
 } from '@officina/db';
 import type { Pool, PoolClient } from 'pg';
-import { ERROR_TEXT, TaskCommandError } from './task-errors';
+import { ERROR_TEXT, HANDING_IN, TaskCommandError } from './task-errors';
 import { actorOf, resolveTarget, type ProjectActor, type Target } from './task-target';
 
 export type TaskAction =
@@ -132,8 +132,7 @@ const refuseWhileAgentRuns = async (client: PoolClient, taskId: string) => {
 
 /** No decision changes a task while a build is being handed in on it, from any board or the CLI. */
 const refuseWhileHandingIn = async (client: PoolClient, taskId: string) => {
-  if (await handInUnderWay(client, taskId))
-    throw new TaskCommandError('this build is being handed in; wait for it to finish');
+  if (await handInUnderWay(client, taskId)) throw new TaskCommandError(HANDING_IN);
 };
 
 /** Applies one person's decision to a task, as that person. */

@@ -25,6 +25,8 @@ export const INPUT_LIMITS = {
   answer: 10_000,
   /** Why a person declines or cancels a task. */
   reason: 2_000,
+  /** What a person adds to a decision on a learning. */
+  learningNote: 2_000,
   /** The letter of a question's option ("a", "b"). */
   option: 2,
   /** A pull request title handed in with a push, by a person or the builder. */
