@@ -70,3 +70,20 @@ test("the board's title is no larger on a phone than the look makes it", async (
   expect(sizes).toEqual(['48px', '56px', '28px']);
   await view.close();
 });
+
+test('nothing in a task header pushes away the button that closes it on a phone', async () => {
+  const view = await mountComponent(TaskHeader, { task: taskDetail(), onclose: () => {} });
+  for (const look of LOOKS) {
+    const styles = onPhone(view.page.innerHTML, 'TaskHeader', look);
+    const { flexWrap, position: bar } = styles('.bar');
+    const { position, right } = styles('[aria-label="Close"]');
+    expect([look, flexWrap, bar, position, right]).toEqual([
+      look,
+      'wrap',
+      'relative',
+      'absolute',
+      '0px'
+    ]);
+  }
+  await view.close();
+});
