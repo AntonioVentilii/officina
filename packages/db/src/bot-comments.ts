@@ -45,7 +45,7 @@ export const markBotCommentsHandled = async (
  * latest text was not dealt with yet (`markBotCommentsHandled`), oldest first, each as it last
  * read: its latest edit by GitHub's `updated_at`, since deliveries can arrive out of order, or the
  * last one recorded when none carries it. With no quiet time, every comment still waiting.
- * A comment from before the builder's last push or answer was about work that is no longer the head.
+ * A comment from before the last push or answer was about work that is no longer the head.
  */
 export const unhandledBotComments = async (
   db: Pool | PoolClient,

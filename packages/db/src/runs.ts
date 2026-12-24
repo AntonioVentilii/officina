@@ -307,12 +307,15 @@ export const saveAgentVersion = async (pool: Pool, record: AgentVersionRecord) =
   );
 };
 
-/** Where the current build round's feedback starts: the builder's last push or unchanged finish. */
+/**
+ * Where the current build round's feedback starts: the last push, one from outside included, or
+ * unchanged finish.
+ */
 export const SINCE_LAST_BUILD = `id > coalesce((select max(id) from task_events where task_id = $1
   and type in ('pushed', 'build_unchanged')), 0)`;
 
 /**
- * Review notes, change requests and CI failures since the builder last pushed or finished a round
+ * Review notes, change requests and CI failures since the last push or a round finished
  * unchanged, oldest first.
  */
 export const feedbackSinceLastPush = async (pool: Pool, taskId: string): Promise<string[]> =>
