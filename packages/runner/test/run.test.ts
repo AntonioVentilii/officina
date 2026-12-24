@@ -139,6 +139,22 @@ describe('executeRun', () => {
     expect(port.sent.at(-1)!.events).toEqual([{ type: 'user.interrupt' }]);
   });
 
+  test('a result sent after the last one refused is not taken, however good', async () => {
+    const { report } = run([
+      toolUse({}),
+      toolUse({}),
+      toolUse({}),
+      toolUse(approve),
+      idle('end_turn')
+    ]);
+    expect((await report).outcome.kind).toBe('invalid_result');
+  });
+
+  test('a run that reached its budget after a refused result says so', async () => {
+    const { report } = run([toolUse({}), idle('budget_reached')]);
+    expect((await report).outcome).toEqual({ kind: 'budget_reached' });
+  });
+
   test('an agent that stops after a refused result ends the run with why it was refused', async () => {
     const { report } = run([toolUse(approve), idle('end_turn')], {
       validate: () => ['summary: name the spec items checked']
