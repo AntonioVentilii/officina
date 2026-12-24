@@ -65,12 +65,15 @@ const mergingTask = async (pool: Pool, taskId: string): Promise<MergingTask | nu
   };
 };
 
-/** Marks the spec Implemented on the task branch, and answers the reviews the work was sent back for. */
+/**
+ * Marks the spec Implemented on the task branch, and answers the reviews the work was sent back
+ * for; what of that answer failed.
+ */
 const writeVerified = async (
   pool: Pool,
   github: SyncGitHubPort,
   { context, config, ref, pullRequest }: MergingTask
-) => {
+): Promise<string[]> => {
   const taskId = context.task.id;
   await syncSpecStatus(pool, github, {
     taskId,
@@ -80,7 +83,7 @@ const writeVerified = async (
     specDir: config.docs.specDir,
     status: implementedStatus(pullRequest)
   });
-  await closeForwardedReviews(pool, github, {
+  return closeForwardedReviews(pool, github, {
     taskId,
     ref,
     pullRequest,
@@ -184,26 +187,19 @@ const handOff = async (
 };
 
 /**
- * Marks the spec Implemented once the result is verified, by people or, in a green lane that opts
- * in, automatically: the final commit before merge, as the spec workflow asks. Then approves as the
- * verifier and hands the merge to GitHub or to a person (`autoMergeOnGitHub`, `awaitMerge`).
+ * Approves as the verifier and hands the merge to GitHub or to a person (`autoMergeOnGitHub`,
+ * `awaitMerge`), while the task still stands as it was loaded.
  */
-const finishVerifiedSpec = async (
+const handOverMerge = async (
   pool: Pool,
   github: SyncGitHubPort,
-  taskId: string,
-  onBehalf?: OnBehalf
+  merging: MergingTask,
+  onBehalf: OnBehalf | undefined
 ) => {
-  const merging = await mergingTask(pool, taskId);
-  if (!merging) return;
-  const { context, config, ref, pullRequest } = merging;
-  // Merged or closed already, its webhook missed or not here yet: nothing is written to its branch
-  // or threads, and the scheduler's catch-up applies what the webhook would have.
-  const opened = await github.pullRequest({ ...ref, pullRequest });
-  if (opened.state !== 'open') return;
-  await writeVerified(pool, github, merging);
-  // A review may have sent the task back while the GitHub calls above ran; acting on the
-  // context loaded before them would approve a head that is no longer accepted.
+  const { context, config, pullRequest } = merging;
+  const taskId = context.task.id;
+  // A review may have sent the task back during the GitHub calls made since the context was loaded;
+  // acting on that context would approve a head that is no longer accepted.
   const current = await loadTask(pool, taskId);
   if (current?.task.stage !== 'merging' || current.task.headSha !== context.task.headSha) return;
   // After the status commit, so the approval covers the final head.
@@ -220,6 +216,30 @@ const finishVerifiedSpec = async (
   // the task's row lock).
   if (!(await handedToGitHub(pool, taskId)))
     await awaitMerge(pool, { taskId, taskHead, pullRequest });
+};
+
+/**
+ * Marks the spec Implemented once the result is verified, by people or, in a green lane that opts
+ * in, automatically: the final commit before merge, as the spec workflow asks. Then hands the merge
+ * over (`handOverMerge`). A review left without its answer is reported last, since it must not hold
+ * the merge back.
+ */
+const finishVerifiedSpec = async (
+  pool: Pool,
+  github: SyncGitHubPort,
+  taskId: string,
+  onBehalf?: OnBehalf
+) => {
+  const merging = await mergingTask(pool, taskId);
+  if (!merging) return;
+  const { ref, pullRequest } = merging;
+  // Merged or closed already, its webhook missed or not here yet: nothing is written to its branch
+  // or threads, and the scheduler's catch-up applies what the webhook would have.
+  const opened = await github.pullRequest({ ...ref, pullRequest });
+  if (opened.state !== 'open') return;
+  const unanswered = await writeVerified(pool, github, merging);
+  await handOverMerge(pool, github, merging, onBehalf);
+  if (unanswered.length) throw new Error(unanswered.join('; '));
 };
 
 /** Finishes each task on its own: one that fails is reported and the others still go ahead. */

@@ -1,4 +1,4 @@
-import { ENGINE } from '@officina/core';
+import { ENGINE, errorText } from '@officina/core';
 import {
   appendTaskEvent,
   forwardedReviewIds,
@@ -112,13 +112,19 @@ const resolveForwardedThreads = async (
  * Closes the GitHub reviews sent back to the builder once the task reaches merging: answers them,
  * then resolves their threads. A failed answer is retried on the next pass; the threads are
  * resolved anyway, since branch rules usually require it to merge, and the answer then goes on the
- * conversation.
+ * conversation. What failed, for the log: neither failure holds the merge back.
  */
 export const closeForwardedReviews = async (
   pool: Pool,
   github: ForwardedReviewsPort,
   input: PullRequestAt
-) => {
-  await answerForwardedReviews(pool, github, input).catch(() => undefined);
-  await resolveForwardedThreads(pool, github, input).catch(() => undefined);
+): Promise<string[]> => {
+  const problems: string[] = [];
+  await answerForwardedReviews(pool, github, input).catch((error: unknown) =>
+    problems.push(`the GitHub reviews were not answered: ${errorText(error)}`)
+  );
+  await resolveForwardedThreads(pool, github, input).catch((error: unknown) =>
+    problems.push(`the review threads were not resolved: ${errorText(error)}`)
+  );
+  return problems;
 };
