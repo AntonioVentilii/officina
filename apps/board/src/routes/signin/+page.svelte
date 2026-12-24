@@ -43,12 +43,15 @@
     status = 'working';
     post('/auth/redeem', { token, replace })
       .then(async () => {
+        // Whoever was signed in before is not who this link signs in.
+        session.me = null;
         await session.load();
         await goto(next, { replace: true });
       })
       .catch(async (error: Error) => {
         if (error instanceof ApiError && error.status === 409) {
-          await session.load();
+          // Only for the name in the question; without it the question still stands.
+          await session.load().catch(() => {});
           held = token;
           status = 'confirm';
           return;

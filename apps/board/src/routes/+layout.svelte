@@ -53,7 +53,7 @@
   const onSignIn = $derived(page.url.pathname === '/signin');
 
   $effect(() => {
-    if (!onSignIn) void session.load();
+    if (!onSignIn) session.load().catch((error: Error) => toasts.show('error', error.message));
   });
 
   $effect(() => {

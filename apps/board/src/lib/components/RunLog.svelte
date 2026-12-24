@@ -84,17 +84,22 @@
   };
 </script>
 
+{#snippet tryAgain()}
+  <button class="link-button" onclick={() => void load()}>Try again</button>
+{/snippet}
+
 <div class="log" bind:this={scroller} onscroll={onScroll}>
   {#if !loaded}
     <div class="skeleton"></div>
     <div class="skeleton short"></div>
   {:else if blocks.length === 0}
     <p class="faint empty">
-      {loadError
-        ? `Could not load the log: ${loadError}`
-        : running
-          ? 'Starting the session…'
-          : 'No log for this run.'}
+      {#if loadError}
+        Could not load the log: {loadError}
+        {@render tryAgain()}
+      {:else}
+        {running ? 'Starting the session…' : 'No log for this run.'}
+      {/if}
     </p>
   {/if}
 
@@ -102,7 +107,10 @@
     <RunLogEntry {block} {run} />
   {/each}
   {#if loadError && blocks.length > 0}
-    <p class="faint empty">Could not load the rest of the log: {loadError}</p>
+    <p class="faint empty">
+      Could not load the rest of the log: {loadError}
+      {@render tryAgain()}
+    </p>
   {/if}
 
   {#if running && loaded}

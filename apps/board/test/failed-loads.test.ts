@@ -1,0 +1,142 @@
+/// <reference types="bun" />
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { browser, drawn, mountComponent } from './components';
+import { signedIn, taskDetail } from './fixtures';
+import { serve, type SentRequest } from './served';
+import type { Run } from '../src/lib/types';
+
+const { default: NewRequest } = await import('../src/lib/components/NewRequest.svelte');
+const { default: RunLog } = await import('../src/lib/components/RunLog.svelte');
+const { default: TaskDrawer } = await import('../src/lib/components/TaskDrawer.svelte');
+const { live } = await import('../src/lib/state/live.svelte.ts');
+const { session } = await import('../src/lib/state/session.svelte.ts');
+
+const refused = (status: number, error: string) => Response.json({ error }, { status });
+
+let answer: (request: SentRequest) => unknown;
+let server: ReturnType<typeof serve>;
+
+beforeEach(() => {
+  server = serve((request) => answer(request));
+  session.me = signedIn();
+  session.projectId = 'p1';
+  session.status = 'ready';
+});
+
+afterEach(() => {
+  server.restore();
+  session.me = null;
+  session.projectId = null;
+  session.status = 'loading';
+});
+
+describe('a task that cannot load', () => {
+  test('says why and loads once tried again', async () => {
+    answer = () => refused(503, 'the database is away');
+    const view = await mountComponent(TaskDrawer, { number: 1 });
+    expect(view.page.querySelector('[role=alert]')?.textContent).toContain('the database is away');
+    answer = () => taskDetail({ title: 'Rename settings' });
+    await view.click('Try again');
+    expect(view.page.querySelector('h1')?.textContent).toBe('Rename settings');
+    await view.close();
+  });
+
+  test('sends someone whose session has ended to sign in', async () => {
+    answer = () => refused(401, 'signed out');
+    const view = await mountComponent(TaskDrawer, { number: 1 });
+    expect(session.status).toBe('signed-out');
+    await view.close();
+  });
+});
+
+describe('a run log that cannot load', () => {
+  const run: Run = {
+    id: 'r1',
+    taskNumber: 1,
+    taskTitle: 'Rename settings',
+    role: 'builder',
+    label: 'Builder',
+    agentVersion: 1,
+    stage: 'building',
+    status: 'succeeded',
+    model: null,
+    costCents: null,
+    tokens: null,
+    startedAt: null,
+    finishedAt: null,
+    eventCount: 1,
+    consoleUrl: null,
+    result: null
+  };
+
+  test('is read again when asked', async () => {
+    answer = () => refused(503, 'the database is away');
+    const view = await mountComponent(RunLog, { run });
+    expect(view.page.textContent).toContain('the database is away');
+    const at = '2026-01-01T00:00:00Z';
+    answer = ({ path }) => ({
+      entries: path.endsWith('after=0')
+        ? [{ id: '1', at, kind: 'message', text: 'Reading the plan' }]
+        : [],
+      cursor: '1',
+      more: false
+    });
+    await view.click('Try again');
+    expect(view.page.textContent).toContain('Reading the plan');
+    expect(view.page.textContent).not.toContain('the database is away');
+    await view.close();
+  });
+});
+
+describe('a session that cannot be read again', () => {
+  test('leaves the board as it is and tells who asked', async () => {
+    answer = () => refused(503, 'the database is away');
+    await expect(session.load()).rejects.toThrow('the database is away');
+    expect(session.status).toBe('ready');
+    expect(session.me?.member.name).toBe('Ada');
+  });
+
+  test('says Officina is unreachable only when nobody is shown yet', async () => {
+    session.me = null;
+    answer = () => refused(503, 'the database is away');
+    await session.load();
+    expect(session.status).toBe('error');
+  });
+
+  test('is found out when the live stream is refused, so the board does not stay offline', async () => {
+    const { EventSource } = globalThis;
+    const opened: { onerror: (() => void) | null }[] = [];
+    /** A stream the server answers with an error, which closes it for good. */
+    class RefusedStream extends browser.EventTarget {
+      static readonly CLOSED = 2;
+      readonly readyState = RefusedStream.CLOSED;
+      onerror: (() => void) | null = null;
+      constructor() {
+        super();
+        opened.push(this);
+      }
+      close() {}
+    }
+    Object.assign(globalThis, { EventSource: RefusedStream });
+    answer = () => refused(401, 'signed out');
+    live.connect();
+    opened[0]?.onerror?.();
+    await drawn();
+    expect(session.status).toBe('signed-out');
+    live.disconnect();
+    Object.assign(globalThis, { EventSource });
+  });
+});
+
+test('a request that did not open says so inside its form, which keeps what was written', async () => {
+  answer = () => refused(422, 'the title is taken');
+  const view = await mountComponent(NewRequest, {
+    onclose: () => {},
+    draft: { title: 'Rename settings', request: 'Say Preferences' }
+  });
+  view.page.querySelector('form')?.requestSubmit();
+  await drawn();
+  expect(view.page.querySelector('dialog [role=alert]')?.textContent).toBe('the title is taken');
+  expect(view.page.querySelector('textarea')?.value).toBe('Say Preferences');
+  await view.close();
+});

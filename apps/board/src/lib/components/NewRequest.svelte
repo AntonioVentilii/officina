@@ -19,6 +19,8 @@
   let title = $state(untrack(() => draft?.title ?? ''));
   let request = $state(untrack(() => draft?.request ?? ''));
   let busy = $state(false);
+  /** Why the request did not open, said in the form: a toast would sit under the dialog. */
+  let failed = $state('');
   // Starts as the API's default for this member: a maintainer's own request skips the interview.
   // `null` means the project interviews nobody, so there is no choice to offer or send.
   const offer = untrack(() => session.project?.interviews ?? null);
@@ -35,6 +37,7 @@
     event.preventDefault();
     if (!ready || !session.projectId) return;
     busy = true;
+    failed = '';
     try {
       const created = await post<{ number: number }>(`/api/projects/${session.projectId}/tasks`, {
         title: title.trim(),
@@ -48,7 +51,7 @@
       void board.refresh();
       await goto(`/tasks/${created.number}`);
     } catch (error) {
-      toasts.show('error', (error as Error).message);
+      failed = (error as Error).message;
     } finally {
       busy = false;
     }
@@ -82,6 +85,7 @@
         <span>Let an agent ask me a few questions first</span>
       </label>
     {/if}
+    {#if failed}<p class="error" role="alert">{failed}</p>{/if}
   </form>
   {#snippet footer()}
     <button class="btn ghost" type="button" onclick={onclose}>Cancel</button>
@@ -117,6 +121,12 @@
     font-family: var(--font-display);
     font-size: 12.5px;
     font-stretch: normal;
+    font-weight: 600;
+  }
+
+  .error {
+    margin: 0;
+    color: var(--danger);
     font-weight: 600;
   }
 

@@ -38,6 +38,15 @@ class Session {
   /** Who sees costs, commits and agent runs; everyone else sees the essentials. */
   technical = $derived(this.project?.can.includes('see_runs') ?? false);
 
+  /** Sends someone whose session has ended to sign in; says whether that is why the request failed. */
+  expired(error: unknown): boolean {
+    if (!(error instanceof ApiError && error.status === 401)) return false;
+    this.me = null;
+    this.status = 'signed-out';
+    return true;
+  }
+
+  /** Loads who is signed in. Throws when that fails with someone already shown, whose board stays. */
   async load() {
     try {
       const me = await get<Me>('/api/me');
@@ -47,12 +56,10 @@ class Session {
         me.projects.find((project) => project.id === preferred)?.id ?? me.projects[0]?.id ?? null;
       this.status = 'ready';
     } catch (error) {
-      if (error instanceof ApiError && error.status === 401) {
-        this.status = 'signed-out';
-      } else {
-        this.status = 'error';
-        this.error = (error as Error).message;
-      }
+      if (this.expired(error)) return;
+      if (this.me) throw error;
+      this.status = 'error';
+      this.error = (error as Error).message;
     }
   }
 

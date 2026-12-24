@@ -1,4 +1,5 @@
 import { EVERY_PROJECT, type LiveEvent } from '#lib/live-events.ts';
+import { session } from '#lib/state/session.svelte.ts';
 
 type Listener = (event: LiveEvent) => void;
 
@@ -39,6 +40,8 @@ class Live {
         this.#retry = null;
         this.connect();
       }, RECONNECT_MS);
+      // The stream does not say why it was refused; an expired session shows only on its own load.
+      session.load().catch(() => {});
     };
     for (const kind of ['task', 'run', 'members'] as const) {
       source.addEventListener(kind, (message) => {
