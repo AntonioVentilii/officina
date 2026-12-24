@@ -126,10 +126,14 @@ describe('the focus', () => {
   });
 
   test('is given back by the dialog itself, which its Cancel closes', async () => {
+    const opener = document.body.appendChild(document.createElement('button'));
+    opener.focus();
     const view = await mountComponent(NewRequest, { onclose: () => {} });
     expect(view.page.querySelector('dialog')?.open).toBe(true);
-    await view.click('Cancel');
+    await press(view, 'Cancel');
     expect(view.page.querySelector('dialog')?.open).toBe(false);
+    expect(document.activeElement).toBe(opener);
     await view.close();
+    opener.remove();
   });
 });
