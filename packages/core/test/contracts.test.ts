@@ -5,6 +5,22 @@ import { newTask } from './fixtures';
 const task = newTask('t1', 'gio');
 
 describe('agent output contracts', () => {
+  test('a NUL character in a result is dropped, and a field that holds nothing else is empty', () => {
+    expect(
+      parseAgentOutput('spec', {
+        outcome: 'blocked',
+        question: 'Which\u0000 page?',
+        options: [{ label: 'Ho\u0000me' }, { label: 'Settings' }]
+      })
+    ).toMatchObject({
+      ok: true,
+      output: { question: 'Which page?', options: [{ label: 'Home' }, { label: 'Settings' }] }
+    });
+    expect(parseAgentOutput('reviewer_spec', { outcome: 'approve', summary: '\u0000' }).ok).toBe(
+      false
+    );
+  });
+
   test('spec output maps to post_spec, or to a question for the requester', () => {
     const specced = parseAgentOutput('spec', {
       outcome: 'specced',

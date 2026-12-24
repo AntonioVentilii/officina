@@ -394,6 +394,20 @@ describe.skipIf(!url)('board api', () => {
     );
   });
 
+  test('a request and a comment that hold a NUL character are stored without it', async () => {
+    const cookie = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
+    const path = `/api/projects/${seeded.projectId}/tasks`;
+    const words = { title: 'Rename\u0000 settings', request: 'Call it\u0000 Preferences.' };
+    expect((await call(cookie, path, words)).status).toBe(200);
+    expect((await call(cookie, `${path}/1/comments`, { body: 'Tha\u0000nks!' })).status).toBe(200);
+    expect(await json<TaskAnswer>(await call(cookie, `${path}/1`))).toMatchObject({
+      title: 'Rename settings',
+      request: { body: 'Call it Preferences.' },
+      comments: [{ body: 'Thanks!' }]
+    });
+    expect((await call(cookie, `${path}/1/comments`, { body: '\u0000' })).status).toBe(400);
+  });
+
   test('a sign-in link works once and opens a session', async () => {
     const link = await loginLink(pool, { publicUrl: PUBLIC_URL });
     expect(link.startsWith(`${PUBLIC_URL}/signin#`)).toBe(true);

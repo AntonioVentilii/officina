@@ -574,6 +574,21 @@ describe.skipIf(!url)('connector for Claude', () => {
     expect((await pool.query('select id from tasks')).rows).toHaveLength(2);
   });
 
+  test('a request made through Claude that holds a NUL character is stored without it', async () => {
+    const token = (await connect('antonio@example.com')).tokens.access_token as string;
+    const opened = await tool(token, 'open_request', {
+      title: 'Rename\u0000 the button',
+      request: 'It should\u0000 say Close.'
+    });
+    expect(opened.isError).toBe(false);
+    expect((await pool.query('select title from tasks')).rows).toEqual([
+      { title: 'Rename the button' }
+    ]);
+    expect((await pool.query('select body from comments')).rows).toEqual([
+      { body: 'It should say Close.' }
+    ]);
+  });
+
   test('a request held for the owner tells its requester it waits for an owner, not an agent', async () => {
     await invite(pool, {
       publicUrl: PUBLIC_URL,
