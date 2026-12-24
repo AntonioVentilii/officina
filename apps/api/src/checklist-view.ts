@@ -4,6 +4,7 @@ import {
   CHECK_OUTCOME_LABELS,
   CHECK_OUTCOMES,
   checklistHead,
+  latestChecks,
   type Member,
   type Task
 } from '@officina/core';
@@ -64,10 +65,10 @@ export const checklistLines = (
   view: NonNullable<Awaited<ReturnType<typeof checklistView>>>,
   heading: string
 ): string[] => {
-  const latest = new Map(view.checks.map((check) => [check.item, check]));
+  const latest = latestChecks(view.checks, view.checklist.length);
   const lines = [heading];
   view.checklist.forEach((item, index) => {
-    const check = latest.get(index);
+    const check = latest[index];
     const state = check
       ? `${check.outcomeLabel}, ${check.by}${check.evidence ? `: ${check.evidence}` : ''}`
       : 'not checked';
