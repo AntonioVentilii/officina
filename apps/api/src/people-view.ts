@@ -81,6 +81,24 @@ const waivedWhenPassed = (
 };
 
 /**
+ * Who builds the task: the member who claimed the build, or else a developer still to claim it when
+ * a person must build it, or else the build agent.
+ */
+const builderView = (
+  row: BoardTaskRow,
+  viewer: BoardViewer,
+  facts: ProjectFacts,
+  name: (id: string) => string
+) => {
+  const reason = buildReasonFor(facts.config, row, viewer);
+  if (row.assignee?.kind === 'member')
+    return { by: 'claimed' as const, reason, who: [name(row.assignee.memberId)] };
+  if (!reason) return { by: 'agent' as const, reason, who: [] };
+  const developers = facts.members.filter((member) => buildsTask(member, row));
+  return { by: 'person' as const, reason, who: developers.map((member) => name(member.id)) };
+};
+
+/**
  * The people of a task: who asked for it, who the approval policy expects at each gate (the
  * lane's policy plus what the chooser added, and the maintainer floor) with who already approved,
  * whom the chooser asked to check, and who merges. A gate already passed shows what it waived then.
@@ -139,16 +157,10 @@ export const peopleView = (
         };
       })
     : [];
-  const byPerson = buildReasonFor(facts.config, row, viewer);
-  const developers = facts.members
-    .filter((member) => buildsTask(member, row))
-    .map((member) => name(member.id));
   return {
     requester: row.requesterName,
     gates,
-    build: byPerson
-      ? { by: 'person' as const, reason: byPerson, who: developers }
-      : { by: 'agent' as const, reason: null, who: [] },
+    build: builderView(row, viewer, facts, name),
     merge: {
       by: mergedBy(row.approvalPlans.verifying, config.ok ? config.config : null),
       who: facts.members.filter((member) => can(member, 'merge')).map((member) => name(member.id))

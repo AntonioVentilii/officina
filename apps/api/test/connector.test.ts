@@ -1097,7 +1097,9 @@ describe.skipIf(!url)('connector for Claude', () => {
       assignee: { kind: 'member', memberId: devId }
     });
     const handBack = 'hand the build back, so it waits to be built again (hand_back_build)';
-    expect((await tool(dev, 'show_task', { number: 1 })).content[0]!.text).toContain(handBack);
+    const building = (await tool(dev, 'show_task', { number: 1 })).content[0]!.text;
+    expect(building).toContain(handBack);
+    expect(building).toContain('Build: Dev, who claimed it.');
     // Whoever may steer the work reads that they may hand back another person's build too.
     expect((await tool(owner, 'show_task', { number: 1 })).content[0]!.text).toContain(handBack);
 
@@ -1107,6 +1109,9 @@ describe.skipIf(!url)('connector for Claude', () => {
       `Handed back; task 1 is now ready: ${PUBLIC_URL}/tasks/1?project=${seeded.projectId}`
     );
     expect(await builderOf(taskId)).toEqual({ stage: 'ready', assignee: null });
+    expect((await tool(dev, 'show_task', { number: 1 })).content[0]!.text).toContain(
+      'Build: the build agent.'
+    );
     expect((await tool(dev, 'hand_back_build', { number: 1 })).isError).toBe(true);
     // Both the claim and the hand-back are recorded through the app Dev connected.
     const devEvents = await pool.query<{ app: string | null }>(

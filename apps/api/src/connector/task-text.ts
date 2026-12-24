@@ -46,15 +46,25 @@ const requirementLine = (requirement: Requirement) =>
     ? `${requirement.label} (waived: nobody could approve it)`
     : `${requirement.label} (${peopleOf(requirement.who) || 'nobody yet'})`;
 
+/** Who builds it: whoever claimed it, a developer still to claim it, or the build agent. */
+const builderLine = ({ by, reason, who }: TaskView['people']['build']): string => {
+  switch (by) {
+    case 'claimed':
+      return `Build: ${who.join(', ')}, who claimed it${reason ? ` (${reason})` : ''}.`;
+    case 'person':
+      return `Build: a developer, not the agents (${reason}). Who can claim it: ${who.join(', ') || 'nobody yet'}.`;
+    case 'agent':
+      return 'Build: the build agent.';
+  }
+};
+
 /** Who asked, who approves each gate and who merges, so nobody assumes the requester decides. */
 const peopleLines = ({ people }: TaskView) => [
   ...people.gates.map(
     (gate) =>
       `${gate.does}: ${gate.skipped ?? gate.requirements.map(requirementLine).join(', ')}.${gate.asked.length ? ` Asked to check: ${gate.asked.join(', ')}.` : ''}`
   ),
-  people.build.by === 'person'
-    ? `Build: a developer, not the agents (${people.build.reason}). Who can claim it: ${people.build.who.join(', ') || 'nobody yet'}.`
-    : 'Build: the build agent.',
+  builderLine(people.build),
   people.merge.by === 'auto'
     ? 'Merge: GitHub merges it once its checks pass.'
     : `Merge: a person merges it on GitHub (${people.merge.who.join(', ') || 'nobody yet'}).`

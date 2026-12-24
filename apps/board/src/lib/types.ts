@@ -259,9 +259,9 @@ export interface TaskDetail extends Card {
       }[];
       readonly asked: readonly string[];
     }[];
-    /** Who builds it: the agent, or a developer who claims it, and why. */
+    /** Who builds it: the agent, a developer still to claim it, or who claimed it, and why. */
     readonly build: {
-      readonly by: 'agent' | 'person';
+      readonly by: 'agent' | 'person' | 'claimed';
       readonly reason: string | null;
       readonly who: readonly string[];
     };

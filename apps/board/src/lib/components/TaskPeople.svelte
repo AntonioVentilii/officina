@@ -48,12 +48,16 @@
 
   <dt>Builds it</dt>
   <dd>
-    {#if people.build.by === 'person'}
+    {#if people.build.by === 'claimed'}
+      {#each people.build.who as name, index (index)}
+        <span class="name"><MemberAvatar {name} size={18} />{name}</span>
+      {/each}
+    {:else if people.build.by === 'person'}
       A developer{people.build.who.length ? `: ${people.build.who.join(', ')}` : ''}.
-      <span class="muted">{people.build.reason}</span>
     {:else}
       The build agent
     {/if}
+    {#if people.build.reason}<span class="muted">{people.build.reason}</span>{/if}
   </dd>
 
   {#if guards.length}
