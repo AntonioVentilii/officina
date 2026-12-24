@@ -1,3 +1,4 @@
+import { utcMinute } from '../words';
 import type { Stage } from './stages';
 
 /** The task's pull request merged on GitHub before the task reached `merging`, as GitHub reported it. */
@@ -17,6 +18,6 @@ export interface MergedEarly {
  */
 export const mergedEarlyText = (merged: MergedEarly): string => {
   const by = merged.by ? ` by @${merged.by}` : '';
-  const at = merged.at ? ` at ${merged.at.slice(0, 16).replace('T', ' ')} UTC` : '';
+  const at = merged.at ? ` at ${utcMinute(new Date(merged.at))}` : '';
   return `Pull request #${merged.pullRequest} was merged on GitHub${by}${at}, before people verified it (the task was at ${merged.stage}).`;
 };

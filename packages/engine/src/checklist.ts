@@ -7,6 +7,8 @@ import {
   GITHUB_COMMENT_LIMIT,
   headSubject,
   latestChecks,
+  listInWords,
+  utcDay,
   type Task
 } from '@officina/core';
 import {
@@ -59,11 +61,6 @@ export type Verdict =
   | { readonly kind: 'sent_back'; readonly by: string; readonly at: Date; readonly note: string }
   | { readonly kind: 'reopened' };
 
-const day = (at: Date) => at.toISOString().slice(0, 10);
-
-const names = (list: readonly string[]) =>
-  list.length <= 1 ? (list[0] ?? '') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`;
-
 const oneLine = (text: string, max: number) => {
   const flat = text.replace(/\s+/g, ' ').trim();
   return flat.length > max ? `${flat.slice(0, max)}...` : flat;
@@ -72,12 +69,12 @@ const oneLine = (text: string, max: number) => {
 const VERDICT_TEXT: { [K in Verdict['kind']]: (verdict: Extract<Verdict, { kind: K }>) => string } =
   {
     waiting: (verdict) =>
-      `Waiting for verification.${verdict.approvedBy.length ? ` Approved so far by ${names(verdict.approvedBy)}.` : ''}`,
-    verified: (verdict) => `**Verified** by ${names(verdict.by)} on ${day(verdict.at)}.`,
+      `Waiting for verification.${verdict.approvedBy.length ? ` Approved so far by ${listInWords(verdict.approvedBy)}.` : ''}`,
+    verified: (verdict) => `**Verified** by ${listInWords(verdict.by)} on ${utcDay(verdict.at)}.`,
     auto: () =>
       "**Auto-verified**: the lane let this result skip a person's check, so nobody checked it.",
     sent_back: (verdict) =>
-      `**Sent back** by ${verdict.by} on ${day(verdict.at)}: ${oneLine(verdict.note, 300)}`,
+      `**Sent back** by ${verdict.by} on ${utcDay(verdict.at)}: ${oneLine(verdict.note, 300)}`,
     reopened: () => 'The work went back to the builder before its verification finished.'
   };
 
@@ -96,7 +93,7 @@ const checkLine = (check: RecordedCheck | null) => {
   if (!check) return '  - not checked';
   const who = `${check.name} ${CHECK_CHANNEL_LABELS[check.channel]}`;
   const evidence = check.evidence ? `. ${check.evidence}` : '';
-  return `  - ${CHECK_OUTCOME_LABELS[check.outcome]}: ${who}, ${day(check.at)}${evidence}`;
+  return `  - ${CHECK_OUTCOME_LABELS[check.outcome]}: ${who}, ${utcDay(check.at)}${evidence}`;
 };
 
 /**

@@ -1,4 +1,11 @@
-import { ROLES, can, managesEverywhere, withoutTrailingSlash, type Role } from '@officina/core';
+import {
+  ROLES,
+  can,
+  managesEverywhere,
+  utcMinute,
+  withoutTrailingSlash,
+  type Role
+} from '@officina/core';
 import {
   createInviteLink,
   createLoginLink,
@@ -172,14 +179,12 @@ export const inviteAgain = async (
   throw new TaskCommandError(`${result.name} has already signed in`);
 };
 
-const at = (date: Date) => `${date.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
-
 const linkUse = (link: MemberActivity['link']): string => {
   if (!link) return '-';
-  if (link.usedAt) return at(link.usedAt);
+  if (link.usedAt) return utcMinute(link.usedAt);
   return link.state === 'expired'
-    ? `expired ${at(link.expiresAt)}`
-    : `not yet (valid until ${at(link.expiresAt)})`;
+    ? `expired ${utcMinute(link.expiresAt)}`
+    : `not yet (valid until ${utcMinute(link.expiresAt)})`;
 };
 
 const table = (rows: readonly (readonly string[])[]): string => {
@@ -206,10 +211,10 @@ export const membersText = async (pool: Pool, input: { repo?: string | undefined
     ...members.map((member) => [
       member.name,
       member.role,
-      member.firstSignedInAt ? at(member.firstSignedInAt) : 'not yet',
-      member.link ? at(member.link.createdAt) : '-',
+      member.firstSignedInAt ? utcMinute(member.firstSignedInAt) : 'not yet',
+      member.link ? utcMinute(member.link.createdAt) : '-',
       linkUse(member.link),
-      member.lastSeenAt ? at(member.lastSeenAt) : '-',
+      member.lastSeenAt ? utcMinute(member.lastSeenAt) : '-',
       member.claudeConnected ? 'connected' : 'no'
     ])
   ]);
@@ -276,6 +281,6 @@ export const accessLogText = async (pool: Pool, input: { repo?: string | undefin
   if (events.length === 0) return 'No access events yet.';
   return table([
     ['WHEN', 'WHO', 'WHAT'],
-    ...events.map((event) => [at(event.at), event.member, event.text])
+    ...events.map((event) => [utcMinute(event.at), event.member, event.text])
   ]);
 };

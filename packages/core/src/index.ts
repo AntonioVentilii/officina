@@ -51,6 +51,7 @@ export * from './questions';
 export * from './steps';
 export * from './branches';
 export { escapeRegExp } from './escape-reg-exp';
+export * from './words';
 export * from './catalogs';
 export * from './checklist';
 export * from './usage';

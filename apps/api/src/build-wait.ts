@@ -1,12 +1,10 @@
-import { buildWait, type BuildWait, type Task } from '@officina/core';
+import { buildWait, listInWords, type BuildWait, type Task } from '@officina/core';
 import { buildLinksOf } from '@officina/db';
 import type { Pool } from 'pg';
 
 /** Tasks by number in words: "task 3", "task 3 and task 4", "task 3, task 4 and task 5". */
-export const tasksInWords = (numbers: readonly number[]): string => {
-  const named = numbers.map((number) => `task ${number}`);
-  return named.length < 2 ? named.join('') : `${named.slice(0, -1).join(', ')} and ${named.at(-1)}`;
-};
+export const tasksInWords = (numbers: readonly number[]): string =>
+  listInWords(numbers.map((number) => `task ${number}`));
 
 const mergedFirst = (numbers: readonly number[]): string =>
   `Builds once ${tasksInWords(numbers)} ${numbers.length > 1 ? 'are' : 'is'} merged`;

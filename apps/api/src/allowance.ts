@@ -1,4 +1,4 @@
-import type { Task } from '@officina/core';
+import { utcDay, type Task } from '@officina/core';
 import type { TaskEventRow } from '@officina/db';
 import { nameOf } from './labels';
 
@@ -25,4 +25,4 @@ export const allowanceView = (
 
 /** The allowance in force, in the words the CLI and the Claude connector write it. */
 export const allowanceText = (allowance: NonNullable<ReturnType<typeof allowanceView>>): string =>
-  `Size allowed for this task: up to ${allowance.lines} lines in the ${allowance.lane} lane, by ${allowance.by}${allowance.at ? ` on ${allowance.at.toISOString().slice(0, 10)}` : ''}. Every other task keeps the lane's limit.`;
+  `Size allowed for this task: up to ${allowance.lines} lines in the ${allowance.lane} lane, by ${allowance.by}${allowance.at ? ` on ${utcDay(allowance.at)}` : ''}. Every other task keeps the lane's limit.`;
