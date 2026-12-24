@@ -164,5 +164,6 @@ describe.skipIf(!url)('trial-role', () => {
     await expect(
       trialCommand(pool, deps, 'trial-role', { 'run-id': runId, tier: 'gpt' })
     ).rejects.toThrow('--tier is one of haiku, sonnet, opus');
+    await expect(trialCommand(pool, deps, 'trial-role', {})).rejects.toThrow('missing --run-id');
   });
 });

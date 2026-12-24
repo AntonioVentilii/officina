@@ -1,8 +1,7 @@
 import { MODEL_TIERS, ROLES, branchForTask, dollars } from '@officina/core';
-import { TRIAL_ROLES } from '@officina/engine';
+import { ROLE_TRIAL_BUDGET_CENTS, TRIAL_ROLES } from '@officina/engine';
 import { BY_RULE, MODEL_CHOICES } from './forced-model';
 import { INVITE_TTL_DAYS, SIGN_IN_TTL_MINUTES } from './people';
-import { ROLE_TRIAL_BUDGET_CENTS } from './trial';
 
 /** What the CLI takes, printed with `--help` and with every mistake in its arguments. */
 export const USAGE = `usage (on your machine, prefix with scripts/officina; on the server, with bun apps/api/src/cli.ts):

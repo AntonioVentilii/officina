@@ -33,6 +33,9 @@ import { TrialError, repoRefOf, runTrialSession, tokenProblems, type TrialGitHub
 export const TRIAL_ROLES = ['interviewer', 'chooser', 'reviewer_spec', 'learner'] as const;
 export type TrialRole = (typeof TRIAL_ROLES)[number];
 
+/** What a role trial may spend when it is given no budget: a small role's run costs cents. */
+export const ROLE_TRIAL_BUDGET_CENTS = 50;
+
 const isTrialRole = (role: string): role is TrialRole =>
   (TRIAL_ROLES as readonly string[]).includes(role);
 

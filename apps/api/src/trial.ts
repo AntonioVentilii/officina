@@ -8,6 +8,7 @@ import {
   tasksBuildingSince
 } from '@officina/db';
 import {
+  ROLE_TRIAL_BUDGET_CENTS,
   TrialError,
   firstBuildChoice,
   planRoleTrial,
@@ -34,6 +35,7 @@ import {
 } from '@officina/runner';
 import type { Pool } from 'pg';
 import { z } from 'zod';
+import { need, taskNumber } from './cli-flags';
 
 interface TrialBuildInput {
   readonly repo?: string | undefined;
@@ -131,16 +133,12 @@ export interface TrialFlags {
   readonly run?: boolean | undefined;
 }
 
-const required = (value: string | undefined, flag: string): string => {
-  if (!value) throw new TrialError(`missing --${flag}`);
-  return value;
-};
-
-const positive = (value: string, flag: string): number => {
-  const parsed = Number(value);
-  if (!Number.isInteger(parsed) || parsed < 1)
-    throw new TrialError(`--${flag} must be a positive whole number`);
-  return parsed;
+/** Which attempt at a build is replayed, the first when the flag is left out. */
+const attemptOf = (value: string | undefined): number => {
+  const attempt = Number(value ?? '1');
+  if (!Number.isInteger(attempt) || attempt < 1)
+    throw new TrialError('--attempt must be a positive whole number');
+  return attempt;
 };
 
 /** A dollar amount such as `0.50` or `8`, in whole cents, as a session budget takes it. */
@@ -151,9 +149,6 @@ const centsOf = (value: string): number => {
     throw new TrialError('--budget-usd must be a dollar amount of at least 0.01');
   return cents;
 };
-
-/** What a role trial may spend when `--budget-usd` is left out: a small role's run costs cents. */
-export const ROLE_TRIAL_BUDGET_CENTS = 50;
 
 const tierOf = (value: string | undefined) => {
   if (value === undefined) return null;
@@ -167,7 +162,7 @@ const roleTrialInput = async (
   flags: TrialFlags,
   models: TierModels
 ): Promise<RoleTrialInput> => {
-  const runId = required(flags['run-id'], 'run-id');
+  const runId = need(flags['run-id'], 'run-id');
   const run = z.uuid().safeParse(runId).success ? await loadRun(pool, runId) : null;
   if (!run) throw new TrialError(`run ${runId} not found`);
   const role = trialRoleOf(run);
@@ -224,15 +219,15 @@ export const trialCommand = async (
   flags: TrialFlags
 ): Promise<TrialPlan | TrialReport | RoleTrialPlan | RoleTrialReport | SessionMeasure> => {
   if (command === 'trial-measure') {
-    return measureSession(await readSession(deps.agents, required(flags.session, 'session')));
+    return measureSession(await readSession(deps.agents, need(flags.session, 'session')));
   }
   if (command === 'trial-role') return roleTrial(pool, deps, flags);
   const input = {
     repo: flags.repo,
-    number: positive(required(flags.number, 'number'), 'number'),
-    base: required(flags.base, 'base'),
-    attempt: positive(flags.attempt ?? '1', 'attempt'),
-    budgetCents: centsOf(required(flags['budget-usd'], 'budget-usd')),
+    number: taskNumber(need(flags.number, 'number'), 'number'),
+    base: need(flags.base, 'base'),
+    attempt: attemptOf(flags.attempt),
+    budgetCents: centsOf(need(flags['budget-usd'], 'budget-usd')),
     promptsDir: PROMPTS_DIR,
     models: await deps.models()
   };
