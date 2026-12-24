@@ -18,13 +18,16 @@
   const latest = $derived(latestChecks(view));
   const ok = $derived(latest.filter((check) => check?.outcome === 'ok').length);
 
-  let open = $state<number | null>(null);
+  let asked = $state<{ headSha: string | null; index: number } | null>(null);
+  // The item whose form is open. A new build brings a list of its own, and whoever may no longer
+  // check has nothing to record.
+  const open = $derived(view.canCheck && asked?.headSha === view.headSha ? asked.index : null);
   let outcome = $state('ok');
   let evidence = $state('');
   let busy = $state(false);
 
   const start = (index: number) => {
-    open = open === index ? null : index;
+    asked = open === index ? null : { headSha: view.headSha, index };
     outcome = latest[index]?.outcome ?? 'ok';
     evidence = '';
   };
@@ -35,7 +38,7 @@
     try {
       await post(path, { item: index + 1, outcome, evidence: evidence.trim() });
       // Another item's form may have been opened meanwhile, with something typed in it.
-      if (open === index) open = null;
+      if (open === index) asked = null;
       onchanged();
     } catch (error) {
       toasts.show('error', (error as Error).message);
