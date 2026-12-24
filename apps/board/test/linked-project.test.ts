@@ -1,11 +1,8 @@
 /// <reference types="bun" />
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import { browser, mountComponent } from './components';
+import { mountComponent } from './components';
 import { signedIn, taskDetail } from './fixtures';
 import { serve } from './served';
-
-// The board slides its cards into place, which jsdom has nothing to say about.
-Object.assign(browser.Element.prototype, { getAnimations: () => [] });
 
 const { page, visited } = await import('./app.svelte.ts');
 const { default: TaskPage } = await import('../src/routes/tasks/[number]/+page.svelte');
