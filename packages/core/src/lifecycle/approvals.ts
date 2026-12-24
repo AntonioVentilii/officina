@@ -99,7 +99,7 @@ export const discardProposal: Handler<'discard_proposal'> = (task, _command, act
 };
 
 export const requestChanges: Handler<'request_changes'> = (task, command, actor, context) => {
-  if (task.stage !== 'spec_review' && task.stage !== 'verifying') return fail('wrong_stage');
+  if (!isGate(task.stage)) return fail('wrong_stage');
   const member = memberFor(actor, context);
   // Sending the work back is for the people the gate's policy names, as approving it is.
   if (member === undefined || !canRequestChanges(task, context, member)) return fail('not_allowed');

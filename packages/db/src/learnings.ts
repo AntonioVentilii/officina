@@ -288,6 +288,9 @@ export const markLearningPullRequestsClosed = async (
     )
   ).rows.map((row) => row.id);
 
+/** How long after a task is done the learner still looks back at it. */
+const LOOK_BACK_WINDOW = '14 days';
+
 /** Done tasks the learner has not looked at yet, recent ones only. */
 export const listTasksAwaitingLearning = async (
   db: Queryable,
@@ -296,10 +299,10 @@ export const listTasksAwaitingLearning = async (
   (
     await db.query<{ id: string }>(
       `select t.id from tasks t
-       where t.project_id = $1 and t.stage = 'done' and t.updated_at > now() - interval '14 days'
+       where t.project_id = $1 and t.stage = 'done' and t.updated_at > now() - $2::interval
          and not exists (select 1 from runs r where r.task_id = t.id and r.agent_role = 'learner')
        order by t.updated_at`,
-      [projectId]
+      [projectId, LOOK_BACK_WINDOW]
     )
   ).rows.map((row) => row.id);
 
@@ -315,6 +318,9 @@ export const learnerHasLooked = async (db: Queryable, taskId: string): Promise<b
     ).rowCount
   );
 
+/** How many past learnings the learner is told of, the latest ones. */
+const PAST_LEARNINGS_TOLD = 40;
+
 /**
  * What the project has already learned or turned down, so the learner does not repeat it; with
  * `asOf`, only what was proposed by then, as a trial replaying a past look back reads it.
@@ -324,8 +330,8 @@ export const listRecentLearningTitles = async (db: Queryable, projectId: string,
     await db.query<{ title: string; status: LearningStatus; file: string }>(
       `select title, status, file from learnings
        where project_id = $1 and ($2::timestamptz is null or created_at <= $2)
-       order by created_at desc limit 40`,
-      [projectId, asOf ?? null]
+       order by created_at desc limit $3`,
+      [projectId, asOf ?? null, PAST_LEARNINGS_TOLD]
     )
   ).rows;
 
