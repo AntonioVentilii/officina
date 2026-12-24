@@ -2611,6 +2611,27 @@ describe.skipIf(!url)('board api', () => {
     }
   });
 
+  test("a member's new role reaches the boards open on their project", async () => {
+    const inviteTim = (role: string) =>
+      invite(pool, {
+        publicUrl: PUBLIC_URL,
+        email: 'tim@example.com',
+        name: 'Tim',
+        role,
+        domains: []
+      });
+    await inviteTim('maintainer');
+    const hub = await startRealtime({ connectionString: url!, pool, log: () => {} });
+    const next = nextEvent(hub);
+    try {
+      await inviteTim('contributor');
+      expect(await next.event).toEqual({ kind: 'members', projectId: seeded.projectId });
+    } finally {
+      next.unsubscribe();
+      await hub.close();
+    }
+  });
+
   test('a listening connection the database ends is opened again, and changes still arrive', async () => {
     const logged: string[] = [];
     const hub = await startRealtime({

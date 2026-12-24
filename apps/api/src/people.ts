@@ -1,5 +1,6 @@
 import { ROLES, can, managesEverywhere, type Role } from '@officina/core';
 import {
+  announceMemberChange,
   createInviteLink,
   createLoginLink,
   findMemberByEmail,
@@ -100,6 +101,7 @@ export const invite = async (
       detail: { role: input.role, project: (await loadProject(client, projectId))!.repo },
       actor: 'cli'
     });
+    await announceMemberChange(client, memberId);
     return createLoginLink(client, memberId, INVITE_TTL_MS);
   });
   return signInUrl(input.publicUrl, token);
