@@ -701,7 +701,9 @@ describe.skipIf(!url)('connector for Claude', () => {
       note: 'Cover Italian too.'
     });
     expect(changes.isError).toBe(false);
-    expect(changes.content[0]!.text).toStartWith('Changes requested; the agents work on it again.');
+    expect(changes.content[0]!.text).toStartWith(
+      'Changes requested: the task goes back with your note.'
+    );
     expect(await stageOf(taskId)).toBe('speccing');
     const requested = await pool.query(
       `select note from approvals where task_id = $1 and gate = 'spec_review' and decision = 'changes'`,

@@ -41,7 +41,7 @@ const REVIEW_ACTIONS: Readonly<
 const REVIEW_OUTCOMES: Readonly<Record<keyof typeof REVIEW_ACTIONS, string>> = {
   approve:
     "Approval proposed: it counts once you confirm it on the task's page on the board, with the approve button where it says it is your turn, and where you can also discard it.",
-  changes: 'Changes requested; the agents work on it again.',
+  changes: 'Changes requested: the task goes back with your note.',
   keep_whole: 'Kept as one task; the agents write one plan for it.'
 };
 
