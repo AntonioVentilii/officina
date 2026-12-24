@@ -114,12 +114,7 @@ describe('a trial build', () => {
 
   test('sends back a build that changed nothing, as a first round in production', async () => {
     const agents = createFakePort(() => [
-      toolUse({
-        outcome: 'unchanged',
-        reviewReply: 'Nothing to do.',
-        verified: [],
-        notVerified: []
-      }),
+      toolUse({ outcome: 'unchanged', why: 'Nothing to do.' }),
       toolUse(pushed),
       idle('end_turn')
     ]);
