@@ -1,6 +1,6 @@
 import { BUILD_ROLES } from '@officina/core';
 import type { Pool, PoolClient } from 'pg';
-import { RUN_IS_ACTIVE } from './run-status';
+import { RUN_IS_ACTIVE, RUN_WAS_APPLIED } from './run-status';
 
 /** A run failed outside its step, with the session the caller interrupts. */
 export interface StoppedRun {
@@ -67,6 +67,11 @@ export const markRunsPaused = async (client: PoolClient, taskId: string) => {
     [taskId, PAUSED_DURING_RUN]
   );
 };
+
+/** Whether the task took this run's result (`RUN_WAS_APPLIED`). */
+export const runWasApplied = async (client: PoolClient, runId: string): Promise<boolean> =>
+  ((await client.query(`select 1 from runs r where r.id = $1 and ${RUN_WAS_APPLIED}`, [runId]))
+    .rowCount ?? 0) > 0;
 
 /** Whether the run's task was paused while it was in progress, resumed since or not. */
 export const runWasPaused = async (client: PoolClient, runId: string): Promise<boolean> =>
