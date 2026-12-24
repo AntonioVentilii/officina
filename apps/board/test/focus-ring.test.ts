@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import { compile } from 'svelte/compiler';
+import { contrast } from './contrast';
 
 const read = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
 
@@ -32,18 +33,6 @@ const colour = (look: string, theme: string, value: string): string => {
   );
   if (!set) throw new Error(`${name} is not set in ${look}, ${theme}`);
   return colour(look, theme, set);
-};
-
-const luminance = (hex: string) => {
-  const [r = 0, g = 0, b = 0] = [1, 3, 5]
-    .map((at) => parseInt(hex.slice(at, at + 2), 16) / 255)
-    .map((part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
-
-const contrast = (a: string, b: string) => {
-  const [light = 0, dark = 0] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (light + 0.05) / (dark + 0.05);
 };
 
 const SIDEBAR = /<style>([\s\S]*)<\/style>/.exec(read('lib/components/Sidebar.svelte'))?.[1] ?? '';
