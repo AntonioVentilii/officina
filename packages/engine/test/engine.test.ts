@@ -704,6 +704,14 @@ describe.skipIf(!url)('engine', () => {
     expect((await runStatuses(taskId)).filter((run) => run.agent_role === 'reviewer_spec')).toEqual(
       [{ agent_role: 'reviewer_spec', status: 'failed' }]
     );
+    // The run says it too, for whoever reads the task's reviews later.
+    const recorded = await pool.query<{ error: string }>(
+      `select result->>'error' as error from runs where task_id = $1 and agent_role = 'reviewer_spec'`,
+      [taskId]
+    );
+    expect(recorded.rows).toEqual([
+      { error: 'the pull request head is not the head under review' }
+    ]);
   });
 
   test('each run is capped by its role, a build by its lane', async () => {

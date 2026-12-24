@@ -129,13 +129,15 @@ const outcomeOf = async (
 };
 
 /** A reviewer's pull request whose head is not the one Officina took in goes to a maintainer, unreviewed. */
-const refuseReviewHead = (step: Step, head: Extract<ReviewHead, { differingHead: object }>) =>
-  failAndBlock(
+const refuseReviewHead = (step: Step, head: Extract<ReviewHead, { differingHead: object }>) => {
+  const reason = 'the pull request head is not the head under review';
+  return failAndBlock(
     step,
-    { usage: NO_USAGE, result: { reviewHead: head } },
+    { usage: NO_USAGE, result: { error: reason, reviewHead: head } },
     `Pull request #${head.pullRequest} has head \`${head.differingHead.pullRequestHead}\`, not \`${head.differingHead.expected}\`, the head Officina took in for review, so the ${step.role} agent did not review it. Answer this question to check the head again and retry the review, or cancel the task.`,
-    'the pull request head is not the head under review'
+    reason
   );
+};
 
 /**
  * From the session to the applied result, for a run already claimed. `reported` hears what the
