@@ -350,6 +350,20 @@ describe.skipIf(!url)('board api', () => {
     expect(parent.actions).not.toContain('claim');
   });
 
+  test("a task is the owner's call only for what the owner must let through", async () => {
+    const cookie = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
+    await createTaskInVerifying(pool, seeded);
+    const guardsShown = async (guards: string) => {
+      await pool.query('update tasks set guards = $1', [guards]);
+      const path = `/api/projects/${seeded.projectId}/tasks/1`;
+      return (await json<TaskAnswer>(await call(cookie, path))).guards;
+    };
+    expect(await guardsShown('{confidential}')).toEqual([]);
+    expect(await guardsShown('{confidential,publishing}')).toEqual([
+      'publishing, deploying or making something public'
+    ]);
+  });
+
   test('a verifier records checks on the board, and the task page shows each with who and how', async () => {
     const cookie = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
     const taskId = await createTaskInVerifying(pool, seeded);
