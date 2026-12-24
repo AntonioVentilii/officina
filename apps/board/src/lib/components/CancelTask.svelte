@@ -25,7 +25,8 @@
         class="field"
         bind:value={actions.text}
         rows="2"
-        placeholder="Why is this cancelled?"></textarea>
+        placeholder="Why is this cancelled?"
+        aria-label="Why it is cancelled"></textarea>
       {#if actions.work}
         <Working work={actions.work} />
       {:else}

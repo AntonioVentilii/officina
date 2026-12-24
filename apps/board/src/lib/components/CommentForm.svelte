@@ -37,6 +37,7 @@
     bind:value={comment}
     rows="3"
     placeholder="Add a comment or context."
+    aria-label="Comment"
     onkeydown={(event) => {
       if (event.key === 'Enter' && (event.metaKey || event.ctrlKey))
         event.currentTarget.form?.requestSubmit();

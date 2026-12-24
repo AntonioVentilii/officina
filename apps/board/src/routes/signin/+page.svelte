@@ -94,7 +94,7 @@
         <a class="btn ghost" href={next}>Stay signed in</a>
       </div>
     {:else if status === 'failed'}
-      <p class="error">{message}</p>
+      <p class="error" role="alert">{message}</p>
       <p class="muted">Ask an owner for a new link.</p>
       {#if github}
         <a class="btn github" href={githubHref} data-sveltekit-reload> Sign in with GitHub </a>

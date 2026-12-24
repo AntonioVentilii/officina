@@ -62,8 +62,11 @@
           <span class="num">{index + 1}.</span>
           <span class="text">{item}</span>
           {#if view.canCheck}
-            <button class="link-button link" onclick={() => start(index)}
-              >{check ? 'Check again' : 'Check'}</button
+            <button
+              class="link-button link"
+              aria-label="{check ? 'Check again' : 'Check'}: {item}"
+              aria-expanded={open === index}
+              onclick={() => start(index)}>{check ? 'Check again' : 'Check'}</button
             >
           {/if}
         </div>
@@ -76,7 +79,7 @@
         </p>
         {#if open === index}
           <form onsubmit={(event) => record(event, index)}>
-            <div class="outcomes">
+            <div class="outcomes" role="radiogroup" aria-label="What you found">
               {#each view.outcomes as choice (choice.value)}
                 <label>
                   <input type="radio" bind:group={outcome} value={choice.value} />
@@ -90,6 +93,7 @@
               maxlength="300"
               required
               placeholder="How you checked it, and what is still open"
+              aria-label="How you checked it"
             />
             <div class="buttons">
               <button type="button" class="btn ghost" onclick={() => (open = null)}>Back</button>
@@ -109,8 +113,11 @@
       {#if locales.length > 1}
         <div class="locales">
           {#each locales as code (code)}
-            <button class="tab" class:on={code === shownLocale} onclick={() => (locale = code)}
-              >{code}</button
+            <button
+              class="tab"
+              class:on={code === shownLocale}
+              aria-pressed={code === shownLocale}
+              onclick={() => (locale = code)}>{code}</button
             >
           {/each}
         </div>

@@ -41,8 +41,8 @@
 </script>
 
 <div class="model">
-  <label for="task-{task.number}-model">Model</label>
   {#if forces}
+    <label for="task-{task.number}-model">Model</label>
     <select
       id="task-{task.number}-model"
       class="field"
@@ -56,7 +56,8 @@
       {/each}
     </select>
   {:else}
-    <span id="task-{task.number}-model"
+    <span class="name">Model</span>
+    <span
       >{task.forcedModel
         ? `${task.forcedModel.label} for every step, forced by a maintainer`
         : 'Chosen by rule for each step'}</span
@@ -79,7 +80,8 @@
     font-size: 13px;
   }
 
-  label {
+  label,
+  .name {
     font-weight: 600;
   }
 

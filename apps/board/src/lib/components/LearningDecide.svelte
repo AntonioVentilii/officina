@@ -82,6 +82,7 @@
         class="field"
         bind:value={note}
         placeholder="Why not? The learner avoids it from now on."
+        aria-label="Why it is rejected"
       />
       <button class="btn ghost" onclick={() => (rejecting = false)}>Back</button>
       <button class="btn" onclick={() => decide('reject')}><X size={14} />Reject</button>

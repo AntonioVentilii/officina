@@ -97,6 +97,7 @@
     {#if actions.mode === 'changes' || actions.mode === 'decline'}
       <form onsubmit={submitMode}>
         <textarea
+          aria-label={actions.mode === 'changes' ? 'What should change' : 'Why it is declined'}
           class="field"
           bind:value={actions.text}
           rows="4"
