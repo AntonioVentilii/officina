@@ -44,6 +44,21 @@ describe('what already failed on a commit', () => {
     expect(failures).toEqual(['GitHub Actions: failure', 'preview: error (Build crashed)']);
   });
 
+  test('a commit status past the thirtieth counts too', async () => {
+    const statuses = Array.from({ length: 31 }, (_, index) => ({
+      state: index === 30 ? 'failure' : 'success',
+      context: `check ${index + 1}`
+    }));
+    // GitHub's page of statuses holds 30 unless the call asks for more.
+    const get = async <T>(path: string): Promise<T> => {
+      const [route, query] = path.split('?');
+      if (!route!.endsWith('/status')) return { check_suites: [] } as T;
+      const size = Number(new URLSearchParams(query).get('per_page') ?? 30);
+      return { statuses: statuses.slice(0, size) } as T;
+    };
+    expect(await failuresOn(get, 'ViciApp/vici-app', commit)).toEqual(['check 31: failure']);
+  });
+
   test('still reads the check suites where the App may not read commit statuses yet', async () => {
     const forbidden = new GitHubError(
       403,

@@ -81,7 +81,7 @@ export const failuresOn = async (
     `/repos/${repo}/commits/${sha}/check-suites?per_page=100`
   );
   const statuses = await get<{ statuses?: CommitStatus[] }>(
-    `/repos/${repo}/commits/${sha}/status`
+    `/repos/${repo}/commits/${sha}/status?per_page=100`
   ).catch((error: unknown) => {
     if (error instanceof GitHubError && (error.status === 403 || error.status === 404))
       return { statuses: [] };
