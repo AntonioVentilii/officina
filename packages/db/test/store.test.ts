@@ -7,21 +7,23 @@ import {
   failOrphanedRuns,
   failStaleRuns,
   finishRun,
+  latestPush,
   loadTask,
   startRun
 } from '../src';
-import { PLAN, resetAndSeed } from './seed';
+import { PLAN, createReadyTask, resetAndSeed, type Seeded } from './seed';
 
 const url = process.env.TEST_DATABASE_URL;
 
 describe.skipIf(!url)('task store', () => {
   const pool = new Pool({ connectionString: url });
+  let seeded: Seeded;
   let projectId: string;
   let antonio: Actor;
   let antonioId: string;
 
   beforeEach(async () => {
-    const seeded = await resetAndSeed(pool);
+    seeded = await resetAndSeed(pool);
     projectId = seeded.projectId;
     antonioId = seeded.ownerId;
     antonio = seeded.owner;
@@ -195,6 +197,31 @@ describe.skipIf(!url)('task store', () => {
     expect(rows.rows).toEqual([
       { gate: 'spec_review', subject: 'spec:1', decision: 'changes', note: 'cover Italian too' }
     ]);
+  });
+
+  test('a push GitHub cut short is read back with the size it was recorded with', async () => {
+    const { id } = await createReadyTask(pool, seeded, 'Large change', copyPaths);
+    await apply(
+      id,
+      { type: 'dispatch', assignee: { kind: 'agent', role: 'builder' }, openInLane: 0 },
+      { kind: 'engine' }
+    );
+    await apply(
+      id,
+      {
+        type: 'push',
+        headSha: 'abc',
+        changedPaths: copyPaths,
+        addedPaths: [],
+        catalogPages: {},
+        diffLines: Number.MAX_SAFE_INTEGER
+      },
+      agent('builder')
+    );
+    expect(await latestPush(pool, id)).toEqual({
+      changedPaths: copyPaths,
+      diffLines: Number.MAX_SAFE_INTEGER
+    });
   });
 
   test('task numbers are sequential per project', async () => {

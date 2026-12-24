@@ -301,14 +301,17 @@ export const listProjectMemberProfiles = async (db: Queryable, projectId: string
     )
   ).rows;
 
-/** The paths and size of the task's latest push, as the engine read them from GitHub. */
+/**
+ * The paths and size of the task's latest push, as the engine read them from GitHub. The size is
+ * read as a float, since a change GitHub cut short is recorded as `Number.MAX_SAFE_INTEGER` lines.
+ */
 export const latestPush = async (
   db: Queryable,
   taskId: string
 ): Promise<{ changedPaths: string[]; diffLines: number } | null> =>
   (
     await db.query<{ changedPaths: string[]; diffLines: number }>(
-      `select payload->'changedPaths' as "changedPaths", (payload->>'diffLines')::int as "diffLines"
+      `select payload->'changedPaths' as "changedPaths", (payload->>'diffLines')::float8 as "diffLines"
        from task_events where task_id = $1 and type = 'pushed' order by id desc limit 1`,
       [taskId]
     )
