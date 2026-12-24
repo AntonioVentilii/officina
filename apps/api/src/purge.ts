@@ -29,7 +29,7 @@ const PURGES: readonly Purge[] = [
   },
   {
     run: async (pool) => rowsPurged(await purgeOldAccessEvents(pool)),
-    purged: 'access events older than a year purged',
+    purged: 'old access events purged',
     failed: 'access log purge failed'
   },
   {
