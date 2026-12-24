@@ -1,0 +1,88 @@
+/// <reference types="bun" />
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { drawn, mountComponent } from './components';
+import { proposedLearning, signedIn, taskDetail } from './fixtures';
+import { serve } from './served';
+
+const { default: ActionPanel } = await import('../src/lib/components/ActionPanel.svelte');
+const { default: LearningCard } = await import('../src/lib/components/LearningCard.svelte');
+const { board } = await import('../src/lib/state/board.svelte.ts');
+const { session } = await import('../src/lib/state/session.svelte.ts');
+
+const request = taskDetail({
+  stage: 'request',
+  waitingOn: { kind: 'agent', label: 'The interviewer reads it', me: false },
+  actions: ['submit']
+});
+const triaged = taskDetail({ actions: ['accept', 'decline'] });
+
+const { refresh } = board;
+let server: ReturnType<typeof serve>;
+/** Ends the reload under way: true when it landed, false when it failed or a newer one outran it. */
+let end: (landed: boolean) => void;
+const reload = () => new Promise<boolean>((resolve) => (end = resolve));
+
+beforeEach(() => {
+  server = serve(() => ({ stage: 'triage', rewriting: false }));
+  session.me = signedIn();
+  session.projectId = 'p1';
+  board.refresh = reload;
+});
+
+afterEach(() => {
+  server.restore();
+  session.me = null;
+  session.projectId = null;
+  board.refresh = refresh;
+});
+
+const submitted = async () => {
+  const view = await mountComponent(ActionPanel, {
+    task: request,
+    onchanged: reload,
+    onwatch: () => {}
+  });
+  await view.click('Submit as is');
+  return view;
+};
+
+const accepted = async () => {
+  const view = await mountComponent(LearningCard, { learning: proposedLearning() });
+  await view.click('Accept');
+  return view;
+};
+
+const workingOn = (view: { page: HTMLElement }) => view.page.querySelector('.working .said');
+
+describe('an action shown at work until a reload lands', () => {
+  test('gives the buttons back on a task a newer load replaced before its own reload answered', async () => {
+    const view = await submitted();
+    await view.update({ task: triaged });
+    expect(workingOn(view)?.textContent).toContain('Submitting');
+    end(false);
+    await drawn();
+    expect(workingOn(view)).toBeNull();
+    expect(view.page.querySelector('.controls')?.classList.contains('away')).toBe(false);
+    await view.close();
+  });
+
+  test('gives the buttons back on a learning a newer refresh replaced before its own answered', async () => {
+    const view = await accepted();
+    await view.update({ learning: proposedLearning() });
+    expect(workingOn(view)?.textContent).toContain('Accepting');
+    end(false);
+    await drawn();
+    expect(workingOn(view)).toBeNull();
+    await view.close();
+  });
+
+  test('stays when the reload failed, until a later one replaces the task', async () => {
+    const view = await submitted();
+    end(false);
+    await drawn();
+    expect(workingOn(view)?.textContent).toContain('Submitting');
+    await view.update({ task: triaged });
+    expect(workingOn(view)).toBeNull();
+    await view.close();
+  });
+});

@@ -9,6 +9,7 @@
   import { board } from '#lib/state/board.svelte.ts';
   import { session } from '#lib/state/session.svelte.ts';
   import { toasts } from '#lib/state/toasts.svelte.ts';
+  import { untilReloaded } from '#lib/state/until-reloaded.svelte.ts';
   import type { Learning, LearningDecision } from '#lib/types.ts';
   import type { SentDecision, Work } from '#lib/working.ts';
   import Working from './Working.svelte';
@@ -26,17 +27,10 @@
 
   let rejecting = $state(false);
   let note = $state('');
-  /**
-   * The learning as it stood when a refresh after the answer failed to land. That proves nothing
-   * about the claim, so the decision stays shown until a later refresh replaces the learning.
-   */
-  let heldOver = $state.raw<Learning | null>(null);
-
-  $effect(() => {
-    if (!heldOver || learning === heldOver) return;
-    heldOver = null;
-    sent = null;
-  });
+  const settle = untilReloaded(
+    () => learning,
+    () => (sent = null)
+  );
 
   const decide = async (decision: LearningDecision) => {
     if (!session.projectId || work) return;
@@ -68,8 +62,7 @@
     } finally {
       // Only a refresh that lands says whether the decision is still at work (an answer lost on the
       // way while the server goes on), so the buttons never come back before the API has spoken.
-      if (await board.refresh()) sent = null;
-      else heldOver = learning;
+      await settle(() => board.refresh());
     }
   };
 </script>
