@@ -832,13 +832,26 @@ describe.skipIf(!url)('engine', () => {
 
     const briefs = briefsFor(agents, 'spec');
     expect(briefs).toHaveLength(3);
-    expect(briefs[0]).not.toContain('sent back');
+    expect(briefs[0]).not.toContain('The plan before this one');
     expect(briefs[1]).toContain('Change the settings title.');
     expect(briefs[1]).toContain('Cover Italian too.');
     expect(briefs[2]).toContain('version 2');
     expect(briefs[2]).toContain('Say Preferences.');
     // The second version answered the first note.
     expect(briefs[2]).not.toContain('Cover Italian too.');
+  });
+
+  test('the plan people approved reaches the spec agent that has to split it', async () => {
+    const github = fakeGitHub({ diffLines: 2000 });
+    const agents = createFakePort(succeed);
+    const deps = { pool, github: github.port, agents, publicUrl: PUBLIC_URL };
+    const taskId = await taskInReady(github, agents);
+    await tick(deps, seeded.projectId);
+    const split = { type: 'answer', text: 'Option (a): Split', option: 'a' } as const;
+    await applyOrThrow(pool, taskId, split, seeded.owner);
+    expect((await loadTask(pool, taskId))?.task.stage).toBe('speccing');
+    await runAgentStep(deps, taskId, 'spec');
+    expect(briefsFor(agents, 'spec')[1]).toContain('Change the settings title.');
   });
 
   test("the spec agent's question is in the thread its next session reads", async () => {
