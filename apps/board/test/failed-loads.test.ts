@@ -9,6 +9,7 @@ const { default: NewRequest } = await import('../src/lib/components/NewRequest.s
 const { default: RunLog } = await import('../src/lib/components/RunLog.svelte');
 const { default: TaskDrawer } = await import('../src/lib/components/TaskDrawer.svelte');
 const { default: MembersPage } = await import('../src/routes/members/+page.svelte');
+const { default: SignInPage } = await import('../src/routes/signin/+page.svelte');
 const { live } = await import('../src/lib/state/live.svelte.ts');
 const { session } = await import('../src/lib/state/session.svelte.ts');
 
@@ -179,6 +180,40 @@ describe('a session that cannot be read again', () => {
     answer = () => refused(503, 'the database is away');
     await session.load();
     expect(session.status).toBe('error');
+  });
+});
+
+describe('a sign-in link', () => {
+  beforeEach(() => {
+    browser.history.replaceState(null, '', '/signin#token');
+  });
+
+  afterEach(() => {
+    browser.history.replaceState(null, '', '/');
+  });
+
+  test('that got no answer from the server can be used again', async () => {
+    answer = wordless;
+    const view = await mountComponent(SignInPage, {});
+    expect(view.page.querySelector('[role=alert]')?.textContent).toContain('502');
+    expect(view.page.textContent).not.toContain('Ask an owner for a new link');
+    answer = () => signedIn();
+    await view.click('Try again');
+    const sent = server.requests.filter(({ path }) => path === '/auth/redeem');
+    expect(sent.map(({ body }) => body)).toEqual([
+      { token: 'token', replace: false },
+      { token: 'token', replace: false }
+    ]);
+    expect(view.page.querySelector('[role=alert]')).toBeNull();
+    await view.close();
+  });
+
+  test('that was already used says to ask for a new one', async () => {
+    answer = () => refused(410, 'this sign-in link was already used or has expired');
+    const view = await mountComponent(SignInPage, {});
+    expect(view.page.textContent).toContain('already used');
+    expect(view.page.textContent).toContain('Ask an owner for a new link');
+    await view.close();
   });
 });
 

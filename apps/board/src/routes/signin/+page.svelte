@@ -16,7 +16,7 @@
       'This GitHub account is connected to another member: they need to disconnect it first.'
   };
 
-  let status = $state<'working' | 'no-link' | 'failed' | 'confirm'>('working');
+  let status = $state<'working' | 'no-link' | 'failed' | 'unanswered' | 'confirm'>('working');
   let message = $state('');
   let github = $state(false);
 
@@ -36,7 +36,7 @@
     }
   });
 
-  /** A link held back because it signs in someone other than who this browser is signed in as. */
+  /** A link not spent yet: it signs in someone else than this browser has, or got no answer. */
   let held = $state('');
 
   const spend = (token: string, replace: boolean) => {
@@ -56,8 +56,14 @@
           status = 'confirm';
           return;
         }
-        status = 'failed';
         message = error.message;
+        if (error instanceof ApiError && error.status < 500) {
+          status = 'failed';
+          return;
+        }
+        // The server was away, as during a restart: the link is still good, and only this page has it.
+        held = token;
+        status = 'unanswered';
       });
   };
 
@@ -95,6 +101,11 @@
       <div class="choices">
         <button class="btn primary" onclick={() => spend(held, true)}>Use this link</button>
         <a class="btn ghost" href={next}>Stay signed in</a>
+      </div>
+    {:else if status === 'unanswered'}
+      <p class="error" role="alert">{message}</p>
+      <div class="choices">
+        <button class="btn primary" onclick={() => spend(held, false)}>Try again</button>
       </div>
     {:else if status === 'failed'}
       <p class="error">{message}</p>
