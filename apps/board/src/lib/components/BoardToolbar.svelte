@@ -76,7 +76,8 @@
         {/each}
       </div>
     {/if}
-    {#if closedCount}
+    <!-- The choice outlives a switch of project, so where nothing is closed it can be undone too. -->
+    {#if closedCount || filter.showClosed}
       <button class="btn ghost sm" onclick={() => (filter.showClosed = !filter.showClosed)}>
         {filter.showClosed ? 'Hide' : 'Show'} closed ({closedCount})
       </button>
