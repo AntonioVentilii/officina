@@ -49,7 +49,7 @@
     </div>
   </section>
 {:else}
-  <section class="action-panel next github">
+  <section class="action-panel next github" class:mine={task.waitingOn.me && !actions.busy}>
     <div class="head">
       <GitMerge size={18} />
       <div class="grow">
