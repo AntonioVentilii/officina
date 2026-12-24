@@ -7,9 +7,9 @@ export interface TaskFailure {
 }
 
 /**
- * Runs one task's share of a scheduler pass for each task (or its id) in turn, each on its own: one that throws
- * is returned with its error and the tasks after it still run, so a single broken task never holds
- * up the rest of its project on every pass.
+ * Runs one task's share of a scheduler pass for each task, or its id, in turn, each on its own: one
+ * that throws is returned with its error and the tasks after it still run, so a single broken task
+ * never holds up the rest of its project on every pass.
  */
 export const eachTaskOnItsOwn = async <T extends string | { readonly id: string }>(
   tasks: readonly T[],
