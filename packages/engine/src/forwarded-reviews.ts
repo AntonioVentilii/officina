@@ -1,10 +1,10 @@
 import { ENGINE, errorText } from '@officina/core';
 import {
   appendTaskEvent,
-  forwardedReviewIds,
   hasEventSinceMerging,
   latestReviewReply,
   reviewsAnsweredAtMerging,
+  settledReviewIds,
   type UnansweredGitHubReview
 } from '@officina/db';
 import type { GitHubClient, RepoRef } from '@officina/github';
@@ -85,7 +85,8 @@ const answerForwardedReviews = async (
 
 /**
  * Resolves the pull request threads of the GitHub reviews that were sent back to the builder, once
- * per time the task reaches merging: by then the fixes were reviewed again and verified.
+ * per time the task reaches merging: by then the fixes were reviewed again and verified. A review
+ * that lands while the pass runs keeps its threads open for its own round.
  */
 const resolveForwardedThreads = async (
   pool: Pool,
@@ -93,7 +94,7 @@ const resolveForwardedThreads = async (
   input: PullRequestAt
 ) => {
   if (await hasEventSinceMerging(pool, input.taskId, ['github_threads_resolved'])) return;
-  const reviewIds = await forwardedReviewIds(pool, input.taskId);
+  const reviewIds = await settledReviewIds(pool, input.taskId);
   if (reviewIds.length === 0) return;
   const resolved = await github.resolveReviewThreads({
     ...input.ref,

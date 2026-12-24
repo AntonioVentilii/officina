@@ -3,6 +3,7 @@ import { appendTaskEvent, linkPullRequest } from '@officina/db';
 import { Pool } from 'pg';
 import { applyOrThrow, createTaskInVerifying, resetAndSeed, type Seeded } from '../../db/test/seed';
 import { finishVerifiedSpecs } from '../src';
+import { closeForwardedReviews } from '../src/forwarded-reviews';
 import { gitHubWith } from './fake-github';
 
 const url = process.env.TEST_DATABASE_URL;
@@ -22,10 +23,9 @@ describe.skipIf(!url)('the answer to a review left on GitHub', () => {
     await pool.end();
   });
 
-  test('that GitHub refuses is reported with the threads left open, and never holds the merge', async () => {
-    const taskId = await createTaskInVerifying(pool, seeded);
-    await linkPullRequest(pool, taskId, 42);
-    await appendTaskEvent(pool, {
+  /** A review with comments on the code, sent back to the builder. */
+  const recordReview = (taskId: string, githubReviewId: number) =>
+    appendTaskEvent(pool, {
       taskId,
       actor: { kind: 'engine' },
       type: 'review_recorded',
@@ -34,10 +34,15 @@ describe.skipIf(!url)('the answer to a review left on GitHub', () => {
         verdict: 'changes',
         notes: 'Typo.',
         by: 'copilot',
-        githubReviewId: 5,
+        githubReviewId,
         overviewOnly: false
       }
     });
+
+  test('that GitHub refuses is reported with the threads left open, and never holds the merge', async () => {
+    const taskId = await createTaskInVerifying(pool, seeded);
+    await linkPullRequest(pool, taskId, 42);
+    await recordReview(taskId, 5);
     await pool.query(
       `insert into runs (task_id, stage, runner, agent_role, agent_version, status, result)
        values ($1, 'building', 'managed_agents', 'builder', 1, 'succeeded', $2)`,
@@ -85,5 +90,30 @@ describe.skipIf(!url)('the answer to a review left on GitHub', () => {
       [taskId]
     );
     expect(rowCount).toBe(1);
+  });
+
+  test('closes only the threads of the reviews whose fix was verified', async () => {
+    const taskId = await createTaskInVerifying(pool, seeded);
+    await linkPullRequest(pool, taskId, 42);
+    await recordReview(taskId, 5);
+    await applyOrThrow(pool, taskId, { type: 'approve' }, seeded.owner);
+    const resolved: number[][] = [];
+    const github = gitHubWith({
+      resolveReviewThreads: async ({ reviewIds }) => {
+        resolved.push([...reviewIds]);
+        return reviewIds.length;
+      }
+    });
+    // It lands once the pass that closes the first is under way.
+    await recordReview(taskId, 6);
+    expect(
+      await closeForwardedReviews(pool, github, {
+        taskId,
+        ref: { installationId: 99, repo: 'ViciApp/vici-app' },
+        pullRequest: 42,
+        headSha: 'abc'
+      })
+    ).toEqual([]);
+    expect(resolved).toEqual([[5]]);
   });
 });

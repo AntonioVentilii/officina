@@ -1,6 +1,6 @@
 import { ENGINE } from '@officina/core';
 import type { Pool, PoolClient } from 'pg';
-import { forwardedReviewIds } from './github';
+import { forwardedReviewIds } from './review-answers';
 import { appendTaskEvent } from './task-history';
 
 /**

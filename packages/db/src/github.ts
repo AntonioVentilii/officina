@@ -220,20 +220,6 @@ export const expectedHead = async (db: Pool | PoolClient, taskId: string): Promi
     )
   ).rows[0]?.sha ?? null;
 
-/** The GitHub reviews that were ever sent back to the task's builder. */
-export const forwardedReviewIds = async (
-  db: Pool | PoolClient,
-  taskId: string
-): Promise<number[]> =>
-  (
-    await db.query<{ review_id: string }>(
-      `select distinct payload->>'githubReviewId' as review_id from task_events
-       where task_id = $1 and type = 'review_recorded' and payload->>'reviewer' = 'github'
-         and payload ? 'githubReviewId'`,
-      [taskId]
-    )
-  ).rows.map((row) => Number(row.review_id));
-
 /**
  * Whether the engine's auto-merge attempt for the task's latest handoff at merging is spent: one
  * failed (tried once, since it may have turned auto-merge on anyway), or one turned it on

@@ -82,3 +82,29 @@ export const latestReviewReply = async (pool: Pool | PoolClient, taskId: string)
       [taskId]
     )
   ).rows[0]?.reply ?? null;
+
+/** The GitHub reviews sent back to the task's builder, those whose event meets `condition`. */
+const reviewIdsWhere = async (
+  db: Pool | PoolClient,
+  taskId: string,
+  condition: string
+): Promise<number[]> =>
+  (
+    await db.query<{ review_id: string }>(
+      `select distinct payload->>'githubReviewId' as review_id from task_events
+       where task_id = $1 and type = 'review_recorded' and payload->>'reviewer' = 'github'
+         and payload ? 'githubReviewId' and ${condition}`,
+      [taskId]
+    )
+  ).rows.map((row) => Number(row.review_id));
+
+/** The GitHub reviews that were ever sent back to the task's builder. */
+export const forwardedReviewIds = (db: Pool | PoolClient, taskId: string): Promise<number[]> =>
+  reviewIdsWhere(db, taskId, 'true');
+
+/**
+ * Those of them whose fix is verified: recorded before the task last reached merging. One recorded
+ * since has just sent the work back, and nobody has looked at it yet.
+ */
+export const settledReviewIds = (db: Pool | PoolClient, taskId: string): Promise<number[]> =>
+  reviewIdsWhere(db, taskId, `id < ${sinceHandoff('$1')}`);
