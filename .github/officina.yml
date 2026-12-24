@@ -85,7 +85,8 @@ lanes:
       - '**/package.json'
       - 'bun.lock'
       - 'tsconfig.json'
-      # The quality gate (docs/ai/governance.md: limits only tighten)
+      # The quality gate (docs/ai/governance.md: limits only tighten). No suppressions file exists,
+      # and an agent may not add one.
       - 'eslint.config.js'
       - 'eslint-suppressions.json'
       - 'knip.jsonc'
