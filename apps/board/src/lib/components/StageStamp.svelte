@@ -4,14 +4,13 @@
   import { HUES } from '#lib/hues.ts';
   import { STAMP_LABELS, stampFor, type Stamp } from '#lib/stages.ts';
   import { look } from '#lib/state/look.svelte.ts';
-  import type { Stage } from '#lib/types.ts';
+  import type { Stage, TaskDetail } from '#lib/types.ts';
 
   interface Props {
-    number: number;
-    stage: Stage;
+    task: Pick<TaskDetail, 'number' | 'stage' | 'mergedEarly'>;
   }
 
-  let { number, stage }: Props = $props();
+  let { task }: Props = $props();
 
   // Fucina stamps a task when people say yes to its plan or its result, and when it ships, for
   // everyone who has it open: the move comes from whoever decided, here or anywhere else.
@@ -20,9 +19,10 @@
 
   $effect(() => {
     const before = last;
-    last = { number, stage };
-    if (!before || before.number !== number || untrack(() => look.current) !== 'fucina') return;
-    const kind = stampFor(before.stage, stage);
+    last = { number: task.number, stage: task.stage };
+    if (!before || before.number !== task.number || untrack(() => look.current) !== 'fucina')
+      return;
+    const kind = stampFor(before.stage, task);
     if (kind) stamp = { kind, at: Date.now() };
   });
 

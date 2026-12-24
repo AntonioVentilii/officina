@@ -56,10 +56,13 @@
     );
   };
 
-  const PLACEHOLDERS = {
-    changes: 'What should change? The agent works from exactly this.',
+  const placeholders = $derived({
+    changes:
+      gate === 'spec'
+        ? 'What should change? The plan is written again from exactly this.'
+        : 'What should change? Whoever builds it works from exactly this.',
     decline: 'Why is this declined? The requester sees it.'
-  };
+  });
 
   const submitMode = (event: SubmitEvent) => {
     event.preventDefault();
@@ -100,7 +103,7 @@
           class="field"
           bind:value={actions.text}
           rows="4"
-          placeholder={PLACEHOLDERS[actions.mode]}></textarea>
+          placeholder={placeholders[actions.mode]}></textarea>
         <div class="buttons">
           <button type="button" class="btn ghost" onclick={() => (actions.mode = null)}>Back</button
           >

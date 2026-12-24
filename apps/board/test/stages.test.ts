@@ -26,18 +26,25 @@ describe('stageHue', () => {
 });
 
 describe('stampFor', () => {
+  const stamped = (from: Stage, stage: Stage) => stampFor(from, { stage, mergedEarly: null });
+
   test('an approved plan, an accepted result and a shipped task are stamped', () => {
-    expect(stampFor('spec_review', 'ready')).toBe('approved');
-    expect(stampFor('spec_review', 'building')).toBe('approved');
-    expect(stampFor('verifying', 'merging')).toBe('accepted');
-    expect(stampFor('merging', 'done')).toBe('shipped');
+    expect(stamped('spec_review', 'ready')).toBe('approved');
+    expect(stamped('spec_review', 'building')).toBe('approved');
+    expect(stamped('verifying', 'merging')).toBe('accepted');
+    expect(stamped('merging', 'done')).toBe('shipped');
   });
 
   test('a plan or a result sent back, and every other move, stamps nothing', () => {
-    expect(stampFor('spec_review', 'speccing')).toBeNull();
-    expect(stampFor('verifying', 'building')).toBeNull();
-    expect(stampFor('building', 'reviewing')).toBeNull();
-    expect(stampFor('triage', 'declined')).toBeNull();
-    for (const stage of STAGES) expect(stampFor(stage, stage)).toBeNull();
+    expect(stamped('spec_review', 'speccing')).toBeNull();
+    expect(stamped('verifying', 'building')).toBeNull();
+    expect(stamped('building', 'reviewing')).toBeNull();
+    expect(stamped('triage', 'declined')).toBeNull();
+    for (const stage of STAGES) expect(stamped(stage, stage)).toBeNull();
+  });
+
+  test('a result merged before anyone checked it is not stamped as accepted when it is closed', () => {
+    const closed = { stage: 'done', mergedEarly: { text: 'Merged before verification' } } as const;
+    expect(stampFor('verifying', closed)).toBeNull();
   });
 });

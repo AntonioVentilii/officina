@@ -104,7 +104,9 @@
                 >{card.blocked && !card.paused ? card.blocked.question : card.waitingOn.label}</span
               >
               <MemberAvatar name={card.requester} size={20} />
-              <span class="age num" title="Waiting for">{since(card.stageSince, clock.now)}</span>
+              <span class="age num" title="Time in this stage"
+                >{since(card.stageSince, clock.now)}</span
+              >
             </a>
           </li>
         {/each}
