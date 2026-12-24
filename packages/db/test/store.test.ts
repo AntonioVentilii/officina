@@ -285,7 +285,7 @@ describe.skipIf(!url)('task store', () => {
     await finishRun(pool, stale, {
       status: 'succeeded',
       usage: { costCents: 7, tokens: null },
-      result: { late: true }
+      result: { error: 'GitHub answered 502', late: true }
     });
     const late = await pool.query<{ status: string; cost: number; result: unknown }>(
       'select status, list_cost_cents as cost, result from runs where id = $1',

@@ -90,9 +90,16 @@ export const runIsActive = async (client: PoolClient, runId: string): Promise<bo
     ])
   ).rowCount ?? 0) > 0;
 
-/** Records a run's validated result before it is applied, so it outlives a crash that follows. */
+/**
+ * Records a run's validated result before it is applied, so it outlives a crash that follows. Only
+ * while the run is in progress: one stopped meanwhile keeps the reason, and its result, which no
+ * longer applies, is added beside it when the step ends (`finishRun`).
+ */
 export const recordRunResult = async (pool: Pool, runId: string, result: unknown) => {
-  await pool.query('update runs set result = $2 where id = $1', [runId, runJson(result)]);
+  await pool.query(`update runs set result = $2 where id = $1 and status ${RUN_IS_ACTIVE}`, [
+    runId,
+    runJson(result)
+  ]);
 };
 
 /** The task event a developer's hand-in records, with the build it handed in as its payload. */
@@ -199,7 +206,7 @@ export const finishRun = async (
     `update runs set list_cost_cents = $3, input_tokens = $5, output_tokens = $6,
        cache_read_tokens = $7, cache_write_tokens = $8,
        status = case when status ${RUN_IS_ACTIVE} then $2 else status end,
-       result = case when status ${RUN_IS_ACTIVE} then $4::jsonb else coalesce(result, '{}'::jsonb) || $4::jsonb end,
+       result = case when status ${RUN_IS_ACTIVE} then $4::jsonb else $4::jsonb || coalesce(result, '{}'::jsonb) end,
        finished_at = case when status ${RUN_IS_ACTIVE} then now() else finished_at end
      where id = $1`,
     [
