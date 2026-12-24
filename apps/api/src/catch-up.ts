@@ -55,14 +55,14 @@ const catchUpPullRequest = async (pool: Pool, github: PullRequestReader, taskId:
 };
 
 /**
- * Catches up a pull request merged or closed whose webhook never arrived (a deploy restart, a
- * handler error): GitHub redelivers only when a person asks, and the task would wait forever for
- * a pull request that is gone. It reads the pull request of each task from building up to merging
- * and applies what the webhook would have, which is also how a merge Officina made straight away
- * (`mergeWhenReady` answering `merged`) reaches its task. A merge before the task reached merging
- * is recorded and holds the task for a person, after which its pull request is not read again.
- * Each task is tried on its own; the failures are returned for the log and tried again on the next
- * pass.
+ * Catches up a pull request merged or closed whose webhook never landed. A failed delivery is asked
+ * for again (`createDeliveryCatchUp`), but only within its window and attempts, and past them the
+ * task would wait forever for a pull request that is gone. It reads the pull request of each task
+ * from building up to merging and applies what the webhook would have, which is also how a merge
+ * Officina made straight away (`mergeWhenReady` answering `merged`) reaches its task. A merge
+ * before the task reached merging is recorded and holds the task for a person, after which its pull
+ * request is not read again. Each task is tried on its own; the failures are returned for the log
+ * and tried again on the next pass.
  */
 export const catchUpPullRequests = async (
   pool: Pool,
