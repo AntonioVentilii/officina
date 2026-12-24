@@ -7,8 +7,10 @@ import { serve } from './served';
 import type { Run } from '../src/lib/types';
 
 const { default: LearningDecide } = await import('../src/lib/components/LearningDecide.svelte');
+const { default: RunLog } = await import('../src/lib/components/RunLog.svelte');
 const { default: RunRow } = await import('../src/lib/components/RunRow.svelte');
 const { default: TaskDrawer } = await import('../src/lib/components/TaskDrawer.svelte');
+const { default: ConnectPage } = await import('../src/routes/connect/+page.svelte');
 const { session } = await import('../src/lib/state/session.svelte.ts');
 
 type View = Awaited<ReturnType<typeof mountComponent>>;
@@ -125,6 +127,19 @@ describe('what a screen reader reads', () => {
     await view.click('Plan');
     expect(chosen(view)).toEqual({ v1: 'false', v2: 'true' });
     await view.close();
+  });
+
+  test('a task, a log and the connected apps say that they are loading', async () => {
+    server.restore();
+    server = serve(() => new Promise(() => {}));
+    for (const waiting of [
+      await mountComponent(TaskDrawer, { number: 1 }),
+      await mountComponent(RunLog, { run }),
+      await mountComponent(ConnectPage, {})
+    ]) {
+      expect(waiting.page.querySelector('[role=img][aria-label=Loading]')).not.toBeNull();
+      await waiting.close();
+    }
   });
 
   test('the note of a rejection has a name', async () => {
