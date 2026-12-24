@@ -54,7 +54,8 @@ import {
   applyOrThrow,
   createTaskInMerging,
   resetAndSeed,
-  type Seeded
+  type Seeded,
+  pushOf
 } from '../../db/test/seed';
 import { createFakePort, idle, toolUse, type ScriptItem } from '../../runner/test/fake-port';
 import {
@@ -929,19 +930,7 @@ describe.skipIf(!url)('engine', () => {
     const id = task.id;
     const engine = { kind: 'engine' } as const;
     const pushAndReview = async (headSha: string) => {
-      await applyOrThrow(
-        pool,
-        id,
-        {
-          type: 'push',
-          headSha,
-          changedPaths: [COPY],
-          addedPaths: [],
-          catalogPages: {},
-          diffLines: 4
-        },
-        agent('builder')
-      );
+      await applyOrThrow(pool, id, pushOf(headSha, [COPY], 4), agent('builder'));
       for (const role of ['reviewer_spec', 'reviewer_correctness'] as const)
         await applyOrThrow(
           pool,
@@ -1577,19 +1566,7 @@ describe.skipIf(!url)('engine', () => {
     await applyOrThrow(pool, taken, { type: 'claim' }, seeded.owner);
     await applyOrThrow(pool, handedIn, { type: 'claim' }, seeded.owner);
     // Handed in before the scheduler's next pass: the member's build is in review already.
-    await applyOrThrow(
-      pool,
-      handedIn,
-      {
-        type: 'push',
-        headSha: 'dev1',
-        changedPaths: ['src/app.ts'],
-        addedPaths: [],
-        catalogPages: {},
-        diffLines: 3
-      },
-      seeded.owner
-    );
+    await applyOrThrow(pool, handedIn, pushOf('dev1', ['src/app.ts'], 3), seeded.owner);
     expect((await loadTask(pool, handedIn))?.task.stage).toBe('reviewing');
 
     expect((await failTakenOverRuns(pool)).sort((a, b) => a.id.localeCompare(b.id))).toEqual(
@@ -3777,14 +3754,7 @@ describe.skipIf(!url)('engine', () => {
         await applyOrThrow(
           pool,
           taskId,
-          {
-            type: 'outside_push',
-            headSha: 'sha2',
-            changedPaths: [COPY],
-            addedPaths: [],
-            catalogPages: {},
-            diffLines: 3
-          },
+          { ...pushOf('sha2', [COPY], 3), type: 'outside_push' },
           { kind: 'engine' }
         );
       },

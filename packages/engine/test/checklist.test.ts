@@ -9,7 +9,8 @@ import {
   createTaskInVerifying,
   recordChooserChecklist,
   resetAndSeed,
-  type Seeded
+  type Seeded,
+  pushOf
 } from '../../db/test/seed';
 import {
   checklistComment,
@@ -241,14 +242,7 @@ describe.skipIf(!url)('checklist comment on the pull request', () => {
     await applyOrThrow(
       pool,
       taskId,
-      {
-        type: 'push',
-        headSha: 'def',
-        changedPaths: ['src/lib/constants/messages/en.ts'],
-        addedPaths: [],
-        catalogPages: {},
-        diffLines: 4
-      },
+      pushOf('def', ['src/lib/constants/messages/en.ts'], 4),
       agent('builder')
     );
     for (const reviewer of ['reviewer_spec', 'reviewer_correctness'] as const)

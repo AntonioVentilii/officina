@@ -10,7 +10,7 @@ import {
   loadTask,
   startRun
 } from '../src';
-import { PLAN, agent, applyOrThrow, resetAndSeed } from './seed';
+import { PLAN, agent, applyOrThrow, resetAndSeed, pushOf } from './seed';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -62,18 +62,7 @@ describe.skipIf(!url)('task store', () => {
       },
       engine
     );
-    await apply(
-      id,
-      {
-        type: 'push',
-        headSha: 'abc',
-        changedPaths: copyPaths,
-        addedPaths: [],
-        catalogPages: {},
-        diffLines: 4
-      },
-      agent('builder')
-    );
+    await apply(id, pushOf('abc', copyPaths, 4), agent('builder'));
     await apply(id, { type: 'review', verdict: 'approve', notes: 'ok' }, agent('reviewer_spec'));
     await apply(
       id,

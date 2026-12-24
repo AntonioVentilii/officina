@@ -28,7 +28,8 @@ import {
   PLAN,
   recordChooserChecklist,
   resetAndSeed,
-  type Seeded
+  type Seeded,
+  pushOf
 } from '../../../packages/db/test/seed';
 import { backendPid, untilWaitingOn } from '../../../packages/db/test/locks';
 import { createApp } from '../src/app';
@@ -1384,17 +1385,7 @@ describe.skipIf(!url)('board api', () => {
       [{ type: 'plan_approval', userVisible: false, plan: PLAN }, { kind: 'engine' }],
       [{ type: 'approve' }, asOwner],
       [{ type: 'claim' }, asOwner],
-      [
-        {
-          type: 'push',
-          headSha: 'port',
-          changedPaths: room,
-          addedPaths: [],
-          catalogPages: {},
-          diffLines: 2449
-        },
-        asOwner
-      ]
+      [pushOf('port', room, 2449), asOwner]
     ] as const)
       await applyCommand(pool, { taskId, command, actor });
 

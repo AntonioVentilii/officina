@@ -7,10 +7,10 @@ import {
   type ProposedSplit
 } from '@officina/core';
 import type { Pool } from 'pg';
-import { asAgent as agent, CONFIG_YAML, PLAN } from '../../core/test/fixtures';
+import { asAgent as agent, CONFIG_YAML, PLAN, pushOf } from '../../core/test/fixtures';
 import { applyCommand, createTask, insertLearnings, migrate, saveSpecVersion } from '../src';
 
-export { agent, PLAN };
+export { agent, PLAN, pushOf };
 
 export interface Seeded {
   readonly projectId: string;
@@ -171,19 +171,7 @@ export const createTaskInReviewing = async (pool: Pool, seeded: Seeded): Promise
     },
     ENGINE
   );
-  await applyOrThrow(
-    pool,
-    id,
-    {
-      type: 'push',
-      headSha: 'abc',
-      changedPaths: paths,
-      addedPaths: [],
-      catalogPages: {},
-      diffLines: 4
-    },
-    agent('builder')
-  );
+  await applyOrThrow(pool, id, pushOf('abc', paths, 4), agent('builder'));
   return id;
 };
 

@@ -17,7 +17,8 @@ import {
   applyOrThrow,
   createReadyTask,
   resetAndSeed,
-  type Seeded
+  type Seeded,
+  pushOf
 } from '../../../packages/db/test/seed';
 import { gitHubWith } from '../../../packages/engine/test/fake-github';
 import { inviteAs, memberIdByEmail } from './members';
@@ -340,19 +341,7 @@ describe.skipIf(!url)('task commands', () => {
   test('task show offers to allow an oversized change, and task answer grants it for the task', async () => {
     const taskId = await claimedBuild();
     const push = (headSha: string, diffLines: number) =>
-      applyOrThrow(
-        pool,
-        taskId,
-        {
-          type: 'push',
-          headSha,
-          changedPaths: [COPY],
-          addedPaths: [],
-          catalogPages: {},
-          diffLines
-        },
-        seeded.owner
-      );
+      applyOrThrow(pool, taskId, pushOf(headSha, [COPY], diffLines), seeded.owner);
     await push('big', 700);
     const held = await describeTask(pool, { number: 1 });
     expect(held).toContain('(c) Allow 700 lines for this task');
@@ -381,14 +370,7 @@ describe.skipIf(!url)('task commands', () => {
     await applyOrThrow(
       pool,
       taskId,
-      {
-        type: 'outside_push',
-        headSha: 'wider',
-        changedPaths: [COPY, 'src/routes/+page.svelte'],
-        addedPaths: [],
-        catalogPages: {},
-        diffLines: 700
-      },
+      { ...pushOf('wider', [COPY, 'src/routes/+page.svelte'], 700), type: 'outside_push' },
       { kind: 'engine' }
     );
     expect(await describeTask(pool, { number: 1 })).not.toContain('Size allowed');

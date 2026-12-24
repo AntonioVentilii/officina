@@ -24,7 +24,8 @@ import {
   createTaskInVerifying,
   recordChooserChecklist,
   resetAndSeed,
-  type Seeded
+  type Seeded,
+  pushOf
 } from '../../../packages/db/test/seed';
 import { gitHubWith } from '../../../packages/engine/test/fake-github';
 import { createApp } from '../src/app';
@@ -1443,19 +1444,7 @@ describe.skipIf(!url)('connector for Claude', () => {
     );
     await applyOrThrow(pool, taskId, { type: 'approve' }, seeded.owner);
     await applyOrThrow(pool, taskId, { type: 'claim' }, seeded.owner);
-    await applyOrThrow(
-      pool,
-      taskId,
-      {
-        type: 'push',
-        headSha: 'big',
-        changedPaths: page,
-        addedPaths: [],
-        catalogPages: {},
-        diffLines: 2449
-      },
-      seeded.owner
-    );
+    await applyOrThrow(pool, taskId, pushOf('big', page, 2449), seeded.owner);
 
     const held = (await tool(token, 'show_task', { number: 1 })).content[0]!.text;
     expect(held).toContain(

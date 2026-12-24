@@ -10,7 +10,7 @@ import {
 } from '@officina/db';
 import { RUNNER_ROLES } from '@officina/runner';
 import { Pool } from 'pg';
-import { PLAN, applyOrThrow, resetAndSeed, type Seeded } from '../../db/test/seed';
+import { PLAN, applyOrThrow, resetAndSeed, type Seeded, pushOf } from '../../db/test/seed';
 import { createFakePort, idle, toolUse } from '../../runner/test/fake-port';
 import { collectDueSteps, ensureOnboarding, runAgentStep } from '../src';
 import { PUBLIC_URL, gitHubWith } from './fake-github';
@@ -170,19 +170,11 @@ describe.skipIf(!url)('onboarding', () => {
     // The gate never holds the onboarding task itself: its push, reviews, check and merge go
     // through like any other task's, and the merge is what releases the request.
     const engine = { kind: 'engine' as const };
-    await applyOrThrow(
-      pool,
-      onboardingId,
-      {
-        type: 'push',
-        headSha: 'abc',
-        changedPaths: DOCS,
-        addedPaths: [],
-        catalogPages: {},
-        diffLines: 200
-      },
-      { kind: 'agent', role: 'onboarder', version: 1 }
-    );
+    await applyOrThrow(pool, onboardingId, pushOf('abc', DOCS, 200), {
+      kind: 'agent',
+      role: 'onboarder',
+      version: 1
+    });
     for (const role of ['reviewer_spec', 'reviewer_correctness'] as const)
       await applyOrThrow(
         pool,
@@ -218,19 +210,11 @@ describe.skipIf(!url)('onboarding', () => {
     expect(pass.dispatched).toEqual([]);
     expect(pass.due).toContainEqual({ taskId: requestId, role: 'builder' });
     expect((await loadTask(pool, later))?.task.stage).toBe('ready');
-    await applyOrThrow(
-      pool,
-      requestId,
-      {
-        type: 'push',
-        headSha: 'abc',
-        changedPaths: ['src/routes/+page.svelte'],
-        addedPaths: [],
-        catalogPages: {},
-        diffLines: 20
-      },
-      { kind: 'agent', role: 'builder', version: 1 }
-    );
+    await applyOrThrow(pool, requestId, pushOf('abc', ['src/routes/+page.svelte'], 20), {
+      kind: 'agent',
+      role: 'builder',
+      version: 1
+    });
     expect((await loadTask(pool, requestId))?.task.stage).toBe('reviewing');
     expect(onboardingNumber).toBe(2);
   });
