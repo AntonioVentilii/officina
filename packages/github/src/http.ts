@@ -99,7 +99,8 @@ export const githubRequestPage = async <T>(
     throw new GitHubError(
       response.status,
       path,
-      text.slice(0, 300),
+      // Cut in the middle of a character, it could not be stored in the database.
+      text.slice(0, 300).toWellFormed(),
       rateLimitResetAt(response.status, response.headers, (init.now ?? Date.now)())
     );
   return {
