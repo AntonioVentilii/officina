@@ -5,6 +5,7 @@ import {
   HAND_IN_LEASE,
   loadBoardTask,
   loadTask,
+  recordSpecStatus,
   setProjectRole,
   startRun,
   upsertMember
@@ -525,6 +526,26 @@ describe.skipIf(!url)('a developer hands in a build', () => {
     expect(await build.events('pushed')).toBe(1);
     expect(await build.events('ci_failed')).toBe(1);
     expect((await loadTask(pool, build.taskId))?.task.fixRounds).toBe(fixRounds);
+  });
+
+  test("nor when Officina's status commit stands on the branch for what was handed in", async () => {
+    const build = await claimedBuild();
+    const github = fakeGitHub(0, ['CI: failure']);
+    await build.handIn(github.port);
+    await recordSpecStatus(pool, build.taskId, {
+      status: 'In progress (#7)',
+      commitSha: 'status1',
+      parentSha: 'dev1'
+    });
+    const onStatus = {
+      ...github.port,
+      pushFacts: async (...of: Parameters<typeof github.port.pushFacts>) => ({
+        ...(await github.port.pushFacts(...of)),
+        headSha: 'status1'
+      })
+    };
+    expect(await build.handIn(onStatus)).toMatchObject({ ok: true, stage: 'building' });
+    expect(await build.events('pushed')).toBe(1);
   });
 
   test('a hand-in retried after its pull request failed to open still goes back for red checks', async () => {

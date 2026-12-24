@@ -11,6 +11,7 @@ import {
   appendTaskEvent,
   applyCommand,
   claimHandIn,
+  expectedHead,
   HAND_IN_EVENT,
   holdHandIn,
   loadProjectMember,
@@ -107,12 +108,13 @@ const stageAfterChecks = async (
  * its red checks sent it back changes nothing.
  */
 const sentBackRed = async (
-  github: HandInPort,
+  { pool, github }: { readonly pool: Pool; readonly github: HandInPort },
   input: ChecksInput & { readonly task: Task; readonly memberId: string; readonly head: string }
 ): Promise<boolean> =>
   input.task.stage === 'building' &&
   theirs(input.task, input.memberId) &&
-  input.task.headSha === input.head &&
+  // Officina's own status commit may stand on the branch for the head it holds.
+  (await expectedHead(pool, input.taskId)) === input.head &&
   (await github.failedChecks({ ...input.ref, sha: input.head, branch: input.branch })).length > 0;
 
 type Source = Extract<Awaited<ReturnType<typeof handInSource>>, { ok: true }>;
@@ -207,7 +209,7 @@ const handInClaimed = async (
     catalogs: config.docs.standards.catalogs
   });
   const pushed = { task: context.task, memberId: input.memberId, head: facts.headSha };
-  if (await sentBackRed(deps.github, { ...checks, ...pushed })) {
+  if (await sentBackRed(deps, { ...checks, ...pushed })) {
     return { ok: true, stage: context.task.stage, pullRequest: context.pullRequest };
   }
   if (!(await held())) return TAKEN_OVER;
