@@ -15,6 +15,10 @@ export interface RefSnapshot {
   readonly tags: Readonly<Record<string, string>>;
 }
 
+/** GitHub's answer for a sha it does not hold as the kind of object asked for. */
+const isUnknownObject = (error: unknown): boolean =>
+  error instanceof GitHubError && (error.status === 404 || error.status === 422);
+
 /** The repository's branches and tags: where they point, who moved them, and a new branch. */
 export const createRefCalls = ({ now, request, installationToken }: AppAuth) => {
   const defaultBranch = async (ref: RepoRef): Promise<string> => {
@@ -94,9 +98,25 @@ export const createRefCalls = ({ now, request, installationToken }: AppAuth) => 
     );
   };
 
+  /** What an annotated tag's own object points at, or `null` when the sha is not such an object. */
+  const taggedBy = async (ref: RepoRef & { readonly sha: string }): Promise<string | null> => {
+    const token = await installationToken(ref, { contents: 'read' });
+    try {
+      const tag = await request<{ object: { sha: string } }>(
+        `/repos/${ref.repo}/git/tags/${ref.sha}`,
+        { token }
+      );
+      return tag.object.sha;
+    } catch (error) {
+      if (isUnknownObject(error)) return null;
+      throw error;
+    }
+  };
+
   /**
-   * Whether a commit is already on a branch: the branch is that commit or descends from it. A sha
-   * GitHub does not know as a commit counts as not on it.
+   * Whether a commit is already on a branch: the branch is that commit or descends from it. An
+   * annotated tag's sha names its own object, which GitHub's compare does not know, so it counts as
+   * the commit it points at. Any other sha GitHub does not know as a commit counts as not on it.
    */
   const isOnBranch = async (
     ref: RepoRef & { readonly sha: string; readonly branch: string }
@@ -109,11 +129,10 @@ export const createRefCalls = ({ now, request, installationToken }: AppAuth) => 
       );
       return comparison.status === 'identical' || comparison.status === 'ahead';
     } catch (error) {
-      if (error instanceof GitHubError && (error.status === 404 || error.status === 422)) {
-        return false;
-      }
-      throw error;
+      if (!isUnknownObject(error)) throw error;
     }
+    const tagged = await taggedBy(ref);
+    return tagged !== null && isOnBranch({ ...ref, sha: tagged });
   };
 
   /**
