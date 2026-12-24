@@ -11,7 +11,7 @@ import {
   openSplitSubtasks
 } from '@officina/db';
 import type { Pool, PoolClient } from 'pg';
-import { ERROR_TEXT, TaskCommandError } from './task-errors';
+import { refusedCommand, TaskCommandError } from './task-errors';
 import { actorOf, resolveTarget, type ProjectActor, type Target } from './task-target';
 
 export type TaskAction =
@@ -154,7 +154,7 @@ export const actOnTaskAs = async (
   const { projectId } = input;
   const actor = actorOf(input);
   const taskId = await findTaskIdByNumber(pool, projectId, input.number);
-  if (!taskId) throw new TaskCommandError(`task #${input.number} not found`);
+  if (!taskId) throw new TaskCommandError(`task #${input.number} not found`, 404);
   const { action, expectedVersion } = await resolveAnswer(pool, taskId, input.action);
   const result = await inTransaction(pool, async (client) => {
     // Approving a split links its sub-tasks under the task's row lock, so the project's link
@@ -177,7 +177,7 @@ export const actOnTaskAs = async (
       }
     });
   });
-  if (!result.ok) throw new TaskCommandError(ERROR_TEXT[result.error]);
+  if (!result.ok) throw refusedCommand(result.error);
   const recorded = result.events.find((event) => event.type === 'approval_recorded');
   return {
     stage: result.task.stage,

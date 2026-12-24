@@ -104,7 +104,7 @@ const acceptIntoPullRequest = async (
 ): Promise<OpenedLearning | null> => {
   const { learning } = claimed;
   if (learning.rewrite) throw new TaskCommandError(REWRITE_BLOCKS[learning.rewrite]);
-  if (!github) throw new TaskCommandError('the GitHub App is not configured');
+  if (!github) throw new TaskCommandError('the GitHub App is not configured', 503);
   const mark = await markAcceptAttempt(pool, {
     id: learning.id,
     claim: claimed.claim,
@@ -171,7 +171,7 @@ interface DecisionInput {
  * read, never one rewritten since.
  */
 const decidable = (learning: LearningRow | null, input: DecisionInput): LearningRow => {
-  if (!learning) throw new TaskCommandError('learning not found');
+  if (!learning) throw new TaskCommandError('learning not found', 404);
   if (learning.status !== 'proposed')
     throw new TaskCommandError('this learning was already decided');
   if (input.decision === 'accept' && learning.duplicateOf)
@@ -278,7 +278,7 @@ export const decide = async (
   input: DecisionInput
 ): Promise<LearningRow> => {
   if (!can(target, 'decide_learnings'))
-    throw new TaskCommandError('only maintainers and owners decide on learnings');
+    throw new TaskCommandError('only maintainers and owners decide on learnings', 403);
   const claimed = await claimDecision(pool, target, input);
   try {
     return await decideClaimed(

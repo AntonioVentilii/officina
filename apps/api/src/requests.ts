@@ -19,7 +19,7 @@ import {
   nameRequestedTask
 } from '@officina/db';
 import type { Pool, PoolClient } from 'pg';
-import { ERROR_TEXT, TaskCommandError } from './task-errors';
+import { refusedCommand, TaskCommandError } from './task-errors';
 import { actorOf, resolveTarget, type ProjectActor, type Target } from './task-target';
 
 interface RequestInput {
@@ -96,7 +96,7 @@ export const createRequestAs = async (
       command: { type: 'submit_request' },
       actor
     });
-    if (!submitted.ok) throw new TaskCommandError(ERROR_TEXT[submitted.error]);
+    if (!submitted.ok) throw refusedCommand(submitted.error);
     return submitted.task;
   });
   const { number } = (await loadTaskContext(pool, opened.id))!;
