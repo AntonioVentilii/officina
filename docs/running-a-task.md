@@ -56,8 +56,9 @@ command.
 
 Two moments wait on a person instead of an agent. When an agent finds that the task needs something
 agents cannot do or decide (a domain, a secret, a new host, an account, access, publishing somewhere
-new), the task is handed to the owner or a maintainer with the list of what is needed; `task answer`
-resumes it. When the plan says a person must build it (or the lane forbids agents), it waits in
+new), the task is handed to whoever can provide it, with the list of what is needed: the owner or a
+maintainer, or the holders of the `product` domain for a business or product decision. `task answer`
+resumes it, once each part is answered when it needs both, or at once when an owner answers. When the plan says a person must build it (or the lane forbids agents), it waits in
 `ready` until a maintainer, or a contributor with the `developer` domain, runs
 `task claim --number <n>` (or claims it on the board, or from Claude with `claim_build`). They build it on `officina/task-<n>` by hand or with their own agents,
 push, and hand it in from the board ("Hand in the build"), from Claude (`hand_in_build`) or with
