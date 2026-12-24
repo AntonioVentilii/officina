@@ -261,7 +261,7 @@ export const describeTask = async (
     ...specLines(described),
     ...(await runLines(pool, described, input.consoleWorkspace))
   ];
-  const reviews = await reviewFindingsFor(pool, viewer, { ...task, id: taskId });
+  const reviews = await reviewFindingsFor(pool, viewer, task);
   if (reviews?.latest) lines.push('', ...reviewLines(reviews, indent));
   const wait = await readyWait(pool, { id: taskId, stage: task.stage });
   const next = nextStep(context, reviews?.sentBack ?? false, wait);
