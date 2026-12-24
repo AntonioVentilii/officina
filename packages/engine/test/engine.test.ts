@@ -72,11 +72,11 @@ import {
   runAgentStep,
   type OnBehalf,
   syncSpecStatus,
-  tick,
   TASK_BUDGET_CENTS,
   type AdoptPort,
   type GitHubPort
 } from '../src';
+import { tick } from './tick';
 
 const url = process.env.TEST_DATABASE_URL;
 const COPY = 'src/lib/constants/messages/en.ts';

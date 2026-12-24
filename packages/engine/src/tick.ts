@@ -24,18 +24,11 @@ import {
 import { isRunnerRole, type RunnerRole } from '@officina/runner';
 import type { Pool, PoolClient } from 'pg';
 import { heldForSpend } from './spend';
-import { runAgentStep, type EngineDependencies, type StepResult } from './step';
+import type { EngineDependencies } from './step';
 
 export interface DueStep {
   readonly taskId: string;
   readonly role: RunnerRole;
-}
-
-export interface TickReport {
-  readonly dispatched: readonly string[];
-  readonly steps: readonly (DueStep & {
-    readonly result: StepResult | { readonly status: 'error'; readonly message: string };
-  })[];
 }
 
 /**
@@ -162,25 +155,4 @@ export const collectDueSteps = async (
   }
   due.push(...(await learnerDue(pool, projectId)));
   return { dispatched, due };
-};
-
-/**
- * One complete pass over a project: collects due steps and runs them all to completion. Concurrent
- * passes are safe because runs are claimed in the database.
- */
-export const tick = async (deps: EngineDependencies, projectId: string): Promise<TickReport> => {
-  const { dispatched, due } = await collectDueSteps(deps, projectId);
-  const settled = await Promise.allSettled(
-    due.map(({ taskId, role }) => runAgentStep(deps, taskId, role))
-  );
-  return {
-    dispatched,
-    steps: settled.map((outcome, index) => ({
-      ...due[index]!,
-      result:
-        outcome.status === 'fulfilled'
-          ? outcome.value
-          : { status: 'error' as const, message: (outcome.reason as Error).message }
-    }))
-  };
 };

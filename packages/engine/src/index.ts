@@ -11,7 +11,7 @@ export { adoptOutsidePushes, openMissingPullRequests, type AdoptPort } from './p
 export { cancelStaleAutoMerges, holdAutoMerge, stopAutoMergeOnLeaving } from './auto-merge';
 export { handInBuild, type HandInPort } from './hand-in';
 export { taskPrTemplate } from './pr-template';
-export { collectDueSteps, tick } from './tick';
+export { collectDueSteps } from './tick';
 export { eachTaskOnItsOwn, type TaskFailure } from './each-task';
 export { fence } from './brief-text';
 export { learningProblems } from './learning-problems';
