@@ -14,8 +14,11 @@ const CLOSED_AS: Readonly<Record<string, string>> = {
  * when, if GitHub said.
  */
 export const CLOSING_SENTENCES: Sentences = {
-  closed: (payload) =>
-    `${CLOSED_AS[String(payload.stage)] ?? 'closed it'}: ${String(payload.reason)}`,
+  closed: (payload) => {
+    // Whoever may not read a confidential task gets no reason.
+    const reason = payload.reason ? `: ${String(payload.reason)}` : '';
+    return `${CLOSED_AS[String(payload.stage)] ?? 'closed it'}${reason}`;
+  },
   pull_request_merged_early: (payload) => {
     const by = payload.by ? ` by @${String(payload.by)}` : '';
     const at = typeof payload.at === 'string' ? ` at ${dateTime(payload.at)}` : '';
