@@ -13,6 +13,25 @@ const { session } = await import('../src/lib/state/session.svelte.ts');
 
 const refused = (status: number, error: string) => Response.json({ error }, { status });
 
+const run: Run = {
+  id: 'r1',
+  taskNumber: 1,
+  taskTitle: 'Rename settings',
+  role: 'builder',
+  label: 'Builder',
+  agentVersion: 1,
+  stage: 'building',
+  status: 'succeeded',
+  model: null,
+  costCents: null,
+  tokens: null,
+  startedAt: null,
+  finishedAt: null,
+  eventCount: 1,
+  consoleUrl: null,
+  result: null
+};
+
 let answer: (request: SentRequest) => unknown;
 let server: ReturnType<typeof serve>;
 
@@ -50,25 +69,6 @@ describe('a task that cannot load', () => {
 });
 
 describe('a run log that cannot load', () => {
-  const run: Run = {
-    id: 'r1',
-    taskNumber: 1,
-    taskTitle: 'Rename settings',
-    role: 'builder',
-    label: 'Builder',
-    agentVersion: 1,
-    stage: 'building',
-    status: 'succeeded',
-    model: null,
-    costCents: null,
-    tokens: null,
-    startedAt: null,
-    finishedAt: null,
-    eventCount: 1,
-    consoleUrl: null,
-    result: null
-  };
-
   test('is read again when asked', async () => {
     answer = () => refused(503, 'the database is away');
     const view = await mountComponent(RunLog, { run });
@@ -84,6 +84,31 @@ describe('a run log that cannot load', () => {
     await view.click('Try again');
     expect(view.page.textContent).toContain('Reading the plan');
     expect(view.page.textContent).not.toContain('the database is away');
+    await view.close();
+  });
+});
+
+describe('a session that ended', () => {
+  beforeEach(() => {
+    answer = () => refused(401, 'sign in first');
+  });
+
+  test('is not told as a log that could not load', async () => {
+    const view = await mountComponent(RunLog, { run });
+    expect(session.status).toBe('signed-out');
+    expect(view.page.textContent).not.toContain('sign in first');
+    await view.close();
+  });
+
+  test('is not told as a request that did not open', async () => {
+    const view = await mountComponent(NewRequest, {
+      onclose: () => {},
+      draft: { title: 'Rename settings', request: 'Say Preferences' }
+    });
+    view.page.querySelector('form')?.requestSubmit();
+    await drawn();
+    expect(session.status).toBe('signed-out');
+    expect(view.page.querySelector('dialog [role=alert]')).toBeNull();
     await view.close();
   });
 });

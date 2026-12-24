@@ -51,6 +51,7 @@
       void board.refresh();
       await goto(`/tasks/${created.number}`);
     } catch (error) {
+      if (session.expired(error)) return;
       failed = (error as Error).message;
     } finally {
       busy = false;

@@ -6,6 +6,7 @@
   import { refreshesAll } from '#lib/live-events.ts';
   import { foldLog } from '#lib/run-log.ts';
   import { live } from '#lib/state/live.svelte.ts';
+  import { session } from '#lib/state/session.svelte.ts';
   import type { LogEntry, Run } from '#lib/types.ts';
   import RunLogEntry from './RunLogEntry.svelte';
 
@@ -58,6 +59,7 @@
     try {
       more = await readPage();
     } catch (error) {
+      if (session.expired(error)) return;
       loaded = true;
       loadError = (error as Error).message;
     } finally {
