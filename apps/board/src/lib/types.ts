@@ -42,6 +42,7 @@ export type Permission =
   | 'merge'
   | 'see_confidential'
   | 'publish'
+  | 'hand_question'
   | 'manage_members'
   | 'see_access_log';
 

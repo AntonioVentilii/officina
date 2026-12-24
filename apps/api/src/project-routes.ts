@@ -1,4 +1,5 @@
 import { INPUT_LIMITS, LEARNING_DECISIONS, can } from '@officina/core';
+import { ACCESS_EVENT_RETENTION } from '@officina/db';
 import { Elysia } from 'elysia';
 import { z } from 'zod';
 import type { BoardApiDependencies } from './api-dependencies';
@@ -83,7 +84,10 @@ export const createProjectRoutes = (deps: BoardApiDependencies) => {
       const viewer = await projectViewer(pool, request, params.projectId);
       if (!can(viewer, 'see_access_log'))
         throw new HttpError(403, 'only owners see who signed in and what they connected');
-      return { events: await accessLogView(pool, viewer.projectId) };
+      return {
+        events: await accessLogView(pool, viewer.projectId),
+        keptFor: ACCESS_EVENT_RETENTION
+      };
     })
     .get('/api/projects/:projectId/notifications', async ({ request, params }) => {
       const viewer = await projectViewer(pool, request, params.projectId);
