@@ -18,6 +18,9 @@
 
   let { task, blocked, actions, onchanged }: Props = $props();
 
+  /** All that is true of every answer: the task may be paused, or wait for someone else's part. */
+  const ANSWERED = 'Answer sent';
+
   const closeMerged = (event: SubmitEvent) => {
     event.preventDefault();
     const value = actions.text.trim();
@@ -27,8 +30,7 @@
   const answer = (event: SubmitEvent) => {
     event.preventDefault();
     const value = actions.text.trim();
-    if (value)
-      void actions.act({ type: 'answer', text: value }, 'Answer sent; the step runs again');
+    if (value) void actions.act({ type: 'answer', text: value }, ANSWERED);
   };
 
   // What is written in the answer box goes along as a note on the chosen option, and the version
@@ -36,7 +38,7 @@
   const choose = (option: string) =>
     void actions.act(
       { type: 'answer', option, text: actions.text.trim(), version: blocked.version },
-      'Answer sent; the step runs again'
+      ANSWERED
     );
 </script>
 

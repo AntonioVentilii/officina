@@ -93,7 +93,7 @@ export const answerQuestionTool = tool({
         version: input.version
       }
     });
-    return `Answered; the work on task ${input.number} continues: ${taskUrl(context.publicUrl, project.id, input.number)}`;
+    return `Your answer on task ${input.number} is recorded: ${taskUrl(context.publicUrl, project.id, input.number)}`;
   }
 });
 
