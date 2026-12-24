@@ -46,27 +46,37 @@ test("the browser's bar takes the colour of the look on screen", async () => {
   await view.close();
 });
 
-test("the browser's bar has the colour of the saved look and theme before the board runs", () => {
-  const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
-  const shell = read('src/app.html').replace(
-    /<script src="[^"]*prepaint\.js"><\/script>/,
-    () => `<script>${read('static/prepaint.js')}</script>`
-  );
-  const barsWith = (saved: Record<string, string>) => {
-    const { document: started } = new JSDOM(shell, {
-      url: 'http://localhost/',
-      runScripts: 'dangerously',
-      beforeParse: ({ localStorage: storage }) => {
-        for (const [key, value] of Object.entries(saved)) storage.setItem(key, value);
-      }
-    }).window;
-    return [...started.querySelectorAll('meta[name="theme-color"]')].map((bar) =>
+test("the browser's bar has the colour of the saved look and theme before the board runs", async () => {
+  const shell = readFileSync(new URL('../src/app.html', import.meta.url), 'utf8');
+  // It reads the page's colour from the styles, so it runs once they are there.
+  expect(shell.indexOf('prepaint.js')).toBeGreaterThan(shell.indexOf('</style>'));
+  const { document: board, localStorage: storage, getComputedStyle: styleOf } = globalThis;
+  const barsWith = async (saved: Record<string, string>) => {
+    const { window: page } = new JSDOM(shell, { url: 'http://localhost/' });
+    for (const [key, value] of Object.entries(saved)) page.localStorage.setItem(key, value);
+    Object.assign(globalThis, {
+      document: page.document,
+      localStorage: page.localStorage,
+      getComputedStyle: page.getComputedStyle.bind(page)
+    });
+    try {
+      // Named apart each time: a module runs only once under the same name.
+      const script = `../static/prepaint.js?${Object.values(saved).join('-')}`;
+      await import(script);
+    } finally {
+      Object.assign(globalThis, {
+        document: board,
+        localStorage: storage,
+        getComputedStyle: styleOf
+      });
+    }
+    return [...page.document.querySelectorAll('meta[name="theme-color"]')].map((bar) =>
       bar.getAttribute('content')
     );
   };
-  const tecnica = barsWith({ 'officina.look': 'tecnica', 'officina.theme': 'light' });
+  const tecnica = await barsWith({ 'officina.look': 'tecnica', 'officina.theme': 'light' });
   expect(tecnica).toEqual(['rgb(237, 239, 235)', 'rgb(237, 239, 235)']);
-  const nothingSaved = barsWith({});
+  const nothingSaved = await barsWith({});
   expect(nothingSaved).toEqual(['rgb(21, 18, 27)', 'rgb(21, 18, 27)']);
 });
 
