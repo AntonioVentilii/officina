@@ -130,9 +130,9 @@
       </p>
     </section>
   </div>
-  {#snippet footer()}
+  {#snippet footer(close)}
     <span class="faint small">Open it again from Guide in the sidebar.</span>
-    <button class="btn primary" onclick={onclose}>Got it</button>
+    <button class="btn primary" onclick={close}>Got it</button>
   {/snippet}
 </Modal>
 
