@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 import {
+  addComment,
   appendRunEvent,
   appendTaskEvent,
   applyCommand,
@@ -267,6 +268,7 @@ describe.skipIf(!url)('board api', () => {
     ]);
     const second = await json<TaskAnswer>(await call(cookie, `${path}/3`));
     expect(second.request?.body).toContain('Sub-task 2 of 2 of task 1, from its approved split.');
+    expect(second.request).toMatchObject({ authorKind: 'engine', authorRole: null });
     expect(second.events.map((event: { type: string }) => event.type)).toContain('links_changed');
     const parent = await json<TaskAnswer>(await call(cookie, `${path}/1`));
     expect(parent.waitingOn.label).toBe('Built through its sub-tasks: task 2 and task 3');
@@ -463,13 +465,40 @@ describe.skipIf(!url)('board api', () => {
     const task = await json<TaskAnswer>(
       await call(cookie, `/api/projects/${seeded.projectId}/tasks/1`)
     );
-    expect(task.request).toMatchObject({ author: 'Antonio', body: 'Call it Preferences.' });
+    expect(task.request).toMatchObject({
+      author: 'Antonio',
+      authorKind: 'member',
+      authorRole: null,
+      body: 'Call it Preferences.'
+    });
     expect(task.comments).toEqual([
       expect.objectContaining({ author: 'Antonio', body: 'Thanks!' })
     ]);
     expect(task.events.map((event: { type: string }) => event.type)).toContain('stage_changed');
     expect(task.waitingOn).toMatchObject({ kind: 'agent', me: false });
     expect(task.actions).toEqual(['cancel', 'force_model', 'comment']);
+  });
+
+  test('a comment an agent wrote says so, with the role the board draws it by', async () => {
+    const cookie = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
+    await createRequest(pool, { title: 'Rename settings', request: 'Call it Preferences.' });
+    await addComment(
+      pool,
+      (await findTaskIdByNumber(pool, seeded.projectId, 1))!,
+      { kind: 'agent', role: 'interviewer', version: 1 },
+      'On which page?'
+    );
+    const task = await json<TaskAnswer>(
+      await call(cookie, `/api/projects/${seeded.projectId}/tasks/1`)
+    );
+    expect(task.comments).toEqual([
+      expect.objectContaining({
+        author: 'Interviewer',
+        authorKind: 'agent',
+        authorRole: 'interviewer',
+        body: 'On which page?'
+      })
+    ]);
   });
 
   test('every member sees every task in the project, with who asked and who approves', async () => {

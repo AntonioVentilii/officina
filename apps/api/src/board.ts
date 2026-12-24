@@ -7,6 +7,7 @@ import {
   mergedEarlyText,
   openProposals,
   readsTask,
+  type Actor,
   type ModelTier
 } from '@officina/core';
 import {
@@ -23,7 +24,7 @@ import {
   type BoardTaskRow
 } from '@officina/db';
 import type { Pool } from 'pg';
-import { actorLabel, appView, viaView } from './actor-view';
+import { actorLabel, actorRole, appView, viaView } from './actor-view';
 import { allowanceView } from './allowance';
 import { approvalState, approvalView, planView } from './approval-view';
 import { readyWait } from './build-wait';
@@ -138,7 +139,15 @@ const mergedEarlyView = (row: BoardTaskRow, viewer: BoardViewer) => {
   };
 };
 
-/** What people wrote on the task: the request that opened it, then the conversation after it. */
+/** Who wrote a comment: an agent, or Officina itself, is never drawn as a person. */
+const authorView = (author: Actor, names: ReadonlyMap<string, string>) => ({
+  author: actorLabel(author, names),
+  authorKind: author.kind,
+  authorRole: actorRole(author),
+  via: viaView(author)
+});
+
+/** What was written on the task: the request that opened it, then the conversation after it. */
 const conversationView = (
   comments: Awaited<ReturnType<typeof listTaskComments>>,
   shown: ConfidentialView,
@@ -148,17 +157,14 @@ const conversationView = (
   return {
     request: request
       ? {
-          author: actorLabel(request.author, names),
-          via: viaView(request.author),
+          ...authorView(request.author, names),
           body: shown.text(request.body, request.author),
           at: request.createdAt
         }
       : null,
     comments: thread.map((comment) => ({
       id: comment.id,
-      author: actorLabel(comment.author, names),
-      authorKind: comment.author.kind,
-      via: viaView(comment.author),
+      ...authorView(comment.author, names),
       body: shown.text(comment.body, comment.author),
       at: comment.createdAt
     }))

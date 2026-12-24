@@ -4,11 +4,11 @@
   import { clock } from '#lib/state/clock.svelte.ts';
   import { session } from '#lib/state/session.svelte.ts';
   import type { TaskDetail } from '#lib/types.ts';
+  import ActorAvatar from './ActorAvatar.svelte';
   import ApprovalPlan from './ApprovalPlan.svelte';
   import Checklist from './Checklist.svelte';
   import LearningCard from './LearningCard.svelte';
   import Markdown from './Markdown.svelte';
-  import MemberAvatar from './MemberAvatar.svelte';
   import TaskFacts from './TaskFacts.svelte';
   import TaskPeople from './TaskPeople.svelte';
   import ViaApp from './ViaApp.svelte';
@@ -29,7 +29,12 @@
     <h3 class="caps">Request</h3>
     <div class="request">
       <div class="who">
-        <MemberAvatar name={task.request.author} size={22} />
+        <ActorAvatar
+          kind={task.request.authorKind}
+          role={task.request.authorRole}
+          name={task.request.author}
+          size={22}
+        />
         <strong>{task.request.author}</strong>
         <ViaApp via={task.request.via} />
         <time class="faint" title={dateTime(task.request.at)}
