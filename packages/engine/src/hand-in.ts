@@ -174,8 +174,9 @@ const handInAgain = async (
 const TAKEN_OVER = { ok: false, error: 'handing_in' } as const;
 
 /**
- * A hand-in under its claim, as `handInBuild` describes. `held` renews the claim before each
- * GitHub call and before the push is applied, and says whether it is still this hand-in's.
+ * A hand-in under its claim, as `handInBuild` describes. `held` renews the claim before
+ * the push is read, before it is applied and before the pull request opens, and says whether it is
+ * still this hand-in's.
  */
 const handInClaimed = async (
   deps: { readonly pool: Pool; readonly github: HandInPort; readonly publicUrl: string },
