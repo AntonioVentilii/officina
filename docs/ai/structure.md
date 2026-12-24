@@ -17,7 +17,7 @@ board (separate app: talks to api over HTTP only)
 - `packages/runner` imports `core` (contracts). Only `src/sdk.ts` calls the Managed Agents API; `credentials.ts` builds the authenticated SDK client and `definitions.ts` borrows a type. Everything else uses `ManagedAgentsPort`.
 - `packages/github` imports one `core` type (`PushFacts`); only it calls the GitHub REST and GraphQL APIs, every call through `githubRequestPage` (or `githubRequest`, which reads only its body) in `src/http.ts`.
 - `packages/engine` composes `core`, `db`, `runner` and `github` through ports (`GitHubPort`, `ManagedAgentsPort`), never their concrete clients.
-- `apps/api` is the only place that wires real clients, reads the environment and starts the scheduler.
+- `apps/api` is the only place that wires real clients, reads the environment (but for the migration command, `packages/db/src/migrate.ts`, which takes `DATABASE_URL`) and starts the scheduler.
 - `apps/board` never imports a workspace package; it reads `/api/*`. Its types in `src/lib/types.ts` (with the learnings' in `src/lib/learning-types.ts` and the runs' in `src/lib/run-types.ts`, which it re-exports) mirror what the API returns.
 
 `eslint.config.js` enforces these directions (`no-restricted-imports`), including that only `packages/runner/src/sdk.ts`, `credentials.ts` and `definitions.ts` import `@anthropic-ai/sdk`.

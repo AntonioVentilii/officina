@@ -267,7 +267,7 @@ docs:
 pull_request:
   title_pattern: '^(feat|fix|docs|chore)\([a-z-]+\): .+$' # the builder's PR title must match
   auto_merge: false # true lets the chooser decide, per result, that GitHub merges it once checks pass (section 8)
-  copilot_review: false # true asks Copilot to review each pull request Officina opens, as the task's requester (section 3)
+  copilot_review: false # true asks Copilot to review each pull request Officina opens, as the task's requester (section 2)
   review_bots: ['coderabbitai[bot]'] # bots whose comments and review overviews reach the builder (section 5)
 intake:
   interview: true # false skips the interviewer for every request (section 3)
