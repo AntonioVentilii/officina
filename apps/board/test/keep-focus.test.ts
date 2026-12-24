@@ -224,7 +224,7 @@ describe('the focus', () => {
     expect(row()).toContain('Second');
     board.learnings = board.learnings.filter(({ title }) => title !== 'Second');
     await drawn();
-    expect(row()).toBeDefined();
+    expect(row()).toContain('Third');
     board.learnings = [];
     await view.close();
   });

@@ -18,19 +18,23 @@ const focusablesIn = (node: Node): HTMLElement[] =>
 /**
  * An attachment for a container whose pressed button gives way to a form, a form to its buttons, or
  * whose rows go away once dealt with: the focus goes to the first control that took their place, or
- * else to the first one left, so someone on a keyboard goes on from there instead of from the top
+ * else to the nearest row left, so someone on a keyboard goes on from there instead of from the top
  * of the page. While the row it was in is still there, with nothing to press for the moment, the
  * focus waits for it rather than jump to another one.
  */
 export const keepFocus = (container: HTMLElement) => {
   const document = container.ownerDocument;
   let last: HTMLElement | null = null;
-  /** The container's own child that held the focus. */
+  /** The container's own child that held the focus, and the others from the nearest: after it first. */
   let row: Element | null = null;
+  let others: readonly Element[] = [];
 
   const entered = (event: FocusEvent) => {
     last = event.target instanceof HTMLElement ? event.target : null;
-    row = [...container.children].find((child) => child.contains(last)) ?? null;
+    const rows = [...container.children];
+    const at = rows.findIndex((child) => child.contains(last));
+    row = rows[at] ?? null;
+    others = [...rows.slice(at + 1), ...rows.slice(0, Math.max(at, 0)).reverse()];
   };
   // A browser may say the focus left just before it removes the element, so it is judged after. It
   // also leaves a button that is away, which may be back or gone once its request lands.
@@ -43,12 +47,15 @@ export const keepFocus = (container: HTMLElement) => {
   /** Moves the focus to what took the place of the element that had it. */
   const follow = (changes: readonly MutationRecord[]) => {
     const within = row && !gone(row) ? row : container;
+    const rowLeft = within === container;
     const next = [
       ...changes.flatMap((change) => [...change.addedNodes]).flatMap(focusablesIn),
+      ...(rowLeft ? others.flatMap(focusablesIn) : []),
       ...focusablesIn(within)
     ].filter((element) => within.contains(element));
     for (const element of next) {
-      element.focus();
+      // Whoever dealt with a row may be reading further down by the time it goes.
+      element.focus({ preventScroll: rowLeft });
       // One hidden at this screen size does not take it.
       if (document.activeElement === element) return;
     }
