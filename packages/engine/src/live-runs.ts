@@ -7,8 +7,8 @@ const REVOKE_ATTEMPTS = 3;
 const REVOKE_BACKOFF_MS = 250;
 
 /**
- * Revokes a build run's write token, trying again with a short backoff: a token left valid could
- * still push for up to an hour. `false` when GitHub refused every try.
+ * Revokes a session's repository token, trying again with a short backoff: a build's, left valid,
+ * could still push for up to an hour. `false` when GitHub refused every try.
  */
 export const revokeRunToken = async (
   github: Pick<GitHubPort, 'revokeToken'>,

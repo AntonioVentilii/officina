@@ -199,7 +199,7 @@ const mirrorToGitHub = async (
   return linked;
 };
 
-/** Turns the agent's result into its command, with push facts for a build, or why it cannot be. */
+/** The agent's result, with the facts of what a build pushed, or the wrong branch it pushed to. */
 export const roleOutputOf = async (
   step: Step,
   output: AgentOutput<RunnerRole>
