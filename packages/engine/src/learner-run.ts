@@ -42,6 +42,7 @@ const runLearner = async (
     // run alone, and only one hours old is failed as stale.
     onSessionCreated: async (sessionId) => {
       await setRunExternalId(deps.pool, runId, sessionId);
+      return true;
     },
     onEvent: (event) => appendRunEvent(deps.pool, runId, event.type, event)
   });

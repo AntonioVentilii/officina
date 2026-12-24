@@ -282,6 +282,18 @@ describe('executeRun', () => {
     }
   });
 
+  test('a run stopped as its session was created never sends the brief', async () => {
+    const port = createFakePort(() => [toolUse(approve), idle('end_turn')]);
+    const report = await executeRun(port, {
+      role: 'reviewer_spec',
+      session,
+      brief: 'Review it.',
+      onSessionCreated: async () => false
+    });
+    expect(report.outcome).toEqual({ kind: 'no_result' });
+    expect(port.sent).toEqual([]);
+  });
+
   test('a stream that stops sending events past the deadline interrupts the session and fails', async () => {
     const { port, report } = run([running(), hang], { deadlineMs: 20 });
     expect((await report).outcome).toEqual({

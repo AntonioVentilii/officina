@@ -27,8 +27,11 @@ export const revokeRunToken = async (
 
 /** One session running in this process, and the write token minted for it if it builds. */
 export interface LiveRun {
-  /** The session the run started, for a shutdown to interrupt. */
-  session(sessionId: string): void;
+  /**
+   * The session the run started, for a shutdown to interrupt. `false` when one already stopped the
+   * run: its brief must not be sent, or the agent would work with nobody listening.
+   */
+  session(sessionId: string): boolean;
   /** Whether a shutdown stopped the run: its session then ends with nothing the agent chose. */
   stopped(): boolean;
   /** The run ended on its own; `false` when a shutdown stopped it already, token included. */
@@ -73,8 +76,10 @@ export const createLiveRuns = (ports: {
       else runs.add(run);
       return {
         session(sessionId) {
-          if (runs.has(run)) run.sessionId = sessionId;
+          const goesOn = runs.has(run);
+          if (goesOn) run.sessionId = sessionId;
           else void interrupt(sessionId);
+          return goesOn;
         },
         stopped: () => !runs.has(run),
         end: () => runs.delete(run)

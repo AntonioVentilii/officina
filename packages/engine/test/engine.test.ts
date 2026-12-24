@@ -2015,6 +2015,21 @@ describe.skipIf(!url)('engine', () => {
     expect(await runAgentStep(deps, taskId, 'builder')).toEqual({ status: 'applied' });
   });
 
+  test('a step that starts while the process shuts down never sends its brief', async () => {
+    const github = fakeGitHub();
+    const taskId = await taskInBuilding(github);
+    const agents = createFakePort(succeed);
+    const liveRuns = createLiveRuns({ agents, github: github.port });
+    await liveRuns.stopAll(1_000);
+    const deps = { pool, github: github.port, agents, publicUrl: PUBLIC_URL, liveRuns };
+    expect(await runAgentStep(deps, taskId, 'builder')).toMatchObject({ status: 'discarded' });
+    expect(agents.log).not.toContain('send sesn_1 user.message');
+    expect((await loadTask(pool, taskId))?.task).toMatchObject({
+      stage: 'building',
+      blocked: null
+    });
+  });
+
   test('a builder that moves or creates any branch but its own is blocked', async () => {
     const github = fakeGitHub({
       refs: [
