@@ -48,9 +48,9 @@
           </span>
           {#if run.tokens}
             <span class="tokens faint num" title="Tokens the session used">
-              {#each tokenParts(run.tokens) as part, index (index)}{#if index}
-                  ·
-                {/if}<span class="part">{part}</span>{/each}
+              {#each tokenParts(run.tokens) as part, index (index)}{index ? ' · ' : ''}<span
+                  class="part">{part}</span
+                >{/each}
             </span>
           {/if}
         </span>
@@ -85,7 +85,9 @@
 </div>
 
 <style>
+  /* The row's own room says how its columns lie: beside the sidebar it can be a phone's. */
   .run {
+    container-type: inline-size;
     border-bottom: 1px solid var(--border);
   }
 
@@ -202,8 +204,8 @@
     white-space: nowrap;
   }
 
-  /* A phone puts the columns under the details, still in the same order, after the avatar. */
-  @media (max-width: 640px) {
+  /* A narrow row puts the columns under the details, still in the same order, after the avatar. */
+  @container (max-width: 608px) {
     .toggle {
       flex-wrap: wrap;
       row-gap: 6px;

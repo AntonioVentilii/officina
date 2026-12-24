@@ -131,6 +131,10 @@
     line-height: 1.5;
   }
 
+  li > span:not(.icon) {
+    min-width: 0;
+  }
+
   .icon {
     display: inline-grid;
     place-items: center;

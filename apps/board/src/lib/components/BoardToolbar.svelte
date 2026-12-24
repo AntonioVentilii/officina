@@ -99,7 +99,7 @@
   /* Title, figures and the one action on top; the filters run underneath as a strip. */
   .toolbar {
     display: grid;
-    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, auto) minmax(0, 1fr) auto;
     grid-template-areas:
       'title stats . action'
       'filters filters filters filters';
@@ -116,7 +116,8 @@
   .stats {
     grid-area: stats;
     display: flex;
-    gap: 28px;
+    flex-wrap: wrap;
+    gap: 10px 28px;
   }
 
   .stat {

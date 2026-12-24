@@ -181,7 +181,9 @@
     max-width: 560px;
   }
 
+  /* The list's own room says how a row lies: beside the sidebar it can be a phone's. */
   .list {
+    container-type: inline-size;
     max-width: 1040px;
     margin: 12px 32px 0;
     padding: 0;
@@ -318,7 +320,9 @@
     header :global(.page-title) {
       font-size: 56px;
     }
+  }
 
+  @container (max-width: 688px) {
     .row {
       grid-template-columns: 26px minmax(0, 1fr);
     }
