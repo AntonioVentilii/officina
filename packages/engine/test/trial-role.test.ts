@@ -152,6 +152,7 @@ describe.skipIf(!url)('a role trial plan', () => {
     expect(plan.brief).toContain(`\`${seeded.ownerId}\` Antonio, owner`);
     expect(plan.caveats).toEqual([
       CONFIG_CAVEAT,
+      "`main` is today's: a change merged since with a merge commit shows no diff against it",
       "the project's members, their roles and domains are today's"
     ]);
   });
@@ -187,7 +188,10 @@ describe.skipIf(!url)('a role trial plan', () => {
     expect(plan.brief).toContain('git diff --stat origin/main...HEAD');
     expect(plan.brief).toContain('src/lib/constants/messages/en.ts');
     expect(plan.brief).not.toContain('src/later.ts');
-    expect(plan.caveats).toEqual([CONFIG_CAVEAT]);
+    expect(plan.caveats).toEqual([
+      CONFIG_CAVEAT,
+      "`main` is today's: a change merged since with a merge commit shows no diff against it"
+    ]);
   });
 
   test('a reviewer that started before any pull request was linked names none', async () => {

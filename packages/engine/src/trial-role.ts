@@ -205,7 +205,7 @@ const caveatsOf = (input: RoleTrialInput, history: History, mount: RoleTrialPlan
     CONFIG_CAVEAT,
     mount.commit === null
       ? `the repository is \`${mount.branch}\` as it is today: the commit it held then was not recorded`
-      : null,
+      : `\`${input.context.defaultBranch}\` is today's: a change merged since with a merge commit shows no diff against it`,
     history.spec === null && input.role !== 'interviewer'
       ? 'no spec version was stored before the run started'
       : null,
