@@ -16,6 +16,9 @@
   const BY_RULE = '';
 
   const forces = $derived(task.actions.includes('force_model'));
+  const forced = $derived(task.forcedModel?.tier ?? BY_RULE);
+  /** What the select shows: the choice while it is sent, then again what the task holds. */
+  let picked = $derived(forced);
   let sending = $state(false);
 
   const choose = async (tier: string) => {
@@ -35,6 +38,7 @@
       toasts.show('error', (error as Error).message);
     } finally {
       await onchanged();
+      picked = forced;
       sending = false;
     }
   };
@@ -46,7 +50,7 @@
     <select
       id="task-{task.number}-model"
       class="field"
-      value={task.forcedModel?.tier ?? BY_RULE}
+      bind:value={picked}
       disabled={sending}
       onchange={(event) => void choose(event.currentTarget.value)}
     >

@@ -16,7 +16,8 @@
 
   /** Fresh links by member id, shown until the page is left: the server keeps only their hash. */
   let links = $state<Record<string, { readonly url: string; readonly validDays: number }>>({});
-  let busy = $state<string | null>(null);
+  /** The members whose link is being made, whose button stays off until the API answers. */
+  let inviting = $state<string[]>([]);
 
   const linkText = (link: MemberActivity['link']): string => {
     if (!link) return 'No link on record';
@@ -27,7 +28,7 @@
 
   const sendLink = async (member: MemberActivity) => {
     if (!session.projectId) return;
-    busy = member.id;
+    inviting = [...inviting, member.id];
     try {
       const link = await post<{ url: string; validDays: number }>(
         `/api/projects/${session.projectId}/members/${member.id}/link`
@@ -37,7 +38,7 @@
     } catch (error) {
       toasts.show('error', (error as Error).message);
     } finally {
-      busy = null;
+      inviting = inviting.filter((id) => id !== member.id);
     }
   };
 
@@ -61,12 +62,16 @@
   );
   // A slow answer for a project no longer selected must not replace the selected one's log.
   const latestLog = latestOnly();
+  let logProjectId: string | null = null;
   $effect(() => {
     const projectId = session.projectId;
     void logVersion;
     const stale = latestLog();
-    accessLog = null;
-    if (!projectId || !session.can('see_access_log')) return;
+    const readable = session.can('see_access_log');
+    // Read again for the same project, the log on screen stays until the new one is here.
+    if (projectId !== logProjectId || !readable) accessLog = null;
+    logProjectId = projectId;
+    if (!projectId || !readable) return;
     get<{ events: AccessEvent[] }>(`/api/projects/${projectId}/access-log`)
       .then((answer) => {
         if (!stale()) accessLog = answer.events;
@@ -120,7 +125,11 @@
             <Plug size={14} />{member.claudeConnected ? 'Claude connected' : 'No Claude'}
           </div>
           {#if member.invitable}
-            <button class="btn sm" disabled={busy === member.id} onclick={() => sendLink(member)}>
+            <button
+              class="btn sm"
+              disabled={inviting.includes(member.id)}
+              onclick={() => sendLink(member)}
+            >
               <Link size={14} />New invite link
             </button>
           {/if}
