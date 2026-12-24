@@ -160,7 +160,6 @@ export const openMissingPullRequests = async (
   publicUrl: string
 ): Promise<TaskFailure[]> =>
   eachTaskOnItsOwn(taskIds, async (taskId) => {
-    if (!awaitsPullRequest(await loadTaskContext(pool, taskId))) return;
     // A step still running opens its own pull request.
     const built = recordedPush(await latestBuild(pool, taskId, BUILD_ROLES));
     if (!built) return;

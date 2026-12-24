@@ -145,7 +145,7 @@ export const createPullRequestCalls = ({ request, installationToken, graphql }: 
     );
     const message = response.errors?.map((error) => error.message).join('; ') ?? '';
     // Auto-merge already off is the outcome wanted; anything else must be retried.
-    if (message && !/not in auto.?merge|auto.?merge is not enabled|is not enabled/i.test(message)) {
+    if (message && !/not in auto.?merge|is not enabled/i.test(message)) {
       throw new GitHubError(422, '/graphql disablePullRequestAutoMerge', message);
     }
   };

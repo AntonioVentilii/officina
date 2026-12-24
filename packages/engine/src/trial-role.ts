@@ -223,7 +223,7 @@ const replayOf = async (pool: Pool, input: RoleTrialInput): Promise<Replay> => {
   const history = await historyOf(pool, input, asOf);
   const brief =
     role === 'learner'
-      ? ((await learnerBrief({ pool }, context.task.id, config, asOf)) ?? '')
+      ? await learnerBrief(pool, context, config, asOf)
       : stepBrief(input, history);
   const repository = mountOf(input, history);
   return {

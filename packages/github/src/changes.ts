@@ -7,7 +7,11 @@ const ADDED_STATUSES: ReadonlySet<string> = new Set(['added', 'copied', 'renamed
 
 /** The paths a list of changed files touches, a renamed file under both names. */
 const touchedPaths = (files: readonly { filename: string; previous_filename?: string }[]) => [
-  ...new Set(files.flatMap((file) => [file.filename, file.previous_filename ?? []].flat()))
+  ...new Set(
+    files.flatMap(({ filename, previous_filename }) =>
+      previous_filename === undefined ? [filename] : [filename, previous_filename]
+    )
+  )
 ];
 
 /** What a branch, a head or a commit changes. */

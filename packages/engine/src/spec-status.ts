@@ -134,7 +134,7 @@ const commitStatus = async (
     sha: input.sha,
     message: `docs(spec): mark ${input.path.split('/').pop()!.replace(/\.md$/, '')} ${input.status}`
   });
-  if (!written?.commitSha) return { commitSha: null };
+  if (!written.commitSha) return { commitSha: null };
   return written.parentSha === input.expected
     ? { commitSha: written.commitSha }
     : { commitSha: null, unverified: written.commitSha };

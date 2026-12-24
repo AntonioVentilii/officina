@@ -6,7 +6,6 @@ import {
   listTaskComments,
   listTaskEvents,
   listTaskRuns,
-  loadTaskContext,
   type LearningRow,
   type RunRow,
   type StoredTaskContext,
@@ -60,14 +59,12 @@ const editRulesSection = (config: ProjectConfig, defaultBranch: string): string 
  * `asOf`, as it all stood then, for a trial replaying a past look back.
  */
 export const learnerBrief = async (
-  deps: { readonly pool: Pool },
-  taskId: string,
+  pool: Pool,
+  context: StoredTaskContext,
   config: ProjectConfig,
   asOf?: Date
-): Promise<string | null> => {
-  const { pool } = deps;
-  const context = await loadTaskContext(pool, taskId);
-  if (!context) return null;
+): Promise<string> => {
+  const taskId = context.task.id;
   const [events, runs, comments, members, earlier] = await Promise.all([
     listTaskEvents(pool, taskId).then((rows) => upTo(rows, asOf)),
     listTaskRuns(pool, taskId).then((rows) => runsAsOf(rows, asOf)),
