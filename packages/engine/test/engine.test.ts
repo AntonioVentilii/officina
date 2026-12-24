@@ -526,6 +526,20 @@ describe.skipIf(!url)('engine', () => {
     expect(github.calls.filter((call) => call.method === 'openPullRequest')).toHaveLength(2);
   });
 
+  test('checks already red are read once a late pull request opens, whatever stage the task reached', async () => {
+    const github = fakeGitHub({ openFails: 1, failed: ['CI: failure'] });
+    const agents = createFakePort(succeed);
+    const deps = { pool, github: github.port, agents, publicUrl: PUBLIC_URL };
+    const taskId = await taskInReady(github, agents);
+    await tick(deps, seeded.projectId);
+    // The reviews were done before GitHub took the pull request.
+    await pool.query("update tasks set stage = 'verifying' where id = $1", [taskId]);
+
+    expect(await openMissingPullRequests(pool, github.port, [taskId], PUBLIC_URL)).toEqual([]);
+    expect(await linkedPullRequest(taskId)).toBe(42);
+    expect((await loadTask(pool, taskId))?.task).toMatchObject({ stage: 'building', fixRounds: 1 });
+  });
+
   test('a spec status GitHub failed to write keeps the pull request unlinked until a pass completes it', async () => {
     const github = fakeGitHub({ openFails: 1, updateFails: 1 });
     const agents = createFakePort(succeed);

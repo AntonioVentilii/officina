@@ -1,4 +1,4 @@
-import { ENGINE, type Task } from '@officina/core';
+import { ENGINE, GITHUB_REVIEWABLE, type Task } from '@officina/core';
 import { appendTaskEvent, applyCommand, lastTaskEventOf, type ApplyResult } from '@officina/db';
 import type { GitHubClient, RepoRef } from '@officina/github';
 import type { Pool } from 'pg';
@@ -78,10 +78,11 @@ export const sendBackIfRed = async (
 };
 
 /**
- * Sends a head that just reached review back to the builder when its checks are already red:
+ * Sends a head that just reached review, or went on from it while its pull request could not be
+ * opened, back to the builder when its checks are already red:
  * GitHub reported them before any task held that commit (a push from outside, a hand-in, or a
  * build whose checks failed before its push was applied), and nothing will report them again.
- * `null` when the head did not reach review or nothing failed on it. No task holds a head stopped
+ * `null` when the task holds no head to send back or nothing failed on it. No task holds a head stopped
  * for its size either, so its checks are left to read once a person allows it.
  */
 export const sendBackRedChecks = async (
@@ -92,7 +93,7 @@ export const sendBackRedChecks = async (
 ): Promise<ApplyResult | null> => {
   const heldForSize = task.blocked?.allowance?.headSha;
   if (heldForSize) await markUnread(pool, source.taskId, heldForSize);
-  return task.stage === 'reviewing' && task.headSha
+  return GITHUB_REVIEWABLE.has(task.stage) && task.headSha
     ? sendBackIfRed(pool, github, source, { sha: task.headSha, taskHead: task.headSha })
     : null;
 };
