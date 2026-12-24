@@ -3,8 +3,8 @@ import type { AgentRole } from './agent-roles';
 /**
  * The connected app a member acted through: one OAuth grant of the Claude connector. `name` is the
  * name the app gave itself when it registered, unverified, copied onto each action so the history
- * still reads after the grant is revoked or its app is gone. Nothing decides on it: it records the
- * channel, not who may act.
+ * still reads after the grant is revoked or its app is gone. Nothing decides on which app it is, but
+ * an approval through any app is only proposed, for the member to confirm on the board.
  */
 export interface ConnectedApp {
   readonly grantId: string;

@@ -78,7 +78,7 @@ export const projectConfigSchema = z
       pages: z.array(markdownPage).min(1).optional(),
       /**
        * Path glob of new files to the catalog page, relative to the docs folder, that must list them:
-       * a file added under the glob without the page changing is a finding the builder must address.
+       * a file added under the glob that the page does not name is a finding the builder must address.
        */
       catalogs: z.record(z.string().min(1), markdownPage).optional()
     }),
