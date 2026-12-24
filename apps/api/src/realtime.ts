@@ -14,7 +14,8 @@ export type BoardEvent =
   | { readonly kind: 'members'; readonly projectId: string };
 
 export interface RealtimeHub {
-  subscribe(listener: (event: BoardEvent) => void): () => void;
+  /** `onGap` is told when changes may have been missed, once the hub listens again. */
+  subscribe(listener: (event: BoardEvent) => void, onGap?: () => void): () => void;
   close(): Promise<void>;
 }
 
@@ -23,7 +24,8 @@ type Notification =
   | { kind: 'run'; runId: string }
   | { kind: 'members'; projectId: string };
 
-const RECONNECT_MS = 2_000;
+/** The wait before a lost connection is opened again. */
+export const RECONNECT_MS = 2_000;
 // Something between the API and Fly Postgres drops a connection idle for 30 minutes, and a client
 // that only listens looks idle. A trivial query every few minutes keeps it open.
 const KEEPALIVE_MS = 5 * 60_000;
@@ -39,10 +41,12 @@ export const startRealtime = async (input: {
   keepaliveMs?: number;
 }): Promise<RealtimeHub> => {
   const listeners = new Set<(event: BoardEvent) => void>();
+  const gapListeners = new Set<() => void>();
   const taskPlaces = new Map<string, { projectId: string; number: number } | null>();
   const runPlaces = new Map<string, { projectId: string; number: number } | null>();
   let client: Client | null = null;
   let closed = false;
+  let retry: ReturnType<typeof setTimeout> | undefined;
 
   const place = async (notification: Exclude<Notification, { kind: 'members' }>) => {
     if (notification.kind === 'task') {
@@ -83,21 +87,33 @@ export const startRealtime = async (input: {
         input.log('realtime event dropped', { error: (error as Error).message })
       );
     });
-    next.on('error', (error) => {
-      input.log('realtime connection lost', { error: error.message });
-      next.end().catch(() => {});
+    // A connection that drops during its `LISTEN` both fails the query and emits 'error': only the
+    // first of the two opens the next one, so the hub never listens twice.
+    let dropped = false;
+    const drop = (message: string, error: unknown) => {
+      if (dropped) return;
+      dropped = true;
       if (client === next) client = null;
-      setTimeout(() => void connect().catch(() => {}), RECONNECT_MS);
-    });
+      next.end().catch(() => {});
+      if (closed) return;
+      input.log(message, { error: (error as Error).message });
+      retry = setTimeout(() => void connect(), RECONNECT_MS);
+    };
+    next.on('error', (error) => drop('realtime connection lost', error));
     try {
       await next.connect();
       await listenForChanges(next);
-      client = next;
     } catch (error) {
-      input.log('realtime connect failed', { error: (error as Error).message });
-      await next.end().catch(() => {});
-      setTimeout(() => void connect().catch(() => {}), RECONNECT_MS);
+      drop('realtime connect failed', error);
     }
+    if (dropped) return;
+    if (closed) {
+      await next.end().catch(() => {});
+      return;
+    }
+    client = next;
+    // Nobody sends again what changed while no connection listened, before the first one included.
+    for (const onGap of gapListeners) onGap();
   };
 
   await connect();
@@ -108,13 +124,18 @@ export const startRealtime = async (input: {
   );
 
   return {
-    subscribe: (listener) => {
+    subscribe: (listener, onGap) => {
       listeners.add(listener);
-      return () => listeners.delete(listener);
+      if (onGap) gapListeners.add(onGap);
+      return () => {
+        listeners.delete(listener);
+        if (onGap) gapListeners.delete(onGap);
+      };
     },
     close: async () => {
       closed = true;
       clearInterval(keepalive);
+      clearTimeout(retry);
       await client?.end().catch(() => {});
     }
   };

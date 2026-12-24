@@ -30,10 +30,14 @@ export const createStream = (deps: BoardApiDependencies) => {
         };
         send(': connected\n\n');
         const unsubscribe =
-          deps.realtime?.subscribe((event: BoardEvent) => {
-            if (projectIds.has(event.projectId))
-              send(`event: ${event.kind}\ndata: ${JSON.stringify(event)}\n\n`);
-          }) ?? (() => {});
+          deps.realtime?.subscribe(
+            (event: BoardEvent) => {
+              if (projectIds.has(event.projectId))
+                send(`event: ${event.kind}\ndata: ${JSON.stringify(event)}\n\n`);
+            },
+            // The browser opens an ended stream again, and the board then reads everything again.
+            close
+          ) ?? (() => {});
         // Proxies close idle connections; a comment line every so often keeps the stream open. Each
         // beat reads the session and the member's projects again, so signing out or leaving a
         // project ends what this connection hears without waiting for it to drop.
