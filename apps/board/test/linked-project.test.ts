@@ -36,8 +36,10 @@ test('a link to a project the member is not in opens no task of another project'
   const view = await open('/tasks/5?project=other');
   expect(view.page.textContent).not.toContain('Task five');
   expect(server.requests).toEqual([]);
-  expect(view.page.querySelector('dialog')?.textContent).toContain('a project you are not in');
+  const dialog = view.page.querySelector('dialog');
+  expect(dialog?.textContent).toContain('a project you are not in');
   await view.click('Back to the board');
+  expect(dialog?.open).toBe(false);
   expect(visited).toEqual(['/']);
   await view.close();
 });

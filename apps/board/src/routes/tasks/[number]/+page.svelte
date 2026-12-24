@@ -33,8 +33,8 @@
 {:else}
   <Modal title="Task {number}" onclose={toBoard}>
     This task belongs to a project you are not in. Ask an owner to add you to it.
-    {#snippet footer()}
-      <button class="btn primary" onclick={toBoard}>Back to the board</button>
+    {#snippet footer(close)}
+      <button class="btn primary" onclick={close}>Back to the board</button>
     {/snippet}
   </Modal>
 {/if}
