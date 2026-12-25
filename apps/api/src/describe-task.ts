@@ -273,7 +273,8 @@ const nextStep = (
   if (isOnHold(task)) return ['the task is paused', held].filter(Boolean).join('; ');
   if (held) return held;
   const turn = TURN_STEP[task.stage];
-  if (!turn) return stageStep(task, approval);
+  // A done task may still wait for the pull request of a learning it gave.
+  if (!turn) return waiting.kind === 'github' ? waiting.label : stageStep(task, approval);
   const next = waiting.me ? `${waiting.label}   (${turn})` : waiting.label;
   return sentBack ? `${next}; ${SENT_BACK}` : next;
 };

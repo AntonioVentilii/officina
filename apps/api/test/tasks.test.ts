@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 import { ENGINE } from '@officina/core';
-import { appendTaskEvent, findTaskIdByNumber } from '@officina/db';
+import { appendTaskEvent, findTaskIdByNumber, markLearningPullRequestsClosed } from '@officina/db';
 import type { HandInPort } from '@officina/engine';
 import { GitHubError } from '@officina/github';
 import { Pool } from 'pg';
@@ -16,6 +16,7 @@ import { TaskCommandError } from '../src/task-errors';
 import {
   PLAN,
   applyOrThrow,
+  createDoneTaskWithLearningPullRequest,
   createReadyTask,
   createTaskInMerging,
   resetAndSeed,
@@ -355,6 +356,13 @@ describe.skipIf(!url)('task commands', () => {
     );
     await appendTaskEvent(pool, { taskId, actor: ENGINE, type: 'github_auto_merge', payload: {} });
     expect(await nextFor({ number: 1 })).toBe('Merging once GitHub checks pass');
+  });
+
+  test('task show asks for the merge of a learning its done task gave', async () => {
+    await createDoneTaskWithLearningPullRequest(pool, seeded, 1498);
+    expect(await nextFor({ number: 1 })).toBe('Merge the learning pull request #1498 on GitHub');
+    await markLearningPullRequestsClosed(pool, 'ViciApp/vici-app', 1498);
+    expect(await nextFor({ number: 1 })).toBe('nothing: the task is done');
   });
 
   test('mistakes come back as readable errors', async () => {
