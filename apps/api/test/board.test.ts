@@ -897,6 +897,23 @@ describe.skipIf(!url)('board api', () => {
     expect(await state()).not.toEqual(before);
   });
 
+  test('a request sent on over an open question does not read as answered', async () => {
+    const owner = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
+    const tasks = `/api/projects/${seeded.projectId}/tasks`;
+    await call(owner, tasks, { title: 'Rename settings', request: 'Say it.', interview: true });
+    await applyOrThrow(
+      pool,
+      (await findTaskIdByNumber(pool, seeded.projectId, 1))!,
+      { type: 'block', question: 'Which screens?', askedOf: { memberId: seeded.ownerId } },
+      { kind: 'agent', role: 'interviewer', version: 1 }
+    );
+    await call(owner, `${tasks}/1/actions`, { type: 'submit' });
+    const { events } = await json<TaskAnswer>(await call(owner, `${tasks}/1`));
+    expect(events.find(({ type }) => type === 'unblocked')?.payload).toMatchObject({
+      unanswered: true
+    });
+  });
+
   test('the security wall holds adversarial requests for the owner and hides confidential tasks', async () => {
     await pool.query(
       `update projects set config = jsonb_set(config, '{guards}', $1::jsonb) where id = $2`,

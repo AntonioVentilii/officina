@@ -38,7 +38,7 @@ export {
 } from './lifecycle/proposals';
 export type { DecideContext, Decision, DecisionError } from './lifecycle/decision';
 export { guardsAddedBy, heldForOwner, ownerHold } from './lifecycle/owner-hold';
-export { canSubmitRequest } from './lifecycle/requests';
+export { canSubmitRequest, SUBMITTED_AS_IS } from './lifecycle/requests';
 export { decide } from './lifecycle/decide';
 export * from './subtasks';
 export * from './split';

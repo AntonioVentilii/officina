@@ -18,6 +18,9 @@
 
   let { task, blocked, actions, onchanged }: Props = $props();
 
+  /** A paused task asks nothing of anyone until it is resumed. */
+  const yourTurn = $derived(task.waitingOn.me && !task.paused && !actions.busy);
+
   const closeMerged = (event: SubmitEvent) => {
     event.preventDefault();
     const value = actions.written.close_merged.trim();
@@ -40,13 +43,21 @@
     );
 </script>
 
-<section
-  class="action-panel next blocked"
-  class:mine={task.waitingOn.me && !task.paused && !actions.busy}
->
+<!-- A maintainer may send a request on over a question only its requester answers. -->
+{#snippet submitAsIs()}
+  {#if actions.can('submit')}
+    <button
+      type="button"
+      class="btn ghost"
+      disabled={actions.busy}
+      onclick={() => actions.submitAsIs()}>Submit as is</button
+    >
+  {/if}
+{/snippet}
+
+<section class="action-panel next blocked" class:mine={yourTurn}>
   <div class="head">
-    {#if task.waitingOn.me && !task.paused && !actions.busy && look.current === 'tecnica'}<strong
-        class="you-word">Question</strong
+    {#if yourTurn && look.current === 'tecnica'}<strong class="you-word">Question</strong
       >{:else}<CircleHelp size={18} />{/if}
     <div>
       <div class="kicker caps">
@@ -102,19 +113,14 @@
           ? 'Your own answer, or a note to send with the option you choose'
           : 'Your answer'}></textarea>
       <div class="buttons">
-        {#if actions.can('submit')}
-          <button
-            type="button"
-            class="btn ghost"
-            disabled={actions.busy}
-            onclick={() => actions.submitAsIs()}>Submit as is</button
-          >
-        {/if}
+        {@render submitAsIs()}
         <button class="btn primary" disabled={actions.busy || !actions.written.answer.trim()}
           >Answer</button
         >
       </div>
     </form>
+  {:else if actions.can('submit')}
+    <div class="buttons" class:away={actions.busy}>{@render submitAsIs()}</div>
   {/if}
   {#if actions.can('hand_question')}<QuestionHand {task} {onchanged} busy={actions.busy} />{/if}
 </section>

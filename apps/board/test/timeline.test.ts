@@ -39,6 +39,11 @@ const says = (type: string, payload: TaskEvent['payload'] = {}) => {
 };
 
 describe('timelineItems', () => {
+  test('a question skipped by sending the request on is not told as answered', () => {
+    expect(says('unblocked', { answer: 'Both.' })).toBe('answered the question');
+    expect(says('unblocked', { unanswered: true })).toBe('sent it on without an answer');
+  });
+
   test('what one actor did at one moment is one entry, with every detail', () => {
     const items = timelineItems(
       [
