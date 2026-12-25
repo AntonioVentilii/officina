@@ -262,7 +262,7 @@ describe.skipIf(!url)('GitHub sign-in', () => {
       role: 'contributor',
       domains: []
     });
-    const gio = (await findMemberByEmail(pool, 'gio@example.com'))!.id;
+    const gio = (await findMemberByEmail(pool, 'gio@example.com'))!;
     const accounts = githubAs({ id: 42, login: 'antonio' });
     expect(await accounts.complete('c', seeded.ownerId)).toMatchObject({ ok: true });
     // Signing in with the account stores fresh tokens but links nothing new.

@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { loadAgentVersions, migrate } from '@officina/db';
+import { listenForChanges, loadAgentVersions, migrate } from '@officina/db';
 import { Pool } from 'pg';
 import { CONFIG_YAML } from '../../../packages/core/test/fixtures';
 import { PINNED_MODELS, ROLE_MODELS, RUNNER_ROLES } from '@officina/runner';
@@ -141,5 +141,27 @@ describe.skipIf(!url)('setup', () => {
     );
     expect((await setupAgents(pool, agents, promptsDir, PINNED_MODELS)).changed).toEqual([]);
     expect(agents.agentWrites).toHaveLength(RUNNER_ROLES.length);
+  });
+
+  test('a project added again under another owner tells the boards open on it', async () => {
+    const deps = { github: fakeGitHub(CONFIG_YAML), agents: createFakePort(() => []) };
+    await addProject(pool, deps, input);
+    const { rows } = await pool.query<{ id: string }>('select id from projects');
+    const listener = await pool.connect();
+    const heard: (string | undefined)[] = [];
+    listener.on('notification', ({ payload }) => heard.push(payload));
+    try {
+      await listenForChanges(listener);
+      const owner = { email: 'bo@example.com', name: 'Bo Rossi' };
+      await addProject(pool, deps, { ...input, owner });
+      // A query's answer comes after what was announced before it.
+      await listener.query('select 1');
+    } finally {
+      listener.release(true);
+    }
+    expect(heard.map((payload) => JSON.parse(payload ?? 'null'))).toContainEqual({
+      kind: 'members',
+      projectId: rows[0]?.id
+    });
   });
 });

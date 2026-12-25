@@ -34,7 +34,7 @@ import { backendPid, untilWaitingOn } from '../../../packages/db/test/locks';
 import { createApp } from '../src/app';
 import { describeTask } from '../src/describe-task';
 import { linkTask } from '../src/link-task';
-import { invite, loginLink } from '../src/people';
+import { invite, inviteAgain, loginLink } from '../src/people';
 import { startRealtime, type BoardEvent } from '../src/realtime';
 import { createRequest, createRequestAs } from '../src/requests';
 import { logEntries, RUN_LOG_PAGE } from '../src/run-log';
@@ -2604,6 +2604,82 @@ describe.skipIf(!url)('board api', () => {
         name: 'Antonio Ventilii'
       };
       await renameMember(pool, rename);
+      expect(await next.event).toEqual({ kind: 'members', projectId: seeded.projectId });
+    } finally {
+      next.unsubscribe();
+      await hub.close();
+    }
+  });
+
+  test('a fresh invite link reaches the boards open on the project', async () => {
+    await invite(pool, {
+      publicUrl: PUBLIC_URL,
+      email: 'tim@example.com',
+      name: 'Tim',
+      role: 'contributor',
+      domains: []
+    });
+    const tim = await pool.query<{ id: string }>(
+      `select id from members where display_name = 'Tim'`
+    );
+    const hub = await startRealtime({ connectionString: url!, pool, log: () => {} });
+    const next = nextEvent(hub);
+    try {
+      await inviteAgain(pool, {
+        publicUrl: PUBLIC_URL,
+        projectId: seeded.projectId,
+        viewerRole: 'owner',
+        viewerId: seeded.ownerId,
+        memberId: tim.rows[0]!.id
+      });
+      expect(await next.event).toEqual({ kind: 'members', projectId: seeded.projectId });
+    } finally {
+      next.unsubscribe();
+      await hub.close();
+    }
+  });
+
+  test('a first sign-in and a link from the CLI reach the boards open, a later sign-in does not', async () => {
+    const link = await invite(pool, {
+      publicUrl: PUBLIC_URL,
+      email: 'tim@example.com',
+      name: 'Tim',
+      role: 'contributor',
+      domains: []
+    });
+    const hub = await startRealtime({ connectionString: url!, pool, log: () => {} });
+    const heard: BoardEvent[] = [];
+    const next = nextEvent(hub);
+    hub.subscribe((event) => heard.push(event));
+    try {
+      await signIn(link);
+      expect(await next.event).toEqual({ kind: 'members', projectId: seeded.projectId });
+      await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL, email: 'tim@example.com' }));
+      // Announced after the second sign-in, so what that one announced would have come before it.
+      await openRequest();
+      await until(async () => heard.some((event) => event.kind === 'task'));
+      // The first sign-in, and the link the CLI made for the second.
+      expect(heard.filter((event) => event.kind === 'members')).toHaveLength(2);
+    } finally {
+      next.unsubscribe();
+      await hub.close();
+    }
+  });
+
+  test("a member's new role reaches the boards open on their project", async () => {
+    const inviteTim = (role: string) =>
+      invite(pool, {
+        publicUrl: PUBLIC_URL,
+        email: 'tim@example.com',
+        name: 'Tim',
+        role,
+        domains: []
+      });
+    await inviteTim('maintainer');
+    const hub = await startRealtime({ connectionString: url!, pool, log: () => {} });
+    const next = nextEvent(hub);
+    try {
+      await inviteTim('contributor');
       expect(await next.event).toEqual({ kind: 'members', projectId: seeded.projectId });
     } finally {
       next.unsubscribe();

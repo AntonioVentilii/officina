@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { DEFAULT_BOARD_LOOK, managesEverywhere, type BoardLook, type Role } from '@officina/core';
 import type { Pool, PoolClient } from 'pg';
 import { recordAccessEvent } from './access';
+import { announceMemberChange } from './changes';
 import { purgeExpiredOAuthStates } from './github-accounts';
 import { recordFirstSignIn } from './members';
 import { viewerRolesOver } from './projects';
@@ -38,7 +39,8 @@ export type InviteLinkResult =
  * A new sign-in link for a project member who has never signed in, made by a viewer who may manage
  * them in every project they belong to, since the link signs in as them in each. The member's row
  * is locked while the link is written, so a sign-in racing it either lands first, and no link is
- * made, or after. The new link replaces any the member still had pending.
+ * made, or after. The new link replaces any the member still had pending, and lands with its line in
+ * the access log.
  */
 export const createInviteLink = (
   pool: Pool,
@@ -62,7 +64,15 @@ export const createInviteLink = (
        where member_id = $1 and used_at is null and expires_at > now()`,
       [input.memberId]
     );
-    return { ok: true, token: await createLoginLink(client, input.memberId, input.ttlMs) };
+    const token = await createLoginLink(client, input.memberId, input.ttlMs);
+    await recordAccessEvent(client, {
+      memberId: input.memberId,
+      projectId: input.projectId,
+      type: 'sign_in_link_created',
+      actor: { memberId: input.viewerId }
+    });
+    await announceMemberChange(client, input.memberId);
+    return { ok: true, token };
   });
 
 /** The member a sign-in link signs in as, while it can still be used; it is not spent. */
@@ -194,13 +204,10 @@ export const listMemberProjects = async (
     )
   ).rows;
 
-export const findMemberByEmail = async (
-  db: Queryable,
-  email: string
-): Promise<{ id: string; workspaceId: string } | null> =>
+export const findMemberByEmail = async (db: Queryable, email: string): Promise<string | null> =>
   (
-    await db.query<{ id: string; workspaceId: string }>(
-      'select id, workspace_id as "workspaceId" from members where lower(email) = lower($1) order by created_at limit 1',
+    await db.query<{ id: string }>(
+      'select id from members where lower(email) = lower($1) order by created_at limit 1',
       [email]
     )
-  ).rows[0] ?? null;
+  ).rows[0]?.id ?? null;

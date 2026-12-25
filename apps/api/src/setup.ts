@@ -1,5 +1,6 @@
 import { parseProjectConfigYaml, requiredDocs, type Role } from '@officina/core';
 import {
+  announceMemberChange,
   inTransaction,
   loadAgentVersions,
   saveAgentVersion,
@@ -137,6 +138,7 @@ export const addProject = async (
     });
     const role: Role = 'owner';
     await setProjectRole(client, { projectId, memberId: ownerId, role });
+    await announceMemberChange(client, ownerId);
     await setProjectEnvironment(client, projectId, environment.id);
     // In the same transaction: the scheduler must never see the project ungated.
     const onboardingTask = missingDocs.length
