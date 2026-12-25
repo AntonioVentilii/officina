@@ -111,11 +111,15 @@ export const setTaskLinks = async (
 ): Promise<{ changed: boolean; problem: LinkProblem | null }> => {
   await lockTaskLinks(client, input.projectId);
   const task = await lockLinkRow(client, input.taskId);
-  const parent = input.parentId === null ? null : await lockLinkRow(client, input.parentId);
   const afterIds = [...new Set(input.after)];
+  // Before the parent, as a sibling that starts takes them, so the two wait for each other in turn.
   const after = (
-    await client.query<LinkRow>(`select ${LINK_COLUMNS} from tasks where id = any($1)`, [afterIds])
+    await client.query<LinkRow>(
+      `select ${LINK_COLUMNS} from tasks where id = any($1) order by id for key share`,
+      [afterIds]
+    )
   ).rows;
+  const parent = input.parentId === null ? null : await lockLinkRow(client, input.parentId);
   const hasSubtasks = Boolean(
     (await client.query('select 1 from tasks where parent_id = $1 limit 1', [task.id])).rowCount
   );
