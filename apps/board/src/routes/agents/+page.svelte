@@ -17,12 +17,14 @@
 <div class="page">
   <header>
     <h1 class="page-title">Agents</h1>
-    <p class="muted">
-      {board.running.length
-        ? `${board.running.length} working right now.`
-        : 'Nobody is working right now.'}
-      Recent sessions cost {money(board.runsCostCents) || '$0.00'} in total.
-    </p>
+    {#if board.loaded}
+      <p class="muted">
+        {board.running.length
+          ? `${board.running.length} working right now.`
+          : 'Nobody is working right now.'}
+        Recent sessions cost {money(board.runsCostCents) || '$0.00'} in total.
+      </p>
+    {/if}
   </header>
 
   <div class="roster">
@@ -51,7 +53,9 @@
     {/each}
   </div>
 
-  <h2>Sessions<span class="count num">{board.runs.length}</span></h2>
+  <h2>
+    Sessions{#if board.loaded}<span class="count num">{board.runs.length}</span>{/if}
+  </h2>
   {#if board.runs.length}
     <div class="runs">
       {#each board.runs as run (run.id)}

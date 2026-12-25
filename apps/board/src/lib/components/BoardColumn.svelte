@@ -26,9 +26,11 @@
         <span class="live-dot" title="An agent is working here"></span>
       {/if}
     </h2>
-    {#key column.cards.length}
-      <span class="column-count num">{column.cards.length}</span>
-    {/key}
+    {#if board.loaded}
+      {#key column.cards.length}
+        <span class="column-count num">{column.cards.length}</span>
+      {/key}
+    {/if}
   </div>
   <div class="cards">
     {#each column.cards as card (card.number)}
