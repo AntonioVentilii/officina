@@ -30,6 +30,11 @@ describe('board static server', async () => {
     expect(await (await serve('/%2e%2e/%2e%2e/etc/passwd')).text()).toBe('<html>shell</html>');
   });
 
+  test('a path too long to name a file gets the app shell', async () => {
+    const response = await serve(`/tasks/${'a'.repeat(5_000)}`);
+    expect(await response.text()).toBe('<html>shell</html>');
+  });
+
   test('a malformed escape is a bad request, not a server error', async () => {
     expect((await serve('/%E0%A4%A')).status).toBe(400);
     expect((await serve('/%00')).status).toBe(400);

@@ -20,6 +20,16 @@ const decodedPath = (pathname: string): string | null => {
   }
 };
 
+/** Whether a path is a file of the build; one too long to name a file is none. */
+const isFile = async (path: string): Promise<boolean> => {
+  try {
+    return await Bun.file(path).exists();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENAMETOOLONG') return false;
+    throw error;
+  }
+};
+
 /**
  * Serves the board's static build. Paths that are not files get the app shell, so client routes
  * such as `/tasks/12` load directly; API paths never do, they get a JSON 404.
@@ -36,9 +46,8 @@ export const createBoardServer = (dir: string) => {
     if (decoded === null) return new Response('Bad request', { status: 400 });
     const target = resolve(root, `.${decoded}`);
     if (target.startsWith(root + sep) && !target.endsWith(sep)) {
-      const file = Bun.file(target);
-      if (target !== resolve(root, 'index.html') && (await file.exists())) {
-        return new Response(file, {
+      if (target !== resolve(root, 'index.html') && (await isFile(target))) {
+        return new Response(Bun.file(target), {
           headers: {
             'cache-control': pathname.startsWith('/_app/immutable/')
               ? 'public, max-age=31536000, immutable'
