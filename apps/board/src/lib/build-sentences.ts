@@ -12,6 +12,13 @@ const pushed = (p: Payload): string => {
     : `${what} (${p.diffLines} lines)`;
 };
 
+/** What stopped the work, with what it found for whoever is sent it: a list of paths, or a limit. */
+const tripped = (p: Payload): string => {
+  if (p.guardrail === 'unlisted_files') return 'sent it back: new files its catalog does not list';
+  const name = String(p.guardrail).replaceAll('_', ' ');
+  return p.details ? `stopped it, ${name}: ${p.details}` : `stopped it: ${name}`;
+};
+
 /**
  * The timeline's sentences for the build and what checks it: pushes, reviews, guardrails, failing
  * checks and the checklist people go through.
@@ -24,10 +31,7 @@ export const BUILD_SENTENCES: Sentences = {
   head_carried: (p) =>
     `took in ${shortSha(p.headSha)}, an update with the same change, keeping its review and verification`,
   review_recorded: (p) => (p.verdict === 'approve' ? 'approved the change' : 'asked for changes'),
-  guardrail_tripped: (p) =>
-    p.guardrail === 'unlisted_files'
-      ? 'sent it back: new files its catalog does not list'
-      : `stopped it: ${p.details ?? String(p.guardrail).replaceAll('_', ' ')}`,
+  guardrail_tripped: tripped,
   diff_allowed: (p) => `allowed this task up to ${p.lines} lines, over the ${p.lane} lane limit`,
   ci_failed: () => 'reported failing checks',
   checklist_posted: (p) => `posted the checklist on pull request #${p.pullRequest}`,

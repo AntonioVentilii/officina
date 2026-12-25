@@ -113,10 +113,18 @@ describe('the sentences timelineItems gathers', () => {
     );
   });
 
-  test('a tripped guardrail gives its details, or else its name', () => {
+  test('what GitHub refused comes with its reason, for who is sent it', () => {
+    const refused = 'could not turn on auto-merge, so a person merges it';
+    expect(says('github_auto_merge_failed', {})).toBe(refused);
+    expect(says('github_auto_merge_failed', { error: 'not allowed here' })).toBe(
+      `${refused}: not allowed here`
+    );
+  });
+
+  test('a tripped guardrail gives its name, and what it found to who is sent it', () => {
     expect(says('guardrail_tripped', { guardrail: 'red_paths' })).toBe('stopped it: red paths');
-    expect(says('guardrail_tripped', { guardrail: 'red_paths', details: 'touches CI' })).toBe(
-      'stopped it: touches CI'
+    expect(says('guardrail_tripped', { guardrail: 'red_paths', details: 'src/pay.ts' })).toBe(
+      'stopped it, red paths: src/pay.ts'
     );
     expect(says('guardrail_tripped', { guardrail: 'unlisted_files' })).toBe(
       'sent it back: new files its catalog does not list'

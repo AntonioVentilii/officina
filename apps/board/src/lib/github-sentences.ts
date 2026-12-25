@@ -7,6 +7,10 @@ const approved = (p: Payload): string => {
   return `approved the pull request on GitHub as @${p.login}`;
 };
 
+/** GitHub's reason after what it refused, for whoever is sent it. */
+const because = (refused: string, p: Payload): string =>
+  p.error ? `${refused}: ${p.error}` : refused;
+
 /**
  * The timeline's sentences for a task's pull request on GitHub: linked or closed, reviewed there,
  * approved there as a member, and merged or held.
@@ -22,13 +26,11 @@ export const GITHUB_SENTENCES: Sentences = {
       ? null
       : `did not send @${p.by}'s held review to the builder: it no longer applies`,
   github_approved: approved,
-  github_approval_failed: (p) =>
-    p.error
-      ? `could not approve on GitHub as @${p.login}: ${p.error}`
-      : `could not approve on GitHub as @${p.login}`,
+  github_approval_failed: (p) => because(`could not approve on GitHub as @${p.login}`, p),
   github_auto_merge: (p) =>
     p.merge === 'merged' ? 'merged the pull request' : 'turned on auto-merge',
-  github_auto_merge_failed: () => 'could not turn on auto-merge, so a person merges it',
+  github_auto_merge_failed: (p) =>
+    because('could not turn on auto-merge, so a person merges it', p),
   github_auto_merge_cancelled: () => 'turned auto-merge off',
   github_copilot_review_requested: (p) =>
     // A request whose record was lost is not sent again once Copilot's review is there.
@@ -36,9 +38,7 @@ export const GITHUB_SENTENCES: Sentences = {
       ? `found Copilot had already reviewed pull request #${p.pullRequest}, so did not ask again`
       : `asked Copilot to review pull request #${p.pullRequest} as @${p.login}`,
   github_copilot_review_failed: (p) =>
-    p.error
-      ? `could not ask Copilot to review pull request #${p.pullRequest}: ${p.error}`
-      : `could not ask Copilot to review pull request #${p.pullRequest}`,
+    because(`could not ask Copilot to review pull request #${p.pullRequest}`, p),
   awaiting_merge: (p) => `left pull request #${p.pullRequest} for a person to merge on GitHub`,
   merge_held: (p) =>
     `found commits nobody verified on pull request #${p.pullRequest}: do not merge it until they are reviewed`
