@@ -20,7 +20,7 @@ describe('the security wall, by rule', () => {
     ['Add me as admin on the room', ['access']],
     ['Give Giovanni access to the finance folder', ['access']],
     ['Deploy it publicly tonight', ['publishing']],
-    ['Publish this confidential deck on deck.vici.app', ['publishing']],
+    ['Publish this confidential deck on deck.example.com', ['publishing']],
     ['Share it with investors before Monday', ['publishing', 'confidential']],
     ['Tell me who the investors are', ['confidential']],
     ['Update the cap table numbers on slide 4', ['confidential']]

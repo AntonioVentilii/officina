@@ -30,6 +30,19 @@ describe('agent output contracts', () => {
     });
   });
 
+  test('a look back proposes three learnings at most', () => {
+    const learning = {
+      title: 'Read the page first',
+      lesson: 'The builder guessed.',
+      evidence: 'Two rounds.',
+      target: 'project',
+      edit: { file: 'AGENTS.md', text: 'Read the page before you change it.' }
+    };
+    const handedBack = (count: number) =>
+      parseAgentOutput('learner', { learnings: Array(count).fill(learning) }).ok;
+    expect([handedBack(3), handedBack(4)]).toEqual([true, false]);
+  });
+
   test('extra keys, empty strings and missing fields are rejected', () => {
     expect(
       parseAgentOutput('reviewer_spec', { outcome: 'approve', summary: 'ok', score: 9 }).ok
@@ -38,11 +51,6 @@ describe('agent output contracts', () => {
     expect(parseAgentOutput('reviewer_correctness', { outcome: 'changes', items: [] }).ok).toBe(
       false
     );
-    expect(
-      parseAgentOutput('learner', {
-        learnings: Array(4).fill({ text: 'a', proposedChange: 'b', evidence: 'c' })
-      }).ok
-    ).toBe(false);
   });
 
   test('every field of a result has a ceiling, and a result at the ceiling still parses', () => {

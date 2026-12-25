@@ -49,7 +49,7 @@ const tokenRoute = (expiresAt: string) => () =>
 
 describe('app JWT', () => {
   test('is signed with the app key and carries a short, backdated lifetime', () => {
-    const jwt = createAppJwt('4965437', privateKeyPem, 1_000_000);
+    const jwt = createAppJwt('123456', privateKeyPem, 1_000_000);
     const [header, payload, signature] = jwt.split('.') as [string, string, string];
     expect(JSON.parse(Buffer.from(header, 'base64url').toString())).toEqual({
       alg: 'RS256',
@@ -58,7 +58,7 @@ describe('app JWT', () => {
     expect(JSON.parse(Buffer.from(payload, 'base64url').toString())).toEqual({
       iat: 999_940,
       exp: 1_000_540,
-      iss: '4965437'
+      iss: '123456'
     });
     const valid = createVerify('RSA-SHA256')
       .update(`${header}.${payload}`)
