@@ -4,6 +4,7 @@
   import { get } from '#lib/api.ts';
   import { coalesce } from '#lib/coalesce.ts';
   import { refreshesAll } from '#lib/live-events.ts';
+  import { lessMotion } from '#lib/reduced-motion.ts';
   import { foldLog } from '#lib/run-log.ts';
   import { live } from '#lib/state/live.svelte.ts';
   import type { LogEntry, Run } from '#lib/types.ts';
@@ -41,7 +42,7 @@
       await tick();
       scroller?.scrollTo({
         top: scroller.scrollHeight,
-        behavior: entries.length > page.entries.length ? 'smooth' : 'auto'
+        behavior: entries.length > page.entries.length && !lessMotion() ? 'smooth' : 'auto'
       });
     }
     // A page is capped server-side; keep reading until caught up.

@@ -1,4 +1,5 @@
 import { flushSync } from 'svelte';
+import { lessMotion } from '#lib/reduced-motion.ts';
 import type { Look } from '#lib/types.ts';
 import { session } from './session.svelte';
 
@@ -61,10 +62,7 @@ class LookState {
       }
     };
     const root = document.documentElement;
-    if (
-      typeof document.startViewTransition !== 'function' ||
-      matchMedia('(prefers-reduced-motion: reduce)').matches
-    ) {
+    if (typeof document.startViewTransition !== 'function' || lessMotion()) {
       apply();
       return;
     }
