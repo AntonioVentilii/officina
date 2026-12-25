@@ -361,7 +361,7 @@ export interface ApprovalState {
   readonly pending: readonly Requirement[];
   readonly waived: readonly Requirement[];
   readonly approvedBy: readonly string[];
-  /** The members whose approval would meet a pending requirement. */
+  /** The members whose approval the gate waits for. */
   readonly canApprove: readonly string[];
 }
 
@@ -424,13 +424,17 @@ export const approvalState = async (
     approvedBy: approvals
       .filter((approval) => approval.subject === subject && counting.has(approval.memberId))
       .map((approval) => facts.names.get(approval.memberId) ?? 'a former member'),
-    canApprove: [
-      ...new Set(
-        result.pending.flatMap((requirement) =>
-          eligibleMembers(requirement, context).map((member) => member.id)
-        )
-      )
-    ]
+    // A result back at its check on the same commit may meet the policy already: it still waits for
+    // someone to approve it, and whoever the policy names may.
+    canApprove: result.pending.length
+      ? [
+          ...new Set(
+            result.pending.flatMap((requirement) =>
+              eligibleMembers(requirement, context).map((member) => member.id)
+            )
+          )
+        ]
+      : [...counting]
   };
 };
 

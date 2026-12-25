@@ -619,6 +619,20 @@ describe.skipIf(!url)('board api', () => {
     });
   });
 
+  test('a result back at its check on the commit it was verified at waits on who may approve it', async () => {
+    const owner = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
+    const taskId = await createTaskInMerging(pool, seeded);
+    // A GitHub review sent it back and the builder changed nothing, so the first approval still stands.
+    await pool.query("update tasks set stage = 'verifying' where id = $1", [taskId]);
+
+    const task = await json(await call(owner, `/api/projects/${seeded.projectId}/tasks/1`));
+    expect(task.waitingOn).toMatchObject({ kind: 'people', me: true });
+    expect(task.actions).toContain('approve');
+    expect(await describeTask(pool, { number: 1 })).toContain(
+      'Approval needed from: someone the policy names, once more'
+    );
+  });
+
   test('a result the lifecycle let skip the people check names no approvers', async () => {
     const owner = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
     await createAutoVerifiedTask(pool, seeded);
