@@ -5,5 +5,6 @@ import { marked } from 'marked';
 export const renderMarkdown = (source: string): string =>
   DOMPurify.sanitize(marked.parse(source, { async: false, gfm: true, breaks: false }), {
     FORBID_TAGS: ['style', 'form', 'input', 'button', 'iframe'],
-    FORBID_ATTR: ['style']
+    // Neither looks nor names of the board's own: a text is drawn only by the rules of `Markdown`.
+    FORBID_ATTR: ['style', 'class', 'id']
   });
