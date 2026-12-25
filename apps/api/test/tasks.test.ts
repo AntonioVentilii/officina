@@ -1,6 +1,11 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 import { ENGINE } from '@officina/core';
-import { appendTaskEvent, findTaskIdByNumber, markLearningPullRequestsClosed } from '@officina/db';
+import {
+  appendTaskEvent,
+  createTask,
+  findTaskIdByNumber,
+  markLearningPullRequestsClosed
+} from '@officina/db';
 import type { HandInPort } from '@officina/engine';
 import { GitHubError } from '@officina/github';
 import { Pool } from 'pg';
@@ -297,6 +302,35 @@ describe.skipIf(!url)('task commands', () => {
     await applyOrThrow(pool, id, { type: 'cancel', reason: 'Not needed.' }, seeded.owner);
     expect(await nextFor({ number: 1 })).not.toContain('paused');
     expect(await listTasksText(pool, {})).not.toContain('PAUSED');
+  });
+
+  test('task show gives no command to a member it would refuse', async () => {
+    const { task } = await createTask(pool, {
+      projectId: seeded.projectId,
+      title: 'Settings',
+      requesterId: seeded.ownerId
+    });
+    await invite(pool, {
+      publicUrl: 'x',
+      email: 'dev@example.com',
+      name: 'Dev',
+      role: 'contributor',
+      domains: ['developer']
+    });
+    const asDev = { number: 1, asEmail: 'dev@example.com' };
+    expect(await nextFor({ number: 1 })).toEndWith('to skip it: task submit --number 1');
+    expect(await nextFor(asDev)).toBe('the interviewer is reading the request');
+
+    await applyOrThrow(pool, task.id, { type: 'submit_request' }, seeded.owner);
+    expect(await nextFor({ number: 1 })).toStartWith('task accept --number 1');
+    expect(await nextFor(asDev)).toBe('A maintainer accepts or declines it');
+
+    const ask = { type: 'block', question: 'Which name?', askedOf: { role: 'owner' } } as const;
+    await applyOrThrow(pool, task.id, ask, ENGINE);
+    expect(await nextFor({ number: 1 })).toStartWith('task answer --number 1');
+    expect(await nextFor(asDev)).toBe('A question for an owner');
+    await applyOrThrow(pool, task.id, { type: 'pause' }, seeded.owner);
+    expect(await nextFor(asDev)).toBe('the task is paused');
   });
 
   test('task show tells a developer to claim a build agents may not do, and says why', async () => {

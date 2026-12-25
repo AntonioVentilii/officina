@@ -21,7 +21,7 @@ import { handoffWait } from './question-view';
 import { viewerMember, type TaskViewer } from './viewer';
 
 /** Who or what the task waits on right now, from the viewer's point of view. */
-interface WaitingOn {
+export interface WaitingOn {
   readonly kind: 'agent' | 'people' | 'github' | 'nobody';
   readonly label: string;
   /** The viewer can move the task on. */

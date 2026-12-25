@@ -1,5 +1,7 @@
 import {
   can,
+  canAnswer,
+  canSubmitRequest,
   isOnHold,
   mergedEarlyText,
   parseProjectConfig,
@@ -35,7 +37,7 @@ import { SENT_BACK, reviewFindingsFor, reviewLines } from './review-findings';
 import { consoleUrl } from './runs-view';
 import { TaskCommandError } from './task-errors';
 import { resolveTarget, type Target } from './task-target';
-import { waitingOn } from './waiting-on';
+import { waitingOn, type WaitingOn } from './waiting-on';
 
 /** What an agent wrote, set off from Officina's own words in the terminal. */
 const indent = (text: string) =>
@@ -52,7 +54,7 @@ const money = (cents: number | null) =>
  * `TURN_STEP` has the others.
  */
 const NEXT_STEP: Partial<Record<string, string>> = {
-  request: 'the interviewer is reading the request; to skip it: task submit --number {n}',
+  request: 'the interviewer is reading the request',
   triage: 'task accept --number {n}   (or: task decline --number {n} --reason "...")',
   speccing: 'an agent is writing the spec; check back with task show',
   spec_review:
@@ -235,14 +237,14 @@ const runLines = async (
 const turnOf = async (
   pool: Pool,
   row: BoardTaskRow,
-  { projectId, context, viewer, names }: Described
+  { projectId, context, viewer, names }: Described,
+  approval: ApprovalState | null
 ) => {
   const config = parseProjectConfig(context.rawConfig);
   return waitingOn(
     row,
     { memberId: viewer.id, role: viewer.role, domains: viewer.domains },
-    // Only the gates read the approval, and their next step is a command of their own.
-    { approval: null, wait: await readyWait(pool, row) },
+    { approval, wait: await readyWait(pool, row) },
     {
       config: config.ok ? config.config : null,
       onboarding: (await openOnboardingTask(pool, projectId))?.number ?? null,
@@ -253,28 +255,39 @@ const turnOf = async (
 
 /** The next step the stage itself gives, once the chooser has planned who approves at a gate. */
 const stageStep = (
-  { stage, splitProposed }: TaskContext['task'],
-  approval: ApprovalState | null
+  { context: { task }, viewer }: Described,
+  approval: ApprovalState | null,
+  waiting: WaitingOn
 ): string => {
   if (approval && !approval.planned) return PLANNING_STEP;
-  return NEXT_STEP[splitProposed && stage === 'spec_review' ? 'split_review' : stage] ?? '';
+  if (waiting.kind === 'people' && !waiting.me) return waiting.label;
+  const { stage, splitProposed } = task;
+  const step = NEXT_STEP[splitProposed && stage === 'spec_review' ? 'split_review' : stage] ?? '';
+  return canSubmitRequest(task, viewer) ? `${step}; to skip it: task submit --number {n}` : step;
 };
 
-/** What moves the task on, with `{n}` where its number goes. */
+/** How the viewer can move a held task on, when they are among those who may. */
+const heldStep = ({ context: { task, version }, viewer, reads }: Described): string | null => {
+  if (!task.blocked || !reads || !canAnswer(viewer, task.blocked.askedOf)) return null;
+  return task.mergedEarly ? CLOSE_MERGED_HINT : answerHint(task.blocked, version);
+};
+
+/** What moves the task on, with `{n}` where its number goes; only commands the viewer may run. */
 const nextStep = (
-  { task, version }: TaskContext,
+  described: Described,
   sentBack: boolean,
   approval: ApprovalState | null,
-  waiting: ReturnType<typeof waitingOn>
+  waiting: WaitingOn
 ): string => {
-  const held =
-    task.blocked && (task.mergedEarly ? CLOSE_MERGED_HINT : answerHint(task.blocked, version));
+  const { task } = described.context;
+  const held = heldStep(described);
   // A paused task can still have its question answered.
   if (isOnHold(task)) return ['the task is paused', held].filter(Boolean).join('; ');
-  if (held) return held;
+  if (task.blocked) return held ?? waiting.label;
   const turn = TURN_STEP[task.stage];
   // A done task may still wait for the pull request of a learning it gave.
-  if (!turn) return waiting.kind === 'github' ? waiting.label : stageStep(task, approval);
+  if (!turn)
+    return waiting.kind === 'github' ? waiting.label : stageStep(described, approval, waiting);
   const next = waiting.me ? `${waiting.label}   (${turn})` : waiting.label;
   return sentBack ? `${next}; ${SENT_BACK}` : next;
 };
@@ -319,10 +332,10 @@ export const describeTask = async (
   const reviews = await reviewFindingsFor(pool, viewer, { ...task, id: taskId });
   if (reviews?.latest) lines.push('', ...reviewLines(reviews, indent));
   const next = nextStep(
-    context,
+    described,
     reviews?.sentBack ?? false,
     approval,
-    await turnOf(pool, row, described)
+    await turnOf(pool, row, described, approval)
   );
   lines.push('', `Next: ${next.replaceAll('{n}', String(context.number))}`);
   return lines.join('\n');
