@@ -1,9 +1,9 @@
 import { CHECK_CHANNEL_LABELS, connectionRef, type Actor, type ConnectedApp } from '@officina/core';
-import { roleLabel } from './labels';
+import { nameOf, roleLabel } from './labels';
 
 export const actorLabel = (actor: Actor, names: ReadonlyMap<string, string>): string =>
   actor.kind === 'member'
-    ? (names.get(actor.memberId) ?? 'a former member')
+    ? nameOf(names, actor.memberId)
     : actor.kind === 'agent'
       ? roleLabel(actor.role)
       : 'Officina';

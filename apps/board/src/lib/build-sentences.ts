@@ -1,6 +1,5 @@
 import type { Payload, Sentences } from '#lib/event-sentences.ts';
-
-const shortSha = (sha: unknown) => String(sha).slice(0, 7);
+import { shortSha } from '#lib/format.ts';
 
 // Contributors and watchers get no paths, quoted text or error details (`payloadFor` in the API).
 const pushed = (p: Payload): string => {
@@ -31,5 +30,5 @@ export const BUILD_SENTENCES: Sentences = {
   diff_allowed: (p) => `allowed this task up to ${p.lines} lines, over the ${p.lane} lane limit`,
   ci_failed: () => 'reported failing checks',
   checklist_posted: (p) => `posted the checklist on pull request #${p.pullRequest}`,
-  checklist_checked: (p) => `checked item ${Number(p.item) + 1} of the checklist: ${p.outcome}`
+  checklist_checked: (p) => `checked item ${Number(p.item) + 1} of the checklist: ${p.outcomeLabel}`
 };

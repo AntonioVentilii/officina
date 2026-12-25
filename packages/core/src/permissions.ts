@@ -1,7 +1,7 @@
 import type { Gate } from './config';
 import type { Guard } from './guards';
 import type { Blocked } from './lifecycle/blocked';
-import { hasRole, type Member, type Role } from './roles';
+import { hasRole, type Member, type Role, type RoleHolder } from './roles';
 
 /**
  * What a member may do in a project. Every check of a person's rights (the lifecycle, the board's
@@ -97,10 +97,7 @@ export const GATE_ACTIONS: Readonly<Record<Gate, Action>> = {
   verifying: 'verify_result'
 };
 
-export const can = (
-  member: Pick<Member, 'role'> & Partial<Pick<Member, 'domains'>>,
-  action: Action
-): boolean => {
+export const can = (member: RoleHolder, action: Action): boolean => {
   const domain = DOMAIN_GRANTS[action];
   return (
     hasRole(member, PERMISSIONS[action]) ||
@@ -111,11 +108,10 @@ export const can = (
 };
 
 /** Everything a member may do, in the matrix's order. */
-export const allowedActions = (
-  member: Pick<Member, 'role'> & Partial<Pick<Member, 'domains'>>
-): Action[] => ACTIONS.filter((action) => can(member, action));
+export const allowedActions = (member: RoleHolder): Action[] =>
+  ACTIONS.filter((action) => can(member, action));
 
-type Person = Pick<Member, 'id' | 'role'> & Partial<Pick<Member, 'domains'>>;
+type Person = RoleHolder & Pick<Member, 'id'>;
 
 /**
  * Whether a question is asked of this member: by name, of a role they hold, of a domain they hold
@@ -148,13 +144,13 @@ export const seesQuestion = (member: Person, askedOf: Blocked['askedOf']): boole
  * stage and people for everyone, and its words for members with `see_confidential`.
  */
 export const readsTask = (
-  member: Pick<Member, 'role'> & Partial<Pick<Member, 'domains'>>,
+  member: RoleHolder,
   task: { readonly guards: readonly Guard[] }
 ): boolean => !task.guards.includes('confidential') || can(member, 'see_confidential');
 
 /** Whether a member can take a question handed to them: they may answer and read the task. */
 export const takesQuestion = (
-  member: Pick<Member, 'role'> & Partial<Pick<Member, 'domains'>>,
+  member: RoleHolder,
   task: { readonly guards: readonly Guard[] }
 ): boolean => can(member, 'answer') && readsTask(member, task);
 
@@ -163,7 +159,7 @@ export const takesQuestion = (
  * it. Nobody builds what they may not read.
  */
 export const buildsTask = (
-  member: Pick<Member, 'role'> & Partial<Pick<Member, 'domains'>>,
+  member: RoleHolder,
   task: { readonly guards: readonly Guard[] }
 ): boolean => can(member, 'build') && readsTask(member, task);
 
@@ -182,6 +178,6 @@ export const managesEverywhere = (rolesOverMember: readonly (Role | null)[]): bo
  * without `see_runs` reads the verdicts and findings only, never a run's cost, link or error.
  */
 export const seesReviewFindings = (
-  member: Pick<Member, 'role'> & Partial<Pick<Member, 'domains'>>,
+  member: RoleHolder,
   task: { readonly guards: readonly Guard[] }
 ): boolean => readsTask(member, task) && (can(member, 'see_runs') || buildsTask(member, task));

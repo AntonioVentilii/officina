@@ -1,4 +1,5 @@
 import { Glob } from 'bun';
+import { escapeRegExp } from './escape-reg-exp';
 import type { HandoffNeed } from './handoff-needs';
 
 /**
@@ -31,8 +32,6 @@ const REQUEST_RULES: Readonly<Record<Exclude<Guard, 'confidential'>, RegExp>> = 
     /\b(publish(ed|ing)?|deploy(ed|ing)?|go(es)? live|make (it |this )?public|public(ly| link| url| page)|expose|share (it |this )?(externally|publicly|with (the )?(public|investors|clients|customers)))\b/i
 };
 
-const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
 /** The guards a request's own words call for, plus the project's confidential terms. */
 export const guardsInRequest = (text: string, confidentialTerms: readonly string[]): Guard[] => {
   const found = (Object.keys(REQUEST_RULES) as Exclude<Guard, 'confidential'>[]).filter((guard) =>
@@ -62,13 +61,18 @@ export interface GuardPaths {
   readonly publishing: readonly string[];
 }
 
-const matches = (patterns: readonly string[], path: string) =>
+/** Whether any of these glob patterns matches a path. */
+export const matchesPattern = (patterns: readonly string[], path: string): boolean =>
   patterns.some((pattern) => new Glob(pattern).match(path));
 
 /** The guards the paths a change predicts or makes call for. */
 export const guardsForPaths = (guards: GuardPaths, paths: readonly string[]): Guard[] => [
-  ...(paths.some((path) => matches(guards.confidential, path)) ? (['confidential'] as const) : []),
-  ...(paths.some((path) => matches(guards.publishing, path)) ? (['publishing'] as const) : [])
+  ...(paths.some((path) => matchesPattern(guards.confidential, path))
+    ? (['confidential'] as const)
+    : []),
+  ...(paths.some((path) => matchesPattern(guards.publishing, path))
+    ? (['publishing'] as const)
+    : [])
 ];
 
 /** Adds guards to a task's set, in `GUARDS` order; a guard once set stays. */
@@ -93,7 +97,7 @@ const SECRET_FILES = [
 const SECRET_TEMPLATES = /\.(example|sample|template|dist)$/;
 
 export const secretFiles = (paths: readonly string[]): string[] =>
-  paths.filter((path) => !SECRET_TEMPLATES.test(path) && matches(SECRET_FILES, path));
+  paths.filter((path) => !SECRET_TEMPLATES.test(path) && matchesPattern(SECRET_FILES, path));
 
 const REDACTED = '[redacted: looks like a secret]';
 

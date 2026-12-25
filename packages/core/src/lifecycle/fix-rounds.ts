@@ -1,3 +1,4 @@
+import { laneOf } from '../lanes';
 import type { Blocked } from './blocked';
 import { moveTo, ok, type DecideContext, type Decision } from './decision';
 import type { DomainEvent } from './events';
@@ -12,8 +13,7 @@ export const backToBuilding = (
   context: DecideContext,
   ...why: DomainEvent[]
 ): Decision => {
-  const lane = task.lane ?? 'standard';
-  const limit = context.config.lanes[lane].fixRounds;
+  const limit = context.config.lanes[laneOf(task)].fixRounds;
   if (task.fixRounds >= limit) {
     const blocked: Blocked = {
       question: `Fix rounds exhausted (${limit}). Re-dispatch, claim the task, or cancel it.`,

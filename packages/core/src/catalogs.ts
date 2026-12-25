@@ -1,5 +1,6 @@
 import { Glob } from 'bun';
 import type { Catalog } from './config';
+import { escapeRegExp } from './escape-reg-exp';
 
 export interface UnlistedFile {
   readonly path: string;
@@ -23,14 +24,12 @@ export const catalogPagesToRead = (
   )
 ];
 
-const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
 /**
  * Whether `text` names `value` as a whole token: not inside a longer name before it (`MyButton`,
  * `lib/src/a.ts`) nor after it (`a.tsx`). A sentence's closing period still counts as an end.
  */
 const namesToken = (text: string, value: string, before: string): boolean =>
-  new RegExp(`(?<!${before})${escape(value)}(?![\\w/-]|\\.\\w)`).test(text);
+  new RegExp(`(?<!${before})${escapeRegExp(value)}(?![\\w/-]|\\.\\w)`).test(text);
 
 /**
  * Whether a page names a file: by its path from the repository root, or by its file name, since

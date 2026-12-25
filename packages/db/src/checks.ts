@@ -1,15 +1,15 @@
 import {
+  headSubject,
   memberActor,
   type ChecklistCheck,
   type CheckChannel,
   type CheckOutcome,
   type ConnectedApp
 } from '@officina/core';
-import type { Pool, PoolClient } from 'pg';
+import type { Pool } from 'pg';
 import { inTransaction } from './transactions';
 import { appendTaskEvent } from './task-history';
-
-type Queryable = Pool | PoolClient;
+import type { Queryable } from './types';
 
 /** A check about to be recorded, for the head the checklist was written for. */
 export interface CheckInput {
@@ -60,9 +60,9 @@ export const recordCheck = (pool: Pool, input: CheckInput): Promise<CheckRecordi
     const task = (
       await client.query<{ current: boolean }>(
         `select stage = 'verifying' and head_sha = $2
-                and approval_plans->'verifying'->>'subject' = 'sha:' || $2 as current
+                and approval_plans->'verifying'->>'subject' = $3 as current
          from tasks where id = $1 for update`,
-        [input.taskId, input.headSha]
+        [input.taskId, input.headSha, headSubject(input.headSha)]
       )
     ).rows[0];
     if (!task?.current) return 'moved';

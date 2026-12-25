@@ -1,3 +1,11 @@
+<script lang="ts" module>
+  /** A request someone starts from, filled in for them to complete. */
+  export interface RequestDraft {
+    readonly title: string;
+    readonly request: string;
+  }
+</script>
+
 <script lang="ts">
   import { untrack } from 'svelte';
   import { goto } from '$app/navigation';
@@ -10,7 +18,7 @@
   interface Props {
     onclose: () => void;
     /** A starting point, such as one of the guide's examples, for the person to fill in. */
-    draft?: { readonly title: string; readonly request: string };
+    draft?: RequestDraft;
   }
 
   let { onclose, draft }: Props = $props();

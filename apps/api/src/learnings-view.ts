@@ -1,6 +1,7 @@
 import { can, readsTask } from '@officina/core';
 import { listLearnings, memberNames, type BoardTaskRow, type LearningRow } from '@officina/db';
 import type { Pool } from 'pg';
+import { nameOf } from './labels';
 import { seesTechnical, type BoardViewer } from './viewer';
 
 /**
@@ -19,7 +20,7 @@ const decidingView = (row: LearningRow, viewer: BoardViewer, names: ReadonlyMap<
   row.decidingSince
     ? {
         decision: row.decidingFor,
-        by: row.decidingBy ? (names.get(row.decidingBy) ?? 'a former member') : null,
+        by: row.decidingBy ? nameOf(names, row.decidingBy) : null,
         you: row.decidingBy === viewer.memberId,
         since: row.decidingSince
       }
@@ -44,7 +45,7 @@ export const learningsView = async (pool: Pool, viewer: BoardViewer) => {
     status: row.status,
     taskNumber: row.taskNumber,
     taskTitle: row.taskTitle,
-    decidedBy: row.decidedBy ? (names.get(row.decidedBy) ?? 'a former member') : null,
+    decidedBy: row.decidedBy ? nameOf(names, row.decidedBy) : null,
     decidedAt: row.decidedAt,
     decisionNote: row.decisionNote,
     prNumber: row.prNumber,

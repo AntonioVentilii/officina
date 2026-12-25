@@ -1,5 +1,5 @@
 import { can } from '../permissions';
-import { REVIEWER_ROLES, reviewerAtWork, type ReviewerRole } from './agent-roles';
+import { REVIEWER_ROLES, isReviewerRole, reviewerAtWork, type ReviewerRole } from './agent-roles';
 import type { Command } from './commands';
 import {
   fail,
@@ -63,8 +63,8 @@ const reviewed = (
 
 export const review: Handler<'review'> = (task, command, actor, context) => {
   if (task.stage !== 'reviewing') return fail('wrong_stage');
-  if (actor.kind === 'agent' && (REVIEWER_ROLES as readonly string[]).includes(actor.role))
-    return reviewed(task, context, actor.role as ReviewerRole, command);
+  if (actor.kind === 'agent' && isReviewerRole(actor.role))
+    return reviewed(task, context, actor.role, command);
   const member = memberFor(actor, context);
   if (member === undefined || !can(member, 'steer')) return fail('not_allowed');
   return withWordsOf(reviewed(task, context, 'member', command), context, member, command.notes);

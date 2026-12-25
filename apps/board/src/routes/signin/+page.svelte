@@ -1,6 +1,6 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
-  import { ApiError, post } from '#lib/api.ts';
+  import { ApiError, get, post } from '#lib/api.ts';
   import Logo from '#lib/components/Logo.svelte';
   import { wordsFor } from '#lib/format.ts';
   import { returnPath } from '#lib/return-path.ts';
@@ -25,8 +25,7 @@
   const githubHref = `/auth/github/start${next === '/' ? '' : `?next=${encodeURIComponent(next)}`}`;
 
   $effect(() => {
-    fetch('/auth/options')
-      .then((response) => response.json() as Promise<{ github: boolean }>)
+    get<{ github: boolean }>('/auth/options')
       .then((options) => (github = options.github))
       .catch(() => {});
     const error = new URLSearchParams(location.search).get('error');

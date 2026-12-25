@@ -1,4 +1,6 @@
-import type { Log } from './log';
+import { errorText } from '@officina/core';
+import type { RunnerRole } from '@officina/runner';
+import { stackOf, type Log } from './log';
 
 /** The longest wait between passes while they keep failing, however many failed in a row. */
 const MAX_FAILED_PASS_DELAY_MS = 5 * 60 * 1000;
@@ -19,7 +21,7 @@ export const heldPassDelay = (delayMs: number, resumeAt: number | null, now: num
 
 export interface DueWork {
   readonly taskId: string;
-  readonly role: string;
+  readonly role: RunnerRole;
 }
 
 export interface SchedulerOptions {
@@ -54,7 +56,7 @@ export const collectEachProject = async (
     try {
       due.push(...(await collectOne(projectId)));
     } catch (error) {
-      log('project pass failed', { projectId, error: (error as Error).message });
+      log('project pass failed', { projectId, error: errorText(error) });
     }
   }
   return due;
@@ -84,12 +86,8 @@ export const startScheduler = (options: SchedulerOptions): Scheduler => {
       const running = options
         .runStep(work)
         .then((result) => log('step finished', { ...work, result }))
-        .catch((error: Error) =>
-          log('step failed', {
-            ...work,
-            error: error.message,
-            stack: String(error.stack).split('\n').slice(0, 8).join('\n')
-          })
+        .catch((error: unknown) =>
+          log('step failed', { ...work, error: errorText(error), stack: stackOf(error) })
         )
         .finally(() => inFlight.delete(key));
       inFlight.set(key, running);
@@ -118,9 +116,9 @@ export const startScheduler = (options: SchedulerOptions): Scheduler => {
       .then(() => {
         failedInARow = 0;
       })
-      .catch((error: Error) => {
+      .catch((error: unknown) => {
         failedInARow += 1;
-        log('pass failed', { error: error.message, failedInARow });
+        log('pass failed', { error: errorText(error), failedInARow });
       })
       .finally(() => {
         passes += 1;

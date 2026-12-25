@@ -1,3 +1,4 @@
+import { errorText } from '@officina/core';
 import { listenForChanges, locateRun, locateTask, pingConnection } from '@officina/db';
 import { Client, type Pool } from 'pg';
 import type { Log } from './log';
@@ -80,11 +81,11 @@ export const startRealtime = async (input: {
     });
     next.on('notification', (message) => {
       emit(message.payload).catch((error: unknown) =>
-        input.log('realtime event dropped', { error: (error as Error).message })
+        input.log('realtime event dropped', { error: errorText(error) })
       );
     });
     next.on('error', (error) => {
-      input.log('realtime connection lost', { error: error.message });
+      input.log('realtime connection lost', { error: errorText(error) });
       next.end().catch(() => {});
       if (client === next) client = null;
       setTimeout(() => void connect().catch(() => {}), RECONNECT_MS);
@@ -94,7 +95,7 @@ export const startRealtime = async (input: {
       await listenForChanges(next);
       client = next;
     } catch (error) {
-      input.log('realtime connect failed', { error: (error as Error).message });
+      input.log('realtime connect failed', { error: errorText(error) });
       await next.end().catch(() => {});
       setTimeout(() => void connect().catch(() => {}), RECONNECT_MS);
     }

@@ -2,6 +2,7 @@
   import { look as current } from '#lib/state/look.svelte.ts';
   import type { Look } from '#lib/types.ts';
   import { ANVIL } from '#lib/anvil.ts';
+  import { HUES } from '#lib/hues.ts';
 
   interface Props {
     size?: number;
@@ -19,7 +20,7 @@
     Look,
     { tile: readonly [string, ...string[]]; anvil: string; round: number }
   > = {
-    fucina: { tile: ['#ff5a1f', '#ff4fa3', '#9b6bff'], anvil: '#ffffff', round: 9 },
+    fucina: { tile: [HUES.orange, HUES.pink, HUES.violet], anvil: '#ffffff', round: 9 },
     modernista: { tile: ['#111111'], anvil: '#ffd400', round: 0 },
     tecnica: { tile: ['#f2c200'], anvil: '#14171a', round: 0 }
   };

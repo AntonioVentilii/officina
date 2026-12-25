@@ -3,6 +3,7 @@ import { HANDOFF_NEED_KEYS } from './handoff-needs';
 import { routeHandoff } from './handoff-routes';
 import { BUILD_MODES } from './lifecycle/approval-plan';
 import type { Command } from './lifecycle/commands';
+import { text } from './text-schema';
 
 /**
  * The task needs something agents can neither do nor decide (`HANDOFF_NEEDS`). The engine routes it
@@ -11,9 +12,9 @@ import type { Command } from './lifecycle/commands';
 export const needsPersonSchema = z.strictObject({
   outcome: z.literal('needs_person'),
   needs: z.array(z.enum(HANDOFF_NEED_KEYS)).min(1),
-  why: z.string().trim().min(1).max(1500),
+  why: text.max(1500),
   /** Each thing the person must provide or decide, one per line. */
-  asks: z.array(z.string().trim().min(1).max(500)).min(1).max(8)
+  asks: z.array(text.max(500)).min(1).max(8)
 });
 
 type NeedsPerson = z.infer<typeof needsPersonSchema>;
@@ -33,7 +34,7 @@ export const buildChoice = {
   /** Is it too big or too risky for the build agent? */
   build: z.enum(BUILD_MODES).default('agent'),
   /** Required with `build: person`: why a human developer must build it. */
-  buildReason: z.string().trim().min(1).max(600).optional()
+  buildReason: text.max(600).optional()
 };
 
 /** A plan that asks for a developer says why, so the people asked can read it. */

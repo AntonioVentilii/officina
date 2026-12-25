@@ -3,7 +3,12 @@ import type { Requirement } from './config-schema';
 import type { PlanInput } from './lifecycle/approval-plan';
 import { effectivePolicy, gateSubject, humanBuildReason } from './lifecycle/gates';
 import type { Task } from './lifecycle/task';
-import { applicableRequirements, eligibleMembers, type Eligibility } from './policies';
+import {
+  applicableRequirements,
+  eligibilityOf,
+  eligibleMembers,
+  type Eligibility
+} from './policies';
 import { APPROVER_ROLES, type Member } from './roles';
 
 type PlannedTask = Pick<
@@ -67,13 +72,7 @@ export const ruledSpecPlan = (
   const buildReason = humanBuildReason(config, task);
   if (buildReason === null) return null;
   const policy = effectivePolicy(config, task, 'spec_review');
-  const eligibility: Eligibility = {
-    gate: 'spec_review',
-    members,
-    requesterId: task.requesterId,
-    selfApproval: config.approvals.selfApproval,
-    guards: task.guards
-  };
+  const eligibility = eligibilityOf(config, task, 'spec_review', members);
   const inForce = applicableRequirements(policy, task.userVisible);
   const settled = possibleAdditions(policy, members).every((addition) =>
     changesNothing(addition, inForce, eligibility)

@@ -1,5 +1,5 @@
 import { ENGINE } from '@officina/core';
-import { addComment, createTask, insertLearnings } from '@officina/db';
+import { createTask, insertLearnings } from '@officina/db';
 import { agent, apply, memberIdOf, run, seed, type Demo } from './driver';
 import { COPY, LEARNINGS, UI } from './fixtures';
 
@@ -188,14 +188,9 @@ export const seedInterviewed = async (demo: Demo) => {
   const { task: interviewed } = await createTask(demo.pool, {
     projectId: demo.projectId,
     title: 'Tell people about the weekly prize',
-    requesterId: memberIdOf(demo.owner)
+    requesterId: memberIdOf(demo.owner),
+    request: 'Nobody knows there is a weekly prize. Tell people about it.'
   });
-  await addComment(
-    demo.pool,
-    interviewed.id,
-    demo.owner,
-    'Nobody knows there is a weekly prize. Tell people about it.'
-  );
   await apply(
     demo,
     interviewed.id,

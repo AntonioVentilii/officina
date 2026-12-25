@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
-import { CHECK_EVIDENCE_MAX, CHECKLIST_LIMITS, type Actor } from '@officina/core';
+import { CHECKLIST_LIMITS, INPUT_LIMITS, type Actor } from '@officina/core';
 import { linkPullRequest, listChecks, recordCheck, type RecordedCheck } from '@officina/db';
 import { Pool } from 'pg';
 import {
@@ -123,7 +123,7 @@ describe('checklist comment text', () => {
     const round = checklistRound({
       items,
       checks: items.map((_, index) => ({
-        ...check(index, 'ok', 'e'.repeat(CHECK_EVIDENCE_MAX)),
+        ...check(index, 'ok', 'e'.repeat(INPUT_LIMITS.evidence)),
         name: 'n'.repeat(100)
       })),
       headSha: 'abc',

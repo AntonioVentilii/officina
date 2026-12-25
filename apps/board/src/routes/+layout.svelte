@@ -4,7 +4,7 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import Guide from '#lib/components/Guide.svelte';
-  import NewRequest from '#lib/components/NewRequest.svelte';
+  import NewRequest, { type RequestDraft } from '#lib/components/NewRequest.svelte';
   import Sidebar from '#lib/components/Sidebar.svelte';
   import Toasts from '#lib/components/Toasts.svelte';
   import { board } from '#lib/state/board.svelte.ts';
@@ -13,6 +13,8 @@
   import { look } from '#lib/state/look.svelte.ts';
   import { session } from '#lib/state/session.svelte.ts';
   import { toasts } from '#lib/state/toasts.svelte.ts';
+  import { store, stored } from '#lib/storage.ts';
+  import type { Theme } from '#lib/types.ts';
 
   interface Props {
     children: Snippet;
@@ -20,15 +22,10 @@
 
   let { children }: Props = $props();
 
-  type Theme = 'system' | 'dark' | 'light';
   const THEME_KEY = 'officina.theme';
   const readTheme = (): Theme => {
-    try {
-      const value = localStorage.getItem(THEME_KEY);
-      return value === 'dark' || value === 'light' ? value : 'system';
-    } catch {
-      return 'system';
-    }
+    const value = stored(THEME_KEY);
+    return value === 'dark' || value === 'light' ? value : 'system';
   };
   let theme = $state<Theme>(readTheme());
 
@@ -36,11 +33,7 @@
     const root = document.documentElement;
     if (theme === 'system') delete root.dataset.theme;
     else root.dataset.theme = theme;
-    try {
-      localStorage.setItem(THEME_KEY, theme);
-    } catch {
-      // The theme then lasts for this visit only.
-    }
+    store(THEME_KEY, theme);
   });
 
   $effect(() => {
@@ -78,7 +71,7 @@
       guide.showIfNew(session.me.member.id);
   });
 
-  let draft = $state<{ title: string; request: string } | null>(null);
+  let draft = $state<RequestDraft | null>(null);
 
   $effect(() => {
     if (session.status !== 'ready' || !session.projectId) return;

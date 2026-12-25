@@ -1,15 +1,12 @@
 <script lang="ts">
-  import { isOpen } from '#lib/stages.ts';
   import type { TaskActions } from '#lib/state/task-actions.svelte.ts';
-  import type { TaskDetail } from '#lib/types.ts';
   import Working from './Working.svelte';
 
   interface Props {
-    task: TaskDetail;
     actions: TaskActions;
   }
 
-  let { task, actions }: Props = $props();
+  let { actions }: Props = $props();
 
   const cancel = (event: SubmitEvent) => {
     event.preventDefault();
@@ -18,7 +15,7 @@
   };
 </script>
 
-{#if actions.can('cancel') && isOpen(task.stage)}
+{#if actions.can('cancel')}
   {#if actions.mode === 'cancel'}
     <form class="cancel" onsubmit={cancel}>
       <textarea

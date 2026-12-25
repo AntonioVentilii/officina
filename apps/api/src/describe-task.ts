@@ -1,6 +1,8 @@
 import {
   can,
+  dollars,
   mergedEarlyText,
+  pullRequestUrl,
   readsTask,
   type ApprovalPlan,
   type Blocked,
@@ -8,7 +10,6 @@ import {
   type Member
 } from '@officina/core';
 import {
-  findTaskIdByNumber,
   latestChooserResult,
   listProjectMemberProfiles,
   listProjectMembers,
@@ -25,12 +26,12 @@ import { buildWaitLabel, readyWait } from './build-wait';
 import { checklistLines, checklistView, type ChosenChecklist } from './checklist-view';
 import { CONFIDENTIAL } from './confidential';
 import { modelLine } from './forced-model';
-import { askedOfLabel, describeRequirement } from './labels';
+import { askedOfLabel, describeRequirement, nameOf } from './labels';
 import { optionText, optionsFor, questionFor } from './question-view';
 import { SENT_BACK, reviewFindingsFor, reviewLines } from './review-findings';
 import { consoleUrl } from './runs-view';
 import { TaskCommandError } from './task-errors';
-import { resolveTarget, type Target } from './task-target';
+import { resolveTarget, taskIdOf, taskNotFound, type Target } from './task-target';
 
 /** What an agent wrote, set off from Officina's own words in the terminal. */
 const indent = (text: string) =>
@@ -39,8 +40,7 @@ const indent = (text: string) =>
     .map((line) => `    ${line}`)
     .join('\n');
 
-const money = (cents: number | null) =>
-  cents === null ? 'cost unknown' : `$${(cents / 100).toFixed(2)}`;
+const money = (cents: number | null) => (cents === null ? 'cost unknown' : dollars(cents));
 
 const NEXT_STEP: Partial<Record<string, string>> = {
   request: 'the interviewer is reading the request; to skip it: task submit --number {n}',
@@ -89,7 +89,7 @@ const approvalLines = (
     ),
     ...plan.verifiers.map(
       (verifier) =>
-        `  asks ${names.get(verifier.memberId) ?? 'a former member'} to verify: ${shown(verifier.reason)}`
+        `  asks ${nameOf(names, verifier.memberId)} to verify: ${shown(verifier.reason)}`
     ),
     '',
     ...needed
@@ -166,7 +166,7 @@ const gateLines = async (
 
 const pullRequestLines = ({ context, reads }: Described): string[] =>
   context.pullRequest && reads
-    ? ['', `Pull request: https://github.com/${context.repo}/pull/${context.pullRequest}`]
+    ? ['', `Pull request: ${pullRequestUrl(context.repo, context.pullRequest)}`]
     : [];
 
 const checklistSection = async (
@@ -230,9 +230,9 @@ export const describeTask = async (
   input: Target & { readonly number: number; readonly consoleWorkspace?: string | undefined }
 ): Promise<string> => {
   const { projectId, memberId } = await resolveTarget(pool, input);
-  const taskId = await findTaskIdByNumber(pool, projectId, input.number);
-  if (!taskId) throw new TaskCommandError(`task #${input.number} not found`);
-  const context = (await loadTaskContext(pool, taskId))!;
+  const taskId = await taskIdOf(pool, projectId, input.number);
+  const context = await loadTaskContext(pool, taskId);
+  if (!context) throw taskNotFound(input.number);
   const viewer = await loadProjectMember(pool, projectId, memberId);
   if (!viewer) throw new TaskCommandError('you are not a member of this project');
   const { task } = context;

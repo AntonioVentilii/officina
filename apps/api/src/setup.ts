@@ -1,4 +1,4 @@
-import { parseProjectConfigYaml, requiredDocs, type Role } from '@officina/core';
+import { parseProjectConfigYaml, requiredDocs } from '@officina/core';
 import {
   inTransaction,
   loadAgentVersions,
@@ -129,14 +129,13 @@ export const addProject = async (
     });
     const projectId = await upsertProject(client, {
       workspaceId,
-      name: input.repo.split('/')[1]!,
+      name: input.repo.split('/').at(-1) ?? input.repo,
       repo: input.repo,
       installationId,
       defaultBranch,
       config: Bun.YAML.parse(configYaml)
     });
-    const role: Role = 'owner';
-    await setProjectRole(client, { projectId, memberId: ownerId, role });
+    await setProjectRole(client, { projectId, memberId: ownerId, role: 'owner' });
     await setProjectEnvironment(client, projectId, environment.id);
     // In the same transaction: the scheduler must never see the project ungated.
     const onboardingTask = missingDocs.length

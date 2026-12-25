@@ -1,7 +1,8 @@
 import { ENGINE } from '@officina/core';
-import type { Pool, PoolClient } from 'pg';
+import type { Pool } from 'pg';
 import { SINCE_LAST_BUILD } from './runs';
 import { appendTaskEvent } from './task-history';
+import type { Queryable } from './types';
 
 /** A review bot's comment on a task's pull request, as it read when GitHub last reported it. */
 export interface BotComment {
@@ -48,7 +49,7 @@ export const markBotCommentsHandled = async (
  * A comment from before the builder's last push or answer was about work that is no longer the head.
  */
 export const unhandledBotComments = async (
-  db: Pool | PoolClient,
+  db: Queryable,
   taskId: string,
   quietSeconds: number
 ): Promise<BotComment[]> =>

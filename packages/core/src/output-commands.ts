@@ -1,20 +1,13 @@
-import type { CatalogPages } from './catalogs';
 import { reviewNotes, type AgentOutput } from './contracts';
 import { handoffCommand } from './handoffs';
 import type { ReviewerRole } from './lifecycle/agent-roles';
 import type { Blocked } from './lifecycle/blocked';
-import type { Command } from './lifecycle/commands';
+import type { Command, PushedHead } from './lifecycle/commands';
 import type { Task } from './lifecycle/task';
 import { postSpecCommand } from './split';
 
 /** Facts the engine establishes itself after a builder reports a push, read from GitHub. */
-export interface PushFacts {
-  readonly headSha: string;
-  readonly changedPaths: readonly string[];
-  /** Files the branch adds (new, copied, or renamed to a new path), for the catalog check. */
-  readonly addedPaths: readonly string[];
-  readonly diffLines: number;
-}
+export type PushFacts = Omit<PushedHead, 'catalogPages'>;
 
 const blockCommand = (
   task: Task,
@@ -34,13 +27,13 @@ export type RoleOutput =
       readonly role: 'builder';
       readonly output: AgentOutput<'builder'>;
       /** The push facts plus the catalog pages the engine read at the pushed head. */
-      readonly facts?: PushFacts & { readonly catalogPages: CatalogPages };
+      readonly facts?: PushedHead;
     }
   | {
       readonly role: 'onboarder';
       readonly output: AgentOutput<'onboarder'>;
       /** The push facts plus the catalog pages the engine read at the pushed head. */
-      readonly facts?: PushFacts & { readonly catalogPages: CatalogPages };
+      readonly facts?: PushedHead;
     }
   | {
       readonly role: ReviewerRole;

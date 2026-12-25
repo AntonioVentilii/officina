@@ -1,4 +1,4 @@
-import { ENGINE } from '@officina/core';
+import { shortSha, ENGINE } from '@officina/core';
 import {
   appendTaskEvent,
   forwardedReviewIds,
@@ -30,7 +30,7 @@ const reviewAnswerBody = (
   reply: string
 ): string => {
   const reviewers = [...new Set(reviews.map((review) => `\`${review.by}\``))];
-  const commit = headSha === null ? '' : `, about commit \`${headSha.slice(0, 7)}\``;
+  const commit = headSha === null ? '' : `, about commit \`${shortSha(headSha)}\``;
   return `Answer to the review by ${reviewers.join(', ')}${commit}.\n\n${reply}`;
 };
 

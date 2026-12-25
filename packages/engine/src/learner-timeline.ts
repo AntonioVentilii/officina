@@ -1,4 +1,4 @@
-import { clip, type DomainEvent } from '@officina/core';
+import { FORMER_MEMBER, clip, dollars, type DomainEvent } from '@officina/core';
 import { domainEventOf, type RunRow, type TaskEventRow } from '@officina/db';
 
 const minutes = (from: Date, to: Date) => Math.round((to.getTime() - from.getTime()) / 60_000);
@@ -53,7 +53,7 @@ export const actorNames =
   (actor: TaskEventRow['actor']): string => {
     if (actor.kind === 'agent') return `${actor.role} agent`;
     if (actor.kind !== 'member') return 'engine';
-    return members.find((member) => member.id === actor.memberId)?.name ?? 'a former member';
+    return members.find((member) => member.id === actor.memberId)?.name ?? FORMER_MEMBER;
   };
 
 /** One line per event that says something: when, who and what. */
@@ -71,4 +71,4 @@ export const timelineLines = (
 export const runLine = (run: RunRow) =>
   `- ${run.role} at ${run.stage}: ${run.status}` +
   (run.startedAt && run.finishedAt ? `, ${timeBetween(run.startedAt, run.finishedAt)}` : '') +
-  (run.costCents !== null ? `, $${(run.costCents / 100).toFixed(2)}` : '');
+  (run.costCents !== null ? `, ${dollars(run.costCents)}` : '');

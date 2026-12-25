@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ago, dateTime, money } from '#lib/format.ts';
+  import { ago, dateTime, money, shortSha } from '#lib/format.ts';
   import { clock } from '#lib/state/clock.svelte.ts';
   import { session } from '#lib/state/session.svelte.ts';
   import type { TaskDetail } from '#lib/types.ts';
@@ -10,8 +10,6 @@
   }
 
   let { task }: Props = $props();
-
-  const cost = $derived(task.runs.reduce((sum, run) => sum + (run.costCents ?? 0), 0));
 </script>
 
 <dl class="facts">
@@ -42,22 +40,17 @@
   {/if}
   {#if session.technical}
     <dt>Agent cost</dt>
-    <dd class="num">{money(cost) || '$0.00'}</dd>
+    <dd class="num">{money(task.costCents)}</dd>
   {/if}
   {#if task.fixRounds}
     <dt>Fix rounds</dt>
     <dd>{task.fixRounds}</dd>
   {/if}
-  {#if task.headSha && task.repo}
+  {#if task.headSha && task.headUrl}
     <dt>Head commit</dt>
     <dd>
-      <a
-        class="mono link"
-        href="https://github.com/{task.repo}/commit/{task.headSha}"
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        {task.headSha.slice(0, 7)}
+      <a class="mono link" href={task.headUrl} target="_blank" rel="noopener noreferrer">
+        {shortSha(task.headSha)}
       </a>
     </dd>
   {/if}

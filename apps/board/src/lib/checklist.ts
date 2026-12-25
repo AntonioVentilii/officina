@@ -1,4 +1,4 @@
-import type { BeforeAfter } from './types';
+import type { BeforeAfter } from '#lib/types.ts';
 
 /** One recorded check of one checklist item; `item` counts from 0. */
 export interface ChecklistCheck {

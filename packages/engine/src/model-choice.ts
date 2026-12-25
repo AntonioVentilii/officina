@@ -1,5 +1,4 @@
-import { Glob } from 'bun';
-import { MODEL_TIERS, type Guard, type Lane, type ModelTier } from '@officina/core';
+import { MODEL_TIERS, matchesPattern, type Guard, type Lane, type ModelTier } from '@officina/core';
 import {
   AGENT_EFFORTS,
   ROLE_MODELS,
@@ -85,8 +84,7 @@ const atLeast = (effort: AgentEffort, floor: AgentEffort): AgentEffort =>
 const riskOf = (signals: StepSignals): string | null => {
   if (signals.lane === 'red') return 'red lane';
   if (signals.guards.length > 0) return `guarded (${signals.guards.join(', ')})`;
-  const strong = signals.strongPaths.map((pattern) => new Glob(pattern));
-  if (signals.paths.some((path) => strong.some((glob) => glob.match(path)))) return 'strong path';
+  if (signals.paths.some((path) => matchesPattern(signals.strongPaths, path))) return 'strong path';
   // However long, a change to docs alone is no harder to get right.
   const code = signals.paths.filter((path) => !isDoc(path));
   if (signals.paths.length > 0 && code.length === 0) return null;
@@ -103,6 +101,12 @@ const isSmall = ({ paths, diffLines }: StepSignals): boolean =>
       diffLines <= CHANGE_SIZES.smallLines &&
       paths.length <= CHANGE_SIZES.smallPaths));
 
+/** A role's own model, when nothing about the task calls for another. */
+export const roleDefault = (role: RunnerRole): StepModel => ({
+  ...ROLE_MODELS[role],
+  reason: 'role default'
+});
+
 /** The model before any evidence from earlier runs. */
 const upFront = (signals: StepSignals): StepModel => {
   if (CHANGE_ROLES.has(signals.role)) {
@@ -111,7 +115,7 @@ const upFront = (signals: StepSignals): StepModel => {
     if (signals.role === 'reviewer_spec' && isSmall(signals))
       return { ...QUICK, reason: 'small change' };
   }
-  return { ...ROLE_MODELS[signals.role], reason: 'role default' };
+  return roleDefault(signals.role);
 };
 
 /** Why the role should run one tier up, or `null` when nothing went wrong before. */

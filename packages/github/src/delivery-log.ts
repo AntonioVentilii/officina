@@ -1,5 +1,6 @@
 import type { AppAuth } from './app-auth';
 import type { WebhookDelivery } from './deliveries';
+import { PAGE_SIZE } from './http';
 
 /** One entry of the App webhook's delivery log, as GitHub sends it. */
 interface RawDelivery {
@@ -23,7 +24,7 @@ export const createDeliveryCalls = ({ request, requestPage, appToken }: AppAuth)
   const webhookDeliveries = async (since: number): Promise<WebhookDelivery[]> => {
     const token = appToken();
     const deliveries: WebhookDelivery[] = [];
-    let path: string | null = '/app/hook/deliveries?per_page=100';
+    let path: string | null = `/app/hook/deliveries?per_page=${PAGE_SIZE}`;
     while (path) {
       const page: { body: RawDelivery[]; next: string | null } = await requestPage<RawDelivery[]>(
         path,

@@ -8,7 +8,7 @@ import { checklistCheckSchema, recordCheckAs } from './checks';
 import { commentAs } from './comments';
 import { actOnTaskAs, type TaskAction } from './decisions';
 import { handInAs } from './hand-in';
-import { HttpError, mutation, parse, taskNumber } from './http';
+import { HttpError, mutation, parse, pathId, taskNumber } from './http';
 import { roleLabels } from './labels';
 import { createRequestAs } from './requests';
 import { runLog } from './run-log';
@@ -86,9 +86,7 @@ export const createTaskRoutes = (deps: BoardApiDependencies) => {
     })
     .get('/api/runs/:runId/log', async ({ request, params, query }) => {
       const signed = await signedIn(pool, request);
-      const run = z.uuid().safeParse(params.runId).success
-        ? await loadRun(pool, params.runId)
-        : null;
+      const run = await loadRun(pool, pathId(params.runId, 'run'));
       if (!run || !signed.projects.some((project) => project.id === run.projectId))
         throw new HttpError(404, 'run not found');
       technicalViewer(viewerFor(signed, run.projectId));

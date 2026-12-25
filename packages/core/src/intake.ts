@@ -1,8 +1,6 @@
 import type { ConfigResult } from './config';
 import { can } from './permissions';
-import type { Member } from './roles';
-
-type Requester = Pick<Member, 'role'> & Partial<Pick<Member, 'domains'>>;
+import type { RoleHolder } from './roles';
 
 /**
  * Whether the project interviews requests at all (`intake.interview`). A config that does not
@@ -16,13 +14,13 @@ export const projectInterviews = (config: ConfigResult): boolean =>
  * requests writes one the spec agent can work from and would send it on anyway, so theirs goes
  * straight to triage; everyone else's is interviewed.
  */
-export const interviewsByDefault = (requester: Requester): boolean => !can(requester, 'triage');
+export const interviewsByDefault = (requester: RoleHolder): boolean => !can(requester, 'triage');
 
 /**
  * What a new request form offers this requester: the interview's default for them, or `null` in a
  * project that interviews nobody, where there is nothing to choose.
  */
-export const interviewOffer = (config: ConfigResult, requester: Requester): boolean | null =>
+export const interviewOffer = (config: ConfigResult, requester: RoleHolder): boolean | null =>
   projectInterviews(config) ? interviewsByDefault(requester) : null;
 
 /**
@@ -31,6 +29,6 @@ export const interviewOffer = (config: ConfigResult, requester: Requester): bool
  */
 export const interviewsRequest = (
   config: ConfigResult,
-  requester: Requester,
+  requester: RoleHolder,
   asked: boolean | undefined
 ): boolean => projectInterviews(config) && (asked ?? interviewsByDefault(requester));

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { withoutTrailingSlash } from '@officina/core';
 import {
   createConnectorCode,
   loadConnectorClient,
@@ -23,8 +24,6 @@ const CODE_TTL_MS = 5 * 60 * 1000;
 export const ACCESS_TTL_MS = 60 * 60 * 1000;
 const REFRESH_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
-const origin = (publicUrl: string) => publicUrl.replace(/\/$/, '');
-
 /** Where the connector answers on this site. */
 export const MCP_PATH = '/mcp';
 
@@ -34,26 +33,26 @@ export const PROTECTED_RESOURCE_PREFIX = '/.well-known/oauth-protected-resource'
 export const PROTECTED_RESOURCE_METADATA_PATH = `${PROTECTED_RESOURCE_PREFIX}${MCP_PATH}`;
 
 /** The connector's address, which is also the `resource` every token is issued for. */
-export const mcpResource = (publicUrl: string) => `${origin(publicUrl)}${MCP_PATH}`;
+export const mcpResource = (publicUrl: string) => `${withoutTrailingSlash(publicUrl)}${MCP_PATH}`;
 
 export const protectedResourceMetadataUrl = (publicUrl: string) =>
-  `${origin(publicUrl)}${PROTECTED_RESOURCE_METADATA_PATH}`;
+  `${withoutTrailingSlash(publicUrl)}${PROTECTED_RESOURCE_METADATA_PATH}`;
 
 /** RFC 9728: where clients find the authorization server for `/mcp`. */
 export const protectedResourceMetadata = (publicUrl: string) => ({
   resource: mcpResource(publicUrl),
   resource_name: 'Officina',
-  authorization_servers: [origin(publicUrl)],
+  authorization_servers: [withoutTrailingSlash(publicUrl)],
   scopes_supported: [SCOPE],
   bearer_methods_supported: ['header']
 });
 
 /** RFC 8414 authorization server metadata. Clients are public: PKCE replaces a client secret. */
 export const authorizationServerMetadata = (publicUrl: string) => ({
-  issuer: origin(publicUrl),
-  authorization_endpoint: `${origin(publicUrl)}/oauth/authorize`,
-  token_endpoint: `${origin(publicUrl)}/oauth/token`,
-  registration_endpoint: `${origin(publicUrl)}/oauth/register`,
+  issuer: withoutTrailingSlash(publicUrl),
+  authorization_endpoint: `${withoutTrailingSlash(publicUrl)}/oauth/authorize`,
+  token_endpoint: `${withoutTrailingSlash(publicUrl)}/oauth/token`,
+  registration_endpoint: `${withoutTrailingSlash(publicUrl)}/oauth/register`,
   response_types_supported: ['code'],
   grant_types_supported: ['authorization_code', 'refresh_token'],
   code_challenge_methods_supported: ['S256'],
@@ -193,7 +192,7 @@ const challengeIn = (value: (key: string) => string | null): string | null => {
 
 /** Whether a `resource` names the connector, the only thing tokens are issued for, or none at all. */
 const namesConnector = (resource: string | null, publicUrl: string): boolean =>
-  resource === null || resource.replace(/\/$/, '') === mcpResource(publicUrl);
+  resource === null || withoutTrailingSlash(resource) === mcpResource(publicUrl);
 
 const scopeAllowed = (scope: string | null): boolean =>
   !scope || scope.split(' ').every((item) => item === SCOPE);
@@ -260,7 +259,7 @@ export const consentRedirect = async (
     url.searchParams.set('error_description', 'The person did not allow the connector');
   }
   if (request.state) url.searchParams.set('state', request.state);
-  url.searchParams.set('iss', origin(publicUrl));
+  url.searchParams.set('iss', withoutTrailingSlash(publicUrl));
   return url.href;
 };
 

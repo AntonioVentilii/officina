@@ -1,9 +1,14 @@
-import { findTaskIdByNumber } from '@officina/db';
 import { handInBuild, type HandInPort } from '@officina/engine';
 import { GitHubError } from '@officina/github';
 import type { Pool } from 'pg';
-import { ERROR_TEXT, TaskCommandError } from './task-errors';
-import { resolveTarget, type ProjectActor, type Target } from './task-target';
+import {
+  APP_NOT_INSTALLED,
+  ERROR_TEXT,
+  HANDING_IN,
+  NO_GITHUB_APP,
+  TaskCommandError
+} from './task-errors';
+import { resolveTarget, taskIdOf, type ProjectActor, type Target } from './task-target';
 
 /** What a developer hands in with the build they pushed. */
 interface HandInInput {
@@ -23,9 +28,9 @@ const refusalText = (refused: RefusedHandIn): string => {
     case 'bad_pull_request':
       return refused.problems.join('; ');
     case 'not_installed':
-      return 'the GitHub App is not installed on this repository';
+      return APP_NOT_INSTALLED;
     case 'handing_in':
-      return 'this build is being handed in; wait for it to finish';
+      return HANDING_IN;
     default:
       return ERROR_TEXT[refused.error];
   }
@@ -40,9 +45,8 @@ export const handInAs = async (
   github: HandInPort | undefined,
   input: ProjectActor & HandInInput & { readonly publicUrl: string }
 ): Promise<{ stage: string; pullRequest: number | null }> => {
-  if (!github) throw new TaskCommandError('the GitHub App is not configured', 503);
-  const taskId = await findTaskIdByNumber(pool, input.projectId, input.number);
-  if (!taskId) throw new TaskCommandError(`task #${input.number} not found`, 404);
+  if (!github) throw new TaskCommandError(NO_GITHUB_APP, 503);
+  const taskId = await taskIdOf(pool, input.projectId, input.number);
   try {
     const result = await handInBuild(
       { pool, github, publicUrl: input.publicUrl },

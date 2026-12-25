@@ -1,3 +1,4 @@
+import { errorText } from '@officina/core';
 import { claimDelivery, markDeliveryHandled, releaseDelivery } from '@officina/db';
 import { parseWebhookEvent, verifyWebhookSignature } from '@officina/github';
 import { Elysia } from 'elysia';
@@ -5,6 +6,7 @@ import type { Pool } from 'pg';
 import { createBoardApi } from './api';
 import type { BoardApiDependencies } from './api-dependencies';
 import { createConnector } from './connector';
+import { logFailure, stackOf } from './log';
 import { createBoardServer } from './static';
 import { handleWebhookAction, type ConfigReader } from './webhooks';
 
@@ -35,19 +37,12 @@ export const createApp = ({ pool, webhookSecret, github, board, boardDir }: AppD
       // quote a GitHub response body or a query, so it stays in the server log.
       .onError(({ code, error, request, set }) => {
         if (code !== 'UNKNOWN' && code !== 'INTERNAL_SERVER_ERROR') return;
-        console.error(
-          JSON.stringify({
-            at: new Date().toISOString(),
-            message: 'unhandled error',
-            method: request.method,
-            path: new URL(request.url).pathname,
-            error: (error as Error).message,
-            stack: String((error as Error).stack)
-              .split('\n')
-              .slice(0, 8)
-              .join('\n')
-          })
-        );
+        logFailure('unhandled error', {
+          method: request.method,
+          path: new URL(request.url).pathname,
+          error: errorText(error),
+          stack: stackOf(error)
+        });
         set.status = 500;
         return { error: 'internal' };
       })

@@ -4,8 +4,8 @@ import { latestOnly } from '#lib/latest.ts';
 import { refreshesBoard } from '#lib/live-events.ts';
 import { isActive } from '#lib/runs.ts';
 import type { AgentRoleInfo, Card, Learning, MemberActivity, Notice, Run } from '#lib/types.ts';
-import { live } from './live.svelte';
-import { session } from './session.svelte';
+import { live } from '#lib/state/live.svelte.ts';
+import { session } from '#lib/state/session.svelte.ts';
 
 class Board {
   tasks = $state<Card[]>([]);

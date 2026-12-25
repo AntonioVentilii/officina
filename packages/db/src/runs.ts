@@ -1,9 +1,9 @@
-import { TERMINAL_STAGES, redactDeep, type RunUsage } from '@officina/core';
-import type { StoredTaskContext } from './types';
+import { TERMINAL_STAGES, WITH_PULL_REQUEST, redactDeep, type RunUsage } from '@officina/core';
 import type { Pool, PoolClient } from 'pg';
 import { runJson } from './run-json';
 import { RUN_IS_ACTIVE } from './run-status';
 import { loadTask } from './store';
+import type { Queryable, StoredTaskContext } from './types';
 
 export type RunStatus = 'running' | 'succeeded' | 'failed' | 'cancelled';
 
@@ -32,7 +32,7 @@ export type StartRunRefusal = 'already_running' | 'paused';
  * run once that task is paused, even if it was closed since.
  */
 export const startRun = async (
-  db: Pool | PoolClient,
+  db: Queryable,
   input: NewRun
 ): Promise<{ ok: true; runId: string } | { ok: false; error: StartRunRefusal }> => {
   try {
@@ -266,9 +266,9 @@ export const countOpenAgentWork = async (pool: Pool, projectId: string, lane: st
       await pool.query<{ count: string }>(
         `select count(*) from tasks
          where project_id = $1 and lane = $2
-           and stage in ('building', 'reviewing', 'choosing', 'verifying', 'merging')
+           and stage = any($3)
            and assignee->>'kind' = 'agent'`,
-        [projectId, lane]
+        [projectId, lane, [...WITH_PULL_REQUEST]]
       )
     ).rows[0]!.count
   );

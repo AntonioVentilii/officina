@@ -1,3 +1,4 @@
+import { errorText } from '@officina/core';
 import {
   forgetSpentGitHubAccount,
   forgetSpentGitHubAccountIn,
@@ -16,6 +17,7 @@ import {
   type UserTokens
 } from '@officina/github';
 import type { Pool, PoolClient } from 'pg';
+import { logFailure } from './log';
 import type { TokenBox } from './token-box';
 
 /**
@@ -39,16 +41,11 @@ interface ActingToken {
  * The account a spent refresh token left dead could not be forgotten either. It goes to the server
  * log, so the caller gets the refresh's own outcome.
  */
-const logForgetFailure = (memberId: string) => (error: unknown) => {
-  console.error(
-    JSON.stringify({
-      at: new Date().toISOString(),
-      message: 'could not forget a GitHub account that can no longer be refreshed',
-      memberId,
-      error: error instanceof Error ? error.message : String(error)
-    })
-  );
-};
+const logForgetFailure = (memberId: string) => (error: unknown) =>
+  logFailure('could not forget a GitHub account that can no longer be refreshed', {
+    memberId,
+    error: errorText(error)
+  });
 
 /** Members' linked GitHub accounts: linking, signing in, and a fresh token when acting for them. */
 export const createGitHubAccounts = (deps: {

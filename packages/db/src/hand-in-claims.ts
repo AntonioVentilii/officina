@@ -1,6 +1,4 @@
-import type { Pool, PoolClient } from 'pg';
-
-type Queryable = Pool | PoolClient;
+import type { Queryable } from './types';
 
 /**
  * How long a claim to hand in a build holds since it was last renewed. A claim older than this was

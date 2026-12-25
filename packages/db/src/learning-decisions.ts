@@ -1,9 +1,8 @@
 import type { LearningDecision, LearningTarget } from '@officina/core';
-import type { Pool, PoolClient } from 'pg';
+import type { Pool } from 'pg';
 import { DUPLICATE_OF, sameEditAs } from './learning-pull-requests';
 import { inTransaction } from './transactions';
-
-type Queryable = Pool | PoolClient;
+import type { Queryable } from './types';
 
 /** Who claimed a learning's decision, and which decision it is, so open boards can show it. */
 export interface Decider {
@@ -35,13 +34,13 @@ export const claimLearningDecision = async (
 ): Promise<string | null> =>
   (
     await db.query<{ claim: string }>(
-      `update learnings
+      `update learnings l
        set decision_claim = gen_random_uuid(), decision_claimed_at = clock_timestamp(),
-         decision_claimed_by = $4, decision_claimed_for = $5
+         decision_claimed_by = $3, decision_claimed_for = $4
        where project_id = $1 and id = $2 and status = 'proposed'
-         and (decision_claim is null or decision_claimed_at < clock_timestamp() - $3::interval)
+         and not ${DECISION_CLAIM_LIVE}
        returning decision_claim as claim`,
-      [projectId, id, DECISION_LEASE, decider.memberId, decider.decision]
+      [projectId, id, decider.memberId, decider.decision]
     )
   ).rows[0]?.claim ?? null;
 

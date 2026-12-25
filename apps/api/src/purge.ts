@@ -1,3 +1,4 @@
+import { errorText } from '@officina/core';
 import {
   purgeConnectorCredentials,
   purgeExpiredCredentials,
@@ -28,7 +29,7 @@ const PURGES: readonly Purge[] = [
   },
   {
     run: async (pool) => rowsPurged(await purgeOldAccessEvents(pool)),
-    purged: 'access events older than a year purged',
+    purged: 'old access events purged',
     failed: 'access log purge failed'
   },
   {
@@ -47,7 +48,7 @@ const PURGES: readonly Purge[] = [
 export const purgeStaleRows = async (pool: Pool, log: Log) => {
   for (const { run, purged, failed } of PURGES) {
     const details = await run(pool).catch((error: unknown) => {
-      log(failed, { error: (error as Error).message });
+      log(failed, { error: errorText(error) });
       return null;
     });
     if (details) log(purged, details);

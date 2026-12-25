@@ -2,18 +2,18 @@ import { z } from 'zod';
 import { BUILD_REASON_MISSING, buildChoice, buildReasonGiven, needsPersonSchema } from './handoffs';
 import { CHECK_DEPTHS, MERGE_MODES } from './lifecycle/approval-plan';
 import { redactDeep } from './guards';
+import { issueLines } from './issue-lines';
 import { CHECKLIST_LIMITS, SPEC_BODY_MAX, pushedFields } from './limits';
 import { questionOptionsSchema } from './questions';
 import { APPROVER_ROLES } from './roles';
 import { splitOutputSchema } from './split';
+import { text } from './text-schema';
 
 /*
  * What each agent role must return. Agent output is untrusted: it is validated here, and anything
  * that decides risk (changed paths, diff size, head commit) comes from the engine's own reading of
  * GitHub, never from the agent's claims.
  */
-
-const text = z.string().trim().min(1);
 
 const askedOfSchema = z.enum(['requester', ...APPROVER_ROLES]);
 
@@ -25,7 +25,7 @@ const reviewReply = text.max(4000);
 
 /*
  * Every field has a ceiling that fits real use: a result is stored, shown and partly posted on
- * GitHub, whose comments and pull request bodies hold at most 65,536 characters.
+ * GitHub, whose comments and pull request bodies hold at most `GITHUB_COMMENT_LIMIT` characters.
  */
 
 const blockedSchema = z.strictObject({
@@ -227,10 +227,5 @@ export const parseAgentOutput = <R extends ContractRole>(
   const parsed = OUTPUT_SCHEMAS[role].safeParse(raw);
   // Every word an agent hands back is stored, shown or posted somewhere: none may carry a secret.
   if (parsed.success) return { ok: true, output: redactDeep(parsed.data) as AgentOutput<R> };
-  return {
-    ok: false,
-    errors: parsed.error.issues.map(
-      (issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`
-    )
-  };
+  return { ok: false, errors: issueLines(parsed.error) };
 };

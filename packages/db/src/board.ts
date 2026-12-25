@@ -1,11 +1,9 @@
 import type { Actor, DomainEvent, ProposedSplit, RunTokens, Task } from '@officina/core';
-import type { Pool, PoolClient } from 'pg';
 import { autoMergeIsOn, wasAutoVerified } from './github';
 import { HAND_IN_CLAIM_LIVE } from './hand-in-claims';
 import { learningPullRequestsOf, type LearningPullRequest } from './learning-pull-requests';
 import { RUN_IS_ACTIVE } from './run-status';
-
-type Queryable = Pool | PoolClient;
+import type { Queryable } from './types';
 
 export interface BoardTaskRow {
   readonly id: string;

@@ -4,6 +4,7 @@ import {
   CHECK_OUTCOME_LABELS,
   CHECK_OUTCOMES,
   checklistHead,
+  latestChecks,
   type Member,
   type Task
 } from '@officina/core';
@@ -16,6 +17,12 @@ export interface ChosenChecklist {
   readonly beforeAfter?: { key: string; locale: string; before: string; after: string }[];
   readonly userVisible: boolean;
 }
+
+/** The head a result is checked at, while the task waits for that check; `null` otherwise. */
+export const headToCheck = (
+  task: Pick<Task, 'stage' | 'headSha' | 'approvalPlans'>
+): string | null =>
+  task.stage === 'verifying' && checklistHead(task) === task.headSha ? task.headSha : null;
 
 /**
  * The verification checklist as a task page shows it: the chooser's items, every check recorded
@@ -46,11 +53,7 @@ export const checklistView = async (
       at: check.at
     })),
     outcomes: CHECK_OUTCOMES.map((value) => ({ value, label: CHECK_OUTCOME_LABELS[value] })),
-    canCheck:
-      input.task.stage === 'verifying' &&
-      headSha !== null &&
-      headSha === input.task.headSha &&
-      can(input.viewer, 'verify_result')
+    canCheck: headToCheck(input.task) !== null && can(input.viewer, 'verify_result')
   };
 };
 
@@ -62,10 +65,10 @@ export const checklistLines = (
   view: NonNullable<Awaited<ReturnType<typeof checklistView>>>,
   heading: string
 ): string[] => {
-  const latest = new Map(view.checks.map((check) => [check.item, check]));
+  const latest = latestChecks(view.checks, view.checklist.length);
   const lines = [heading];
   view.checklist.forEach((item, index) => {
-    const check = latest.get(index);
+    const check = latest[index];
     const state = check
       ? `${check.outcomeLabel}, ${check.by}${check.evidence ? `: ${check.evidence}` : ''}`
       : 'not checked';

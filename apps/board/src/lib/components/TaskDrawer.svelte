@@ -42,10 +42,9 @@
   /** Loads the task; says whether this load is the one now shown. */
   const load = async (): Promise<boolean> => {
     const newer = latest();
-    const projectId = session.projectId;
-    if (!projectId) return false;
+    if (!session.projectId) return false;
     try {
-      const next = await get<TaskDetail>(`/api/projects/${projectId}/tasks/${number}`);
+      const next = await get<TaskDetail>(session.taskPath(number));
       if (newer()) return false;
       // Running sessions open themselves the first time they appear.
       for (const run of next.runs) {

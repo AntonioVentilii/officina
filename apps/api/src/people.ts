@@ -1,4 +1,11 @@
-import { ROLES, can, managesEverywhere, type Role } from '@officina/core';
+import {
+  ROLES,
+  can,
+  managesEverywhere,
+  utcMinute,
+  withoutTrailingSlash,
+  type Role
+} from '@officina/core';
 import {
   createInviteLink,
   createLoginLink,
@@ -6,7 +13,6 @@ import {
   listAccessEvents,
   listMemberActivity,
   recordAccessEvent,
-  resolveProjectId,
   resolveProjectMember,
   setProjectRole,
   upsertMember,
@@ -19,6 +25,7 @@ import {
 } from '@officina/db';
 import type { Pool } from 'pg';
 import { TaskCommandError } from './task-errors';
+import { projectNamed } from './task-target';
 
 /** How long a sign-in link and an invite link each work; the CLI help states both lifetimes. */
 export const SIGN_IN_TTL_MINUTES = 30;
@@ -28,16 +35,7 @@ const INVITE_TTL_MS = INVITE_TTL_DAYS * 24 * 60 * 60 * 1000;
 
 /** The token rides in the fragment, which browsers never send to servers or put in referrers. */
 export const signInUrl = (publicUrl: string, token: string) =>
-  `${publicUrl.replace(/\/$/, '')}/signin#${token}`;
-
-const projectFor = async (pool: Pool, repo: string | undefined) => {
-  const projectId = await resolveProjectId(pool, repo);
-  if (!projectId)
-    throw new TaskCommandError(
-      repo ? `no project for ${repo}` : 'several projects exist; pass --repo'
-    );
-  return { projectId, workspaceId: (await loadProject(pool, projectId))!.workspaceId };
-};
+  `${withoutTrailingSlash(publicUrl)}/signin#${token}`;
 
 /** A one-time sign-in link for an existing member (the project owner by default). */
 export const loginLink = async (
@@ -48,8 +46,7 @@ export const loginLink = async (
   if (input.email) {
     memberId = (await findMemberByEmail(pool, input.email))?.id ?? null;
   } else {
-    const { projectId } = await projectFor(pool, input.repo);
-    memberId = await resolveProjectMember(pool, projectId);
+    memberId = await resolveProjectMember(pool, await projectNamed(pool, input.repo));
   }
   if (!memberId) throw new TaskCommandError(`${input.email ?? 'the owner'} is not a member`);
   const token = await createLoginLink(pool, memberId, SIGN_IN_TTL_MS);
@@ -72,9 +69,11 @@ export const invite = async (
 ): Promise<string> => {
   if (!(ROLES as readonly string[]).includes(input.role))
     throw new TaskCommandError(`--role must be one of ${ROLES.join(', ')}`);
-  const { projectId, workspaceId } = await projectFor(pool, input.repo);
+  const projectId = await projectNamed(pool, input.repo);
+  const project = await loadProject(pool, projectId);
+  if (!project) throw new TaskCommandError('project not found', 404);
   const memberId = await upsertMember(pool, {
-    workspaceId,
+    workspaceId: project.workspaceId,
     email: input.email,
     displayName: input.name
   });
@@ -89,7 +88,7 @@ export const invite = async (
     memberId,
     projectId,
     type: 'invited',
-    detail: { role: input.role, project: (await loadProject(pool, projectId))!.repo },
+    detail: { role: input.role, project: project.repo },
     actor: 'cli'
   });
   return signInUrl(input.publicUrl, token);
@@ -180,14 +179,12 @@ export const inviteAgain = async (
   throw new TaskCommandError(`${result.name} has already signed in`);
 };
 
-const at = (date: Date) => `${date.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
-
 const linkUse = (link: MemberActivity['link']): string => {
   if (!link) return '-';
-  if (link.usedAt) return at(link.usedAt);
+  if (link.usedAt) return utcMinute(link.usedAt);
   return link.state === 'expired'
-    ? `expired ${at(link.expiresAt)}`
-    : `not yet (valid until ${at(link.expiresAt)})`;
+    ? `expired ${utcMinute(link.expiresAt)}`
+    : `not yet (valid until ${utcMinute(link.expiresAt)})`;
 };
 
 const table = (rows: readonly (readonly string[])[]): string => {
@@ -207,17 +204,17 @@ const table = (rows: readonly (readonly string[])[]): string => {
  * whether they used it, their last request to the board (while a session is live) and Claude.
  */
 export const membersText = async (pool: Pool, input: { repo?: string | undefined }) => {
-  const { projectId } = await projectFor(pool, input.repo);
+  const projectId = await projectNamed(pool, input.repo);
   const members = await listMemberActivity(pool, projectId);
   return table([
     ['NAME', 'ROLE', 'JOINED', 'LINK SENT', 'LINK USED', 'LAST SEEN', 'CLAUDE'],
     ...members.map((member) => [
       member.name,
       member.role,
-      member.firstSignedInAt ? at(member.firstSignedInAt) : 'not yet',
-      member.link ? at(member.link.createdAt) : '-',
+      member.firstSignedInAt ? utcMinute(member.firstSignedInAt) : 'not yet',
+      member.link ? utcMinute(member.link.createdAt) : '-',
       linkUse(member.link),
-      member.lastSeenAt ? at(member.lastSeenAt) : '-',
+      member.lastSeenAt ? utcMinute(member.lastSeenAt) : '-',
       member.claudeConnected ? 'connected' : 'no'
     ])
   ]);
@@ -279,11 +276,11 @@ export const accessLogView = async (pool: Pool, projectId: string) =>
 
 /** The `access-log` command: the same log for owners at the server. */
 export const accessLogText = async (pool: Pool, input: { repo?: string | undefined }) => {
-  const { projectId } = await projectFor(pool, input.repo);
+  const projectId = await projectNamed(pool, input.repo);
   const events = await accessLogView(pool, projectId);
   if (events.length === 0) return 'No access events yet.';
   return table([
     ['WHEN', 'WHO', 'WHAT'],
-    ...events.map((event) => [at(event.at), event.member, event.text])
+    ...events.map((event) => [utcMinute(event.at), event.member, event.text])
   ]);
 };

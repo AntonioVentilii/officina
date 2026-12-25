@@ -24,6 +24,8 @@ import type { GitHubClient, RepoRef } from '@officina/github';
 import type { Pool, PoolClient } from 'pg';
 import { stopAutoMergeOnLeaving } from './auto-merge';
 import { eachTaskOnItsOwn, type TaskFailure } from './each-task';
+import { freeOfHold, hasMovableHead } from './movable-head';
+import { installedRef, type InstalledContext } from './repo-ref';
 
 /**
  * How long a review bot's comment must stay unchanged before it reaches the builder. Bots such as
@@ -120,17 +122,6 @@ export const forwardFeedback = async (
   return result.ok ? { ok: true } : { ok: false, error: result.error };
 };
 
-/** A task whose pull request holds a head that a review bot's comment can still send back. */
-const takesComments = (
-  context: StoredTaskContext | null
-): context is StoredTaskContext & { pullRequest: number; installationId: number } =>
-  context !== null &&
-  context.pullRequest !== null &&
-  context.installationId !== null &&
-  GITHUB_REVIEWABLE.has(context.task.stage) &&
-  !context.task.blocked &&
-  !context.task.paused;
-
 /** The comments of bots the project lists, with something to read. */
 const fromListedBots = (context: StoredTaskContext, comments: readonly BotComment[]) => {
   const bots = reviewBotsIn(context);
@@ -177,7 +168,7 @@ const forwardSettledCommentsOf = async (
 ) => {
   const context = await loadTaskContext(pool, taskId);
   const headSha = context?.task.headSha;
-  if (!takesComments(context) || !headSha) return;
+  if (!hasMovableHead(context) || !headSha) return;
   const settled = fromListedBots(
     context,
     await unhandledBotComments(pool, taskId, COMMENT_SETTLE_SECONDS)
@@ -187,7 +178,7 @@ const forwardSettledCommentsOf = async (
   if (!last) return;
   const forwarded = await forwardFeedback(pool, github, {
     taskId,
-    ref: { installationId: context.installationId, repo: context.repo },
+    ref: installedRef(context),
     pullRequest: context.pullRequest,
     by: [...new Set(comments.map((comment) => comment.by))].join(', '),
     headSha,
@@ -217,15 +208,6 @@ export const forwardSettledComments = async (
 
 type HeldReviewPort = Pick<GitHubClient, 'cancelAutoMerge' | 'pullRequest'>;
 
-/** A task on a repository Officina is installed on, neither blocked nor paused. */
-const freeOfHold = (
-  context: StoredTaskContext | null
-): context is StoredTaskContext & { installationId: number } =>
-  context !== null &&
-  context.installationId !== null &&
-  !context.task.blocked &&
-  !context.task.paused;
-
 /**
  * Whether the task's pull request is still open at the head Officina expects of it.
  * `adoptOutsidePushes` skips a held task and may fail on a pass, so a push made during the hold may
@@ -239,15 +221,13 @@ const freeOfHold = (
 const openAtExpectedHead = async (
   pool: Pool,
   github: HeldReviewPort,
-  context: StoredTaskContext & { installationId: number }
+  context: InstalledContext
 ): Promise<boolean> => {
   if (!GITHUB_REVIEWABLE.has(context.task.stage) || context.pullRequest === null) return true;
   const expected = await expectedHead(pool, context.task.id);
   if (!expected) return true;
-  const { installationId, repo } = context;
   const pullRequest = await github.pullRequest({
-    installationId,
-    repo,
+    ...installedRef(context),
     pullRequest: context.pullRequest
   });
   return pullRequest.state === 'open' && pullRequest.head.sha === expected;
@@ -266,13 +246,12 @@ const openAtExpectedHead = async (
 const forwardHeldReviewsOf = async (pool: Pool, github: HeldReviewPort, taskId: string) => {
   const context = await loadTaskContext(pool, taskId);
   if (!freeOfHold(context)) return;
-  const { installationId, repo } = context;
   const reviews = await heldGitHubReviews(pool, taskId);
   if (reviews.length === 0 || !(await openAtExpectedHead(pool, github, context))) return;
   for (const held of reviews) {
     const forwarded = await forwardFeedback(pool, github, {
       taskId,
-      ref: { installationId, repo },
+      ref: installedRef(context),
       pullRequest: held.pullRequest,
       by: held.by,
       headSha: held.headSha,

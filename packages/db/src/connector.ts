@@ -1,11 +1,10 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { ConnectedApp } from '@officina/core';
 import type { Pool, PoolClient } from 'pg';
-import { hashToken, newToken } from './auth';
 import { recordAccessEvent, recordConnectorUse } from './access';
+import { hashToken, newToken } from './tokens';
 import { inTransaction } from './transactions';
-
-type Queryable = Pool | PoolClient;
+import type { Queryable } from './types';
 
 export interface ConnectorClient {
   readonly id: string;

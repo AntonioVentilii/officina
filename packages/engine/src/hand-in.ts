@@ -30,6 +30,7 @@ import {
   type PushFactsPort
 } from './pull-request';
 import { bodyProblems, readPrTemplate } from './pr-template';
+import { repoRefIn } from './repo-ref';
 import { titleProblems } from './validators';
 
 export type HandInPort = PullRequestPort & PushFactsPort & Pick<GitHubClient, 'failedChecks'>;
@@ -74,14 +75,14 @@ type ChecksInput = Parameters<typeof sendBackRedChecks>[2];
 const handInSource = async (pool: Pool, taskId: string) => {
   const context = await loadTaskContext(pool, taskId);
   if (!context) return { ok: false as const, error: 'not_found' as const };
-  if (context.installationId === null)
-    return { ok: false as const, error: 'not_installed' as const };
+  const ref = repoRefIn(context);
+  if (!ref) return { ok: false as const, error: 'not_installed' as const };
   const config = parseProjectConfig(context.rawConfig);
   if (!config.ok) return { ok: false as const, error: 'invalid_config' as const };
   return {
     ok: true as const,
     context,
-    installationId: context.installationId,
+    ref,
     config: config.config
   };
 };
@@ -136,12 +137,11 @@ const pullRequestProblems = async (
   source: Source,
   built: ReturnType<typeof builtFrom>
 ): Promise<string[]> => {
-  const { context, config } = source;
-  const template = await readPrTemplate(
-    github,
-    { installationId: source.installationId, repo: context.repo },
-    { path: config.docs.prTemplate, branch: context.defaultBranch }
-  );
+  const { context, ref, config } = source;
+  const template = await readPrTemplate(github, ref, {
+    path: config.docs.prTemplate,
+    branch: context.defaultBranch
+  });
   return [
     ...titleProblems(config.pullRequest.titlePattern)(built),
     ...bodyProblems(template)(built)
@@ -183,7 +183,7 @@ const handInClaimed = async (
   source: Source,
   held: () => Promise<boolean>
 ): Promise<HandInResult> => {
-  const { context, installationId, config } = source;
+  const { context, ref, config } = source;
   const branch = branchForTask(context.number);
   const built = builtFrom(input, branch);
   const problems = await pullRequestProblems(deps.github, source, built);
@@ -197,7 +197,7 @@ const handInClaimed = async (
           built
         })
       : null;
-  const checks = { taskId: input.taskId, ref: { installationId, repo: context.repo }, branch };
+  const checks = { taskId: input.taskId, ref, branch };
   if (handedIn(context.task, input.memberId))
     return handInAgain(deps, { context, memberId: input.memberId, checks, open });
   if (!(await held())) return TAKEN_OVER;

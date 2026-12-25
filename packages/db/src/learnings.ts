@@ -10,8 +10,7 @@ import {
 import { RUN_IS_ACTIVE } from './run-status';
 import { startRun, type NewRun, type StartRunRefusal } from './runs';
 import { inTransaction } from './transactions';
-
-type Queryable = Pool | PoolClient;
+import type { Queryable } from './types';
 
 export type LearningStatus = 'proposed' | 'accepted' | 'rejected' | 'applied';
 
@@ -288,47 +287,6 @@ export const markLearningPullRequestsClosed = async (
       [repo, prNumber]
     )
   ).rows.map((row) => row.id);
-
-/** Done tasks the learner has not looked at yet, recent ones only. */
-export const listTasksAwaitingLearning = async (
-  db: Queryable,
-  projectId: string
-): Promise<string[]> =>
-  (
-    await db.query<{ id: string }>(
-      `select t.id from tasks t
-       where t.project_id = $1 and t.stage = 'done' and t.updated_at > now() - interval '14 days'
-         and not exists (select 1 from runs r where r.task_id = t.id and r.agent_role = 'learner')
-       order by t.updated_at`,
-      [projectId]
-    )
-  ).rows.map((row) => row.id);
-
-/** Whether the learner already finished or failed a look at this task; it never looks twice. */
-export const learnerHasLooked = async (db: Queryable, taskId: string): Promise<boolean> =>
-  Boolean(
-    (
-      await db.query(
-        `select 1 from runs where task_id = $1 and agent_role = 'learner'
-           and not (status ${RUN_IS_ACTIVE})`,
-        [taskId]
-      )
-    ).rowCount
-  );
-
-/**
- * What the project has already learned or turned down, so the learner does not repeat it; with
- * `asOf`, only what was proposed by then, as a trial replaying a past look back reads it.
- */
-export const listRecentLearningTitles = async (db: Queryable, projectId: string, asOf?: Date) =>
-  (
-    await db.query<{ title: string; status: LearningStatus; file: string }>(
-      `select title, status, file from learnings
-       where project_id = $1 and ($2::timestamptz is null or created_at <= $2)
-       order by created_at desc limit 40`,
-      [projectId, asOf ?? null]
-    )
-  ).rows;
 
 /** Whether a learner run rewrote one learning's edit rather than looking back at its task. */
 export const isLearningRewriteRun = async (db: Queryable, runId: string): Promise<boolean> =>

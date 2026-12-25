@@ -24,6 +24,9 @@ export const NO_USAGE: RunUsage = { costCents: null, tokens: null };
 
 export const NO_TOKENS: RunTokens = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 
+/** Cents as people read an amount: `$20.00`. */
+export const dollars = (cents: number): string => `$${(cents / 100).toFixed(2)}`;
+
 /** Two counts added kind by kind; a run with no tokens adds nothing. */
 export const addTokens = (total: RunTokens, more: RunTokens | null): RunTokens =>
   more

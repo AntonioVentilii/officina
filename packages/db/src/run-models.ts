@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import { RUN_IS_ACTIVE } from './run-status';
 
 /** The model a run's session runs at, its effort and why the engine chose them. */
 export interface RunModel {
@@ -27,7 +28,7 @@ export const failedAttempts = async (db: Pool, taskId: string, role: string): Pr
   (
     await db.query<{ count: number }>(
       `select count(*)::int as count from runs
-       where task_id = $1 and agent_role = $2 and status <> 'running'
+       where task_id = $1 and agent_role = $2 and not (status ${RUN_IS_ACTIVE})
          and (result->>'kind' in ('invalid_result', 'no_result')
            or result->'outcome'->>'kind' in ('invalid_result', 'no_result')
            or result->>'outcome' = 'failed'

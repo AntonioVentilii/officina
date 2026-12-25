@@ -1,9 +1,9 @@
-import type { ChecklistView } from './checklist';
-import type { LearningPullRequest } from './learning-types';
-import type { Run } from './run-types';
+import type { ChecklistView } from '#lib/checklist.ts';
+import type { LearningPullRequest } from '#lib/learning-types.ts';
+import type { Run } from '#lib/run-types.ts';
 
-export type * from './learning-types';
-export type * from './run-types';
+export type * from '#lib/learning-types.ts';
+export type * from '#lib/run-types.ts';
 
 export type Stage =
   | 'request'
@@ -20,6 +20,10 @@ export type Stage =
   | 'declined'
   | 'cancelled';
 
+/** The stages where people approve: the plan, then the result. */
+export type Gate = Extract<Stage, 'spec_review' | 'verifying'>;
+/** Who an event or a comment comes from. */
+export type ActorKind = 'member' | 'agent' | 'engine';
 export type Lane = 'green' | 'standard' | 'red';
 export type Role = 'watcher' | 'contributor' | 'maintainer' | 'owner';
 /** What a member may do in a project: the permission matrix's actions, as the API sends them. */
@@ -38,6 +42,7 @@ export type Permission =
   | 'merge'
   | 'see_confidential'
   | 'publish'
+  | 'hand_question'
   | 'manage_members'
   | 'see_access_log';
 
@@ -82,6 +87,9 @@ export interface Project {
 
 export type Look = 'fucina' | 'modernista' | 'tecnica';
 
+/** The colours the viewer chose; `system` follows their computer's. */
+export type Theme = 'system' | 'dark' | 'light';
+
 export interface Me {
   readonly member: { readonly id: string; readonly name: string; readonly email: string };
   readonly projects: readonly Project[];
@@ -95,7 +103,7 @@ export interface Me {
 /** How long what a person types may be, the ceilings the API checks (`INPUT_LIMITS`). */
 export type InputLimits = Readonly<
   Record<'title' | 'prTitle', { readonly min: number; readonly max: number }>
-> & { readonly prBody: number; readonly memberName: number };
+> & { readonly prBody: number; readonly memberName: number; readonly evidence: number };
 
 export interface WaitingOn {
   readonly kind: 'agent' | 'people' | 'github' | 'nobody';
@@ -121,7 +129,6 @@ export interface Card {
   readonly lane: Lane | null;
   readonly blocked: {
     readonly question: string;
-    readonly askedOf?: string;
     /** What agents need from a person to go on; empty for an ordinary question. */
     readonly needs: readonly string[];
   } | null;
@@ -161,7 +168,7 @@ export interface TaskEvent {
   readonly id: string;
   readonly type: string;
   readonly actor: string;
-  readonly actorKind: 'member' | 'agent' | 'engine';
+  readonly actorKind: ActorKind;
   readonly actorRole: string | null;
   /** The connected app a member acted through, by the name it gave itself; null on the board. */
   readonly via: Via | null;
@@ -172,7 +179,7 @@ export interface TaskEvent {
 export interface Comment {
   readonly id: string;
   readonly author: string;
-  readonly authorKind: 'member' | 'agent' | 'engine';
+  readonly authorKind: ActorKind;
   readonly via: Via | null;
   readonly body: string;
   readonly at: string;
@@ -201,6 +208,8 @@ export interface QuestionOption {
 export interface TaskDetail extends Card {
   readonly blocked:
     | (NonNullable<Card['blocked']> & {
+        /** Whom the question is for, in words. */
+        readonly askedOf: string;
         readonly options: readonly QuestionOption[];
         /** The task version the question was read at; a picked option sends it back. */
         readonly version: number;
@@ -208,11 +217,12 @@ export interface TaskDetail extends Card {
         readonly handTo: readonly { readonly id: string; readonly name: string }[];
       })
     | null;
-  readonly repo: string | null;
   /** The task branch a person who claimed the build pushes to. */
   readonly branch: string;
   readonly pullRequestUrl: string | null;
   readonly headSha: string | null;
+  /** Where GitHub shows that commit. */
+  readonly headUrl: string | null;
   /**
    * Its pull request merged on GitHub before people verified it, in the words that say who merged
    * it and when. The API also sends `by`, `at`, `stage` and `pullRequest`, which the board does not
@@ -233,7 +243,7 @@ export interface TaskDetail extends Card {
   /** The tiers that may be forced, from the cheapest; empty for viewers who do not see the runs. */
   readonly modelTiers: readonly ModelTierOption[];
   readonly plan: {
-    readonly gate: 'spec_review' | 'verifying';
+    readonly gate: Gate;
     readonly current: boolean;
     readonly depth: 'glance' | 'test' | 'device';
     readonly depthLabel: string;
@@ -247,7 +257,7 @@ export interface TaskDetail extends Card {
   readonly people: {
     readonly requester: string;
     readonly gates: readonly {
-      readonly gate: 'spec_review' | 'verifying';
+      readonly gate: Gate;
       readonly does: string;
       readonly current: boolean;
       /** Why nobody had to approve this gate, when the lifecycle skipped it; otherwise `null`. */
@@ -268,7 +278,7 @@ export interface TaskDetail extends Card {
     readonly merge: { readonly by: 'person' | 'auto'; readonly who: readonly string[] };
   };
   readonly approval: {
-    readonly gate: 'spec_review' | 'verifying';
+    readonly gate: Gate;
     readonly planned: boolean;
     readonly pending: readonly string[];
     readonly waived: readonly string[];
@@ -277,7 +287,7 @@ export interface TaskDetail extends Card {
   readonly checklist: ChecklistView | null;
   readonly actions: readonly BoardAction[];
   /** Your approval Claude proposed, by the app's own name: it counts once you approve here. */
-  readonly proposal: { readonly gate: 'spec_review' | 'verifying'; readonly via: Via } | null;
+  readonly proposal: { readonly gate: Gate; readonly via: Via } | null;
 }
 
 export interface MemberActivity {

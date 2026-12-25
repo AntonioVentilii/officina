@@ -1,7 +1,7 @@
 import {
   HANDOFF_NEEDS,
   LANES,
-  REVIEWER_ROLES,
+  isReviewerRole,
   TOOL_LAYER_DOCS,
   isBuildRole,
   type Gate,
@@ -109,11 +109,9 @@ const verifySection = (verify: readonly string[]): string =>
     .filter(Boolean)
     .join('\n\n');
 
-const REVIEWERS: ReadonlySet<RunnerRole> = new Set(REVIEWER_ROLES);
-
 /** Whose brief lists the paths the change touches: the reviewers, and the chooser judging the result. */
 export const listsChangedPaths = (role: RunnerRole, gate: Gate): boolean =>
-  REVIEWERS.has(role) || (role === 'chooser' && gate === 'verifying');
+  isReviewerRole(role) || (role === 'chooser' && gate === 'verifying');
 
 /** The spec agent already found what the change touches; the roles after it start from there. */
 const startSection = (input: BriefInput): string | null => {
@@ -124,7 +122,7 @@ const startSection = (input: BriefInput): string | null => {
   if (input.role === 'builder') {
     return '## Where to start\n\nThe spec names the files and functions the change touches: start from them, and look further only where they lead.';
   }
-  if (!REVIEWERS.has(input.role)) return null;
+  if (!isReviewerRole(input.role)) return null;
   return [
     '## Where to start',
     `Start from the change, not the repository: \`git diff --stat ${diff}\` for its shape, then \`git diff ${diff} -- <path>\` a file or a few at a time. The spec names the files and functions it meant to touch. Read code outside the diff only to check a point, by range.`,

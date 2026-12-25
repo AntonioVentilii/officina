@@ -14,6 +14,7 @@ import { appendTaskEvent, insertEvent, saveSpecVersion } from './task-history';
 import { json, toStored, type StoredTask, type TaskRow } from './task-row';
 import { addComment } from './tasks';
 import { inTransaction } from './transactions';
+import type { Queryable } from './types';
 
 /** The project's next task number; the caller holds the project's row lock, which serializes it. */
 const nextTaskNumber = async (client: PoolClient, projectId: string): Promise<number> =>
@@ -88,7 +89,7 @@ export const createTask = (pool: Pool, input: NewTask): Promise<StoredTask> =>
 
 /** The project's onboarding task while it is open: no other build is dispatched until it is done. */
 export const openOnboardingTask = async (
-  db: Pool | PoolClient,
+  db: Queryable,
   projectId: string
 ): Promise<{ id: string; number: number } | null> =>
   (

@@ -1,4 +1,4 @@
-import type { RunTokens } from './types';
+import type { RunTokens } from '#lib/types.ts';
 
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ['day', 86_400_000],
@@ -30,6 +30,9 @@ export const ago = (iso: string | null | undefined, now = Date.now()): string =>
   }
   return 'just now';
 };
+
+/** A commit's short form, as GitHub shows it. */
+export const shortSha = (sha: unknown): string => String(sha).slice(0, 7);
 
 export const duration = (from: string | null, to: string | null, now = Date.now()): string => {
   if (!from) return '';

@@ -1,8 +1,9 @@
 import { INPUT_LIMITS, LEARNING_DECISIONS, can } from '@officina/core';
+import { ACCESS_EVENT_RETENTION } from '@officina/db';
 import { Elysia } from 'elysia';
 import { z } from 'zod';
 import type { BoardApiDependencies } from './api-dependencies';
-import { HttpError, mutation, parse } from './http';
+import { HttpError, mutation, parse, pathId } from './http';
 import { decide as decideLearning } from './learnings';
 import { learningsView } from './learnings-view';
 import { notificationsView } from './notifications';
@@ -17,7 +18,7 @@ const learningDecisionSchema = z.strictObject({
   decision: z.enum(LEARNING_DECISIONS),
   /** When the edit the person read was last rewritten (`null`: never), so an accept is of that edit. */
   rewrittenAt: z.iso.datetime().nullable(),
-  note: z.string().trim().max(2_000).optional()
+  note: z.string().trim().max(INPUT_LIMITS.learningNote).optional()
 });
 
 /** What a project keeps besides its tasks: learnings, members, the access log and the Inbox. */
@@ -31,8 +32,7 @@ export const createProjectRoutes = (deps: BoardApiDependencies) => {
     .post('/api/projects/:projectId/learnings/:learningId', async ({ request, params, body }) => {
       mutation(request);
       const viewer = await projectViewer(pool, request, params.projectId);
-      if (!z.uuid().safeParse(params.learningId).success)
-        throw new HttpError(404, 'learning not found');
+      const id = pathId(params.learningId, 'learning');
       const input = parse(learningDecisionSchema, body);
       const decided = await decideLearning(
         pool,
@@ -43,7 +43,7 @@ export const createProjectRoutes = (deps: BoardApiDependencies) => {
           role: viewer.role,
           publicUrl: deps.publicUrl
         },
-        { id: params.learningId, ...input }
+        { id, ...input }
       );
       return { ok: true, rewriting: decided.rewrite === 'requested' };
     })
@@ -54,15 +54,14 @@ export const createProjectRoutes = (deps: BoardApiDependencies) => {
     .post('/api/projects/:projectId/members/:memberId/link', async ({ request, params }) => {
       mutation(request);
       const viewer = await projectViewer(pool, request, params.projectId);
-      if (!z.uuid().safeParse(params.memberId).success)
-        throw new HttpError(404, 'member not found');
+      const memberId = pathId(params.memberId, 'member');
       return {
         url: await inviteAgain(pool, {
           publicUrl: deps.publicUrl,
           projectId: viewer.projectId,
           viewerRole: viewer.role,
           viewerId: viewer.memberId,
-          memberId: params.memberId
+          memberId
         }),
         validDays: INVITE_TTL_DAYS
       };
@@ -70,14 +69,13 @@ export const createProjectRoutes = (deps: BoardApiDependencies) => {
     .post('/api/projects/:projectId/members/:memberId/name', async ({ request, params, body }) => {
       mutation(request);
       const viewer = await projectViewer(pool, request, params.projectId);
-      if (!z.uuid().safeParse(params.memberId).success)
-        throw new HttpError(404, 'member not found');
+      const memberId = pathId(params.memberId, 'member');
       const { name } = parse(renameSchema, body);
       return {
         name: await rename(pool, {
           projectId: viewer.projectId,
           viewerId: viewer.memberId,
-          memberId: params.memberId,
+          memberId,
           name
         })
       };
@@ -86,7 +84,10 @@ export const createProjectRoutes = (deps: BoardApiDependencies) => {
       const viewer = await projectViewer(pool, request, params.projectId);
       if (!can(viewer, 'see_access_log'))
         throw new HttpError(403, 'only owners see who signed in and what they connected');
-      return { events: await accessLogView(pool, viewer.projectId) };
+      return {
+        events: await accessLogView(pool, viewer.projectId),
+        keptFor: ACCESS_EVENT_RETENTION
+      };
     })
     .get('/api/projects/:projectId/notifications', async ({ request, params }) => {
       const viewer = await projectViewer(pool, request, params.projectId);

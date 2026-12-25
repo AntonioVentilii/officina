@@ -1,4 +1,4 @@
-import { branchForLearning, editsProject, WITH_PULL_REQUEST } from '@officina/core';
+import { errorText, branchForLearning, editsProject, WITH_PULL_REQUEST } from '@officina/core';
 import {
   clearAcceptAttempt,
   listAcceptsToCheck,
@@ -10,7 +10,12 @@ import {
   STALE_CLAIM_MS,
   type AcceptToCheck
 } from '@officina/db';
-import { eachTaskOnItsOwn, type TaskFailure } from '@officina/engine';
+import {
+  eachOnItsOwn,
+  eachTaskOnItsOwn,
+  type NamedFailure,
+  type TaskFailure
+} from '@officina/engine';
 import {
   REDELIVERY_WINDOW_MS,
   deliveriesToRedeliver,
@@ -81,20 +86,17 @@ export const catchUpLearningPullRequests = async (
   pool: Pool,
   github: Pick<GitHubClient, 'pullRequest'>,
   projectId: string
-): Promise<{ pullRequest: number; error: string }[]> => {
-  const failures: { pullRequest: number; error: string }[] = [];
-  for (const learning of await listLearningPullRequests(pool, projectId)) {
-    try {
+): Promise<NamedFailure<{ pullRequest: number }>[]> =>
+  eachOnItsOwn(
+    await listLearningPullRequests(pool, projectId),
+    ({ pullRequest }) => ({ pullRequest }),
+    async (learning) => {
       const pr = await github.pullRequest(learning);
       if (pr.merged) await markLearningsApplied(pool, learning.repo, learning.pullRequest);
       else if (pr.state === 'closed')
         await markLearningPullRequestsClosed(pool, learning.repo, learning.pullRequest);
-    } catch (error) {
-      failures.push({ pullRequest: learning.pullRequest, error: (error as Error).message });
     }
-  }
-  return failures;
-};
+  );
 
 /**
  * Records the pull request a marked accept left from the branch of the learning's current edit,
@@ -139,17 +141,12 @@ export const catchUpLeftAccepts = async (
   pool: Pool,
   github: Pick<GitHubClient, 'pullRequestFrom'>,
   projectId: string
-): Promise<{ learningId: string; error: string }[]> => {
-  const failures: { learningId: string; error: string }[] = [];
-  for (const learning of await listAcceptsToCheck(pool, projectId)) {
-    try {
-      await catchUpLeftAccept(pool, github, learning);
-    } catch (error) {
-      failures.push({ learningId: learning.id, error: (error as Error).message });
-    }
-  }
-  return failures;
-};
+): Promise<NamedFailure<{ learningId: string }>[]> =>
+  eachOnItsOwn(
+    await listAcceptsToCheck(pool, projectId),
+    ({ id }) => ({ learningId: id }),
+    (learning) => catchUpLeftAccept(pool, github, learning)
+  );
 
 /**
  * Longer than GitHub waits for a delivery's answer, so a delivery still in flight during one sweep
@@ -213,7 +210,7 @@ export const createDeliveryCatchUp = (
         requested.push({ guid, event });
       } catch (error) {
         stopped.add(guid);
-        failures.push({ guid, event, error: (error as Error).message });
+        failures.push({ guid, event, error: errorText(error) });
       }
     }
     return { requested, failures };

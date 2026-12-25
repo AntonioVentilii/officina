@@ -132,13 +132,13 @@ describe.skipIf(!url)('connector for Claude', () => {
   };
 
   /** Authorize, then consent on the board as the member: the code the client gets back. */
-  const authorizeCode = async (clientId: string, email?: string) => {
+  const authorizeCode = async (clientId: string, session: Promise<string> = signIn()) => {
     const { verifier, query } = authorizationRequest(clientId);
     const authorize = await handle(`/oauth/authorize?${query}`);
     expect(authorize.status).toBe(302);
     expect(authorize.headers.get('location')).toBe(`${PUBLIC_URL}/connect?${query}`);
 
-    const cookie = await signIn(email);
+    const cookie = await session;
     const info = await json(
       await handle(`/api/connector/authorization?${query}`, { headers: { cookie } })
     );
@@ -168,9 +168,9 @@ describe.skipIf(!url)('connector for Claude', () => {
   });
 
   /** The whole dance Claude does: register, authorize, consent on the board, exchange the code. */
-  const connect = async (email?: string) => {
+  const connect = async (email?: string, session = signIn(email)) => {
     const client = await json<ClientAnswer>(await register());
-    const { code, verifier } = await authorizeCode(client.client_id, email);
+    const { code, verifier } = await authorizeCode(client.client_id, session);
     const exchange = codeExchange(client.client_id, code, verifier);
     const tokens = await json<TokenAnswer>(await form(exchange));
     expect(tokens).toMatchObject({ token_type: 'Bearer', expires_in: 3600, scope: 'officina' });
@@ -796,6 +796,15 @@ describe.skipIf(!url)('connector for Claude', () => {
     const inbox = await text(tim, 'whats_waiting_on_me');
     expect(inbox).toContain('Task 1: Book a call');
     expect(inbox).toContain('needs Tim for');
+  });
+
+  test('a member of no project is told that an owner must add them, not that nothing waits on them', async () => {
+    const cookie = await signIn();
+    await pool.query('delete from project_roles');
+    const token = (await connect(undefined, Promise.resolve(cookie))).tokens.access_token as string;
+    const answer = await tool(token, 'whats_waiting_on_me');
+    expect(answer.isError).toBe(true);
+    expect(answer.content[0]!.text).toContain('Ask an Officina owner to add you.');
   });
 
   test("Claude pauses and resumes a task for whoever may steer, and a paused question is nobody's turn", async () => {

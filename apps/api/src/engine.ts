@@ -1,3 +1,4 @@
+import { errorText } from '@officina/core';
 import {
   failOrphanedRuns,
   failPausedRuns,
@@ -22,8 +23,7 @@ import {
   resolveTiers,
   type AnthropicAuth,
   type ManagedAgentsPort,
-  type ModelResolver,
-  type RunnerRole
+  type ModelResolver
 } from '@officina/runner';
 import type { Pool } from 'pg';
 import { createDeliveryCatchUp } from './catch-up';
@@ -75,7 +75,7 @@ const redeliverMissedDeliveries = async (
     for (const delivery of swept.requested) log('webhook redelivery requested', delivery);
     for (const failure of swept.failures) log('webhook redelivery failed', failure);
   } catch (error) {
-    log('webhook redelivery failed', { error: (error as Error).message });
+    log('webhook redelivery failed', { error: errorText(error) });
   }
 };
 
@@ -128,7 +128,7 @@ export const startEngine = async (input: {
       input.log('agents synced', { models, changed });
     } catch (error) {
       input.log('agent sync failed, keeping the recorded versions', {
-        error: (error as Error).message
+        error: errorText(error)
       });
     }
   }
@@ -140,7 +140,7 @@ export const startEngine = async (input: {
     failed: string
   ) => {
     const runs = await fail().catch((error: unknown) => {
-      input.log(failed, { error: (error as Error).message });
+      input.log(failed, { error: errorText(error) });
       return [];
     });
     await interruptSessions(input.agents, runs, input.log, stopped);
@@ -191,7 +191,7 @@ export const startEngine = async (input: {
         input.log
       );
     },
-    runStep: (work) => runAgentStep(deps, work.taskId, work.role as RunnerRole)
+    runStep: (work) => runAgentStep(deps, work.taskId, work.role)
   });
   return { scheduler, liveRuns };
 };

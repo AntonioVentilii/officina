@@ -1,6 +1,7 @@
 import { BUILD_ROLES } from '@officina/core';
-import type { Pool, PoolClient } from 'pg';
+import type { PoolClient } from 'pg';
 import { RUN_IS_ACTIVE } from './run-status';
+import type { Queryable } from './types';
 
 /** A run failed outside its step, with the session the caller interrupts. */
 export interface StoppedRun {
@@ -13,7 +14,7 @@ export interface StoppedRun {
  * already recorded beside `error`, and returns them so the caller can interrupt their sessions.
  */
 const failRunsWhere = async (
-  db: Pool | PoolClient,
+  db: Queryable,
   error: string,
   condition: string,
   params: readonly unknown[] = []
@@ -32,7 +33,7 @@ const failRunsWhere = async (
  * Runs left `running` by a previous engine process can never finish: their stream is gone. They are
  * failed so the step can run again. Assumes a single scheduler instance.
  */
-export const failOrphanedRuns = (db: Pool | PoolClient): Promise<StoppedRun[]> =>
+export const failOrphanedRuns = (db: Queryable): Promise<StoppedRun[]> =>
   failRunsWhere(db, 'the engine restarted while this run was in progress', 'true');
 
 /**
@@ -41,7 +42,7 @@ export const failOrphanedRuns = (db: Pool | PoolClient): Promise<StoppedRun[]> =
  * engine's `sameWork`), and their session would only spend. They are failed, like an orphaned run,
  * and the caller interrupts their sessions.
  */
-export const failTakenOverRuns = (db: Pool | PoolClient): Promise<StoppedRun[]> =>
+export const failTakenOverRuns = (db: Queryable): Promise<StoppedRun[]> =>
   failRunsWhere(
     db,
     'a member took the build over while this run was in progress',
@@ -83,7 +84,7 @@ export const runWasPaused = async (client: PoolClient, runId: string): Promise<b
  * so the role can be claimed again once the task is resumed, and the caller interrupts their
  * sessions.
  */
-export const failPausedRuns = (db: Pool | PoolClient): Promise<StoppedRun[]> =>
+export const failPausedRuns = (db: Queryable): Promise<StoppedRun[]> =>
   failRunsWhere(
     db,
     'the task was paused while this run was in progress',
@@ -97,7 +98,7 @@ export const failPausedRuns = (db: Pool | PoolClient): Promise<StoppedRun[]> =>
  * failed, like an orphaned run, so the role can be claimed again, and the caller interrupts their
  * sessions.
  */
-export const failStaleRuns = (db: Pool | PoolClient, olderThanMs: number): Promise<StoppedRun[]> =>
+export const failStaleRuns = (db: Queryable, olderThanMs: number): Promise<StoppedRun[]> =>
   failRunsWhere(
     db,
     'the run was still in progress long past its deadline',
@@ -110,7 +111,7 @@ export const failStaleRuns = (db: Pool | PoolClient, olderThanMs: number): Promi
  * the scheduler's next pass fails it, and `failTakenOverRuns` finds it only while a member holds the
  * task, so a build is handed back only once no such run is left.
  */
-export const buildRunInProgress = async (db: Pool | PoolClient, taskId: string): Promise<boolean> =>
+export const buildRunInProgress = async (db: Queryable, taskId: string): Promise<boolean> =>
   ((
     await db.query(
       `select 1 from runs

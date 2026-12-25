@@ -1,11 +1,4 @@
-import {
-  can,
-  CHECK_OUTCOMES,
-  checklistHead,
-  evidenceSchema,
-  readsTask,
-  type CheckOutcome
-} from '@officina/core';
+import { can, CHECK_OUTCOMES, evidenceSchema, readsTask } from '@officina/core';
 import {
   findTaskIdByNumber,
   latestChooserResult,
@@ -15,8 +8,9 @@ import {
 } from '@officina/db';
 import type { Pool } from 'pg';
 import { z } from 'zod';
+import { headToCheck } from './checklist-view';
 import { TaskCommandError } from './task-errors';
-import type { ProjectActor } from './task-target';
+import { taskNotFound, type ProjectActor } from './task-target';
 
 const NOT_CHECKING = 'the task is not waiting for its result to be checked';
 
@@ -27,11 +21,7 @@ export const checklistCheckSchema = z.object({
   evidence: evidenceSchema.pipe(z.string().min(1, 'say how it was checked'))
 });
 
-export type CheckRequest = {
-  readonly item: number;
-  readonly outcome: CheckOutcome;
-  readonly evidence: string;
-};
+export type CheckRequest = Readonly<z.infer<typeof checklistCheckSchema>>;
 
 /** The task a member asks about, if they may read it. */
 const readableTask = async (pool: Pool, input: ProjectActor & { readonly number: number }) => {
@@ -39,7 +29,7 @@ const readableTask = async (pool: Pool, input: ProjectActor & { readonly number:
   const taskId = await findTaskIdByNumber(pool, input.projectId, input.number);
   const stored = taskId ? await loadTask(pool, taskId) : null;
   if (!member || !taskId || !stored || !readsTask(member, stored.task))
-    throw new TaskCommandError(`task #${input.number} not found`, 404);
+    throw taskNotFound(input.number);
   return { member, taskId, task: stored.task };
 };
 
@@ -48,9 +38,8 @@ const checkableTask = async (pool: Pool, input: ProjectActor & { readonly number
   const { member, taskId, task } = await readableTask(pool, input);
   if (!can(member, 'verify_result'))
     throw new TaskCommandError('you do not have the role needed to check results', 403);
-  const headSha = checklistHead(task);
-  if (task.stage !== 'verifying' || !headSha || headSha !== task.headSha)
-    throw new TaskCommandError(NOT_CHECKING);
+  const headSha = headToCheck(task);
+  if (!headSha) throw new TaskCommandError(NOT_CHECKING);
   const chosen = (await latestChooserResult(pool, taskId)) as { checklist?: string[] } | null;
   return { taskId, headSha, items: chosen?.checklist?.length ?? 0 };
 };

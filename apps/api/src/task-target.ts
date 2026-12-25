@@ -1,5 +1,5 @@
 import { memberActor, type Actor, type ConnectedApp } from '@officina/core';
-import { resolveProjectId, resolveProjectMember } from '@officina/db';
+import { findTaskIdByNumber, resolveProjectId, resolveProjectMember } from '@officina/db';
 import type { Pool } from 'pg';
 import { TaskCommandError } from './task-errors';
 
@@ -8,14 +8,31 @@ export interface Target {
   readonly asEmail?: string | undefined;
 }
 
+/** The project of a repository, or the only one there is when none is named. */
+export const projectNamed = async (pool: Pool, repo: string | undefined): Promise<string> => {
+  const projectId = await resolveProjectId(pool, repo);
+  if (!projectId)
+    throw new TaskCommandError(
+      repo
+        ? `no project for ${repo}`
+        : 'no single project to use: pass --repo when there are several, or register the first with add-project'
+    );
+  return projectId;
+};
+
+export const taskNotFound = (number: number) =>
+  new TaskCommandError(`task #${number} not found`, 404);
+
+/** The task a person names by its number. */
+export const taskIdOf = async (pool: Pool, projectId: string, number: number): Promise<string> => {
+  const taskId = await findTaskIdByNumber(pool, projectId, number);
+  if (!taskId) throw taskNotFound(number);
+  return taskId;
+};
+
 /** The project a CLI command names, and the member it acts as (the project owner by default). */
 export const resolveTarget = async (pool: Pool, target: Target) => {
-  const projectId = await resolveProjectId(pool, target.repo);
-  if (!projectId) {
-    throw new TaskCommandError(
-      target.repo ? `no project for ${target.repo}` : 'several projects exist; pass --repo'
-    );
-  }
+  const projectId = await projectNamed(pool, target.repo);
   const memberId = await resolveProjectMember(pool, projectId, target.asEmail);
   if (!memberId) {
     throw new TaskCommandError(

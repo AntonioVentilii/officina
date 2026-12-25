@@ -9,15 +9,9 @@ import {
   type PathsOf,
   type Stage
 } from '@officina/core';
-import type { Pool, PoolClient } from 'pg';
-import { appendTaskEvent } from './task-history';
-
-type Queryable = Pool | PoolClient;
-
-/** The paths the spec version a task is at predicted, on the task row `t`. */
-const PREDICTED_PATHS = `coalesce(
-  (select v.predicted_paths from spec_versions v where v.task_id = t.id and v.version = t.spec_version),
-  '{}')`;
+import type { PoolClient } from 'pg';
+import { PREDICTED_PATHS, appendTaskEvent, predictedPaths } from './task-history';
+import type { Queryable } from './types';
 
 const linkedTasks = async (db: Queryable, sql: string, taskId: string): Promise<LinkedTask[]> =>
   (await db.query<LinkedTask>(sql, [taskId])).rows;
@@ -58,11 +52,7 @@ export const buildLinksOf = async (db: Queryable, taskId: string): Promise<Build
       [taskId, [...WITH_PULL_REQUEST]]
     )
   ).rows;
-  const own = await db.query<{ paths: string[] }>(
-    `select ${PREDICTED_PATHS} as paths from tasks t where t.id = $1`,
-    [taskId]
-  );
-  return { subtasks, after, siblings, paths: own.rows[0]?.paths ?? [] };
+  return { subtasks, after, siblings, paths: await predictedPaths(db, taskId) };
 };
 
 /**

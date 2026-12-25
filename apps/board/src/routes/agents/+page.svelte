@@ -1,17 +1,13 @@
 <script lang="ts">
-  import { goto } from '$app/navigation';
-  import { session } from '#lib/state/session.svelte.ts';
   import AgentAvatar from '#lib/components/AgentAvatar.svelte';
   import RunRow from '#lib/components/RunRow.svelte';
   import { money, tokenParts } from '#lib/format.ts';
   import { board } from '#lib/state/board.svelte.ts';
+  import { maintainersOnly } from '#lib/state/maintainers-only.svelte.ts';
 
   let open = $state<Record<string, boolean>>({});
 
-  // Maintainers' page: the API refuses its data to anyone else.
-  $effect(() => {
-    if (session.project && !session.technical) void goto('/', { replace: true });
-  });
+  maintainersOnly();
 </script>
 
 <div class="page">
@@ -21,7 +17,7 @@
       {board.running.length
         ? `${board.running.length} working right now.`
         : 'Nobody is working right now.'}
-      Recent sessions cost {money(board.runsCostCents) || '$0.00'} in total.
+      Recent sessions cost {money(board.runsCostCents)} in total.
     </p>
   </header>
 

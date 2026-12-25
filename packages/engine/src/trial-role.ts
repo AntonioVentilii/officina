@@ -1,4 +1,4 @@
-import { branchForTask, REVIEWER_ROLES, type ModelTier, type ProjectConfig } from '@officina/core';
+import { branchForTask, isReviewerRole, type ModelTier, type ProjectConfig } from '@officina/core';
 import {
   isLearningRewriteRun,
   listProjectMemberProfiles,
@@ -32,6 +32,9 @@ import { TrialError, repoRefOf, runTrialSession, tokenProblems, type TrialGitHub
  */
 export const TRIAL_ROLES = ['interviewer', 'chooser', 'reviewer_spec', 'learner'] as const;
 export type TrialRole = (typeof TRIAL_ROLES)[number];
+
+/** What a role trial may spend when it is given no budget: a small role's run costs cents. */
+export const ROLE_TRIAL_BUDGET_CENTS = 50;
 
 const isTrialRole = (role: string): role is TrialRole =>
   (TRIAL_ROLES as readonly string[]).includes(role);
@@ -155,8 +158,6 @@ const contextAsOf = (context: StoredTaskContext, history: History): StoredTaskCo
   latestSpec: history.spec?.body ?? null
 });
 
-const REVIEWERS: ReadonlySet<string> = new Set(REVIEWER_ROLES);
-
 /** The production step's brief for the role, on the task as it stood. */
 const stepBrief = (input: RoleTrialInput, history: History): string => {
   const { role, config, run } = input;
@@ -177,7 +178,7 @@ const stepBrief = (input: RoleTrialInput, history: History): string => {
         : undefined,
     questionsAsked: history.task.interviewQuestions,
     reviewHead:
-      REVIEWERS.has(role) && history.task.headSha !== null
+      isReviewerRole(role) && history.task.headSha !== null
         ? { sha: history.task.headSha, pullRequest: context.pullRequest }
         : undefined
   });

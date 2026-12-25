@@ -8,7 +8,7 @@
   import AgentAvatar from './AgentAvatar.svelte';
   import LaneChip from './LaneChip.svelte';
   import Loader from './Loader.svelte';
-  import { roleHue } from './roles';
+  import { roleHue } from '#lib/components/roles.ts';
 
   interface Props {
     card: Card;
@@ -81,7 +81,7 @@
     </div>
   {:else if card.waitingOn.me}
     <div class="you">
-      <strong>{tecnica ? 'Your turn' : 'You'}</strong><span>{card.waitingOn.label}</span>
+      <strong>{look.yourTurn}</strong><span>{card.waitingOn.label}</span>
     </div>
   {:else if card.waitingOn.kind === 'people'}
     <div class="waiting"><UserRound size={14} /><span>{card.waitingOn.label}</span></div>

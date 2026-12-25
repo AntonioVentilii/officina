@@ -3,12 +3,10 @@ import { handedQuestion } from '../hand-question';
 import { asOneQuestion, domainHolders, routeHandoff, targetsOf } from '../handoff-routes';
 import { can, readsTask } from '../permissions';
 import { hasRole, type Role } from '../roles';
+import { dollars } from '../usage';
 import type { Blocked } from './blocked';
 import { fail, memberCan, memberFor, ok, type Handler } from './decision';
 import { guardedByWords, withAdded } from './owner-hold';
-
-/** Cents as people read an amount: `$20.00`. */
-const dollars = (cents: number): string => `$${(cents / 100).toFixed(2)}`;
 
 /**
  * Who a question joined with Officina's own waits on: a role it was asked of when that ranks at

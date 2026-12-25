@@ -1,4 +1,4 @@
-import { clip, requiredDocs, type ProjectConfig } from '@officina/core';
+import { clip, dollars, requiredDocs, type ProjectConfig } from '@officina/core';
 import {
   domainEventOf,
   listProjectMemberProfiles,
@@ -30,7 +30,7 @@ const totalsSection = (events: readonly TaskEventRow[], runs: readonly RunRow[])
   const first = events[0]?.createdAt;
   const last = events.at(-1)?.createdAt;
   const cost = runs.reduce((sum, run) => sum + (run.costCents ?? 0), 0);
-  return `## Totals\n\n- Lead time: ${first && last ? timeBetween(first, last) : 'unknown'}\n- Agent cost: $${(cost / 100).toFixed(2)} across ${runs.length} runs\n- Rounds of changes: ${events.filter(isRoundOfChanges).length}`;
+  return `## Totals\n\n- Lead time: ${first && last ? timeBetween(first, last) : 'unknown'}\n- Agent cost: ${dollars(cost)} across ${runs.length} runs\n- Rounds of changes: ${events.filter(isRoundOfChanges).length}`;
 };
 
 const threadSection = (

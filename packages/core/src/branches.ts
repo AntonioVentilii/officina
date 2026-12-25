@@ -20,6 +20,19 @@ export const branchForLearning = (learning: {
   `${TASK_BRANCH_PREFIX}learning-${learning.id.slice(0, 8)}` +
   (learning.rewrittenAt ? `-${learning.rewrittenAt.getTime().toString(36)}` : '');
 
+/** An address without its trailing slash, so a path can follow it or two can be compared. */
+export const withoutTrailingSlash = (url: string): string => url.replace(/\/$/, '');
+
+/** A repository's address on GitHub, where its pages are and where it is cloned from. */
+export const repoUrl = (repo: string): string => `https://github.com/${repo}`;
+
+/** Where GitHub shows a pull request. */
+export const pullRequestUrl = (repo: string, pullRequest: number): string =>
+  `${repoUrl(repo)}/pull/${pullRequest}`;
+
+/** Where GitHub shows a commit. */
+export const commitUrl = (repo: string, sha: string): string => `${repoUrl(repo)}/commit/${sha}`;
+
 /** Where the board opens a task. Task numbers are per project, so the link names the project. */
 export const taskUrl = (publicUrl: string, projectId: string, taskNumber: number): string =>
-  `${publicUrl.replace(/\/$/, '')}/tasks/${taskNumber}?project=${projectId}`;
+  `${withoutTrailingSlash(publicUrl)}/tasks/${taskNumber}?project=${projectId}`;

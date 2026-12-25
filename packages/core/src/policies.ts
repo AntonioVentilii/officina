@@ -64,6 +64,20 @@ export const distinctRequirements = (policy: Policy): Requirement[] =>
       policy.findIndex((other) => sameRequirement(other, requirement)) === index
   );
 
+/** Who may meet each requirement of a task's gate, from the project's config and its members. */
+export const eligibilityOf = (
+  config: Pick<ProjectConfig, 'approvals'>,
+  task: { readonly requesterId: string; readonly guards: readonly Guard[] },
+  gate: Gate,
+  members: readonly Member[]
+): Eligibility => ({
+  gate,
+  members,
+  requesterId: task.requesterId,
+  selfApproval: config.approvals.selfApproval,
+  guards: task.guards
+});
+
 /** The policy context of a task's gate, from the project's config and its current members. */
 export const policyContext = (
   config: Pick<ProjectConfig, 'approvals'>,
@@ -75,13 +89,9 @@ export const policyContext = (
   gate: Gate,
   at: { readonly members: readonly Member[]; readonly subject: string }
 ): PolicyContext => ({
-  gate,
-  members: at.members,
-  requesterId: task.requesterId,
+  ...eligibilityOf(config, task, gate, at.members),
   userVisible: task.userVisible,
-  subject: at.subject,
-  selfApproval: config.approvals.selfApproval,
-  guards: task.guards
+  subject: at.subject
 });
 
 const meets = (member: Member, requirement: Requirement, context: Eligibility): boolean => {

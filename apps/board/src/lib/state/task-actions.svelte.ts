@@ -72,7 +72,7 @@ export class TaskActions {
   act(body: { type: TaskAction } & Record<string, string | number>, done: string) {
     return this.send(body.type, async () => {
       const result = await post<{ stage: string; satisfied?: boolean }>(
-        `/api/projects/${session.projectId}/tasks/${this.#task().number}/actions`,
+        `${session.taskPath(this.#task().number)}/actions`,
         body
       );
       return result.satisfied === false

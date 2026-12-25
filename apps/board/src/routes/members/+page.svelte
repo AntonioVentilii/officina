@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { goto } from '$app/navigation';
   import { Copy, Link, Plug } from '@lucide/svelte';
   import { get, post } from '#lib/api.ts';
   import MemberAvatar from '#lib/components/MemberAvatar.svelte';
@@ -9,6 +8,7 @@
   import { refreshesProject } from '#lib/live-events.ts';
   import { live } from '#lib/state/live.svelte.ts';
   import { board } from '#lib/state/board.svelte.ts';
+  import { maintainersOnly } from '#lib/state/maintainers-only.svelte.ts';
   import { clock } from '#lib/state/clock.svelte.ts';
   import { session } from '#lib/state/session.svelte.ts';
   import { toasts } from '#lib/state/toasts.svelte.ts';
@@ -52,6 +52,8 @@
 
   // Owners only: who signed in, who sent links and which apps act for whom.
   let accessLog = $state<readonly AccessEvent[] | null>(null);
+  /** How long the log is kept, in words. */
+  let keptFor = $state('');
   // Bumped when a member changes (a rename, which the log records), so it is read again.
   let logVersion = $state(0);
   $effect(() =>
@@ -67,19 +69,18 @@
     const stale = latestLog();
     accessLog = null;
     if (!projectId || !session.can('see_access_log')) return;
-    get<{ events: AccessEvent[] }>(`/api/projects/${projectId}/access-log`)
+    get<{ events: AccessEvent[]; keptFor: string }>(`/api/projects/${projectId}/access-log`)
       .then((answer) => {
-        if (!stale()) accessLog = answer.events;
+        if (stale()) return;
+        accessLog = answer.events;
+        keptFor = answer.keptFor;
       })
       .catch((error: Error) => {
         if (!stale()) toasts.show('error', error.message);
       });
   });
 
-  // Maintainers' page: the API refuses its data to anyone else.
-  $effect(() => {
-    if (session.project && !session.technical) void goto('/', { replace: true });
-  });
+  maintainersOnly();
 </script>
 
 <div class="page">
@@ -144,7 +145,7 @@
       <h2>Access log</h2>
       <p class="muted">
         Sign-ins and sign-outs, sign-in links and who sent them, GitHub accounts, and the apps each
-        member let act as them through the Claude connector. Kept for a year.
+        member let act as them through the Claude connector. Kept for {keptFor}.
       </p>
       {#if accessLog.length === 0}
         <p class="muted">Nothing yet.</p>

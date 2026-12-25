@@ -1,4 +1,4 @@
-import type { AgentOutput, SpecShape } from '@officina/core';
+import type { AgentOutput, Gate, SpecShape } from '@officina/core';
 import type { UnansweredGitHubReview } from '@officina/db';
 import type { RunnerRole } from '@officina/runner';
 import { MAX_INTERVIEW_QUESTIONS } from './brief';
@@ -33,8 +33,7 @@ export const shapeProblems = (shape: SpecShape | null) => (output: AgentOutput<R
     : [];
 
 export const planProblems =
-  (gate: 'spec_review' | 'verifying', memberIds: ReadonlySet<string>) =>
-  (output: AgentOutput<RunnerRole>) => {
+  (gate: Gate, memberIds: ReadonlySet<string>) => (output: AgentOutput<RunnerRole>) => {
     const chosen = output as AgentOutput<'chooser'>;
     const problems = chosen.approval.verifiers
       .filter((verifier) => !memberIds.has(verifier.memberId))

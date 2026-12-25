@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { redactSecrets } from './guards';
+import { headOfSubject } from './lifecycle/subjects';
 import type { Task } from './lifecycle/task';
+import { INPUT_LIMITS } from './limits';
 
 /**
  * What a person found when they checked one item of the verification checklist. `partial` means
@@ -26,9 +28,6 @@ export const CHECK_CHANNEL_LABELS: Record<CheckChannel, string> = {
   claude: 'via Claude'
 };
 
-/** How long the evidence for one check may be: one line, read next to the item. */
-export const CHECK_EVIDENCE_MAX = 300;
-
 /**
  * The evidence for a check as it is stored: one line, nothing shaped like a secret, since it is
  * posted on the pull request.
@@ -36,7 +35,7 @@ export const CHECK_EVIDENCE_MAX = 300;
 export const evidenceSchema = z
   .string()
   .trim()
-  .max(CHECK_EVIDENCE_MAX)
+  .max(INPUT_LIMITS.evidence)
   .transform((text) => redactSecrets(text.replace(/\s+/g, ' ')));
 
 /** One recorded check of one item, for one head. Checks are added, never changed. */
@@ -78,5 +77,5 @@ export const checkCounts = (latest: readonly (Pick<ChecklistCheck, 'outcome'> | 
  */
 export const checklistHead = (task: Pick<Task, 'approvalPlans'>): string | null => {
   const subject = task.approvalPlans.verifying?.subject;
-  return subject?.startsWith('sha:') ? subject.slice('sha:'.length) : null;
+  return subject === undefined ? null : headOfSubject(subject);
 };

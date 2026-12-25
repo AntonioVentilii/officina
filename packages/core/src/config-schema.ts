@@ -14,6 +14,8 @@ export type ReleaseOnMerge = (typeof RELEASE_ON_MERGE)[number];
 
 /** Where a project keeps the agent docs the code standard asks for, unless its config says otherwise. */
 export const DEFAULT_STANDARDS_DIR = 'docs/ai';
+/** The page of that folder where a project holds its own code standard. */
+export const CODE_STANDARD_PAGE = 'code-standard.md';
 
 /**
  * The pages the agent docs folder holds unless a project lists its own: an index, the governance

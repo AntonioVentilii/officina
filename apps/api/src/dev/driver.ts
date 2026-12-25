@@ -11,7 +11,8 @@ import {
   setDemoRunDuration,
   startRun
 } from '@officina/db';
-import { PINNED_MODELS, ROLE_MODELS, RUNNER, isRunnerRole } from '@officina/runner';
+import { roleDefault } from '@officina/engine';
+import { PINNED_MODELS, RUNNER, isRunnerRole } from '@officina/runner';
 import type { Pool } from 'pg';
 import { CHECKLIST, SCRIPT, planFor, spec, text } from './fixtures';
 
@@ -70,11 +71,11 @@ export const run = async (
   });
   if (!claim.ok) throw new Error('run not started');
   if (isRunnerRole(role)) {
-    const { tier, effort } = ROLE_MODELS[role];
+    const { tier, effort, reason } = roleDefault(role);
     await recordRunModel(demo.pool, claim.runId, {
       model: PINNED_MODELS[tier],
       effort,
-      reason: 'role default'
+      reason
     });
   }
   await backdateDemoRunStart(demo.pool, claim.runId, `sesn_demo_${claim.runId.slice(0, 8)}`);

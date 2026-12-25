@@ -1,6 +1,7 @@
 import {
   buildRoleFor,
   ENGINE,
+  errorText,
   humanBuildReason,
   nextAgentRoles,
   parentCloses,
@@ -170,17 +171,14 @@ export const collectDueSteps = async (
  */
 export const tick = async (deps: EngineDependencies, projectId: string): Promise<TickReport> => {
   const { dispatched, due } = await collectDueSteps(deps, projectId);
-  const settled = await Promise.allSettled(
-    due.map(({ taskId, role }) => runAgentStep(deps, taskId, role))
-  );
-  return {
-    dispatched,
-    steps: settled.map((outcome, index) => ({
-      ...due[index]!,
-      result:
-        outcome.status === 'fulfilled'
-          ? outcome.value
-          : { status: 'error' as const, message: (outcome.reason as Error).message }
+  const steps = await Promise.all(
+    due.map(async (step) => ({
+      ...step,
+      result: await runAgentStep(deps, step.taskId, step.role).catch((error: unknown) => ({
+        status: 'error' as const,
+        message: errorText(error)
+      }))
     }))
-  };
+  );
+  return { dispatched, steps };
 };

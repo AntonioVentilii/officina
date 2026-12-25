@@ -1,6 +1,4 @@
-import type { Pool, PoolClient } from 'pg';
-
-type Queryable = Pool | PoolClient;
+import type { Queryable } from './types';
 
 /**
  * Every kind of access event. `via` says who acted when it was not the member themselves: a

@@ -51,7 +51,7 @@ const afterTheTask = (row: BoardTaskRow, viewer: BoardViewer): WaitingOn => {
 /** What a task waits on while its build is being handed in: nobody, it is at work. */
 const handingInWait = (row: BoardTaskRow, names: ReadonlyMap<string, string>): WaitingOn => ({
   kind: 'people',
-  label: `${row.handingInBy ? (names.get(row.handingInBy) ?? 'A former member') : 'Someone'} is handing the build in`,
+  label: `${names.get(row.handingInBy ?? '') ?? 'Someone'} is handing the build in`,
   me: false
 });
 

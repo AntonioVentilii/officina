@@ -12,7 +12,7 @@ export { cancelStaleAutoMerges, holdAutoMerge, stopAutoMergeOnLeaving } from './
 export { handInBuild, type HandInPort } from './hand-in';
 export { taskPrTemplate } from './pr-template';
 export { collectDueSteps, tick } from './tick';
-export { eachTaskOnItsOwn, type TaskFailure } from './each-task';
+export { eachOnItsOwn, eachTaskOnItsOwn, type NamedFailure, type TaskFailure } from './each-task';
 export { fence } from './brief-text';
 export { learningProblems } from './learning-problems';
 export { ensureOnboarding, openOnboardingIn } from './onboarding';
@@ -41,6 +41,7 @@ export {
   planRoleTrial,
   roleTrialChoice,
   runRoleTrial,
+  ROLE_TRIAL_BUDGET_CENTS,
   TRIAL_ROLES,
   trialRoleOf,
   type RoleTrialDeps,
@@ -48,3 +49,4 @@ export {
   type RoleTrialPlan,
   type RoleTrialReport
 } from './trial-role';
+export { roleDefault } from './model-choice';

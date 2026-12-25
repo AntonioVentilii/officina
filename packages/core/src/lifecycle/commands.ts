@@ -10,6 +10,7 @@ import type { Assignee } from './task';
 export interface PushedHead {
   readonly headSha: string;
   readonly changedPaths: readonly string[];
+  /** Files the branch adds (new, copied, or renamed to a new path), for the catalog check. */
   readonly addedPaths: readonly string[];
   /** The catalog pages the added files fall under, as pushed, for the catalog check. */
   readonly catalogPages: CatalogPages;

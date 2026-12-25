@@ -1,5 +1,8 @@
 import {
-  REVIEWER_ROLES,
+  FORMER_MEMBER,
+  repoUrl,
+  isReviewerRole,
+  laneOf,
   type AgentOutput,
   type Gate,
   type ProjectConfig,
@@ -76,12 +79,10 @@ export interface SessionInputs extends StepInputs {
 const onTaskBranch = (step: Step, inputs: SessionInputs): boolean =>
   step.role !== 'spec' && (step.context.task.headSha !== null || inputs.taskBranchHead !== null);
 
-const REVIEWERS: ReadonlySet<RunnerRole> = new Set(REVIEWER_ROLES);
-
 /** The head a reviewer reviews, checked against the pull request's head when one is linked. */
 const reviewHeadOf = async (step: Step): Promise<ReviewHead | null> => {
   const { task, pullRequest } = step.context;
-  if (!REVIEWERS.has(step.role) || task.headSha === null) return null;
+  if (!isReviewerRole(step.role) || task.headSha === null) return null;
   const sha = task.headSha;
   if (pullRequest === null) return { sha, pullRequest, differingHead: null };
   const [opened, expected] = await Promise.all([
@@ -128,7 +129,7 @@ export const chooserContextOf = (
   gate: Gate,
   members: StepInputs['members']
 ): ChooserContext => {
-  const lane = task.lane ?? 'standard';
+  const lane = laneOf(task);
   return {
     gate,
     lane,
@@ -136,8 +137,7 @@ export const chooserContextOf = (
     lanePolicy: config.lanes[lane].approvals[gate],
     previousPlan: task.approvalPlans[gate] ?? null,
     members,
-    requesterName:
-      members.find((member) => member.id === task.requesterId)?.name ?? 'a former member',
+    requesterName: members.find((member) => member.id === task.requesterId)?.name ?? FORMER_MEMBER,
     autoMergeAllowed: config.pullRequest.autoMerge
   };
 };
@@ -244,7 +244,6 @@ export const runSession = async (
 ) => {
   const { context, config, role, runId, agent } = step;
   const { pool } = step.deps;
-  const lane = context.task.lane ?? 'standard';
   return executeRun(step.deps.agents, {
     role,
     brief: await briefFor(step, inputs),
@@ -256,14 +255,14 @@ export const runSession = async (
       title: `Officina #${context.number} ${role}`,
       metadata: { task_id: step.taskId, run_id: runId, role },
       repository: {
-        url: `https://github.com/${context.repo}`,
+        url: repoUrl(context.repo),
         token,
         branch: onTaskBranch(step, inputs) ? step.taskBranch : context.defaultBranch,
         ...(inputs.reviewHead && !inputs.reviewHead.differingHead
           ? { commit: inputs.reviewHead.sha }
           : {})
       },
-      budgetCents: runBudgetCents(role, config.lanes[lane].budgetUsd)
+      budgetCents: runBudgetCents(role, config.lanes[laneOf(context.task)].budgetUsd)
     },
     validate: validatorFor(step, inputs),
     onSessionCreated: (sessionId) => registerSession(step, sessionId, live),

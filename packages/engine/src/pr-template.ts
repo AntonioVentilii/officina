@@ -3,6 +3,7 @@ import { loadTaskContext } from '@officina/db';
 import type { GitHubClient, RepoRef } from '@officina/github';
 import type { RunnerRole } from '@officina/runner';
 import type { Pool } from 'pg';
+import { installedRef, isInstalled } from './repo-ref';
 
 /** The project's pull request template (`docs.pr_template`), as read from its default branch. */
 export interface PrTemplate {
@@ -76,14 +77,13 @@ export const taskPrTemplate = async (
   taskId: string
 ): Promise<PrTemplate | null> => {
   const context = await loadTaskContext(pool, taskId);
-  if (!context || context.installationId === null) return null;
+  if (!isInstalled(context)) return null;
   const config = parseProjectConfig(context.rawConfig);
   if (!config.ok) return null;
-  return readPrTemplate(
-    github,
-    { installationId: context.installationId, repo: context.repo },
-    { path: config.config.docs.prTemplate, branch: context.defaultBranch }
-  );
+  return readPrTemplate(github, installedRef(context), {
+    path: config.config.docs.prTemplate,
+    branch: context.defaultBranch
+  });
 };
 
 const key = (heading: string) => heading.toLowerCase();

@@ -9,14 +9,13 @@ import {
 import {
   addComment,
   applyCommand,
-  findTaskIdByNumber,
   loadProjectConfig,
   loadProjectMember,
   loadTask
 } from '@officina/db';
 import type { Pool } from 'pg';
 import { ERROR_TEXT, TaskCommandError } from './task-errors';
-import { actorOf, type ProjectActor } from './task-target';
+import { actorOf, taskIdOf, taskNotFound, type ProjectActor } from './task-target';
 
 /**
  * Writes a member's comment. Words that guard the task by the request's rule apply that guard in the
@@ -51,9 +50,9 @@ export const commentAs = async (
   const member = await loadProjectMember(pool, input.projectId, input.memberId);
   if (!member || !can(member, 'comment'))
     throw new TaskCommandError('watchers can read but not comment', 403);
-  const taskId = await findTaskIdByNumber(pool, input.projectId, input.number);
-  const stored = taskId ? await loadTask(pool, taskId) : null;
-  if (!taskId || !stored) throw new TaskCommandError('task not found', 404);
+  const taskId = await taskIdOf(pool, input.projectId, input.number);
+  const stored = await loadTask(pool, taskId);
+  if (!stored) throw taskNotFound(input.number);
   if (!readsTask(member, stored.task))
     throw new TaskCommandError('only members who may read this task can comment on it', 403);
   await writeComment(pool, { ...input, taskId, task: stored.task });

@@ -1,12 +1,12 @@
 import {
-  REVIEWER_ROLES,
+  isReviewerRole,
   can,
   clip,
   reviewNotes,
   reviewerOutputSchema,
   seesReviewFindings,
   type Guard,
-  type Member
+  type RoleHolder
 } from '@officina/core';
 import { listTaskEvents, listTaskRuns, type RunRow, type TaskEventRow } from '@officina/db';
 import { describeOutcome, unfinishedOutcomeSchema } from '@officina/runner';
@@ -30,8 +30,6 @@ const REVIEW_LIMITS = {
 
 /** What starts a new build for the reviewers to look at: a push, or a builder's "nothing to change". */
 const NEW_BUILD: ReadonlySet<string> = new Set(['pushed', 'build_unchanged']);
-
-const REVIEWERS: ReadonlySet<string> = new Set(REVIEWER_ROLES);
 
 /** A result the task did not take, because it had moved on by the time it came in. */
 const discardedSchema = z.object({ discarded: z.string(), output: reviewerOutputSchema });
@@ -136,7 +134,7 @@ export const reviewRounds = (
     .map((event) => event.createdAt.getTime());
   const rounds = new Map<number, Review[]>();
   for (const run of runs) {
-    if (!REVIEWERS.has(run.role)) continue;
+    if (!isReviewerRole(run.role)) continue;
     const build = builds.filter((at) => at <= run.createdAt.getTime()).length;
     rounds.set(build, [reviewOf(run), ...(rounds.get(build) ?? [])]);
   }
@@ -178,7 +176,7 @@ const verdictsAndFindings = (findings: ReviewFindings): ReviewFindings => {
  */
 export const reviewFindingsFor = async (
   pool: Pool,
-  member: Pick<Member, 'role'> & Partial<Pick<Member, 'domains'>>,
+  member: RoleHolder,
   task: { readonly id: string; readonly guards: readonly Guard[]; readonly stage: string }
 ): Promise<ReviewFindings | null> => {
   if (!seesReviewFindings(member, task)) return null;

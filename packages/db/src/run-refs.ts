@@ -1,5 +1,6 @@
-import type { Pool, PoolClient } from 'pg';
+import type { Pool } from 'pg';
 import { RUN_IS_ACTIVE } from './run-status';
+import type { Queryable } from './types';
 
 /** The refs a build run's token could move, as they stood before its session, and since when. */
 export interface RunRefs {
@@ -30,7 +31,7 @@ export const markRefsChecked = async (pool: Pool, runId: string) => {
  * and what each recorded.
  */
 export const uncheckedRunRefs = async (
-  db: Pool | PoolClient
+  db: Queryable
 ): Promise<(RunRefs & { runId: string; taskId: string; role: string; result: unknown })[]> =>
   (
     await db.query<RunRefs & { runId: string; taskId: string; role: string; result: unknown }>(

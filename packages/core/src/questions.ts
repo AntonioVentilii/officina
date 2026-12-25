@@ -1,12 +1,11 @@
 import { z } from 'zod';
+import { text } from './text-schema';
 
 /*
  * A question an agent asks can offer options, each with an optional preview of what people would
  * see if they chose it. Everything here is agent-written, so it is validated here and only ever
  * rendered sanitized: the board draws HTML in a sandboxed frame, never in its own page.
  */
-
-const text = z.string().trim().min(1);
 
 /* The descriptions reach the agents in the `submit_result` schema, so the prompts need not repeat them. */
 const previewSchema = z

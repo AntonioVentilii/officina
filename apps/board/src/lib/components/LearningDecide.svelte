@@ -3,6 +3,7 @@
   this board or anyone's, the buttons give way to its status line in the same place.
 -->
 <script lang="ts">
+  import { opensPullRequest } from '#lib/learning-status.ts';
   import { Check, X } from '@lucide/svelte';
   import { fly } from 'svelte/transition';
   import { post } from '#lib/api.ts';
@@ -17,12 +18,11 @@
     learning: Learning;
     /** The work under way on the learning, if any. */
     work: Work | null;
-    opensPullRequest: boolean;
     /** The decision this board sent, shown as work until the API reports its claim or the outcome. */
     sent: SentDecision | null;
   }
 
-  let { learning, work, opensPullRequest, sent = $bindable() }: Props = $props();
+  let { learning, work, sent = $bindable() }: Props = $props();
 
   let rejecting = $state(false);
   let note = $state('');
@@ -57,7 +57,7 @@
           ? 'Learning rejected'
           : rewriting
             ? 'The file changed since: the learner is rewriting the edit, check it again when it is back'
-            : opensPullRequest
+            : opensPullRequest(learning)
               ? 'Accepted: pull request opened'
               : 'Accepted for the Officina prompts'
       );
@@ -96,7 +96,9 @@
           disabled={learning.rewrite !== null}
           onclick={() => decide('accept')}
         >
-          <Check size={14} />{opensPullRequest ? 'Accept and open pull request' : 'Accept'}
+          <Check size={14} />{opensPullRequest(learning)
+            ? 'Accept and open pull request'
+            : 'Accept'}
         </button>
       {/if}
     </div>

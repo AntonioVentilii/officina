@@ -87,18 +87,34 @@ describe('run log', () => {
         payload: { name: 'submit_result', input: { result: { outcome: 'pushed' } } },
         createdAt: at
       },
-      { id: '6', type: 'session.status_idle', payload: {}, createdAt: at }
+      { id: '6', type: 'session.status_idle', payload: {}, createdAt: at },
+      {
+        id: '7',
+        type: 'agent.tool_use',
+        payload: { name: 'todo', input: { items: 'x'.repeat(5_000) } },
+        createdAt: at
+      },
+      {
+        id: '8',
+        type: 'session.error',
+        payload: { error: 'x'.repeat(5_000) },
+        createdAt: at
+      }
     ]);
     expect(entries.map((entry) => entry.kind)).toEqual([
       'message',
       'tool',
       'tool_result',
       'submitted',
-      'status'
+      'status',
+      'tool',
+      'error'
     ]);
     expect(entries[1]).toMatchObject({ name: 'bash', summary: 'npm run check' });
     expect((entries[2] as { text: string }).text).toContain('1000 more characters');
     expect(entries[3]).toMatchObject({ outcome: 'pushed' });
+    expect((entries[5] as { summary: string }).summary).toContain('more characters');
+    expect((entries[6] as { text: string }).text).toContain('more characters');
   });
 });
 
@@ -367,7 +383,10 @@ describe.skipIf(!url)('board api', () => {
     });
     expect(await json<{ recorded: boolean }>(sent)).toEqual({ recorded: true });
 
-    const { checklist } = await json<TaskAnswer>(await call(cookie, path));
+    const { checklist, events } = await json<TaskAnswer>(await call(cookie, path));
+    expect(events.find(({ type }) => type === 'checklist_checked')?.payload).toMatchObject({
+      outcomeLabel: 'problem'
+    });
     expect(checklist).toMatchObject({
       checklist: ['Read the title', 'Open the page'],
       headSha: 'abc',
@@ -411,6 +430,7 @@ describe.skipIf(!url)('board api', () => {
     ]);
     expect(me.limits.title).toEqual({ min: 3, max: 200 });
     expect(me.limits.prTitle).toEqual({ min: 3, max: 120 });
+    expect(me.limits.evidence).toBe(300);
     expect(me.connectorUrl).toBe(`${PUBLIC_URL}/mcp`);
 
     const again = await call(null, '/auth/redeem', { token: tokenFrom(link) });
@@ -985,12 +1005,12 @@ describe.skipIf(!url)('board api', () => {
     // Its pull request is the confidential change itself: no link, number or head for Gio.
     await pool.query(`update tasks set github_pr = 12, head_sha = 'abc' where number = 6`);
     const linkless = await json<TaskAnswer>(await call(gio, `${project}/tasks/6`));
-    expect([linkless.pullRequest, linkless.pullRequestUrl, linkless.headSha]).toEqual([
-      null,
-      null,
-      null
-    ]);
-    expect((await json<TaskAnswer>(await call(tim, `${project}/tasks/6`))).pullRequest).toBe(12);
+    const { pullRequest, pullRequestUrl, headSha, headUrl } = linkless;
+    expect([pullRequest, pullRequestUrl, headSha, headUrl]).toEqual([null, null, null, null]);
+    expect(await json<TaskAnswer>(await call(tim, `${project}/tasks/6`))).toMatchObject({
+      pullRequest: 12,
+      headUrl: 'https://github.com/ViciApp/vici-app/commit/abc'
+    });
     const cli = await describeTask(pool, { number: 6, asEmail: 'gio@example.com' });
     expect(cli).toContain('Confidential: only members');
     expect(cli).not.toContain('Draft the investor update');

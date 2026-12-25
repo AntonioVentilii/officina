@@ -1,10 +1,15 @@
 import {
+  shortSha,
   CHECK_CHANNEL_LABELS,
   CHECK_OUTCOME_LABELS,
   checkCounts,
   checklistHead,
   ENGINE,
+  GITHUB_COMMENT_LIMIT,
+  headSubject,
   latestChecks,
+  listInWords,
+  utcDay,
   type Task
 } from '@officina/core';
 import {
@@ -21,13 +26,11 @@ import {
   type RecordedCheck,
   type VerifyingDecision
 } from '@officina/db';
-import type { GitHubClient, RepoRef } from '@officina/github';
+import type { GitHubClient } from '@officina/github';
 import type { Pool } from 'pg';
 import { eachTaskOnItsOwn, type TaskFailure } from './each-task';
+import { installedRef, isInstalled } from './repo-ref';
 import { taskLink } from './task-link';
-
-/** GitHub refuses a comment longer than this. */
-const GITHUB_COMMENT_LIMIT = 65_536;
 
 /** Between two earlier rounds folded into the comment's "Earlier rounds". */
 const ROUND_SEPARATOR = '\n\n---\n\n';
@@ -59,11 +62,6 @@ export type Verdict =
   | { readonly kind: 'sent_back'; readonly by: string; readonly at: Date; readonly note: string }
   | { readonly kind: 'reopened' };
 
-const day = (at: Date) => at.toISOString().slice(0, 10);
-
-const names = (list: readonly string[]) =>
-  list.length <= 1 ? (list[0] ?? '') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`;
-
 const oneLine = (text: string, max: number) => {
   const flat = text.replace(/\s+/g, ' ').trim();
   return flat.length > max ? `${flat.slice(0, max)}...` : flat;
@@ -72,12 +70,12 @@ const oneLine = (text: string, max: number) => {
 const VERDICT_TEXT: { [K in Verdict['kind']]: (verdict: Extract<Verdict, { kind: K }>) => string } =
   {
     waiting: (verdict) =>
-      `Waiting for verification.${verdict.approvedBy.length ? ` Approved so far by ${names(verdict.approvedBy)}.` : ''}`,
-    verified: (verdict) => `**Verified** by ${names(verdict.by)} on ${day(verdict.at)}.`,
+      `Waiting for verification.${verdict.approvedBy.length ? ` Approved so far by ${listInWords(verdict.approvedBy)}.` : ''}`,
+    verified: (verdict) => `**Verified** by ${listInWords(verdict.by)} on ${utcDay(verdict.at)}.`,
     auto: () =>
       "**Auto-verified**: the lane let this result skip a person's check, so nobody checked it.",
     sent_back: (verdict) =>
-      `**Sent back** by ${verdict.by} on ${day(verdict.at)}: ${oneLine(verdict.note, 300)}`,
+      `**Sent back** by ${verdict.by} on ${utcDay(verdict.at)}: ${oneLine(verdict.note, 300)}`,
     reopened: () => 'The work went back to the builder before its verification finished.'
   };
 
@@ -96,7 +94,7 @@ const checkLine = (check: RecordedCheck | null) => {
   if (!check) return '  - not checked';
   const who = `${check.name} ${CHECK_CHANNEL_LABELS[check.channel]}`;
   const evidence = check.evidence ? `. ${check.evidence}` : '';
-  return `  - ${CHECK_OUTCOME_LABELS[check.outcome]}: ${who}, ${day(check.at)}${evidence}`;
+  return `  - ${CHECK_OUTCOME_LABELS[check.outcome]}: ${who}, ${utcDay(check.at)}${evidence}`;
 };
 
 /**
@@ -113,7 +111,7 @@ export const checklistRound = (input: RoundInput): string => {
     ...(counts.unchecked ? [`${counts.unchecked} not checked`] : [])
   ].join(', ');
   return [
-    `Commit \`${input.headSha.slice(0, 7)}\`: ${tally}.`,
+    `Commit \`${shortSha(input.headSha)}\`: ${tally}.`,
     '',
     ...input.items.flatMap((item, index) => [
       `- [${latest[index]?.outcome === 'ok' ? 'x' : ' '}] **${index + 1}.** ${item}`,
@@ -187,15 +185,16 @@ export type ChecklistGitHubPort = Pick<GitHubClient, 'commentOnIssue' | 'editCom
 /** The task's pull request and the checklist under verification, when there is one to write. */
 const checklistTarget = async (pool: Pool, taskId: string) => {
   const context = await loadTaskContext(pool, taskId);
-  const headSha = context ? checklistHead(context.task) : null;
-  if (!context?.pullRequest || !context.installationId || !headSha) return null;
+  if (!isInstalled(context) || !context.pullRequest) return null;
+  const headSha = checklistHead(context.task);
+  if (!headSha) return null;
   const chosen = (await latestChooserResult(pool, taskId)) as ChooserResult | null;
   if (!chosen?.checklist?.length) return null;
   return {
     context,
     pullRequest: context.pullRequest,
-    ref: { installationId: context.installationId, repo: context.repo } satisfies RepoRef,
-    subject: `sha:${headSha}`,
+    ref: installedRef(context),
+    subject: headSubject(headSha),
     headSha,
     items: chosen.checklist,
     beforeAfter: chosen.beforeAfter ?? []

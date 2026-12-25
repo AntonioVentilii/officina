@@ -1,4 +1,4 @@
-import type { Card } from './types';
+import type { Card } from '#lib/types.ts';
 
 /**
  * The Inbox's groups, in order. A card goes in the first one it matches, and the last one takes

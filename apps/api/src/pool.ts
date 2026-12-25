@@ -1,3 +1,4 @@
+import { errorText } from '@officina/core';
 import { Pool } from 'pg';
 import type { Log } from './log';
 
@@ -27,7 +28,9 @@ export const createPool = (input: { connectionString: string; log: Log }): Pool 
     keepAliveInitialDelayMillis: KEEPALIVE_DELAY_MS
   });
   pool.on('connect', (client) =>
-    client.on('error', (error) => input.log('database connection lost', { error: error.message }))
+    client.on('error', (error) =>
+      input.log('database connection lost', { error: errorText(error) })
+    )
   );
   // An idle client's error reaches the pool too, once the listener above has logged it; with no
   // listener here the pool would rethrow it and end the process.

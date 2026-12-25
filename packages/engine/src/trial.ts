@@ -1,4 +1,4 @@
-import { TASK_BRANCH_PREFIX, type ProjectConfig, type RunUsage } from '@officina/core';
+import { repoUrl, TASK_BRANCH_PREFIX, type ProjectConfig, type RunUsage } from '@officina/core';
 import type { StoredTaskContext } from '@officina/db';
 import type { RepoRef } from '@officina/github';
 import {
@@ -19,7 +19,9 @@ import { buildBrief } from './brief';
 import { chooseModel, type StepModel } from './model-choice';
 import { revokeRunToken } from './live-runs';
 import { bodyProblems, readPrTemplate } from './pr-template';
+import { repoRefIn } from './repo-ref';
 import type { GitHubPort } from './step';
+import { movedNames } from './step-refs';
 import { taskBriefFields } from './step-session';
 import { titleProblems } from './validators';
 
@@ -108,9 +110,9 @@ const trialSection = (base: string): string =>
   `## Trial replay\n\nThis build replays a past task to measure how it is built. The workspace holds the default branch at commit \`${base}\`: create the task branch from that commit, and do not fetch, merge or rebase onto a newer default branch.`;
 
 export const repoRefOf = (context: StoredTaskContext): RepoRef => {
-  if (context.installationId === null)
-    throw new TrialError('the project has no GitHub installation');
-  return { installationId: context.installationId, repo: context.repo };
+  const ref = repoRefIn(context);
+  if (!ref) throw new TrialError('the project has no GitHub installation');
+  return ref;
 };
 
 const environmentOf = (context: StoredTaskContext): string => {
@@ -162,7 +164,7 @@ export const runTrialSession = async (
       environmentId,
       title: session.title,
       metadata: session.metadata,
-      repository: { url: `https://github.com/${context.repo}`, token, ...session.checkout },
+      repository: { url: repoUrl(context.repo), token, ...session.checkout },
       budgetCents: session.budgetCents
     },
     validate: session.validate
@@ -213,15 +215,6 @@ export const planTrialBuild = async (
   };
 };
 
-/** The refs that differ between two snapshots of one kind, by name. */
-const movedRefs = (
-  before: Readonly<Record<string, string>>,
-  after: Readonly<Record<string, string>>
-): string[] =>
-  [...new Set([...Object.keys(before), ...Object.keys(after)])]
-    .filter((name) => before[name] !== after[name])
-    .sort();
-
 /**
  * Runs a trial: refuses a branch already taken (each attempt gets its own), syncs the trial
  * builder, runs the build on the base commit with a run token revoked at the end, and measures the
@@ -257,8 +250,12 @@ export const runTrialBuild = async (
   });
   const after = await github.refSnapshot(ref);
   const otherRefsMoved = [
-    ...movedRefs(before.branches, after.branches).filter((name) => name !== plan.branch),
-    ...movedRefs(before.tags, after.tags).map((tag) => `tag ${tag}`)
+    ...movedNames(before.branches, after.branches)
+      .sort()
+      .filter((name) => name !== plan.branch),
+    ...movedNames(before.tags, after.tags)
+      .sort()
+      .map((tag) => `tag ${tag}`)
   ];
   return {
     ...plan,

@@ -4,6 +4,7 @@
   import { ago } from '#lib/format.ts';
   import { board } from '#lib/state/board.svelte.ts';
   import { clock } from '#lib/state/clock.svelte.ts';
+  import { LEARNING_STATUS, opensPullRequest } from '#lib/learning-status.ts';
   import type { Learning } from '#lib/types.ts';
   import { learningWork, type SentDecision } from '#lib/working.ts';
   import AgentAvatar from './AgentAvatar.svelte';
@@ -19,21 +20,11 @@
 
   let { learning, compact = false }: Props = $props();
 
-  // Only edits to Officina's own prompts stay on the board; the others land as a pull request.
-  const opensPullRequest = $derived(learning.target !== 'agent');
-
   /** The decision this board sent, shown as work until the API reports its claim or the outcome. */
   let sent = $state<SentDecision | null>(null);
 
   // While a decision is at work, here or on anyone's board, the buttons give way to its status line.
   const work = $derived(learning.status === 'proposed' ? learningWork(learning, sent) : null);
-
-  const STATUS = {
-    proposed: { label: 'Proposed', tone: 'accent' },
-    accepted: { label: 'Accepted', tone: 'info' },
-    applied: { label: 'Applied', tone: 'ok' },
-    rejected: { label: 'Rejected', tone: '' }
-  } as const;
 </script>
 
 <article class="learning {learning.status}" class:working={work}>
@@ -55,7 +46,9 @@
     {#if work}
       <span class="pill at-work" in:fade={{ duration: 300 }}><Loader />Working</span>
     {:else}
-      <span class="pill {STATUS[learning.status].tone}">{STATUS[learning.status].label}</span>
+      <span class="pill {LEARNING_STATUS[learning.status].tone}"
+        >{LEARNING_STATUS[learning.status].label}</span
+      >
     {/if}
   </header>
 
@@ -66,7 +59,7 @@
     <p>{learning.evidence}</p>
   </details>
 
-  <LearningEdit {learning} {opensPullRequest} />
+  <LearningEdit {learning} />
 
   {#if learning.status === 'proposed' && learning.rewrite}
     <p class="rewrite faint">
@@ -91,7 +84,7 @@
   {/if}
 
   {#if work || (learning.status === 'proposed' && learning.canDecide)}
-    <LearningDecide {learning} {work} {opensPullRequest} bind:sent />
+    <LearningDecide {learning} {work} bind:sent />
   {:else if learning.status !== 'proposed'}
     <div class="decided faint" in:fade={{ duration: 350 }}>
       {learning.status === 'rejected' ? 'Rejected' : 'Accepted'} by {learning.decidedBy ??
@@ -102,7 +95,7 @@
           <GitPullRequest size={12} />#{learning.prNumber}<ExternalLink size={11} />
         </a>
         {#if learning.prState}{learning.prState}{/if}
-      {:else if learning.status === 'accepted' && learning.target === 'agent'}
+      {:else if learning.status === 'accepted' && !opensPullRequest(learning)}
         · to apply in Officina's <span class="mono">{learning.file}</span>
       {/if}
     </div>
