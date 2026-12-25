@@ -1,10 +1,11 @@
 /// <reference types="bun" />
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { drawn, mountComponent } from './components';
+import { browser, drawn, mountComponent } from './components';
 import { proposedLearning, signedIn, taskDetail } from './fixtures';
 import { serve, type SentRequest } from './served';
 import type { ConnectedApp } from '../src/lib/types';
 
+const { default: CommentForm } = await import('../src/lib/components/CommentForm.svelte');
 const { default: Guide } = await import('../src/lib/components/Guide.svelte');
 const { default: LearningDecide } = await import('../src/lib/components/LearningDecide.svelte');
 const { default: NewRequest } = await import('../src/lib/components/NewRequest.svelte');
@@ -15,6 +16,7 @@ const { default: TaskOverview } = await import('../src/lib/components/TaskOvervi
 const { default: Connect } = await import('../src/routes/connect/+page.svelte');
 const { default: Inbox } = await import('../src/routes/inbox/+page.svelte');
 const { default: Learnings } = await import('../src/routes/learnings/+page.svelte');
+const { default: SignIn } = await import('../src/routes/signin/+page.svelte');
 const { board } = await import('../src/lib/state/board.svelte.ts');
 const { session } = await import('../src/lib/state/session.svelte.ts');
 
@@ -365,5 +367,57 @@ describe('the nearest row has the focus once one in the middle of a list is deal
     const view = await mountComponent(Connect, {});
     const goes = () => (grants = grants.filter(({ id }) => id !== 'Second'));
     expect(await afterTheSecond(view, 'Revoke', goes)).toContain('Third');
+  });
+});
+
+describe('a button that goes off while its request is sent', () => {
+  /** Holds the answer to what a button sends, and takes the focus from it as a browser does. */
+  const refusing = async (view: View, words: string) => {
+    let refuse = () => {};
+    answer = () =>
+      new Promise((resolve) => {
+        refuse = () => resolve(Response.json({ error: 'try again' }, { status: 503 }));
+      });
+    await press(view, words);
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    refuse();
+    await drawn();
+    await drawn();
+  };
+
+  test('has the focus again when a comment is refused', async () => {
+    const view = await mountComponent(CommentForm, {
+      number: 1,
+      comment: 'Also on the phone.',
+      sending: false,
+      onsent: async () => true
+    });
+    await refusing(view, 'Comment');
+    expect(focused()).toBe('Comment');
+    await view.close();
+  });
+
+  test('has the focus again when a request is refused', async () => {
+    const draft = { title: 'A clearer title', request: 'Say what the page is for.' };
+    const view = await mountComponent(NewRequest, { onclose: () => {}, draft });
+    await refusing(view, 'Open request');
+    expect(focused()).toBe('Open request');
+    await view.close();
+  });
+
+  test('leaves the focus to what takes its place when a sign-in link is refused', async () => {
+    browser.history.replaceState(null, '', '/signin#token');
+    answer = ({ path }) => {
+      if (path === '/auth/options') return { github: true };
+      return path === '/auth/redeem'
+        ? Response.json({ error: 'conflict' }, { status: 409 })
+        : signedIn();
+    };
+    const view = await mountComponent(SignIn, {});
+    await drawn();
+    await refusing(view, 'Use this link');
+    expect(document.activeElement).not.toBe(document.body);
+    await view.close();
+    browser.history.replaceState(null, '', '/');
   });
 });

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { X } from '@lucide/svelte';
   import type { Snippet } from 'svelte';
+  import { keepFocus } from '#lib/keep-focus.ts';
 
   interface Props {
     title: string;
@@ -34,7 +35,7 @@
       <button class="btn ghost icon" onclick={close} aria-label="Close"><X size={16} /></button>
     </header>
     <div class="body">{@render children()}</div>
-    {#if footer}<footer>{@render footer(close)}</footer>{/if}
+    {#if footer}<footer {@attach keepFocus}>{@render footer(close)}</footer>{/if}
   </div>
 </dialog>
 
