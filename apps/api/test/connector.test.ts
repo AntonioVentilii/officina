@@ -1263,12 +1263,16 @@ describe.skipIf(!url)('connector for Claude', () => {
       runner: 'managed_agents'
     });
     if (!run.ok) throw new Error('the build run did not start');
+    // Nobody is stopping that run: the words say how to.
+    const held = await tool(owner, 'hand_back_build', { number: 1 });
+    expect(held.content[0]!.text).toContain('claim it to take it over, or pause the task');
+    expect(await builderOf(taskId)).toMatchObject({ assignee: { kind: 'agent' } });
     expect((await tool(owner, 'claim_build', { number: 1 })).isError).toBe(false);
 
     const early = await tool(owner, 'hand_back_build', { number: 1 });
     expect(early.isError).toBe(true);
     expect(early.content[0]!.text).toBe(
-      "the agent's run on this build is still being stopped; hand it back again in a minute"
+      'the agent is still at work on this build: claim it to take it over, or pause the task; if it was just taken over, hand it back again in a minute'
     );
     expect(await builderOf(taskId)).toEqual({
       stage: 'building',

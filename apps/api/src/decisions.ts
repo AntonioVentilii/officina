@@ -126,7 +126,7 @@ const resolveAnswer = async (
 const refuseWhileAgentRuns = async (client: PoolClient, taskId: string) => {
   if (await buildRunInProgress(client, taskId))
     throw new TaskCommandError(
-      "the agent's run on this build is still being stopped; hand it back again in a minute"
+      'the agent is still at work on this build: claim it to take it over, or pause the task; if it was just taken over, hand it back again in a minute'
     );
 };
 
