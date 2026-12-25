@@ -58,6 +58,7 @@ export type WebhookAction =
       readonly prNumber: number;
       readonly commentId: number;
       readonly by: string;
+      /** Empty once the comment was deleted. */
       readonly body: string;
       /** When GitHub last saw it edited, so an edit delivered late never replaces a newer one. */
       readonly updatedAt: string | null;
@@ -76,7 +77,7 @@ export type WebhookAction =
       readonly details: string;
     };
 
-const COMMENT_ACTIONS: ReadonlySet<string> = new Set(['created', 'edited']);
+const COMMENT_ACTIONS: ReadonlySet<string> = new Set(['created', 'edited', 'deleted']);
 const TRUSTED_ASSOCIATIONS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
 
 interface RepoPayload {
@@ -228,7 +229,8 @@ const commentAction: EventReader = (repo, payload) => {
     prNumber,
     commentId: comment.id,
     by: comment.user.login,
-    body: comment.body ?? '',
+    // Nothing is left to read of a deleted comment; GitHub still sends the text it had.
+    body: action === 'deleted' ? '' : (comment.body ?? ''),
     updatedAt: comment.updated_at ?? null
   };
 };

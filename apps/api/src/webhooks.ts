@@ -205,7 +205,10 @@ const handleComment = async (
       body: action.body,
       updatedAt: action.updatedAt
     });
-    // GitHub must not merge while the comment settles: it may send the work back.
+    outcomes.push({ taskId, ok: true });
+    // GitHub must not merge while the comment settles: it may send the work back. A deleted one
+    // sends nothing.
+    if (action.body === '') continue;
     const cancel = cancelPort(github);
     if (cancel && context.task.stage === 'merging' && context.installationId)
       await holdAutoMerge(pool, cancel, {
@@ -213,7 +216,6 @@ const handleComment = async (
         ref: { installationId: context.installationId, repo: action.repo },
         pullRequest: action.prNumber
       });
-    outcomes.push({ taskId, ok: true });
   }
   return outcomes;
 };
