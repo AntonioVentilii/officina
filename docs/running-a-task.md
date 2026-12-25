@@ -96,7 +96,7 @@ back another person's build the same way.
    In an interview, the interviewer reads the request and the code it is about, then asks up to `MAX_INTERVIEW_QUESTIONS` (`packages/engine/src/brief.ts`) questions, one at a
    time, in the task thread. Answer each with `task answer --number 1 --text "..."`. When the
    request is clear it writes a summary with "done when" checks, renames the task in your words,
-   and sends it to triage. `task submit --number 1` sends it to triage as it is at any point.
+   and sends it to triage. `task submit --number 1` sends it to triage as it is, unless it is paused or waits for the owner.
 
 3. **Accept it**, so the spec agent picks it up.
 
