@@ -63,7 +63,6 @@
               ? 'Accepted: pull request opened'
               : 'Accepted for the Officina prompts'
       );
-      rejecting = false;
     } catch (error) {
       toasts.show('error', (error as Error).message);
     } finally {

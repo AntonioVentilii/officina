@@ -203,6 +203,33 @@ describe('the focus', () => {
     await decideFirstOf(await mountComponent(Learnings, {}), '.list');
   });
 
+  test('waits for the list once a learning is rejected', async () => {
+    const { refresh } = board;
+    let land = () => {};
+    board.refresh = () => new Promise((resolve) => (land = () => resolve(true)));
+    board.learnings = twoLearnings();
+    const view = await mountComponent(Learnings, {});
+    const reject = () =>
+      [...view.page.querySelectorAll<HTMLButtonElement>('.list .btn')].find((button) =>
+        button.textContent?.includes('Reject')
+      );
+    reject()?.click();
+    await drawn();
+    const pressed = reject();
+    pressed?.focus();
+    pressed?.click();
+    await drawn();
+    await drawn();
+    expect(pressed?.isConnected).toBe(true);
+    board.learnings = board.learnings.slice(1);
+    land();
+    await drawn();
+    expect(document.activeElement?.closest('.list')?.textContent).toContain('Second');
+    board.refresh = refresh;
+    board.learnings = [];
+    await view.close();
+  });
+
   test("goes to the next learning in a task's drawer too", async () => {
     board.learnings = twoLearnings();
     const view = await mountComponent(TaskOverview, { task, onchecked: () => {} });
