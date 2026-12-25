@@ -19,7 +19,7 @@
 </script>
 
 {#if actions.can('cancel') && isOpen(task.stage)}
-  {#if actions.mode === 'cancel'}
+  {#if actions.cancelling}
     <form class="cancel" onsubmit={cancel}>
       <textarea
         class="field"

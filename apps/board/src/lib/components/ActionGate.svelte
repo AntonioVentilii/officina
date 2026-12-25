@@ -61,9 +61,11 @@
     decline: 'Why is this declined? The requester sees it.'
   };
 
-  /** The form open in place of the buttons, if it is one of this section's. */
+  /** The form open in place of the buttons, if it is one of this section's and can still be sent. */
   const writing = $derived(
-    actions.mode === 'changes' || actions.mode === 'decline' ? actions.mode : null
+    (actions.mode === 'changes' || actions.mode === 'decline') && actions.can(actions.mode)
+      ? actions.mode
+      : null
   );
 
   const submitMode = (event: SubmitEvent) => {
@@ -96,8 +98,8 @@
     </div>
   </div>
 
-  {#if actions.work && actions.mode !== 'cancel'}<Working work={actions.work} />{/if}
-  <!-- Hidden, not removed, while at work: a hand-in that fails keeps what was written in it. -->
+  {#if actions.work && !actions.cancelling}<Working work={actions.work} />{/if}
+  <!-- Hidden, not removed, while at work: the buttons come back as they were if it fails. -->
   <div class="controls" class:away={actions.busy}>
     {#if writing}
       <form onsubmit={submitMode}>
@@ -128,6 +130,7 @@
         {/if}
         {#if actions.can('hand_in')}
           <HandIn
+            bind:draft={actions.handIn}
             number={task.number}
             branch={task.branch}
             send={(request) => actions.send('hand_in', request)}

@@ -76,7 +76,7 @@
       busy={actions.busy}
     />
   {/if}
-  {#if actions.work && actions.mode !== 'cancel'}<Working work={actions.work} />{/if}
+  {#if actions.work && !actions.cancelling}<Working work={actions.work} />{/if}
   {#if actions.can('close_merged')}
     <form onsubmit={closeMerged} class:away={actions.busy}>
       <textarea
