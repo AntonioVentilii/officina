@@ -35,6 +35,13 @@ type BoardAction =
   | 'comment';
 
 /**
+ * Whether a ready task may be claimed, as the lifecycle decides: not while it waits for other tasks,
+ * and never when it was split into sub-tasks.
+ */
+const startable = (row: BoardTaskRow, wait: BuildWait | null): boolean =>
+  !wait && !row.splitProposed;
+
+/**
  * A developer claims a build when it waits or the agent has it, and hands in what they pushed once
  * it is theirs: built by hand or with their own agents, it goes to the same review. They may hand
  * it back instead, and so may whoever may steer the work, for another person's build.
@@ -45,9 +52,7 @@ const buildActions = (
   wait: BuildWait | null
 ): BoardAction[] => {
   if (!buildsTask(viewer, row)) return [];
-  // A task that waits for other tasks is claimed once it waits for nothing, as it is dispatched,
-  // and one split into sub-tasks never is.
-  if (row.stage === 'ready') return [wait, row.splitProposed].some(Boolean) ? [] : ['claim'];
+  if (row.stage === 'ready') return startable(row, wait) ? ['claim'] : [];
   if (row.stage === 'building' && row.assignee?.kind === 'agent') return ['claim'];
   return row.stage === 'building' && row.assignee?.kind === 'member'
     ? heldBuildActions(row.assignee.memberId, viewer)
