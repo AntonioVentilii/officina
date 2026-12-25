@@ -1,18 +1,16 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { Copy, Link, Plug } from '@lucide/svelte';
-  import { get, post } from '#lib/api.ts';
+  import { post } from '#lib/api.ts';
+  import AccessLog from '#lib/components/AccessLog.svelte';
   import MemberAvatar from '#lib/components/MemberAvatar.svelte';
   import MemberName from '#lib/components/MemberName.svelte';
   import { ago, dateTime } from '#lib/format.ts';
-  import { latestOnly } from '#lib/latest.ts';
-  import { refreshesProject } from '#lib/live-events.ts';
-  import { live } from '#lib/state/live.svelte.ts';
   import { board } from '#lib/state/board.svelte.ts';
   import { clock } from '#lib/state/clock.svelte.ts';
   import { session } from '#lib/state/session.svelte.ts';
   import { toasts } from '#lib/state/toasts.svelte.ts';
-  import type { AccessEvent, MemberActivity } from '#lib/types.ts';
+  import type { MemberActivity } from '#lib/types.ts';
 
   /** Fresh links by member id, shown until the page is left: the server keeps only their hash. */
   let links = $state<Record<string, { readonly url: string; readonly validDays: number }>>({});
@@ -49,32 +47,6 @@
       toasts.show('error', 'Copy failed; select the link and copy it by hand');
     }
   };
-
-  // Owners only: who signed in, who sent links and which apps act for whom.
-  let accessLog = $state<readonly AccessEvent[] | null>(null);
-  // Bumped when a member changes (a rename, which the log records), so it is read again.
-  let logVersion = $state(0);
-  $effect(() =>
-    live.subscribe((event) => {
-      if (refreshesProject(event, session.projectId)) logVersion++;
-    })
-  );
-  // A slow answer for a project no longer selected must not replace the selected one's log.
-  const latestLog = latestOnly();
-  $effect(() => {
-    const projectId = session.projectId;
-    void logVersion;
-    const stale = latestLog();
-    accessLog = null;
-    if (!projectId || !session.can('see_access_log')) return;
-    get<{ events: AccessEvent[] }>(`/api/projects/${projectId}/access-log`)
-      .then((answer) => {
-        if (!stale()) accessLog = answer.events;
-      })
-      .catch((error: Error) => {
-        if (!stale()) toasts.show('error', error.message);
-      });
-  });
 
   // Maintainers' page: the API refuses its data to anyone else.
   $effect(() => {
@@ -139,29 +111,7 @@
     {/each}
   </ul>
 
-  {#if accessLog}
-    <section class="log">
-      <h2>Access log</h2>
-      <p class="muted">
-        Sign-ins and sign-outs, sign-in links and who sent them, GitHub accounts, and the apps each
-        member let act as them through the Claude connector. Kept for a year.
-      </p>
-      {#if accessLog.length === 0}
-        <p class="muted">Nothing yet.</p>
-      {:else}
-        <ol>
-          {#each accessLog as event (event.id)}
-            <li>
-              <time class="num" datetime={event.at} title={dateTime(event.at)}
-                >{ago(event.at, clock.now)}</time
-              >
-              <span><strong>{event.member}</strong> {event.text}</span>
-            </li>
-          {/each}
-        </ol>
-      {/if}
-    </section>
-  {/if}
+  <AccessLog />
 </div>
 
 <style>
@@ -241,44 +191,6 @@
     font-size: 12.5px;
   }
 
-  .log {
-    max-width: 1040px;
-    margin: 36px 32px 0;
-  }
-
-  .log h2 {
-    margin: 0;
-    padding-bottom: 10px;
-    border-bottom: 1px solid var(--rule);
-    font-size: 22px;
-    font-weight: 800;
-    font-stretch: 75%;
-  }
-
-  .log > p {
-    margin: 10px 0;
-    max-width: 560px;
-  }
-
-  .log ol {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .log li {
-    display: grid;
-    grid-template-columns: 120px minmax(0, 1fr);
-    gap: 16px;
-    padding: 9px 4px;
-    border-bottom: 1px solid var(--border);
-    font-size: 13.5px;
-  }
-
-  .log time {
-    color: var(--text-2);
-  }
-
   /* Tecnica: a ruled header strip and a ruled list on panels. */
   :global([data-look='tecnica']) :is(header, .list) {
     background: var(--panel);
@@ -300,15 +212,6 @@
   @media (max-width: 720px) {
     .list {
       margin: 12px 16px 0;
-    }
-
-    .log {
-      margin: 28px 16px 0;
-    }
-
-    .log li {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 2px;
     }
 
     header {

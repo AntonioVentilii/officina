@@ -84,12 +84,12 @@ export interface AccessEventRow {
 /**
  * The latest access events of a project's members, newest first. A member of another project in
  * the workspace stays out, and so does an event about another project, such as an invite to it,
- * or a past one whose project could no longer be named.
+ * or a past one whose project could no longer be named. With `before`, the ones older than that event.
  */
 export const listAccessEvents = async (
   db: Queryable,
   projectId: string,
-  limit: number
+  { limit, before }: { readonly limit: number; readonly before?: string | undefined }
 ): Promise<AccessEventRow[]> =>
   (
     await db.query<AccessEventRow>(
@@ -100,9 +100,11 @@ export const listAccessEvents = async (
        left join members a on a.id = e.actor_member_id
        where e.member_id in (select member_id from project_roles where project_id = $1)
          and (e.project_id is null or e.project_id = $1) and not e.hidden
+         and ($3::bigint is null or (e.created_at, e.id) <
+           (select b.created_at, b.id from access_events b where b.id = $3::bigint))
        order by e.created_at desc, e.id desc
        limit $2`,
-      [projectId, limit]
+      [projectId, limit, before ?? null]
     )
   ).rows;
 

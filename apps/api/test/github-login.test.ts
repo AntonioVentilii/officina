@@ -273,7 +273,7 @@ describe.skipIf(!url)('GitHub sign-in', () => {
     });
 
     expect(await accounts.tokenFor(seeded.ownerId)).not.toBeNull();
-    const github = (await accessLogView(pool, seeded.projectId))
+    const github = (await accessLogView(pool, seeded.projectId)).events
       .filter((event) => event.type.startsWith('github_'))
       .map((event) => `${event.member} ${event.text}`);
     expect(github).toEqual(['Antonio connected GitHub as @antonio']);
@@ -385,7 +385,7 @@ describe.skipIf(!url)('GitHub sign-in', () => {
         refresh
       );
     const githubLog = async () =>
-      (await accessLogView(pool, seeded.projectId))
+      (await accessLogView(pool, seeded.projectId)).events
         .filter((event) => event.type.startsWith('github_'))
         .map((event) => `${event.member} ${event.text}`);
     const accountRows = async () =>

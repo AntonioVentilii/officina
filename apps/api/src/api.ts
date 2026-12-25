@@ -53,7 +53,14 @@ import type { GitHubAccounts, GitHubSignInProblem } from './github-accounts';
 import type { LearningGitHub } from './learning-pull-request';
 import { decide as decideLearning } from './learnings';
 import { notificationsView } from './notifications';
-import { INVITE_TTL_DAYS, accessLogView, inviteAgain, membersView, rename } from './people';
+import {
+  INVITE_TTL_DAYS,
+  accessLogView,
+  inviteAgain,
+  isAccessEventId,
+  membersView,
+  rename
+} from './people';
 import type { BoardEvent, RealtimeHub } from './realtime';
 import {
   TaskCommandError,
@@ -686,11 +693,14 @@ export const createBoardApi = (deps: BoardApiDependencies) => {
           };
         }
       )
-      .get('/api/projects/:projectId/access-log', async ({ request, params }) => {
+      .get('/api/projects/:projectId/access-log', async ({ request, params, query }) => {
         const viewer = viewerFor(await signedIn(request), params.projectId);
         if (!can(viewer, 'see_access_log'))
           throw new HttpError(403, 'only owners see who signed in and what they connected');
-        return { events: await accessLogView(pool, viewer.projectId) };
+        const before = typeof query.before === 'string' ? query.before : undefined;
+        if (before !== undefined && !isAccessEventId(before))
+          throw new HttpError(400, 'before must be the id of an access event');
+        return accessLogView(pool, viewer.projectId, before);
       })
       .get('/api/projects/:projectId/notifications', async ({ request, params }) => {
         const viewer = viewerFor(await signedIn(request), params.projectId);

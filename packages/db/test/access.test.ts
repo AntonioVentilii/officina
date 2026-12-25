@@ -181,8 +181,8 @@ describe.skipIf(!url)('access log', () => {
     );
     expect(events.filter((row) => row.hidden)).toHaveLength(2);
     const shown = [
-      ...(await listAccessEvents(pool, seeded.projectId, 100)),
-      ...(await listAccessEvents(pool, other, 100))
+      ...(await listAccessEvents(pool, seeded.projectId, { limit: 100 })),
+      ...(await listAccessEvents(pool, other, { limit: 100 }))
     ].map((event) => event.id);
     expect(shown).toEqual(expect.arrayContaining([here, there, sent, cli, signedIn]));
     expect(shown).not.toContain(gone);

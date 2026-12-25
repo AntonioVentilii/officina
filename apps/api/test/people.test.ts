@@ -2,7 +2,14 @@ import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 import { issueConnectorTokens, registerConnectorClient } from '@officina/db';
 import { Pool } from 'pg';
 import { resetAndSeed, type Seeded } from '../../../packages/db/test/seed';
-import { accessLogView, invite, inviteAgain, loginLink, membersText } from '../src/people';
+import {
+  accessLogText,
+  accessLogView,
+  invite,
+  inviteAgain,
+  loginLink,
+  membersText
+} from '../src/people';
 
 const url = process.env.TEST_DATABASE_URL;
 const PUBLIC_URL = 'https://officina.example';
@@ -126,7 +133,7 @@ describe.skipIf(!url)('members command', () => {
     });
 
     const texts = async (projectId: string) =>
-      (await accessLogView(pool, projectId))
+      (await accessLogView(pool, projectId)).events
         .filter((event) => event.member === 'Bea')
         .map((event) => event.text);
     expect(await texts(seeded.projectId)).toEqual([
@@ -138,6 +145,26 @@ describe.skipIf(!url)('members command', () => {
       'was sent a sign-in link from the server CLI',
       'was invited to ViciApp/secret as maintainer from the server CLI'
     ]);
+  });
+
+  test('the access log is read back a page at a time, saying whether older events are left', async () => {
+    await pool.query('delete from access_events');
+    await pool.query(
+      `insert into access_events (member_id, type, created_at)
+       select $1, 'signed_out', now() - (n / 2) * interval '1 minute' from generate_series(1, 205) n`,
+      [seeded.ownerId]
+    );
+    const latest = await accessLogView(pool, seeded.projectId);
+    expect(latest).toMatchObject({ more: true });
+    expect(latest.events).toHaveLength(200);
+    const last = latest.events.at(-1)!.id;
+    const older = await accessLogView(pool, seeded.projectId, last);
+    expect(older).toMatchObject({ more: false });
+    const ids = [...latest.events, ...older.events].map((event) => event.id);
+    expect(new Set(ids).size).toBe(205);
+
+    expect(await accessLogText(pool, {})).toEndWith(`Older ones: --before ${last}`);
+    expect((await accessLogText(pool, { before: last })).split('\n')).toHaveLength(6);
   });
 
   test('an unknown repository is named in the error', async () => {
