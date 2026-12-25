@@ -17,6 +17,7 @@ import {
 } from '@officina/engine';
 import {
   failOrphanedRuns,
+  failClosedTaskRuns,
   failPausedRuns,
   failStaleRuns,
   failTakenOverRuns,
@@ -286,8 +287,8 @@ export const startEngine = async (input: {
         lastRedelivery = Date.now();
         void redeliverMissedDeliveries(deliveryCatchUp, input.log);
       }
-      // A member who takes a build over, or a pause, stops the agent's session, which would only
-      // spend now; before the due steps, so a task resumed since can be given to its role again.
+      // A member who takes a build over, a pause or a close stops the agent's session, which would
+      // only spend now; before the due steps, so a task resumed since can be given to its role again.
       await stopRuns(
         () => failTakenOverRuns(input.pool),
         'taken over run stopped',
@@ -297,6 +298,11 @@ export const startEngine = async (input: {
         () => failPausedRuns(input.pool),
         'paused run stopped',
         'paused run stop failed'
+      );
+      await stopRuns(
+        () => failClosedTaskRuns(input.pool),
+        'closed task run stopped',
+        'closed task run stop failed'
       );
       await stopRuns(
         () => failStaleRuns(input.pool, STALE_RUN_MS),

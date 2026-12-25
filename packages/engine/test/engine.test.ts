@@ -24,6 +24,7 @@ import {
   applyCommand,
   createTask,
   expectedHead,
+  failClosedTaskRuns,
   failOrphanedRuns,
   failPausedRuns,
   failTakenOverRuns,
@@ -1675,6 +1676,36 @@ describe.skipIf(!url)('engine', () => {
     });
     expect(again.ok).toBe(true);
     expect(await failPausedRuns(pool)).toEqual([]);
+  });
+
+  test('a run in progress when its task is closed is stopped on the next pass, the learner aside', async () => {
+    const closed = await taskInReady();
+    const kept = await taskInReady();
+    const start = async (taskId: string, role: string) => {
+      const run = await startRun(pool, {
+        taskId,
+        stage: 'building',
+        role,
+        agentVersion: 1,
+        runner: 'managed-agents'
+      });
+      if (!run.ok) throw new Error(run.error);
+      return run.runId;
+    };
+    const builder = await start(closed, 'builder');
+    await start(kept, 'builder');
+    await pool.query("update runs set external_id = 'sesn_closed' where id = $1", [builder]);
+    expect(await failClosedTaskRuns(pool)).toEqual([]);
+
+    await applyOrThrow(pool, closed, { type: 'cancel', reason: 'Not needed.' }, seeded.owner);
+    await start(closed, 'learner');
+    expect(await failClosedTaskRuns(pool)).toEqual([{ id: builder, externalId: 'sesn_closed' }]);
+    expect(await failClosedTaskRuns(pool)).toEqual([]);
+    expect((await runStatuses(closed)).at(-1)).toEqual({
+      agent_role: 'learner',
+      status: 'running'
+    });
+    expect((await runStatuses(kept)).at(-1)).toEqual({ agent_role: 'builder', status: 'running' });
   });
 
   test('a push to any other branch blocks the task and opens no pull request', async () => {

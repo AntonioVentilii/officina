@@ -1,4 +1,4 @@
-import { BUILD_ROLES } from '@officina/core';
+import { BUILD_ROLES, TERMINAL_STAGES } from '@officina/core';
 import type { Pool, PoolClient } from 'pg';
 import { RUN_IS_ACTIVE } from './run-status';
 
@@ -89,6 +89,20 @@ export const failPausedRuns = (db: Pool | PoolClient): Promise<StoppedRun[]> =>
     'the task was paused while this run was in progress',
     'exists (select 1 from run_events e where e.run_id = r.id and e.type = $2)',
     [PAUSED_DURING_RUN]
+  );
+
+/**
+ * Runs still in progress on a task closed meanwhile, whether cancelled, declined or done: their
+ * result no longer applies, and their session would only spend. They are failed, and the caller
+ * interrupts their sessions. The learner's are left to end: they look back at a finished task.
+ */
+export const failClosedTaskRuns = (db: Pool | PoolClient): Promise<StoppedRun[]> =>
+  failRunsWhere(
+    db,
+    'the task was closed while this run was in progress',
+    `r.agent_role <> 'learner' and exists (
+       select 1 from tasks t where t.id = r.task_id and t.stage = any($2::text[]))`,
+    [[...TERMINAL_STAGES]]
   );
 
 /**
