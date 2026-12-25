@@ -7,8 +7,7 @@ import { CODE_STANDARD_PAGE, DEFAULT_STANDARDS_DIR } from '@officina/core';
  */
 export const STANDARD_PATH = join(import.meta.dir, '..', '..', '..', 'standards', 'code.md');
 
-export const loadStandard = (path: string = STANDARD_PATH): Promise<string> =>
-  Bun.file(path).text();
+export const loadStandard = (): Promise<string> => Bun.file(STANDARD_PATH).text();
 
 /** Officina's role prompts in this checkout, one `<role>.md` each. */
 export const PROMPTS_DIR = join(import.meta.dir, '..', '..', '..', 'agents');
