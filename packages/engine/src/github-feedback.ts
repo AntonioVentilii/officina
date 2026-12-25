@@ -168,13 +168,10 @@ const toForward = async (pool: Pool, taskId: string, comments: readonly BotComme
 /**
  * Hands the builder, on every scheduler pass, the review bots' comments that stopped changing
  * (`COMMENT_SETTLE_SECONDS`), as one round about the head the task holds, naming every bot so the
- * loop guard knows each. A bot the project no longer lists is left out.
+ * loop guard knows each. A bot the project no longer lists is left out. They wait, as held reviews
+ * do, while the pull request is not open at the head Officina expects (`openAtExpectedHead`).
  */
-const forwardSettledCommentsOf = async (
-  pool: Pool,
-  github: Pick<GitHubClient, 'cancelAutoMerge'>,
-  taskId: string
-) => {
+const forwardSettledCommentsOf = async (pool: Pool, github: HeldReviewPort, taskId: string) => {
   const context = await loadTaskContext(pool, taskId);
   const headSha = context?.task.headSha;
   if (!takesComments(context) || !headSha) return;
@@ -184,7 +181,7 @@ const forwardSettledCommentsOf = async (
   );
   const comments = await toForward(pool, taskId, settled);
   const last = comments.at(-1);
-  if (!last) return;
+  if (!last || !(await openAtExpectedHead(pool, github, context))) return;
   const forwarded = await forwardFeedback(pool, github, {
     taskId,
     ref: { installationId: context.installationId, repo: context.repo },
@@ -210,7 +207,7 @@ const forwardSettledCommentsOf = async (
 /** Each task on its own; the failures are returned for the log and tried again on the next pass. */
 export const forwardSettledComments = async (
   pool: Pool,
-  github: Pick<GitHubClient, 'cancelAutoMerge'>,
+  github: HeldReviewPort,
   taskIds: readonly string[]
 ): Promise<TaskFailure[]> =>
   eachTaskOnItsOwn(taskIds, (taskId) => forwardSettledCommentsOf(pool, github, taskId));
