@@ -62,6 +62,18 @@ describe('renderMarkdown', () => {
     expect(holder.querySelector('pre code')?.textContent).toBe('const answer = 42;\n');
   });
 
+  test('only a link with an address of its own can be followed', () => {
+    const holder = rendered(
+      '[`structure`](docs/ai/structure.md) [steps](#steps) [site](https://example.com) <me@example.com>'
+    );
+    expect([...holder.querySelectorAll('a')].map((link) => link.getAttribute('href'))).toEqual([
+      'https://example.com',
+      'mailto:me@example.com'
+    ]);
+    expect(holder.textContent?.trim()).toBe('structure steps site me@example.com');
+    expect(holder.querySelector('code')?.textContent).toBe('structure');
+  });
+
   test('an image keeps its source and loses its event handlers', () => {
     const holder = rendered(
       '<img src=x onerror=alert(1)> and <a href="https://example.com" onclick="alert(1)">a link</a>'

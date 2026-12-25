@@ -1,9 +1,20 @@
 import DOMPurify from 'dompurify';
 import { Marked } from 'marked';
 
-/** A task list keeps its marks as text: the sanitizer drops the checkboxes, as it drops any input. */
+const OWN_ADDRESS = /^(https?|mailto):/i;
+
+/**
+ * A task list keeps its marks as text: the sanitizer drops the checkboxes, as it drops any input. So
+ * does a link with no address of its own keep its words: a plan's relative links are for GitHub, and
+ * would open a page the board does not have.
+ */
 const marked = new Marked({
-  renderer: { checkbox: ({ checked }) => (checked ? '\u2611 ' : '\u2610 ') }
+  renderer: {
+    checkbox: ({ checked }) => (checked ? '\u2611 ' : '\u2610 '),
+    link({ href, tokens }) {
+      return OWN_ADDRESS.test(href) ? false : this.parser.parseInline(tokens);
+    }
+  }
 });
 
 /**
