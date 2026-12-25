@@ -17,7 +17,7 @@ import {
   upsertMember
 } from '@officina/db';
 import type { Role } from '@officina/core';
-import { forwardHeldReviews, REVIEW_SCOPE_RULE } from '@officina/engine';
+import { adoptOutsidePushes, forwardHeldReviews, REVIEW_SCOPE_RULE } from '@officina/engine';
 import { Pool } from 'pg';
 import {
   applyOrThrow,
@@ -26,6 +26,7 @@ import {
   resetAndSeed,
   type Seeded
 } from '../../../packages/db/test/seed';
+import { gitHubWith } from '../../../packages/engine/test/fake-github';
 import { catchUpPullRequests, createApp, type PullRequestReader } from '../src';
 import { MAX_REQUEST_BYTES } from '../src/app';
 import { taskView } from '../src/board';
@@ -313,6 +314,49 @@ describe.skipIf(!url)('api', () => {
       [taskId]
     );
     expect(details.rows[0]?.details).toBe('vercel: failure (Build failed)');
+  });
+
+  test('checks that failed while the task was paused send it back after the hold, every time', async () => {
+    await pool.query('update projects set github_installation_id = 99 where id = $1', [
+      seeded.projectId
+    ]);
+    const taskId = await createTaskInMerging(pool, seeded);
+    await linkPullRequest(pool, taskId, 42);
+    const failWhilePaused = async (delivery: string) => {
+      await applyOrThrow(pool, taskId, { type: 'pause' }, seeded.owner);
+      const response = await deliver(app, {
+        event: 'status',
+        delivery,
+        payload: { sha: 'abc', state: 'failure', context: 'vercel', repository }
+      });
+      expect(await response.json()).toEqual({
+        status: 'applied',
+        outcomes: [{ taskId, ok: false, error: 'paused' }]
+      });
+      await applyOrThrow(pool, taskId, { type: 'resume' }, seeded.owner);
+    };
+    const passReading = async (failures: string[]) => {
+      const github = gitHubWith({
+        pullRequest: async () => ({
+          node_id: 'PR_42',
+          state: 'open',
+          merged: false,
+          merged_by: null,
+          merged_at: null,
+          head: { sha: 'abc' }
+        }),
+        cancelAutoMerge: async () => {},
+        failedChecks: async () => failures
+      });
+      expect(await adoptOutsidePushes(pool, github, [taskId])).toEqual([]);
+      return (await loadTask(pool, taskId))?.task.stage;
+    };
+
+    await failWhilePaused('held-1');
+    // Run again by hand and green by the time the hold is over.
+    expect(await passReading([])).toBe('merging');
+    await failWhilePaused('held-2');
+    expect(await passReading(['vercel: failure'])).toBe('building');
   });
 
   test('a review bot the project lists has its comments recorded, and its overview reaches the builder', async () => {

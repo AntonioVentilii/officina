@@ -34,8 +34,8 @@ export const COMMENT_SETTLE_SECONDS = 180;
 
 export type ReviewNotes = { readonly notes: string; readonly overviewOnly: boolean };
 
-/** The refusals that mean the task is held: a review refused this way is kept, not lost. */
-const HELD: ReadonlySet<string> = new Set<DecisionError>(['blocked', 'paused']);
+/** The refusals that mean the task is held: what GitHub said is then kept, not lost. */
+export const HELD: ReadonlySet<string> = new Set<DecisionError>(['blocked', 'paused']);
 
 /** The bots a project lists as its own reviewers (`pull_request.review_bots`). */
 export const reviewBotsIn = (context: StoredTaskContext | null): ReadonlySet<string> => {

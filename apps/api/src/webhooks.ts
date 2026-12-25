@@ -16,6 +16,7 @@ import {
 import {
   forwardFeedback,
   holdAutoMerge,
+  keepHeldChecks,
   overviewNotes,
   REVIEW_SCOPE_RULE,
   reviewBotsIn,
@@ -222,6 +223,7 @@ const handleComment = async (
  * A failed check suite or commit status on a task's head sends the work back to the builder with
  * what failed, from review up to merging, so nobody checks or merges a head with red checks. A
  * suite counts only when it ran on the task's own branch: the same commit can sit on any other.
+ * A task held meanwhile refuses it, and has the checks read again after the hold (`keepHeldChecks`).
  */
 const handleChecksFailed = async (
   pool: Pool,
@@ -243,6 +245,7 @@ const handleChecksFailed = async (
       },
       actor: ENGINE
     });
+    await keepHeldChecks(pool, taskId, action.headSha, result);
     outcomes.push(result.ok ? { taskId, ok: true } : { taskId, ok: false, error: result.error });
     const prNumber = context.pullRequest;
     if (installationId && prNumber)

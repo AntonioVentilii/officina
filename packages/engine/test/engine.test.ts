@@ -526,6 +526,20 @@ describe.skipIf(!url)('engine', () => {
     expect(github.calls.filter((call) => call.method === 'openPullRequest')).toHaveLength(2);
   });
 
+  test('checks already red are read once a late pull request opens, whatever stage the task reached', async () => {
+    const github = fakeGitHub({ openFails: 1, failed: ['CI: failure'] });
+    const agents = createFakePort(succeed);
+    const deps = { pool, github: github.port, agents, publicUrl: PUBLIC_URL };
+    const taskId = await taskInReady(github, agents);
+    await tick(deps, seeded.projectId);
+    // The reviews were done before GitHub took the pull request.
+    await pool.query("update tasks set stage = 'verifying' where id = $1", [taskId]);
+
+    expect(await openMissingPullRequests(pool, github.port, [taskId], PUBLIC_URL)).toEqual([]);
+    expect(await linkedPullRequest(taskId)).toBe(42);
+    expect((await loadTask(pool, taskId))?.task).toMatchObject({ stage: 'building', fixRounds: 1 });
+  });
+
   test('a spec status GitHub failed to write keeps the pull request unlinked until a pass completes it', async () => {
     const github = fakeGitHub({ openFails: 1, updateFails: 1 });
     const agents = createFakePort(succeed);
@@ -564,6 +578,21 @@ describe.skipIf(!url)('engine', () => {
     expect(await linkedPullRequest(taskId)).toBe(42);
   });
 
+  test('red checks of a pull request opened once its task is merging also turn auto-merge off', async () => {
+    const github = fakeGitHub({ openFails: 1, failed: ['CI: failure'] });
+    const taskId = await taskInReady(github, createFakePort(succeed));
+    await tick(
+      { pool, github: github.port, agents: createFakePort(succeed), publicUrl: PUBLIC_URL },
+      seeded.projectId
+    );
+    expect(await linkedPullRequest(taskId)).toBeNull();
+    await pool.query("update tasks set stage = 'merging', blocked = null where id = $1", [taskId]);
+
+    expect(await openMissingPullRequests(pool, github.port, [taskId], PUBLIC_URL)).toEqual([]);
+    expect((await loadTask(pool, taskId))?.task.stage).toBe('building');
+    expect(github.calls.filter((call) => call.method === 'cancelAutoMerge')).toHaveLength(1);
+  });
+
   test('checks that failed before a build push was applied send it back to the builder, with its pull request open', async () => {
     const github = fakeGitHub({ failed: ['CI: failure'] });
     const agents = createFakePort(succeed);
@@ -584,6 +613,23 @@ describe.skipIf(!url)('engine', () => {
       [taskId]
     );
     expect(failed.rows.map((row) => row.details)).toEqual(['CI: failure']);
+  });
+
+  test('checks GitHub did not answer for after a build push are read again on the next pass', async () => {
+    const github = fakeGitHub({ failed: ['CI: failure'] });
+    const agents = createFakePort(succeed);
+    const taskId = await taskInReady(github, agents);
+    const port: GitHubPort = {
+      ...github.port,
+      failedChecks: async () => {
+        throw new Error('GitHub 502 on /check-suites');
+      }
+    };
+    await tick({ pool, github: port, agents, publicUrl: PUBLIC_URL }, seeded.projectId);
+    expect((await loadTask(pool, taskId))?.task.stage).toBe('reviewing');
+
+    await adoptOutsidePushes(pool, github.port, [taskId]);
+    expect((await loadTask(pool, taskId))?.task.stage).toBe('building');
   });
 
   test('checks already red on a build push whose pull request failed to open wait in review for the catch-up', async () => {
@@ -3236,6 +3282,27 @@ describe.skipIf(!url)('engine', () => {
     expect(failed.rows.map((row) => row.details)).toEqual(['GitHub Actions: failure']);
   });
 
+  test('checks that failed on a head held for its size are read once a person allows it', async () => {
+    const taskId = await createTaskInMerging(pool, seeded);
+    await linkPullRequest(pool, taskId, 42);
+    const bot = fakeGitHub({ branchHead: 'big1', diffLines: 5000, failed: ['CI: failure'] });
+    await adoptOutsidePushes(pool, bot.port, [taskId]);
+    const held = (await loadTask(pool, taskId))!.task;
+    expect(held.blocked?.allowance?.headSha).toBe('big1');
+
+    const allow = { type: 'answer', text: 'Allow it', option: 'c' } as const;
+    await applyOrThrow(pool, taskId, allow, seeded.owner);
+    expect((await loadTask(pool, taskId))?.task).toMatchObject({
+      stage: 'reviewing',
+      headSha: 'big1'
+    });
+    await adoptOutsidePushes(pool, bot.port, [taskId]);
+    expect((await loadTask(pool, taskId))?.task).toMatchObject({
+      stage: 'building',
+      headSha: 'big1'
+    });
+  });
+
   test('a task whose outside push check fails is reported and the tasks after it are still checked', async () => {
     const broken = await createTaskInMerging(pool, seeded);
     await linkPullRequest(pool, broken, 41);
@@ -3314,11 +3381,14 @@ describe.skipIf(!url)('engine', () => {
   test('a carry at merging waits until GitHub confirms auto-merge off, and a push meanwhile wins', async () => {
     const taskId = await createTaskInMerging(pool, seeded);
     await linkPullRequest(pool, taskId, 42);
-    await adoptOutsidePushes(
-      pool,
-      fakeGitHub({ branchHead: 'upd4', sameChangeAs: ['upd4'], cancelFails: true }).port,
-      [taskId]
-    );
+    // The refusal stops the carry and is returned for the log.
+    expect(
+      await adoptOutsidePushes(
+        pool,
+        fakeGitHub({ branchHead: 'upd4', sameChangeAs: ['upd4'], cancelFails: true }).port,
+        [taskId]
+      )
+    ).toEqual([{ taskId, error: 'GitHub 502 on /graphql' }]);
     expect(await expectedHead(pool, taskId)).toBe('abc');
     // Compared at merging with head abc; the task moved on before the carry was written.
     expect(

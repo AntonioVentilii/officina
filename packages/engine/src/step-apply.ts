@@ -23,7 +23,8 @@ import {
 import type { RunnerRole } from '@officina/runner';
 import type { PoolClient } from 'pg';
 import { syncChecklistComment } from './checklist';
-import { openTaskPullRequest, readPush, sendBackRedChecks, type PushedBuild } from './pull-request';
+import { sendBackRedChecks } from './head-checks';
+import { openTaskPullRequest, readPush, type PushedBuild } from './pull-request';
 import type { Step, StepResult } from './step';
 
 const sameAssignee = (a: Task['assignee'], b: Task['assignee']): boolean => {
@@ -245,8 +246,8 @@ export const applyResult = async (
     return { status: 'discarded', reason: applied.error };
   }
   const pullRequest = await mirrorToGitHub(step, output, applied.task);
-  // A head whose pull request failed to open stays in review, where the catch-up opens it: sent
-  // back to the build it would wait for a pull request nothing opens.
+  // A head whose pull request failed to open is left to the catch-up, which opens it: sent back to
+  // the build it would wait for a pull request nothing opens.
   if (pullRequest !== null) await redChecksAfter(step, output, applied.task);
   await finishRun(pool, step.runId, {
     status: 'succeeded',

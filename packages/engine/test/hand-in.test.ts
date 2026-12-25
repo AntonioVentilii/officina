@@ -503,6 +503,20 @@ describe.skipIf(!url)('a developer hands in a build', () => {
     expect(await build.events('ci_failed')).toBe(1);
   });
 
+  test('one repeated while the work is at its merge turns auto-merge off when it sends the work back', async () => {
+    const build = await claimedBuild();
+    await build.handIn(fakeGitHub().port);
+    await pool.query("update tasks set stage = 'merging' where id = $1", [build.taskId]);
+    // A person turned it on on GitHub, which leaves no trail here, and a check went red since.
+    const turnedOff: number[] = [];
+    const github = gitHubWith({
+      ...fakeGitHub(0, ['CI: failure']).port,
+      cancelAutoMerge: async ({ pullRequest }) => void turnedOff.push(pullRequest)
+    });
+    expect(await build.handIn(github)).toMatchObject({ ok: true, stage: 'building' });
+    expect(turnedOff).toEqual([7]);
+  });
+
   test('a pull request that fails to open is opened later from the hand-in, not an earlier agent round', async () => {
     const taskId = await waitingForDeveloper();
     // An agent built an earlier round of this task and recorded its own title.
