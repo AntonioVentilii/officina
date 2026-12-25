@@ -157,13 +157,15 @@ export const checklistComment = (input: {
   return fold(rounds.join(ROUND_SEPARATOR));
 };
 
+/** The items of a written round, each with whether somebody checked it. */
 const itemsIn = (round: string) =>
   round
     .split('\n')
-    .flatMap((line) => (/^- \[[ x]\] /.test(line) ? [line.slice('- [ ] '.length)] : []));
-
-const openIn = (round: string) =>
-  round.split('\n').filter((line) => line === checkLine(null)).length;
+    .flatMap((line, index, lines) =>
+      /^- \[[ x]\] /.test(line)
+        ? [{ item: line.slice('- [ ] '.length), checked: lines[index + 1] !== checkLine(null) }]
+        : []
+    );
 
 /**
  * Whether two rounds are of one checklist, the second written later: the same head and items, none
@@ -173,10 +175,18 @@ const openIn = (round: string) =>
 const sameList = (
   stored: Pick<ChecklistCommentRow, 'headSha' | 'round'>,
   now: { readonly headSha: string; readonly round: string }
-): boolean =>
-  stored.headSha === now.headSha &&
-  itemsIn(stored.round).join('\n') === itemsIn(now.round).join('\n') &&
-  openIn(now.round) <= openIn(stored.round);
+): boolean => {
+  const before = itemsIn(stored.round);
+  const after = itemsIn(now.round);
+  return (
+    stored.headSha === now.headSha &&
+    before.length === after.length &&
+    before.every(({ item, checked }, index) => {
+      const same = after[index];
+      return same?.item === item && (same.checked || !checked);
+    })
+  );
+};
 
 /** The earlier rounds once a new checklist began: the round last written goes on top of them. */
 export const foldedEarlier = (

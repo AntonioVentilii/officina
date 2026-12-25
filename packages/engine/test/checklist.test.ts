@@ -123,6 +123,22 @@ describe('checklist comment text', () => {
     );
   });
 
+  test('the same items written anew for the same head are a new list, whichever of them was checked first', () => {
+    const roundWith = (...checks: RecordedCheck[]) => ({
+      headSha: 'abc',
+      round: checklistRound({
+        items: ['The totals add up', 'The page loads'],
+        checks,
+        headSha: 'abc',
+        verdict: { kind: 'waiting', approvedBy: [] }
+      })
+    });
+    const first = roundWith(check(0, 'problem', 'one row is missing'));
+    const stored = { ...first, commentId: 1, earlier: '', body: '' };
+    expect(foldedEarlier(stored, roundWith(check(0, 'ok'), check(1, 'ok')))).toBe('');
+    expect(foldedEarlier(stored, roundWith(check(1, 'ok')))).toBe(first.round);
+  });
+
   test('the largest checklist, every item checked at length, still fits in one comment with its earlier rounds', () => {
     const items = Array.from({ length: CHECKLIST_LIMITS.items }, () =>
       'x'.repeat(CHECKLIST_LIMITS.item)
