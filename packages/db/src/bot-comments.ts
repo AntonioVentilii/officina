@@ -14,13 +14,27 @@ export interface BotComment {
  * Records a review bot's comment, or its new text after an edit, with when GitHub says it was last
  * edited. Bots often post a placeholder and edit it as they work, so a comment is forwarded only
  * once it stops changing (`unhandledBotComments`).
+ * GitHub's delivery of one already recorded can come again; recorded twice it would read as new,
+ * even after the builder dealt with it.
  */
-export const recordBotComment = (
+export const recordBotComment = async (
   pool: Pool,
   taskId: string,
   comment: BotComment & { readonly updatedAt: string | null }
-) =>
-  appendTaskEvent(pool, { taskId, actor: ENGINE, type: 'github_comment_seen', payload: comment });
+) => {
+  const recorded = await pool.query(
+    `select 1 from task_events
+     where task_id = $1 and type = 'github_comment_seen' and payload = $2::jsonb limit 1`,
+    [taskId, JSON.stringify(comment)]
+  );
+  if (recorded.rowCount) return;
+  await appendTaskEvent(pool, {
+    taskId,
+    actor: ENGINE,
+    type: 'github_comment_seen',
+    payload: comment
+  });
+};
 
 /**
  * Records that these comments, as they last read, were dealt with: forwarded to the builder, or

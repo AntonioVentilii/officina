@@ -5,6 +5,7 @@ import {
   handedToGitHub,
   linkPullRequest,
   loadBoardTask,
+  markBotCommentsHandled,
   recordBotComment,
   unhandledBotComments
 } from '../src';
@@ -118,6 +119,21 @@ describe.skipIf(!url)('bot comments', () => {
 
     expect(await unhandledBotComments(pool, taskId, 0)).toEqual([
       { commentId: 31, by: 'claude[bot]', body: 'Final: one finding.' }
+    ]);
+  });
+
+  test('a comment delivered again after it was dealt with is not waiting again, and an edit of it is', async () => {
+    const taskId = await createTaskInMerging(pool, seeded);
+    const seen = (body: string, updatedAt: string) =>
+      recordBotComment(pool, taskId, { commentId: 31, by: 'claude[bot]', body, updatedAt });
+    await seen('One finding.', '2026-11-14T10:05:00Z');
+    await markBotCommentsHandled(pool, taskId, [31]);
+    await seen('One finding.', '2026-11-14T10:05:00Z');
+    expect(await unhandledBotComments(pool, taskId, 0)).toEqual([]);
+
+    await seen('Two findings.', '2026-11-14T10:09:00Z');
+    expect(await unhandledBotComments(pool, taskId, 0)).toEqual([
+      { commentId: 31, by: 'claude[bot]', body: 'Two findings.' }
     ]);
   });
 });

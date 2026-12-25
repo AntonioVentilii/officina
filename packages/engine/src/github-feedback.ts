@@ -9,6 +9,7 @@ import {
   answeredOverviewLast,
   applyCommandIn,
   expectedHead,
+  forwardedReviewIds,
   heldGitHubReviews,
   holdGitHubReview,
   inTransaction,
@@ -98,7 +99,9 @@ export const forwardFeedback = async (
  * Sends a task back to its builder with feedback left on GitHub. Auto-merge goes off if the task
  * leaves merging. A review refused because the task is blocked or paused is kept for
  * `forwardHeldReviews`, in the same transaction as the refusal. Auto-merge is left as it is while
- * such a review waits: holding it for a task held at merging is a follow-up of its own.
+ * such a review waits: holding it for a task held at merging is a follow-up of its own. A review
+ * already sent back is refused: GitHub's delivery of it is taken again when the process that
+ * handled it stopped before saying so, and neither the stage nor the head need have moved since.
  */
 const sendBack = async (
   pool: Pool,
@@ -117,7 +120,10 @@ const sendBack = async (
         notes: review.notes,
         overviewOnly: review.overviewOnly
       },
-      actor: ENGINE
+      actor: ENGINE,
+      guard: async (_task, locked) =>
+        !('reviewId' in source) ||
+        !(await forwardedReviewIds(locked, taskId)).includes(source.reviewId)
     });
     if (!applied.ok && HELD.has(applied.error) && 'reviewId' in source)
       await holdGitHubReview(client, taskId, {
