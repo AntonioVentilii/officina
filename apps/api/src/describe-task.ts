@@ -74,7 +74,8 @@ const NEXT_STEP: Partial<Record<string, string>> = {
  */
 const TURN_STEP: Partial<Record<Stage, string>> = {
   ready: 'task claim --number {n}',
-  building: 'push it, then: task hand-in --number {n} --title "<pull request title>"',
+  building:
+    'push it, then: task hand-in --number {n} --title "<pull request title>" [--body "<pull request body>"]',
   merging: 'approve and merge the pull request there; the task closes itself'
 };
 
