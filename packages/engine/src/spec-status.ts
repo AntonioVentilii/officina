@@ -1,9 +1,9 @@
 import type { ProjectConfig, PushFacts } from '@officina/core';
 import {
   expectedHead,
-  hasTaskEvent,
   recordSpecStatus,
   recordSpecStatusIn,
+  specStatusIsSet,
   whileTaskAt
 } from '@officina/db';
 import { GitHubError, type GitHubClient, type RepoRef } from '@officina/github';
@@ -141,9 +141,7 @@ const writeSpecStatus = async (
     readonly status: string;
   }
 ): Promise<'updated' | 'unchanged' | 'no_spec' | 'moved'> => {
-  if (await hasTaskEvent(pool, input.taskId, 'spec_status_set', { status: input.status })) {
-    return 'unchanged';
-  }
+  if (await specStatusIsSet(pool, input.taskId, input.status)) return 'unchanged';
   const facts = await github.pushFacts({ ...input.ref, base: input.base, branch: input.branch });
   const expected = await expectedHead(pool, input.taskId);
   const path = specPathIn(facts, input.docs);

@@ -18,6 +18,7 @@ import {
   insertLearnings,
   listLearnings,
   recordHeadCarried,
+  recordSpecStatus,
   reviewedHead,
   markBotCommentsHandled,
   recordBotComment,
@@ -2401,6 +2402,29 @@ describe.skipIf(!url)('engine', () => {
     expect(task?.blocked?.question).toContain(
       "branch feature/x was created with Officina's GitHub App"
     );
+  });
+
+  test('a spec status is set again once the branch is put back on the head without it', async () => {
+    const taskId = await createTaskInMerging(pool, seeded);
+    await linkPullRequest(pool, taskId, 42);
+    const setBy = async (commitSha: string) => {
+      const github = fakeGitHub({ branchHead: 'abc', written: { commitSha, parentSha: 'abc' } });
+      await finishVerifiedSpecs(pool, github.port, [taskId]);
+      return github.calls.filter((call) => call.method === 'updateFile').length;
+    };
+    const putBack = (from: string) =>
+      recordHeadCarried(pool, { taskId, stage: 'merging', taskHead: 'abc', from, headSha: 'abc' });
+    expect(await setBy('status1')).toBe(1);
+    expect(await putBack('status1')).toBe(true);
+    expect(await setBy('status2')).toBe(1);
+    expect(await expectedHead(pool, taskId)).toBe('status2');
+
+    // The commit that was dropped comes back: it stands for the head as it did the first time.
+    expect(await putBack('status2')).toBe(true);
+    const status = { status: 'Implemented (#42)', commitSha: 'status1' };
+    expect(await recordSpecStatus(pool, taskId, status)).toBe(true);
+    expect(await recordSpecStatus(pool, taskId, status)).toBe(false);
+    expect(await expectedHead(pool, taskId)).toBe('status1');
   });
 
   test('a verified task of a project without specs reads no branch for one while it waits for its merge', async () => {
