@@ -7,13 +7,15 @@ import { appendTaskEvent } from './task-history';
  * A review on GitHub that counts, refused because its task was blocked or paused, kept to be sent
  * on once the hold clears. `headSha` is the head it is about in the task's terms (`reviewedHead`).
  */
-interface HeldReview {
+export interface HeldReview {
   readonly reviewId: number;
   readonly pullRequest: number;
   readonly headSha: string;
   readonly by: string;
   readonly notes: string;
   readonly overviewOnly: boolean;
+  /** What a person wrote in it; null for a bot. */
+  readonly words: string | null;
 }
 
 /**

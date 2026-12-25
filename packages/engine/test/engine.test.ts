@@ -966,7 +966,8 @@ describe.skipIf(!url)('engine', () => {
         by: 'copilot',
         source: { reviewId: 5 },
         notes: 'Typo.',
-        overviewOnly: false
+        overviewOnly: false,
+        words: null
       },
       engine
     );
@@ -981,7 +982,8 @@ describe.skipIf(!url)('engine', () => {
         by: 'copilot',
         source: { reviewId: 7 },
         notes: 'Wrong word.',
-        overviewOnly: false
+        overviewOnly: false,
+        words: null
       },
       engine
     );
@@ -1042,7 +1044,8 @@ describe.skipIf(!url)('engine', () => {
         by: 'copilot',
         source: { reviewId: 6 },
         notes: 'Again.',
-        overviewOnly: false
+        overviewOnly: false,
+        words: null
       },
       engine
     );
@@ -1171,7 +1174,8 @@ describe.skipIf(!url)('engine', () => {
         by: 'copilot-pull-request-reviewer[bot]',
         source: { reviewId: 8 },
         notes: '### 🔵 Needs a closer look\n\nThe functions build was unavailable.',
-        overviewOnly: true
+        overviewOnly: true,
+        words: null
       },
       { kind: 'engine' }
     );
@@ -1255,7 +1259,8 @@ describe.skipIf(!url)('engine', () => {
         by: 'copilot-pull-request-reviewer[bot]',
         source: { reviewId: 9 },
         notes: 'Rename the variable.',
-        overviewOnly: false
+        overviewOnly: false,
+        words: null
       },
       { kind: 'engine' }
     );
@@ -3471,7 +3476,7 @@ describe.skipIf(!url)('engine', () => {
       by: review.by,
       headSha: 'abc',
       source: { reviewId: review.reviewId },
-      review: { notes: review.notes, overviewOnly: review.overviewOnly }
+      review: { notes: review.notes, overviewOnly: review.overviewOnly, words: null }
     });
 
   const githubReviewCount = async (taskId: string) =>
