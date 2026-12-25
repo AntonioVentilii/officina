@@ -3,6 +3,7 @@ import {
   buildsTask,
   memberActor,
   parseProjectConfig,
+  redactDeep,
   type ConnectedApp,
   type Stage,
   type Task
@@ -117,15 +118,16 @@ const sentBackRed = async (
 
 type Source = Extract<Awaited<ReturnType<typeof handInSource>>, { ok: true }>;
 
-/** What the member hands in, as the builder's pushed result. */
-const builtFrom = (input: HandIn, branch: string) => ({
-  outcome: 'pushed' as const,
-  branch,
-  prTitle: input.prTitle,
-  ...(input.prBody ? { prBody: input.prBody } : {}),
-  verified: [...input.verified],
-  notVerified: [...input.notVerified]
-});
+/** What the member hands in, as the builder's pushed result, redacted like it: GitHub shows it. */
+const builtFrom = (input: HandIn, branch: string) =>
+  redactDeep({
+    outcome: 'pushed' as const,
+    branch,
+    prTitle: input.prTitle,
+    ...(input.prBody ? { prBody: input.prBody } : {}),
+    verified: [...input.verified],
+    notVerified: [...input.notVerified]
+  });
 
 /**
  * A person's title and body meet the same rules as an agent's (the title pattern, the pull request

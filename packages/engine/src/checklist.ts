@@ -5,6 +5,7 @@ import {
   checklistHead,
   ENGINE,
   latestChecks,
+  redactSecrets,
   type Task
 } from '@officina/core';
 import {
@@ -77,7 +78,7 @@ const VERDICT_TEXT: { [K in Verdict['kind']]: (verdict: Extract<Verdict, { kind:
     auto: () =>
       "**Auto-verified**: the lane let this result skip a person's check, so nobody checked it.",
     sent_back: (verdict) =>
-      `**Sent back** by ${verdict.by} on ${day(verdict.at)}: ${oneLine(verdict.note, 300)}`,
+      `**Sent back** by ${verdict.by} on ${day(verdict.at)}: ${oneLine(redactSecrets(verdict.note), 300)}`,
     reopened: () => 'The work went back to the builder before its verification finished.'
   };
 

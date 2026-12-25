@@ -516,7 +516,7 @@ After it is opened, tell the person the task link and what happens next, as the 
         lines.push(
           '',
           `${spec.split ? 'Proposed split' : 'Plan'}, version ${spec.version}:`,
-          fence(clip(spec.body, 8_000))
+          fence(clip(redactSecrets(spec.body), 8_000))
         );
       if (task.approval?.pending.length)
         lines.push('', `Still needs approval from: ${task.approval.pending.join(', ')}.`);
@@ -530,7 +530,8 @@ After it is opened, tell the person the task link and what happens next, as the 
       if (task.comments.length) {
         lines.push('', 'Conversation:');
         for (const comment of task.comments.slice(-20))
-          lines.push(`- ${comment.author}:`, fence(clip(comment.body, 1_500)));
+          // Redacted before it is cut: what is left of a secret would not look like one.
+          lines.push(`- ${comment.author}:`, fence(clip(redactSecrets(comment.body), 1_500)));
       }
       lines.push(
         ...(await templateLines(context, {
