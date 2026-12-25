@@ -14,7 +14,8 @@ export type SpecDocs = Pick<ProjectConfig['docs'], 'specDir' | 'specTemplate'>;
 
 /**
  * A task's spec among what its branch changes, found by the project's spec directory: the one it
- * adds, or, for a task that goes on with an existing spec, the first it changes. The template may
+ * adds, or, for a task that goes on with an existing spec, the first it changes and still
+ * holds. The template may
  * live there too, and a status written on it would start every later spec.
  */
 export const specPathIn = (
