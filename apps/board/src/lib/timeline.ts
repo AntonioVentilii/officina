@@ -29,10 +29,7 @@ const sentence = (event: TaskEvent): string | null => {
  * Whether a person typed an event's words. Officina records a review left on GitHub, in the words of
  * whoever wrote it there.
  */
-export const typedByPerson = ({
-  actorKind,
-  payload
-}: Pick<TaskEvent, 'actorKind' | 'payload'>): boolean =>
+const typedByPerson = ({ actorKind, payload }: Pick<TaskEvent, 'actorKind' | 'payload'>): boolean =>
   actorKind === 'member' || payload.reviewer === 'github';
 
 /** The payload field each event's text below its sentence comes from. */
@@ -52,12 +49,18 @@ const eventDetail = (event: TaskEvent): string | null => {
   return value ? String(value) : null;
 };
 
+/** The text below an event's sentence, and whether a person typed it. */
+interface EventDetail {
+  readonly text: string;
+  readonly typed: boolean;
+}
+
 interface EventItem {
   readonly kind: 'event';
   readonly at: string;
   readonly event: TaskEvent;
   readonly texts: string[];
-  readonly details: string[];
+  readonly details: EventDetail[];
 }
 
 /** One entry of the timeline: a comment, or what one actor did at one moment. */
@@ -68,7 +71,8 @@ const eventItem = (event: TaskEvent): EventItem | null => {
   const text = sentence(event);
   if (!text) return null;
   const extra = eventDetail(event);
-  return { kind: 'event', at: event.at, event, texts: [text], details: extra ? [extra] : [] };
+  const details = extra ? [{ text: extra, typed: typedByPerson(event) }] : [];
+  return { kind: 'event', at: event.at, event, texts: [text], details };
 };
 
 /** How close two events of one actor are to count as one moment, in milliseconds. */

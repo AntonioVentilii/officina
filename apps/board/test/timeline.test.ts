@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { timelineItems, typedByPerson } from '../src/lib/timeline';
+import { timelineItems } from '../src/lib/timeline';
 import type { Comment, TaskEvent, Via } from '../src/lib/types';
 
 const at = (seconds: number) => new Date(Date.UTC(2026, 10, 20, 12) + seconds * 1000).toISOString();
@@ -52,7 +52,7 @@ describe('timelineItems', () => {
     expect(items[0]).toMatchObject({
       at: at(0),
       texts: ['wrote spec version 1', 'put it in the green lane', 'asked for changes'],
-      details: ['Shorter']
+      details: [{ text: 'Shorter', typed: false }]
     });
   });
 
@@ -85,7 +85,9 @@ describe('timelineItems', () => {
   test('a question shows in full below its line', () => {
     expect(
       timelineItems([event('blocked', { payload: { blocked: { question: 'Which name?' } } })], [])
-    ).toMatchObject([{ texts: ['asked a question'], details: ['Which name?'] }]);
+    ).toMatchObject([
+      { texts: ['asked a question'], details: [{ text: 'Which name?', typed: false }] }
+    ]);
   });
 });
 
@@ -138,11 +140,23 @@ describe('the sentences timelineItems gathers', () => {
   });
 });
 
-test('a person typed what a member writes and a review left on GitHub, not what an agent reports', () => {
-  const by = (actorKind: 'member' | 'agent' | 'engine', reviewer?: string) =>
-    typedByPerson({ actorKind, payload: { reviewer } });
-  expect(by('member')).toBe(true);
-  expect(by('engine', 'github')).toBe(true);
-  expect(by('agent', 'reviewer_spec')).toBe(false);
-  expect(by('engine')).toBe(false);
+test('each text says whether a person typed it, also in what was done at one moment', () => {
+  const engine = { actor: 'Officina', actorKind: 'engine', actorRole: null } as const;
+  const [pushAndReview, byAgent] = timelineItems(
+    [
+      event('stage_changed', { ...engine, payload: { from: 'verifying', to: 'reviewing' } }),
+      event('review_recorded', {
+        ...engine,
+        payload: { reviewer: 'github', by: 'ada', verdict: 'changes', notes: 'One\nTwo' },
+        at: at(1)
+      }),
+      event('review_recorded', {
+        payload: { reviewer: 'reviewer_spec', verdict: 'changes', notes: 'Three' },
+        at: at(60)
+      })
+    ],
+    []
+  );
+  expect(pushAndReview).toMatchObject({ details: [{ text: 'One\nTwo', typed: true }] });
+  expect(byAgent).toMatchObject({ details: [{ text: 'Three', typed: false }] });
 });

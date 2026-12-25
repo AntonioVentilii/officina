@@ -1,6 +1,6 @@
 <script lang="ts">
   import { ago, dateTime } from '#lib/format.ts';
-  import { timelineItems, typedByPerson } from '#lib/timeline.ts';
+  import { timelineItems } from '#lib/timeline.ts';
   import type { Comment, TaskEvent } from '#lib/types.ts';
   import AgentAvatar from './AgentAvatar.svelte';
   import Markdown from './Markdown.svelte';
@@ -60,7 +60,7 @@
           {#each item.details as extra, index (index)}
             <details class="more">
               <summary>Details</summary>
-              <Markdown source={extra} typed={typedByPerson(item.event)} />
+              <Markdown source={extra.text} typed={extra.typed} />
             </details>
           {/each}
         </div>
