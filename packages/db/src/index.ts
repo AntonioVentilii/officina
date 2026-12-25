@@ -6,6 +6,7 @@ export { appendTaskEvent, predictedPaths, saveSpecVersion, specShapeFor } from '
 export * from './task-links';
 export * from './split-subtasks';
 export * from './github';
+export * from './replaced-head';
 export * from './runs';
 export * from './review-answers';
 export * from './run-models';

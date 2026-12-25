@@ -156,4 +156,17 @@ describe.skipIf(!url)('checks already red on a head just taken in', () => {
     expect(read).toEqual([]);
     expect(await stageOf(taskId)).toBe('merging');
   });
+
+  test('of a commit that an update of the branch replaced say nothing any more', async () => {
+    const taskId = await merging();
+    await applyOrThrow(pool, taskId, { type: 'pause' }, seeded.owner);
+    await keepHeldChecks(pool, taskId, 'abc', { ok: false, error: 'paused' });
+    await applyOrThrow(pool, taskId, { type: 'resume' }, seeded.owner);
+    // The update is green, and what is read after it would be the old commit.
+    const { port, read } = github({ reads: [[], ['CI: failure']], sameChange: true });
+    await adoptOutsidePushes(pool, port, [taskId]);
+    await adoptOutsidePushes(pool, port, [taskId]);
+    expect(read).toEqual(['new1']);
+    expect(await stageOf(taskId)).toBe('merging');
+  });
 });

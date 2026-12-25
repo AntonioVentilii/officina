@@ -4,6 +4,7 @@ import {
   findProjectsByRepo,
   findTasksByCommit,
   findTasksByPullRequest,
+  isReplacedHead,
   loadTaskContext,
   markLearningPullRequestsClosed,
   markLearningsApplied,
@@ -236,6 +237,7 @@ const handleChecksFailed = async (
     const context = await loadTaskContext(pool, taskId);
     if (!context || (action.branch !== null && action.branch !== branchForTask(context.number)))
       continue;
+    if (await isReplacedHead(pool, taskId, action.headSha)) continue;
     const result = await applyCommand(pool, {
       taskId,
       command: {

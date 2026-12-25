@@ -139,7 +139,7 @@ const standingSha = (e: string): string =>
      else ${e}.payload->>'headSha' end)`;
 
 /** Events since the task's last push that name a commit standing for its head, for a task `t`. */
-const STANDING_EVENTS = `e.task_id = t.id and e.type in ('spec_status_set', 'head_carried')
+export const STANDING_EVENTS = `e.task_id = t.id and e.type in ('spec_status_set', 'head_carried')
   and e.id > coalesce((select max(p.id) from task_events p
     where p.task_id = t.id and p.type = 'pushed'), 0)`;
 

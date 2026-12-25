@@ -1,5 +1,11 @@
 import { ENGINE, GITHUB_REVIEWABLE, type Task } from '@officina/core';
-import { appendTaskEvent, applyCommand, lastTaskEventOf, type ApplyResult } from '@officina/db';
+import {
+  appendTaskEvent,
+  applyCommand,
+  isReplacedHead,
+  lastTaskEventOf,
+  type ApplyResult
+} from '@officina/db';
 import type { GitHubClient, RepoRef } from '@officina/github';
 import type { Pool } from 'pg';
 import { HELD } from './github-feedback';
@@ -100,7 +106,8 @@ export const sendBackRedChecks = async (
 
 /**
  * Reads the checks an earlier read of the task's head left unread (`checks_unread`), and sends the
- * work back when they are red. `standing` is the commit that stands for the head on the branch.
+ * work back when they are red. `standing` is the commit that stands for the head on the branch; the
+ * task's own is left out once an update of the branch replaced it.
  */
 export const sendBackUnreadChecks = async (
   pool: Pool,
@@ -110,6 +117,7 @@ export const sendBackUnreadChecks = async (
 ): Promise<ApplyResult | null> => {
   for (const sha of new Set([heads.taskHead, heads.standing])) {
     if (!(await isUnread(pool, source.taskId, sha))) continue;
+    if (await isReplacedHead(pool, source.taskId, sha)) continue;
     const sentBack = await sendBackIfRed(pool, github, source, { sha, taskHead: heads.taskHead });
     if (sentBack) return sentBack;
   }
