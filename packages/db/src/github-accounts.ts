@@ -143,11 +143,20 @@ export const saveRefreshedGitHubTokens = async (
     )
   ).rowCount === 1;
 
-/** Stores fresh tokens for a member's GitHub account, as a sign-in gets them. */
+/**
+ * Stores fresh tokens for a member's GitHub account, as a sign-in gets them. One they had lost comes
+ * back this way, which the open boards are told: they show it as connected again.
+ */
 export const saveGitHubAccount = (
   pool: Pool,
   account: GitHubAccountRow
-): Promise<SaveGitHubAccountResult> => inTransaction(pool, (db) => writeGitHubAccount(db, account));
+): Promise<SaveGitHubAccountResult> =>
+  inTransaction(pool, async (db) => {
+    const before = await loadGitHubAccount(db, account.memberId);
+    const saved = await writeGitHubAccount(db, account);
+    if (saved.ok && !before) await announceMemberChange(db, account.memberId);
+    return saved;
+  });
 
 /**
  * Links a GitHub account to a member and records it in the access log, all or nothing. An account

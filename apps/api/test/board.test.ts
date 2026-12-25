@@ -14,6 +14,7 @@ import {
   lockTaskLinks,
   recordRunModel,
   renameMember,
+  saveGitHubAccount,
   specShapeFor,
   startRun,
   unlinkGitHubAccount
@@ -2614,7 +2615,7 @@ describe.skipIf(!url)('board api', () => {
     }
   });
 
-  test('a GitHub account connected, lost or disconnected reaches the boards open', async () => {
+  test('a GitHub account connected, lost, back or disconnected reaches the boards open', async () => {
     const hub = await startRealtime({ connectionString: url!, pool, log: () => {} });
     const memberId = seeded.ownerId;
     const account = {
@@ -2638,6 +2639,8 @@ describe.skipIf(!url)('board api', () => {
     try {
       await told(() => linkGitHubAccount(pool, account));
       await told(() => forgetSpentGitHubAccount(pool, memberId, 'refresh', 'refresh_refused'));
+      // As a sign-in with GitHub does, which stores the account again.
+      await told(() => saveGitHubAccount(pool, account));
       await told(() => unlinkGitHubAccount(pool, memberId));
     } finally {
       await hub.close();
