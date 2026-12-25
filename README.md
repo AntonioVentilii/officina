@@ -134,7 +134,7 @@ Each role is a versioned prompt in [`agents/`](./agents), synced to Claude Manag
 
 ## Quick start
 
-You need [Bun](https://bun.sh) 1.3+ and Docker.
+You need [Bun](https://bun.sh) 1.3+ and Docker, and Python 3 for one of the tests and for `scripts/officina`.
 
 ```bash
 bun install
