@@ -132,7 +132,7 @@
   </ul>
 
   <div class="bottom">
-    <div class="live {live.status}" title="Realtime updates">
+    <div class="stream {live.status}" title="Realtime updates">
       <span class="dot"></span>{LIVE_LABELS[live.status]}
     </div>
     {#if session.me?.githubAvailable}
@@ -364,7 +364,7 @@
     padding-top: 16px;
   }
 
-  .live,
+  .stream,
   .github {
     display: flex;
     align-items: center;
@@ -377,27 +377,27 @@
     color: var(--nav-text-2);
   }
 
-  .live .dot {
+  .stream .dot {
     width: 8px;
     height: 8px;
     border-radius: 50%;
     border: 2px solid var(--nav-text-2);
   }
 
-  .live.live .dot {
+  .stream.live .dot {
     border-color: var(--nav-text);
     background: var(--nav-text);
   }
 
-  .live.connecting .dot {
+  .stream.connecting .dot {
     animation: signal 1.2s infinite;
   }
 
-  .live.offline {
+  .stream.offline {
     color: var(--danger);
   }
 
-  .live.offline .dot {
+  .stream.offline .dot {
     border-color: var(--danger);
     background: var(--danger);
   }
@@ -565,7 +565,7 @@
     color: var(--nav-text);
   }
 
-  :global([data-look='tecnica']) .live,
+  :global([data-look='tecnica']) .stream,
   :global([data-look='tecnica']) .github,
   :global([data-look='tecnica']) .looks {
     padding: 0 20px;
@@ -597,7 +597,7 @@
     .github,
     .project,
     .project-name,
-    .live,
+    .stream,
     .me :global(.avatar),
     .who {
       display: none;
