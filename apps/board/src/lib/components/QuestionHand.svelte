@@ -13,17 +13,16 @@
   const NOBODY = '';
 
   let picked = $state(NOBODY);
-  /** Nobody again once a reload leaves out whoever was picked: someone else may have handed it to them. */
+  /** Nobody again once a reload leaves out whoever was picked: it was handed to them, here or by someone else. */
   const to = $derived(task.blocked?.handTo.find((member) => member.id === picked));
 
-  const hand = async (event: SubmitEvent) => {
+  const hand = (event: SubmitEvent) => {
     event.preventDefault();
     if (!to) return;
-    await actions.act(
+    void actions.act(
       { type: 'hand_question', memberId: to.id },
       `Handed to ${to.name}; it waits on them now`
     );
-    picked = NOBODY;
   };
 </script>
 
