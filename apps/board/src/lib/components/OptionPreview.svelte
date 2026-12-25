@@ -128,7 +128,7 @@
   }
 
   .open .faint {
-    min-width: 0;
+    overflow-wrap: anywhere;
     text-decoration: none;
     font-size: 12px;
   }
