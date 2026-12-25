@@ -17,7 +17,7 @@ export const ERROR_TEXT: Record<StoreError, string> = {
   blocked: 'the task is waiting for an answer first (use task answer)',
   paused: 'the task is paused',
   awaiting_onboarding: 'the project waits for its agent docs to be merged first',
-  awaiting_tasks: 'the task waits for other tasks to be merged first; task show says which',
+  awaiting_tasks: 'the task waits for other tasks to be merged first',
   split_proposed:
     'its spec proposes a split into sub-tasks, which is neither approved nor built as a spec',
   already_blocked: 'the task already has an open question',
