@@ -1,4 +1,10 @@
-import { TASK_BRANCH_PREFIX, type ProjectConfig, type RunUsage } from '@officina/core';
+import {
+  NO_USAGE,
+  TASK_BRANCH_PREFIX,
+  errorText,
+  type ProjectConfig,
+  type RunUsage
+} from '@officina/core';
 import type { StoredTaskContext } from '@officina/db';
 import type { RepoRef } from '@officina/github';
 import {
@@ -61,7 +67,8 @@ export interface TrialReport extends Omit<TrialPlan, 'brief'> {
   readonly sessionId: string;
   readonly outcome: RunOutcome;
   readonly usage: RunUsage;
-  readonly measure: SessionMeasure;
+  /** `null` when the API did not answer once the session had stopped. */
+  readonly measure: SessionMeasure | null;
   /** Refs other than the trial's branch that moved while it ran: none, unless something else pushed. */
   readonly otherRefsMoved: readonly string[];
   /** Whether GitHub took the run token back once the session stopped. */
@@ -152,6 +159,7 @@ export const runTrialSession = async (
   const environmentId = environmentOf(context);
   const token = await deps.github.runToken(repoRefOf(context), session.permissions);
   let tokenRevoked = false;
+  let sessionId: string | null = null;
   const report = await executeRun(deps.agents, {
     role: session.role,
     brief: session.brief,
@@ -165,11 +173,35 @@ export const runTrialSession = async (
       repository: { url: `https://github.com/${context.repo}`, token, ...session.checkout },
       budgetCents: session.budgetCents
     },
+    onSessionCreated: (id) => {
+      sessionId = id;
+    },
     validate: session.validate
-  }).finally(async () => {
-    tokenRevoked = await revokeRunToken(deps.github, token);
-  });
+  })
+    .catch(async (error: unknown): Promise<RunReport> => {
+      if (sessionId === null) throw error;
+      // Nobody listens to it any more, so it must not go on spending.
+      await deps.agents.send(sessionId, [{ type: 'user.interrupt' }]).catch(() => {});
+      const reason = `the session could not be followed: ${errorText(error)}`;
+      return { sessionId, usage: NO_USAGE, outcome: { kind: 'failed', reason } };
+    })
+    .finally(async () => {
+      tokenRevoked = await revokeRunToken(deps.github, token);
+    });
   return { agent, report, tokenRevoked };
+};
+
+/** What a session took, or `null` with what to do about it when the API does not answer. */
+export const measureTrial = async (
+  agents: ManagedAgentsPort,
+  sessionId: string
+): Promise<{ measure: SessionMeasure | null; problems: string[] }> => {
+  try {
+    return { measure: measureSession(await readSession(agents, sessionId)), problems: [] };
+  } catch (error) {
+    const problem = `the session was not measured (${errorText(error)}): run trial-measure --session ${sessionId}`;
+    return { measure: null, problems: [problem] };
+  }
 };
 
 /** What a person must do about a run token GitHub would not take back. */
@@ -225,7 +257,8 @@ const movedRefs = (
 /**
  * Runs a trial: refuses a branch already taken (each attempt gets its own), syncs the trial
  * builder, runs the build on the base commit with a run token revoked at the end, and measures the
- * session once it has stopped.
+ * session once it has stopped. Once a session exists the trial always reports: whatever fails after
+ * that is among its problems.
  */
 export const runTrialBuild = async (
   deps: { readonly github: TrialGitHub; readonly agents: ManagedAgentsPort },
@@ -255,22 +288,27 @@ export const runTrialBuild = async (
       ...bodyProblems(prTemplate)(output)
     ]
   });
-  const after = await github.refSnapshot(ref);
-  const otherRefsMoved = [
-    ...movedRefs(before.branches, after.branches).filter((name) => name !== plan.branch),
-    ...movedRefs(before.tags, after.tags).map((tag) => `tag ${tag}`)
-  ];
+  const after = await github.refSnapshot(ref).catch(() => null);
+  const otherRefsMoved = after
+    ? [
+        ...movedRefs(before.branches, after.branches).filter((name) => name !== plan.branch),
+        ...movedRefs(before.tags, after.tags).map((tag) => `tag ${tag}`)
+      ]
+    : [];
+  const measured = await measureTrial(agents, report.sessionId);
   return {
     ...plan,
     agent,
     sessionId: report.sessionId,
     outcome: report.outcome,
     usage: report.usage,
-    measure: measureSession(await readSession(agents, report.sessionId)),
+    measure: measured.measure,
     otherRefsMoved,
     tokenRevoked,
     problems: [
       ...tokenProblems(tokenRevoked),
+      ...(after ? [] : ['the refs could not be read once the trial ended: check what moved']),
+      ...measured.problems,
       ...otherRefsMoved.map((name) => `${name} moved while the trial ran: check who moved it`)
     ]
   };

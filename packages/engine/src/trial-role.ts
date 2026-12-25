@@ -9,8 +9,6 @@ import {
   type StoredTaskContext
 } from '@officina/db';
 import {
-  measureSession,
-  readSession,
   type AgentDefinition,
   type AgentModel,
   type ManagedAgentsPort,
@@ -22,7 +20,14 @@ import { buildBrief, listsChangedPaths } from './brief';
 import { learnerBrief, learningProblems } from './learner';
 import { chooseModel, type StepModel } from './model-choice';
 import { chooserContextOf, gateAt, readOnlyChecks, taskBriefFields } from './step-session';
-import { TrialError, repoRefOf, runTrialSession, tokenProblems, type TrialGitHub } from './trial';
+import {
+  TrialError,
+  measureTrial,
+  repoRefOf,
+  runTrialSession,
+  tokenProblems,
+  type TrialGitHub
+} from './trial';
 
 /**
  * A role trial replays one past run of a small role on the brief it had then, so its result can be
@@ -98,7 +103,7 @@ export interface RoleTrialReport extends Omit<RoleTrialPlan, 'brief'> {
   readonly result: unknown;
   /** The replayed run, its result as the runs table stores it. */
   readonly original: Pick<RunRow, 'status' | 'model' | 'costCents' | 'sessionId' | 'result'>;
-  readonly measure: SessionMeasure;
+  readonly measure: SessionMeasure | null;
   readonly tokenRevoked: boolean;
   readonly problems: readonly string[];
 }
@@ -291,6 +296,7 @@ export const runRoleTrial = async (
     validate: checksOf(deps, input, replay)
   });
   const { outcome } = report;
+  const { measure, problems } = await measureTrial(deps.agents, report.sessionId);
   return {
     ...plan,
     sessionId: report.sessionId,
@@ -302,8 +308,8 @@ export const runRoleTrial = async (
       sessionId: run.sessionId,
       result: run.result
     },
-    measure: measureSession(await readSession(deps.agents, report.sessionId)),
+    measure,
     tokenRevoked,
-    problems: tokenProblems(tokenRevoked)
+    problems: [...tokenProblems(tokenRevoked), ...problems]
   };
 };
