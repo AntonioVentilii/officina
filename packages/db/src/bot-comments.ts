@@ -44,7 +44,8 @@ export const markBotCommentsHandled = async (
  * The bot comments of the current build round that have not changed for `quietSeconds` and whose
  * latest text was not dealt with yet (`markBotCommentsHandled`), oldest first, each as it last
  * read: its latest edit by GitHub's `updated_at`, since deliveries can arrive out of order, or the
- * last one recorded when none carries it. With no quiet time, every comment still waiting.
+ * last one recorded when none carries it. A deletion does not move that time, so it wins over the
+ * text it took away, whichever came last. With no quiet time, every comment still waiting.
  * A comment from before the builder's last push or answer was about work that is no longer the head.
  */
 export const unhandledBotComments = async (
@@ -60,7 +61,8 @@ export const unhandledBotComments = async (
          from task_events
          where task_id = $1 and type = 'github_comment_seen'
          order by payload->>'commentId',
-           (payload->>'updatedAt')::timestamptz desc nulls last, id desc
+           (payload->>'updatedAt')::timestamptz desc nulls last,
+           (payload->>'body' = '') desc, id desc
        ) latest
        where ${SINCE_LAST_BUILD} and latest.created_at <= now() - make_interval(secs => $2)
          and not exists (select 1 from task_events h where h.task_id = $1

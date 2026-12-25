@@ -195,7 +195,12 @@ describe('webhook events', () => {
       kind: 'pull_request_commented',
       commentId: 31
     });
-    expect(parseWebhookEvent('issue_comment', comment('Bot', { action: 'deleted' }))).toBeNull();
+    expect(parseWebhookEvent('issue_comment', comment('Bot', { action: 'deleted' }))).toMatchObject(
+      {
+        commentId: 31,
+        body: ''
+      }
+    );
     // A comment on an issue, not a pull request.
     expect(parseWebhookEvent('issue_comment', comment('Bot', { issue: { number: 7 } }))).toBeNull();
   });

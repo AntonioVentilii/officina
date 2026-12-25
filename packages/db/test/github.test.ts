@@ -126,4 +126,18 @@ describe.skipIf(!url)('bot comments', () => {
     await edit('Claude is still working...', '2026-11-14T10:01:00Z');
     expect(await unhandledBotComments(pool, taskId, 0)).toEqual([]);
   });
+
+  test('a comment deleted on GitHub stays so when its text is delivered after the deletion', async () => {
+    const taskId = await createTaskInMerging(pool, seeded);
+    const seen = (body: string) =>
+      recordBotComment(pool, taskId, {
+        commentId: 31,
+        by: 'claude[bot]',
+        body,
+        updatedAt: '2026-11-14T10:00:00Z'
+      });
+    await seen('');
+    await seen('Claude is working...');
+    expect((await unhandledBotComments(pool, taskId, 0)).map(({ body }) => body)).toEqual(['']);
+  });
 });

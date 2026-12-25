@@ -9,6 +9,7 @@ import {
   linkPullRequest,
   listTaskEvents,
   loadTask,
+  loadTaskContext,
   markDeliveryHandled,
   purgeOldDeliveries,
   releaseDelivery,
@@ -18,6 +19,7 @@ import {
 } from '@officina/db';
 import type { Role } from '@officina/core';
 import { forwardHeldReviews, REVIEW_SCOPE_RULE } from '@officina/engine';
+import { hasPendingBotComments } from '../../../packages/engine/src/github-feedback';
 import { Pool } from 'pg';
 import {
   applyOrThrow,
@@ -375,6 +377,13 @@ describe.skipIf(!url)('api', () => {
       'Working...',
       'The cache key is never cleared.'
     ]);
+
+    // Deleted before the builder had it, it is no longer waiting, and GitHub may merge.
+    const waiting = async () => hasPendingBotComments(pool, (await loadTaskContext(pool, taskId))!);
+    expect(await waiting()).toBe(true);
+    await comment('c-3d', 'coderabbitai[bot]', 'deleted', 'The cache key is never cleared.');
+    expect(await waiting()).toBe(false);
+    expect(cancelled).toBe(2);
 
     // A review by the same bot with nothing on the code counts as an overview at once.
     const reviewed = await deliver(commenting, {
