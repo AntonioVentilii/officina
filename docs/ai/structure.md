@@ -12,7 +12,7 @@ core  <-  db  <-  engine  <-  api
 board (separate app: talks to api over HTTP only)
 ```
 
-- `packages/core` imports nothing of ours and does no I/O: no `pg`, no `fetch`, no SDK. Bun's `Glob` and `zod` are the only outside imports.
+- `packages/core` imports nothing of ours and does no I/O: no `pg`, no `fetch`, no SDK. Bun's `Glob`, `zod` and `yaml` (only to find a key written twice, which Bun's parser does not report) are the only outside imports.
 - `packages/db` imports `core` for its types and `decide()`; it never imports `engine`, `runner` or `github`.
 - `packages/runner` imports `core` (contracts). Only `src/sdk.ts` calls the Managed Agents API; `credentials.ts` builds the authenticated SDK client and `definitions.ts` borrows a type. Everything else uses `ManagedAgentsPort`.
 - `packages/github` imports one `core` type (`PushFacts`); only it calls the GitHub REST and GraphQL APIs, every call through `githubRequestPage` (or `githubRequest`, which reads only its body) in `src/http.ts`.

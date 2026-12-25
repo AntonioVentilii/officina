@@ -1,6 +1,7 @@
+import { parseDocument } from 'yaml';
 import { z } from 'zod';
 import type { GuardPaths } from './guards';
-import { compileLaneMatcher, type Lane, type LaneMatcher } from './lanes';
+import { compileLaneMatcher, fromRoot, type Lane, type LaneMatcher } from './lanes';
 import { APPROVER_ROLES } from './roles';
 
 /** The board's three looks, the default first. A member's own pick wins over the project's default. */
@@ -285,7 +286,7 @@ type RawLane = z.infer<typeof laneSchema>;
 const normalizeLane = (lane: Lane, raw: RawLane | undefined): LaneSettings => {
   const defaults = LANE_DEFAULTS[lane];
   return {
-    paths: lane === 'standard' ? [] : (raw?.paths ?? []),
+    paths: lane === 'standard' ? [] : (raw?.paths ?? []).map(fromRoot),
     // Red is the lane where agents never build; config cannot switch that off.
     agentsBuild: lane === 'red' ? false : (raw?.agents_build ?? defaults.agentsBuild),
     wip: raw?.wip ?? defaults.wip,
@@ -309,7 +310,7 @@ const normalizeStandards = (raw: RawDocs): StandardsDocs => {
     dir,
     pages: (raw.pages ?? DEFAULT_STANDARDS_PAGES).map(inDir),
     catalogs: Object.entries(raw.catalogs ?? {}).map(([pattern, page]) => ({
-      pattern,
+      pattern: fromRoot(pattern),
       page: inDir(page)
     }))
   };
@@ -349,9 +350,9 @@ export const parseProjectConfig = (input: unknown): ConfigResult => {
       verify: raw.verify ?? [],
       approvals: { selfApproval: raw.approvals?.self_approval ?? true },
       guards: {
-        confidential: raw.guards?.confidential ?? [],
+        confidential: (raw.guards?.confidential ?? []).map(fromRoot),
         confidentialTerms: raw.guards?.confidential_terms ?? [],
-        publishing: raw.guards?.publishing ?? []
+        publishing: (raw.guards?.publishing ?? []).map(fromRoot)
       },
       release: { onMerge: raw.release?.on_merge ?? 'production' },
       runtime: { allowedHosts: raw.runtime?.allowed_hosts ?? [] },
@@ -361,7 +362,7 @@ export const parseProjectConfig = (input: unknown): ConfigResult => {
         copilotReview: raw.pull_request?.copilot_review ?? false,
         reviewBots: raw.pull_request?.review_bots ?? []
       },
-      models: { strongPaths: raw.models?.strong_paths ?? [] },
+      models: { strongPaths: (raw.models?.strong_paths ?? []).map(fromRoot) },
       board: { look: raw.board?.look ?? DEFAULT_BOARD_LOOK },
       lanes,
       laneMatcher: compileLaneMatcher({ red: lanes.red.paths, green: lanes.green.paths })
@@ -369,12 +370,20 @@ export const parseProjectConfig = (input: unknown): ConfigResult => {
   };
 };
 
+/** The keys a section holds twice, by line: a parser keeps the last one and drops the others. */
+const repeatedKeys = (yaml: string): string[] =>
+  parseDocument(yaml)
+    .errors.filter((error) => error.code === 'DUPLICATE_KEY')
+    .map(
+      (error) => `yaml: line ${error.linePos?.[0].line}: this key is already in the same section`
+    );
+
 export const parseProjectConfigYaml = (yaml: string): ConfigResult => {
-  let document: unknown;
   try {
-    document = Bun.YAML.parse(yaml);
+    const document: unknown = Bun.YAML.parse(yaml);
+    const repeated = repeatedKeys(yaml);
+    return repeated.length ? { ok: false, errors: repeated } : parseProjectConfig(document);
   } catch (error) {
     return { ok: false, errors: [`yaml: ${(error as Error).message}`] };
   }
-  return parseProjectConfig(document);
 };

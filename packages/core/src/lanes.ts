@@ -12,6 +12,13 @@ export interface LaneMatcher {
   readonly green: readonly Glob[];
 }
 
+/**
+ * A pattern as GitHub names paths, from the repository's root: `/infra/**` and `./infra/**` are
+ * `infra/**`, and `infra/` is everything the folder holds.
+ */
+export const fromRoot = (pattern: string): string =>
+  pattern.replace(/^(\.?\/)+/, '').replace(/\/$/, '/**') || '**';
+
 export const compileLaneMatcher = (paths: {
   red: readonly string[];
   green: readonly string[];

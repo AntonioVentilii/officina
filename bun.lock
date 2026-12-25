@@ -60,6 +60,7 @@
     "packages/core": {
       "name": "@officina/core",
       "dependencies": {
+        "yaml": "^2.9.1",
         "zod": "^4.6.5",
       },
     },

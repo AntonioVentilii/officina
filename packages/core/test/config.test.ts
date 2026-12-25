@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import {
   DEFAULT_STANDARDS_PAGES,
+  computeLane,
   isAgentDocsPath,
   isStandardsPage,
   parseProjectConfig,
@@ -282,6 +283,49 @@ describe('project config', () => {
       pull_request: { title_pattern: '^fix(' }
     });
     expect(invalid.ok).toBe(false);
+  });
+
+  test('a pattern means the same however its start and its end are written', () => {
+    const read = (pattern: string) => {
+      const result = parseProjectConfig({
+        version: 1,
+        docs: { entry: 'AGENTS.md', catalogs: { [pattern]: 'a.md' } },
+        lanes: { red: { paths: [pattern] } },
+        guards: { confidential: [pattern], publishing: [pattern] },
+        models: { strong_paths: [pattern] }
+      });
+      if (!result.ok) throw new Error(result.errors.join('\n'));
+      const { lanes, guards, models, docs, laneMatcher } = result.config;
+      expect(computeLane(['infra/main.tf'], laneMatcher)).toBe('red');
+      return [
+        lanes.red.paths,
+        guards.confidential,
+        guards.publishing,
+        models.strongPaths,
+        docs.standards.catalogs.map((catalog) => catalog.pattern)
+      ];
+    };
+    const asGitHub = Array.from({ length: 5 }, () => ['infra/**']);
+    for (const pattern of ['infra/**', '/infra/**', './infra/**', 'infra/', '/infra/'])
+      expect(read(pattern)).toEqual(asGitHub);
+  });
+
+  test('a section written twice is refused, with the line of the second', () => {
+    const twice = `version: 1
+docs: { entry: AGENTS.md }
+lanes:
+  red:
+    paths: ['infra/**']
+  red:
+    agents_build: false
+`;
+    expect(parseProjectConfigYaml(twice)).toEqual({
+      ok: false,
+      errors: ['yaml: line 6: this key is already in the same section']
+    });
+    expect(
+      parseProjectConfigYaml(twice.replace('  red:\n    agents', '  green:\n    agents')).ok
+    ).toBe(true);
   });
 
   test('rejects invalid YAML without throwing', () => {
