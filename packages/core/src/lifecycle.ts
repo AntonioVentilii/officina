@@ -240,7 +240,10 @@ export interface Blocked {
   readonly split?: { readonly option: string };
 }
 
-/** The task's pull request merged on GitHub before the task reached `merging`, as GitHub reported it. */
+/**
+ * The task's pull request merged on GitHub before the task reached `merging`, or at `merging` with
+ * another head than the verified one, as GitHub reported it.
+ */
 export interface MergedEarly {
   readonly pullRequest: number;
   /** The GitHub login that merged it; null when GitHub names nobody. */
@@ -252,13 +255,16 @@ export interface MergedEarly {
 }
 
 /**
- * The words that say a pull request merged before people verified it, the one place they are
- * written: the task's question, the board, `show_task` and the CLI all read them.
+ * The words that say a pull request merged without the people's check, which the task's question, the
+ * board, `show_task` and the CLI all read. Only the board's timeline words its own sentence
+ * (`apps/board/src/lib/closing.ts`), from the event.
  */
 export const mergedEarlyText = (merged: MergedEarly): string => {
   const by = merged.by ? ` by @${merged.by}` : '';
   const at = merged.at ? ` at ${merged.at.slice(0, 16).replace('T', ' ')} UTC` : '';
-  return `Pull request #${merged.pullRequest} was merged on GitHub${by}${at}, before people verified it (the task was at ${merged.stage}).`;
+  const how =
+    merged.stage === 'merging' ? 'at a commit nobody had verified' : 'before people verified it';
+  return `Pull request #${merged.pullRequest} was merged on GitHub${by}${at}, ${how} (the task was at ${merged.stage}).`;
 };
 
 export interface Task {
@@ -286,7 +292,7 @@ export interface Task {
   readonly guards: readonly Guard[];
   /** More lines than its lane allows, granted for this task alone; `null` when none was. */
   readonly diffAllowance: DiffAllowance | null;
-  /** Set once, when its pull request merged on GitHub before the task reached `merging`. */
+  /** Set once, when its pull request merged on GitHub without the people's check (`MergedEarly`). */
   readonly mergedEarly: MergedEarly | null;
   /**
    * Its current spec version proposes a split into sub-tasks instead of one spec: it is never
@@ -393,10 +399,12 @@ export type Command =
   | {
       readonly type: 'merged';
       readonly pullRequest: number;
+      /** The head that was merged, in the task's own terms (`reviewedHead`). */
+      readonly headSha: string;
       readonly by: string | null;
       readonly at: string | null;
     }
-  /** A person closes as done a task whose pull request merged before it reached `merging`. */
+  /** A person closes as done a task whose pull request merged without the people's check. */
   | { readonly type: 'close_merged'; readonly reason: string }
   /** A check or a commit status failed on `headSha`, the task's head in its own terms. */
   | { readonly type: 'ci_failed'; readonly headSha: string; readonly details: string }
@@ -1246,9 +1254,9 @@ const unblockedBy = (
 };
 
 /**
- * The task's pull request merged on GitHub. At `merging` that is the end of the task; earlier, the
- * merge skipped the people's check, so it is recorded and the task held for whoever decides. A
- * task held or paused at `merging` waits as it always has.
+ * The task's pull request merged on GitHub. At `merging`, with the verified head, that is the end of
+ * the task; earlier or with another head, the merge skipped the people's check, so it is recorded
+ * and the task held for whoever decides. A task held or paused at `merging` waits as it always has.
  */
 const merged = (
   task: Task,
@@ -1256,7 +1264,8 @@ const merged = (
   actor: Actor,
   context: DecideContext
 ): Decision => {
-  if (task.stage === 'merging') return mergedAtMerging(task, actor);
+  if (task.stage === 'merging' && command.headSha === task.headSha)
+    return mergedAtMerging(task, actor);
   if (actor.kind !== 'engine') return fail('not_allowed');
   if (!WITH_PULL_REQUEST.has(task.stage) || task.headSha === null) return fail('wrong_stage');
   // A redelivered webhook or a second catch-up finds it already recorded.

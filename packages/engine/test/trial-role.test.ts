@@ -228,7 +228,7 @@ describe.skipIf(!url)('a role trial plan', () => {
     await applyOrThrow(
       pool,
       taskId,
-      { type: 'merged', pullRequest: 42, by: null, at: null },
+      { type: 'merged', pullRequest: 42, headSha: 'abc', by: null, at: null },
       { kind: 'engine' }
     );
     await spec(taskId, 1, '# Fix copy\n\nThe final spec.');

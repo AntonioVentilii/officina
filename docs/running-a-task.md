@@ -135,7 +135,8 @@ back another person's build the same way.
    A pull request merged before the task reached this step (while it was still built, reviewed or
    verified) is not undone: the task stops there, says who merged it and when, and waits for a
    maintainer (or the owner, when the result's check asks for them) to close it as done on the board with a
-   reason, which records that it skipped verification, or to cancel it.
+   reason, which records that it skipped verification, or to cancel it. So does a task at this step
+   whose pull request was merged at another commit than the verified one.
 
 To stop a task at any time: `scripts/officina task cancel --number 1 --reason "Why"`.
 

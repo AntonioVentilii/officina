@@ -276,7 +276,12 @@ export const createDoneTaskWithLearningPullRequest = async (
   prNumber: number
 ): Promise<string> => {
   const taskId = await createTaskInMerging(pool, seeded);
-  await applyOrThrow(pool, taskId, { type: 'merged', pullRequest: 42, by: null, at: null }, ENGINE);
+  await applyOrThrow(
+    pool,
+    taskId,
+    { type: 'merged', pullRequest: 42, headSha: 'abc', by: null, at: null },
+    ENGINE
+  );
   const run = await pool.query<{ id: string }>(
     `insert into runs (task_id, stage, runner, agent_role, agent_version, status)
      values ($1, 'done', 'managed_agents', 'learner', 1, 'succeeded') returning id`,

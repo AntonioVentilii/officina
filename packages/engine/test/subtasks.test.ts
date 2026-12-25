@@ -65,7 +65,7 @@ describe.skipIf(!url)('sub-tasks and their order', () => {
     await applyOrThrow(
       pool,
       taskId,
-      { type: 'merged', pullRequest: 42, by: null, at: null },
+      { type: 'merged', pullRequest: 42, headSha: push.headSha, by: null, at: null },
       ENGINE
     );
   };

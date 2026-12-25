@@ -99,7 +99,7 @@ describe.skipIf(!url)('learner', () => {
     await applyOrThrow(
       pool,
       taskId,
-      { type: 'merged', pullRequest: 42, by: null, at: null },
+      { type: 'merged', pullRequest: 42, headSha: 'abc', by: null, at: null },
       { kind: 'engine' }
     );
     return taskId;

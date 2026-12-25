@@ -47,6 +47,7 @@ const catchUpPullRequest = async (pool: Pool, github: PullRequestReader, taskId:
         kind: 'pull_request_merged',
         repo,
         prNumber,
+        headSha: pr.head.sha,
         by: pr.merged_by?.login ?? null,
         at: pr.merged_at
       }

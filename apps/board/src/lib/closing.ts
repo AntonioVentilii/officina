@@ -20,6 +20,8 @@ export const CLOSING_SENTENCES: Readonly<Record<string, (payload: Payload) => st
   pull_request_merged_early: (payload) => {
     const by = payload.by ? ` by @${String(payload.by)}` : '';
     const at = typeof payload.at === 'string' ? ` at ${dateTime(payload.at)}` : '';
-    return `found pull request #${String(payload.pullRequest)} merged on GitHub${by}${at}, before people verified it`;
+    const how =
+      payload.stage === 'merging' ? 'at a commit nobody had verified' : 'before people verified it';
+    return `found pull request #${String(payload.pullRequest)} merged on GitHub${by}${at}, ${how}`;
   }
 };
