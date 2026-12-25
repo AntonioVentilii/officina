@@ -28,7 +28,8 @@ describe.skipIf(!url)('a task held at merging', () => {
     seeded = await resetAndSeed(pool);
     await pool.query(
       `update projects set github_installation_id = 99,
-         config = jsonb_set(config, '{pull_request}', '{"auto_merge": true}') where id = $1`,
+         config = jsonb_set(jsonb_set(config, '{pull_request}', '{"auto_merge": true}'),
+           '{docs,spec_dir}', '"docs/specs"') where id = $1`,
       [seeded.projectId]
     );
   });
