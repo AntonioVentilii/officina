@@ -89,6 +89,12 @@ describe('the focus', () => {
     await view.close();
   });
 
+  test('starts at the title of a new request, not at the button that closes it', async () => {
+    const view = await mountComponent(NewRequest, { onclose: () => {} });
+    expect(document.activeElement).toBe(view.page.querySelector('input'));
+    await view.close();
+  });
+
   test('goes to the note of a rejection, and back to Reject', async () => {
     const view = await mountComponent(LearningDecide, {
       learning: proposedLearning(),

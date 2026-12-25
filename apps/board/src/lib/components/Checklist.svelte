@@ -80,7 +80,7 @@
             <div class="outcomes">
               {#each view.outcomes as choice (choice.value)}
                 <label>
-                  <input type="radio" bind:group={outcome} value={choice.value} />
+                  <input type="radio" name="outcome" bind:group={outcome} value={choice.value} />
                   {choice.label}
                 </label>
               {/each}

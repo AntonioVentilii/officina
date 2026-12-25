@@ -20,6 +20,9 @@
 
   $effect(() => {
     dialog?.showModal();
+    // The browser starts from the first control, which is Close: what is typed there goes nowhere,
+    // and a space closes the dialog.
+    dialog?.querySelector<HTMLElement>('.body :is(input, textarea)')?.focus();
   });
 </script>
 
