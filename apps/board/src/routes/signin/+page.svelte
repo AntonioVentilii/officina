@@ -3,6 +3,7 @@
   import { ApiError, post } from '#lib/api.ts';
   import Logo from '#lib/components/Logo.svelte';
   import { wordsFor } from '#lib/format.ts';
+  import { keepFocus } from '#lib/keep-focus.ts';
   import { returnPath } from '#lib/return-path.ts';
   import { session } from '#lib/state/session.svelte.ts';
   import type { GitHubSignInProblem } from '#lib/types.ts';
@@ -79,7 +80,7 @@
 </script>
 
 <div class="page">
-  <div class="card">
+  <div class="card" {@attach keepFocus}>
     <Logo size={48} />
     <h1 class="page-title">Officina</h1>
     {#if status === 'working'}

@@ -50,6 +50,14 @@
     }
   ] as const;
 
+  let modal: Modal | undefined = $state();
+
+  /** The guide closes first, so the focus is back on what opened it when the request form opens. */
+  const fillIn = ({ draft }: (typeof EXAMPLES)[number]) => {
+    modal?.close();
+    onexample(draft);
+  };
+
   const project = $derived(session.project);
   const canRequest = $derived(session.can('request'));
   const connectorUrl = $derived(session.me?.connectorUrl ?? '');
@@ -64,7 +72,7 @@
   };
 </script>
 
-<Modal title="Welcome to Officina" {onclose}>
+<Modal bind:this={modal} title="Welcome to Officina" {onclose}>
   <div class="guide">
     <p class="lead">
       Say what you need in plain words. Agents ask a few questions, write a plan, build it and
@@ -79,7 +87,7 @@
       </p>
       <div class="examples">
         {#each EXAMPLES as example (example.id)}
-          <button class="btn" disabled={!canRequest} onclick={() => onexample(example.draft)}>
+          <button class="btn" disabled={!canRequest} onclick={() => fillIn(example)}>
             <example.icon size={15} />{example.label}
           </button>
         {/each}
@@ -130,9 +138,9 @@
       </p>
     </section>
   </div>
-  {#snippet footer()}
+  {#snippet footer(close)}
     <span class="faint small">Open it again from Guide in the sidebar.</span>
-    <button class="btn primary" onclick={onclose}>Got it</button>
+    <button class="btn primary" onclick={close}>Got it</button>
   {/snippet}
 </Modal>
 

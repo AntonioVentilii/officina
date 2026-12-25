@@ -1,20 +1,28 @@
 <script lang="ts">
   import { X } from '@lucide/svelte';
   import type { Snippet } from 'svelte';
+  import { keepFocus } from '#lib/keep-focus.ts';
 
   interface Props {
     title: string;
     onclose: () => void;
     children: Snippet;
-    footer?: Snippet;
+    /** Its buttons that close the dialog call `close`, so the browser gives the focus back. */
+    footer?: Snippet<[close: () => void]>;
   }
 
   let { title, onclose, children, footer }: Props = $props();
 
   let dialog: HTMLDialogElement | undefined = $state();
 
+  /** For a button in the dialog's body: a component binds the dialog and calls this. */
+  export const close = () => dialog?.close();
+
   $effect(() => {
     dialog?.showModal();
+    // The browser starts from the first control, which is Close: what is typed there goes nowhere,
+    // and a space closes the dialog.
+    dialog?.querySelector<HTMLElement>('.body :is(input, textarea)')?.focus();
   });
 </script>
 
@@ -27,12 +35,10 @@
   <div class="box">
     <header>
       <h2>{title}</h2>
-      <button class="btn ghost icon" onclick={() => dialog?.close()} aria-label="Close"
-        ><X size={16} /></button
-      >
+      <button class="btn ghost icon" onclick={close} aria-label="Close"><X size={16} /></button>
     </header>
     <div class="body">{@render children()}</div>
-    {#if footer}<footer>{@render footer()}</footer>{/if}
+    {#if footer}<footer {@attach keepFocus}>{@render footer(close)}</footer>{/if}
   </div>
 </dialog>
 

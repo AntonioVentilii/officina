@@ -125,10 +125,7 @@
 {#if session.status === 'ready' && guide.open}
   <Guide
     onclose={() => guide.close(session.me?.member.id)}
-    onexample={(example) => {
-      guide.close(session.me?.member.id);
-      draft = example;
-    }}
+    onexample={(example) => (draft = example)}
   />
 {/if}
 {#if draft}

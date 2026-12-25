@@ -1,5 +1,6 @@
 <script lang="ts">
   import { ago, dateTime } from '#lib/format.ts';
+  import { keepFocus } from '#lib/keep-focus.ts';
   import { board } from '#lib/state/board.svelte.ts';
   import { clock } from '#lib/state/clock.svelte.ts';
   import { session } from '#lib/state/session.svelte.ts';
@@ -81,7 +82,7 @@
 {#if session.technical && learned.length}
   <section>
     <h3 class="caps">What Officina learned from it</h3>
-    <div class="learned">
+    <div class="learned" {@attach keepFocus}>
       {#each learned as learning (learning.id)}
         <LearningCard {learning} compact />
       {/each}

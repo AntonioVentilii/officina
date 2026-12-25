@@ -5,6 +5,7 @@
   import MemberAvatar from '#lib/components/MemberAvatar.svelte';
   import MemberName from '#lib/components/MemberName.svelte';
   import { ago, dateTime } from '#lib/format.ts';
+  import { keepFocus } from '#lib/keep-focus.ts';
   import { latestOnly } from '#lib/latest.ts';
   import { refreshesProject } from '#lib/live-events.ts';
   import { live } from '#lib/state/live.svelte.ts';
@@ -96,7 +97,7 @@
   <ul class="list">
     {#each board.members as member (member.id)}
       <li>
-        <div class="row">
+        <div class="row" {@attach keepFocus}>
           <MemberAvatar name={member.name} size={26} />
           <div class="who">
             <MemberName id={member.id} name={member.name} renamable={member.renamable} />

@@ -3,6 +3,7 @@
   import { session } from '#lib/state/session.svelte.ts';
   import { GraduationCap } from '@lucide/svelte';
   import LearningCard from '#lib/components/LearningCard.svelte';
+  import { keepFocus } from '#lib/keep-focus.ts';
   import { board } from '#lib/state/board.svelte.ts';
   import type { Learning } from '#lib/types.ts';
 
@@ -59,7 +60,7 @@
     </div>
   {/if}
 
-  <div class="list">
+  <div class="list" {@attach keepFocus}>
     {#each shown as learning (learning.id)}
       <LearningCard {learning} />
     {/each}

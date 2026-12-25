@@ -26,7 +26,7 @@ plugin({
       loader: 'object'
     }));
     build.module('$app/navigation', async () => ({
-      exports: { goto: (await app()).goto },
+      exports: { goto: (await app()).goto, afterNavigate: (await app()).afterNavigate },
       loader: 'object'
     }));
     build.onResolve({ filter: /\?raw$/ }, ({ path, importer }) => ({
@@ -73,19 +73,33 @@ Object.assign(globalThis, {
   matchMedia: () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} })
 });
 
-// jsdom has no modal dialogs: this one opens and closes, and says so, as a browser's does.
+// jsdom has no modal dialogs: this one opens and closes, gives the focus back to what had it before,
+// and says so, as a browser's does.
+const openers = new WeakMap<HTMLDialogElement, Element | null>();
 Object.assign(browser.HTMLDialogElement.prototype, {
   showModal(this: HTMLDialogElement) {
+    openers.set(this, document.activeElement);
     this.open = true;
   },
   close(this: HTMLDialogElement) {
     this.open = false;
+    const opener = openers.get(this);
+    if (opener instanceof browser.HTMLElement) opener.focus();
     this.dispatchEvent(new browser.Event('close'));
   }
 });
 
+const shown = (element: Element | null): boolean =>
+  !element ||
+  (browser.getComputedStyle(element).display !== 'none' && shown(element.parentElement));
+// jsdom lays nothing out: an element is seen unless a style on it, or round it, hides it.
+browser.Element.prototype.checkVisibility = function () {
+  return shown(this);
+};
+
 // jsdom draws nothing, so no animation is under way and one is over as soon as it starts.
 browser.Element.prototype.getAnimations = () => [];
+
 browser.Element.prototype.animate = () => {
   const animation = new browser.EventTarget() as Animation;
   animation.cancel = () => {};

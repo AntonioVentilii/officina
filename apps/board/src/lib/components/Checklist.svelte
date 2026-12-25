@@ -1,6 +1,7 @@
 <script lang="ts">
   import { post } from '#lib/api.ts';
   import { ago } from '#lib/format.ts';
+  import { keepFocus } from '#lib/keep-focus.ts';
   import { toasts } from '#lib/state/toasts.svelte.ts';
   import { latestChecks, type ChecklistView } from '#lib/checklist.ts';
   import type { BeforeAfter } from '#lib/types.ts';
@@ -57,7 +58,7 @@
   <ul>
     {#each view.checklist as item, index (index)}
       {@const check = latest[index]}
-      <li class={check?.outcome ?? 'unchecked'}>
+      <li class={check?.outcome ?? 'unchecked'} {@attach keepFocus}>
         <div class="item">
           <span class="num">{index + 1}.</span>
           <span class="text">{item}</span>
@@ -79,7 +80,7 @@
             <div class="outcomes">
               {#each view.outcomes as choice (choice.value)}
                 <label>
-                  <input type="radio" bind:group={outcome} value={choice.value} />
+                  <input type="radio" name="outcome" bind:group={outcome} value={choice.value} />
                   {choice.label}
                 </label>
               {/each}

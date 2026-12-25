@@ -1,5 +1,6 @@
 <script lang="ts">
   import { post } from '#lib/api.ts';
+  import { keepFocus } from '#lib/keep-focus.ts';
   import { session } from '#lib/state/session.svelte.ts';
   import { toasts } from '#lib/state/toasts.svelte.ts';
 
@@ -31,7 +32,7 @@
   };
 </script>
 
-<form class="composer" onsubmit={sendComment}>
+<form class="composer" onsubmit={sendComment} {@attach keepFocus}>
   <textarea
     class="field"
     bind:value={comment}

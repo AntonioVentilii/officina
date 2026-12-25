@@ -1,10 +1,12 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte';
   import { isActive } from '#lib/runs.ts';
   import { goto } from '$app/navigation';
   import { ApiError, get } from '#lib/api.ts';
   import { coalesce } from '#lib/coalesce.ts';
-  import { closesDrawer, focusAfterDrawer } from '#lib/drawer.ts';
+  import { closesDrawer } from '#lib/drawer.ts';
   import { inertAround } from '#lib/inert.ts';
+  import { keepFocus } from '#lib/keep-focus.ts';
   import { latestOnly } from '#lib/latest.ts';
   import { refreshesTask } from '#lib/live-events.ts';
   import { board } from '#lib/state/board.svelte.ts';
@@ -39,10 +41,18 @@
   // A slow answer, or one for a task or project no longer shown, must not replace a newer one.
   const latest = latestOnly();
 
+  /** Whether the task was closed: what was on its way then loads nothing, and says nothing over the board. */
+  let closed = false;
+  onDestroy(() => {
+    closed = true;
+    latest();
+  });
+  const loadsFrom = () => (closed ? null : session.projectId);
+
   /** Loads the task; says whether this load is the one now shown. */
   const load = async (): Promise<boolean> => {
     const newer = latest();
-    const projectId = session.projectId;
+    const projectId = loadsFrom();
     if (!projectId) return false;
     try {
       const next = await get<TaskDetail>(`/api/projects/${projectId}/tasks/${number}`);
@@ -70,9 +80,7 @@
     });
   });
 
-  // The board is drawn again on the way back, so focus is found there again, not kept from before.
-  const close = () =>
-    void goto('/', { reset: false }).then(() => focusAfterDrawer(document, number)?.focus());
+  const close = () => void goto('/', { reset: false });
 
   let layer: HTMLDivElement | undefined = $state();
   let dialog: HTMLDivElement | undefined = $state();
@@ -150,7 +158,7 @@
       <StageStamp number={task.number} stage={task.stage} />
 
       <div class="scroll">
-        <div class="next">
+        <div class="next" {@attach keepFocus}>
           <ActionPanel {task} onchanged={onChanged} onwatch={watch} />
         </div>
 
