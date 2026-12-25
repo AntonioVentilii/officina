@@ -78,8 +78,9 @@
 <div class="swap" {@attach keepFocus}>
   {#if work}
     <Working {work} />
-  {:else if rejecting}
-    <div class="reject" out:fly={{ y: 6, duration: 220 }}>
+  {/if}
+  {#if rejecting}
+    <div class="reject" class:away={work} out:fly={{ y: 6, duration: 220 }}>
       <input
         class="field"
         bind:value={note}
@@ -89,7 +90,7 @@
       <button class="btn" onclick={() => decide('reject')}><X size={14} />Reject</button>
     </div>
   {:else}
-    <div class="actions" out:fly={{ y: 6, duration: 220 }}>
+    <div class="actions" class:away={work} out:fly={{ y: 6, duration: 220 }}>
       <button class="btn ghost" onclick={() => (rejecting = true)}>Reject</button>
       <!-- A repeat of an edit already accepted with its pull request can only be rejected. -->
       {#if !learning.duplicateOf}
@@ -120,6 +121,11 @@
     display: flex;
     justify-content: flex-end;
     gap: 8px;
+  }
+
+  /* Hidden, not removed: the button pressed takes the focus again when its decision is refused. */
+  .away {
+    display: none;
   }
 
   .reject .field {

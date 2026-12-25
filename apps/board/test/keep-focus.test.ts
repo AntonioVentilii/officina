@@ -219,7 +219,6 @@ describe('the focus', () => {
     accept?.focus();
     accept?.click();
     await drawn();
-    expect(accept?.isConnected).toBe(false);
     const row = () =>
       [...view.page.querySelectorAll('.list > *')].find((each) =>
         each.contains(document.activeElement)
@@ -303,6 +302,38 @@ describe('a button hidden while its action is at work', () => {
     await reply(Response.json({ error: 'try again' }, { status: 409 }));
     expect(focused()).toBe('Accept');
     await close();
+  });
+
+  test('has the focus again when the decision on a learning is refused', async () => {
+    const { refresh } = board;
+    board.refresh = async () => true;
+    board.learnings = [proposedLearning()];
+    let reply = (_: unknown) => {};
+    answer = () => new Promise((resolve) => (reply = resolve));
+    const hides = document.head.appendChild(document.createElement('style'));
+    const view = await mountComponent(Learnings, {});
+    const reject = () =>
+      [...view.page.querySelectorAll<HTMLButtonElement>('.list .btn')].find((button) =>
+        button.textContent?.includes('Reject')
+      );
+    reject()?.click();
+    await drawn();
+    const pressed = reject();
+    pressed?.focus();
+    pressed?.click();
+    pressed?.blur();
+    hides.textContent = '.away { display: none }';
+    await drawn();
+    expect(document.activeElement).toBe(document.body);
+    reply(Response.json({ error: 'try again' }, { status: 503 }));
+    await drawn();
+    await drawn();
+    expect(pressed?.isConnected).toBe(true);
+    expect(document.activeElement).toBe(pressed ?? null);
+    board.refresh = refresh;
+    board.learnings = [];
+    await view.close();
+    hides.remove();
   });
 
   test('leaves it to what takes its place when the task moves on', async () => {
