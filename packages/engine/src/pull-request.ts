@@ -229,14 +229,21 @@ const afterAdoption = async (
   if (adopted.ok) await sendBackRedChecks(pool, github, input, adopted.task);
 };
 
-/** The head is the expected one: only checks an earlier pass could not read are left to look at. */
+/**
+ * The head is the expected one: only checks an earlier pass could not read are left to look at. A
+ * pull request merged or closed while the task was held is left to the catch-up, which settles it.
+ */
 const readMissedChecks = async (
   pool: Pool,
   github: AdoptPort,
   source: HeadSource & { readonly pullRequest: number },
-  { task, expected }: { readonly task: Task; readonly expected: string }
+  {
+    task,
+    expected,
+    open
+  }: { readonly task: Task; readonly expected: string; readonly open: boolean }
 ) => {
-  if (!task.headSha) return;
+  if (!task.headSha || !open) return;
   const heads = { taskHead: task.headSha, standing: expected };
   const sentBack = await sendBackUnreadChecks(pool, github, source, heads);
   if (sentBack) await stopAutoMergeOnLeaving(pool, github, source, sentBack);
@@ -336,10 +343,15 @@ const adoptOutsidePush = async (pool: Pool, github: AdoptPort, taskId: string) =
   const ref = { installationId: context.installationId, repo: context.repo };
   const expected = await expectedHead(pool, taskId);
   if (!expected) return;
-  const prHead = (await github.pullRequest({ ...ref, pullRequest: context.pullRequest })).head.sha;
+  const { state, head: onGitHub } = await github.pullRequest({
+    ...ref,
+    pullRequest: context.pullRequest
+  });
+  const prHead = onGitHub.sha;
   const branch = branchForTask(context.number);
   const source = { taskId, ref, branch, pullRequest: context.pullRequest };
-  if (prHead === expected) return readMissedChecks(pool, github, source, { task, expected });
+  if (prHead === expected)
+    return readMissedChecks(pool, github, source, { task, expected, open: state === 'open' });
   const base = context.defaultBranch;
   if (await sameChange(github, ref, { base, verified: expected, head: prHead })) {
     await carryHead(pool, github, { context, ref, headSha: prHead, from: expected });

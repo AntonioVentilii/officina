@@ -3343,7 +3343,10 @@ describe.skipIf(!url)('engine', () => {
       ]
     );
     // An id the database refuses fails that task's share of the pass, as a lost connection would.
-    const failures = await forwardSettledComments(pool, fakeGitHub().port, ['not-a-task', taskId]);
+    const failures = await forwardSettledComments(pool, fakeGitHub({ branchHead: 'abc' }).port, [
+      'not-a-task',
+      taskId
+    ]);
     expect(failures.map((failure) => failure.taskId)).toEqual(['not-a-task']);
     expect((await loadTask(pool, taskId))?.task.stage).toBe('building');
   });
@@ -3453,7 +3456,7 @@ describe.skipIf(!url)('engine', () => {
       );
     // A minute past the window a comment must stay unchanged for.
     const settled = COMMENT_SETTLE_SECONDS + 60;
-    const github = fakeGitHub();
+    const github = fakeGitHub({ branchHead: 'abc' });
 
     // A placeholder the bot just edited again is not settled yet.
     await seen('claude[bot]', 'Claude is working...', settled);
@@ -3494,6 +3497,30 @@ describe.skipIf(!url)('engine', () => {
       [taskId]
     );
     expect(handled.rowCount).toBe(1);
+  });
+
+  test("a review bot's comment waits while the pull request is merged and the task is not settled yet", async () => {
+    await pool.query(
+      `update projects set config = jsonb_set(config, '{pull_request}', '{"review_bots": ["claude[bot]"]}')
+       where id = $1`,
+      [seeded.projectId]
+    );
+    const taskId = await createTaskInMerging(pool, seeded);
+    await linkPullRequest(pool, taskId, 42);
+    await pool.query(
+      `insert into task_events (task_id, actor, type, payload, created_at)
+       values ($1, '{"kind":"engine"}', 'github_comment_seen', $2, now() - make_interval(secs => $3))`,
+      [
+        taskId,
+        JSON.stringify({ commentId: 33, by: 'claude[bot]', body: 'One finding.' }),
+        COMMENT_SETTLE_SECONDS + 60
+      ]
+    );
+    const merged = fakeGitHub({ branchHead: 'abc', prState: { state: 'closed', merged: true } });
+    await forwardSettledComments(pool, merged.port, [taskId]);
+    expect((await loadTask(pool, taskId))?.task.stage).toBe('merging');
+    await forwardSettledComments(pool, fakeGitHub({ branchHead: 'abc' }).port, [taskId]);
+    expect((await loadTask(pool, taskId))?.task.stage).toBe('building');
   });
 
   test('a review bot comment still settling holds the merge handoff until it is dealt with', async () => {

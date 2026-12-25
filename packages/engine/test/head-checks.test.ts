@@ -3,7 +3,7 @@ import { linkPullRequest, loadTask } from '@officina/db';
 import { Pool } from 'pg';
 import { applyOrThrow, createTaskInMerging, resetAndSeed, type Seeded } from '../../db/test/seed';
 import { adoptOutsidePushes } from '../src';
-import { sendBackRedChecks } from '../src/head-checks';
+import { keepHeldChecks, sendBackRedChecks } from '../src/head-checks';
 import { gitHubWith } from './fake-github';
 
 const url = process.env.TEST_DATABASE_URL;
@@ -122,6 +122,26 @@ describe.skipIf(!url)('checks already red on a head just taken in', () => {
     expect(await stageOf(taskId)).toBe('reviewing');
 
     await adoptOutsidePushes(pool, port, [taskId]);
+    expect(await stageOf(taskId)).toBe('building');
+  });
+
+  test('are not read once the pull request was merged while the task was paused', async () => {
+    const taskId = await merging();
+    const { port } = github({ reads: [['CI: failure']] });
+    await applyOrThrow(pool, taskId, { type: 'pause' }, seeded.owner);
+    await keepHeldChecks(pool, taskId, 'abc', { ok: false, error: 'paused' });
+    await applyOrThrow(pool, taskId, { type: 'resume' }, seeded.owner);
+    const now = (state: string): typeof port => ({
+      ...port,
+      pullRequest: async (ref) => ({
+        ...(await port.pullRequest(ref)),
+        state,
+        head: { sha: 'abc' }
+      })
+    });
+    await adoptOutsidePushes(pool, now('closed'), [taskId]);
+    expect(await stageOf(taskId)).toBe('merging');
+    await adoptOutsidePushes(pool, now('open'), [taskId]);
     expect(await stageOf(taskId)).toBe('building');
   });
 });
