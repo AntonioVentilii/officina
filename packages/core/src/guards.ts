@@ -24,7 +24,7 @@ export const OWNER_GUARDS: ReadonlySet<Guard> = new Set(['secrets', 'access', 'p
 /** Words that mark a request as asking about a guarded subject. Matching only raises the bar. */
 const REQUEST_RULES: Readonly<Record<Exclude<Guard, 'confidential'>, RegExp>> = {
   secrets:
-    /\b(secrets?|passwords?|credentials?|api[ _-]?keys?|tokens?|private keys?|env(ironment)? (vars?|variables?|values?))\b|\.env\b|\b[A-Z][A-Z0-9]*_(URL|KEY|SECRET|TOKEN|PASSWORD)\b/i,
+    /\b(secrets?|passwords?|credentials?|api[ _-]?keys?|tokens?|private keys?|env(ironment)? (vars?|variables?|values?))\b|\.env\b|\b[A-Z][A-Z0-9_]*_(URL|KEY|SECRET|TOKEN|PASSWORD)\b/i,
   access:
     /\b(add|make|set|promote) (me|him|her|them|\w+) (as |an? |to )*(admin|administrator|owner|maintainer|collaborator)\b|\b(admin|owner|root) (access|rights|role|permissions?)\b|\b(give|grant) (me|him|her|them|\w+) (\w+ )?access\b|\b(access|permissions?) (for|to) (me|him|her|them|everyone)\b/i,
   publishing:
@@ -75,7 +75,7 @@ export const guardsForPaths = (guards: GuardPaths, paths: readonly string[]): Gu
 export const withGuards = (current: readonly Guard[], added: readonly Guard[]): Guard[] =>
   GUARDS.filter((guard) => current.includes(guard) || added.includes(guard));
 
-/** Files that hold secrets. A push that adds or changes one never reaches review. */
+/** Files that hold secrets, in lower case. A push that adds or changes one never reaches review. */
 const SECRET_FILES = [
   '**/.env',
   '**/.env.*',
@@ -90,10 +90,10 @@ const SECRET_FILES = [
   '**/*service-account*.json'
 ];
 /** Templates people commit on purpose, with placeholders instead of values. */
-const SECRET_TEMPLATES = /\.(example|sample|template|dist)$/;
+const SECRET_TEMPLATES = /\.(example|sample|template|dist)$/i;
 
 export const secretFiles = (paths: readonly string[]): string[] =>
-  paths.filter((path) => !SECRET_TEMPLATES.test(path) && matches(SECRET_FILES, path));
+  paths.filter((path) => !SECRET_TEMPLATES.test(path) && matches(SECRET_FILES, path.toLowerCase()));
 
 const REDACTED = '[redacted: looks like a secret]';
 
