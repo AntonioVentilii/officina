@@ -89,22 +89,28 @@ interface RequirementView {
 
 /**
  * The lines of a gate already passed. Its requirements are read from the task as it is now, and the
- * lane, a guard or a role may have changed since: one nobody met is not asked any more, and whoever
- * approved without meeting one of today's is still named.
+ * lane, a guard or a role may have changed since: one nobody met is not asked any more, one waived
+ * then is still shown, and whoever approved without meeting one of today's is still named.
  */
 const asPassed = (
   lines: readonly RequirementView[],
-  approved: ReadonlySet<string>
+  approved: ReadonlySet<string>,
+  waivedThen: readonly Requirement[]
 ): RequirementView[] => {
-  const met = lines.filter(({ waived, who }) => waived || who.some((person) => person.approved));
-  const named = new Set(met.flatMap(({ who }) => who.map(({ id }) => id)));
+  const kept = lines.filter(({ waived, who }) => waived || who.some((person) => person.approved));
+  const named = new Set(kept.flatMap(({ who }) => who.map(({ id }) => id)));
   const others = [...approved].filter((id) => !named.has(id));
-  return others.length
-    ? [
-        ...met,
-        { label: 'approved by', who: others.map((id) => ({ id, approved: true })), waived: false }
-      ]
-    : met;
+  const labels = new Set(kept.map(({ label }) => label));
+  return [
+    ...kept,
+    ...waivedThen
+      .map(describeRequirement)
+      .filter((label) => !labels.has(label))
+      .map((label) => ({ label, who: [], waived: true })),
+    ...(others.length
+      ? [{ label: 'approved by', who: others.map((id) => ({ id, approved: true })), waived: false }]
+      : [])
+  ];
 };
 
 /**
@@ -157,14 +163,15 @@ export const peopleView = (
           does,
           current: row.stage === gate,
           skipped,
-          requirements: (waivedThen && !skipped ? asPassed(lines, approved) : lines).map(
-            ({ label, who, waived }) => ({
-              label,
-              // Each person says whether they approved: a name alone could be two members.
-              who: who.map((person) => ({ name: name(person.id), approved: person.approved })),
-              waived
-            })
-          ),
+          requirements: (waivedThen && !skipped
+            ? asPassed(lines, approved, waivedThen)
+            : lines
+          ).map(({ label, who, waived }) => ({
+            label,
+            // Each person says whether they approved: a name alone could be two members.
+            who: who.map((person) => ({ name: name(person.id), approved: person.approved })),
+            waived
+          })),
           asked: (row.approvalPlans[gate]?.verifiers ?? []).map((verifier) =>
             name(verifier.memberId)
           )

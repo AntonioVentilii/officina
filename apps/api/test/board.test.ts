@@ -672,6 +672,19 @@ describe.skipIf(!url)('board api', () => {
     expect(task.people.gates[1]?.requirements.map(({ label }) => label)).toContain('an owner');
   });
 
+  test('a gate already passed shows what it waived also once the task changed lane', async () => {
+    const cookie = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
+    const taskId = await createTaskInMerging(pool, seeded);
+    const waived = async () =>
+      (
+        await json<TaskAnswer>(await call(cookie, `/api/projects/${seeded.projectId}/tasks/1`))
+      ).people.gates[0]?.requirements.filter((requirement) => requirement.waived);
+    const before = await waived();
+    expect(before).toEqual([{ label: 'a product approver', who: [], waived: true }]);
+    await pool.query("update tasks set lane = 'standard' where id = $1", [taskId]);
+    expect(await waived()).toEqual(before);
+  });
+
   test('a gate already passed shows what it waived then, not who joined since', async () => {
     const owner = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
     // The copy lane asks for a product approver on the plan; nobody holds the domain yet.
