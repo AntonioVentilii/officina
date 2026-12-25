@@ -24,6 +24,8 @@
     `<!doctype html><meta http-equiv="Content-Security-Policy" content="${FRAME_POLICY}"><style>body{margin:12px;font:14px/1.5 system-ui,sans-serif;color:#111;background:#fff}</style>${DOMPurify.sanitize(
       body,
       {
+        // A parser moves a style the mock opens with to the head, and only the body is given back.
+        FORCE_BODY: true,
         FORBID_TAGS: [
           'form',
           'input',
