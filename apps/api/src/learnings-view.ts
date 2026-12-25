@@ -1,13 +1,13 @@
 import { can, readsTask } from '@officina/core';
 import { listLearnings, memberNames, type BoardTaskRow, type LearningRow } from '@officina/db';
 import type { Pool } from 'pg';
-import { seesTechnical, type BoardViewer } from './viewer';
+import { seesTechnical, type BoardViewer, type TaskViewer } from './viewer';
 
 /**
  * The pull requests of the task's learnings, for those who see learnings (`see_runs`) and read the
  * task; everyone else sees none, as they see no learnings.
  */
-export const learningPullRequestsFor = (row: BoardTaskRow, viewer: BoardViewer) =>
+export const learningPullRequestsFor = (row: BoardTaskRow, viewer: TaskViewer) =>
   seesTechnical(viewer) && readsTask(viewer, row) ? row.learningPullRequests : [];
 
 /**

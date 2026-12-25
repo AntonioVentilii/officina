@@ -673,9 +673,12 @@ describe.skipIf(!url)('connector for Claude', () => {
       via: { id: grant.id, label: 'via Claude', client: 'Claude', connection: grant.connection }
     };
     expect((await task()).proposal).toEqual(waiting);
+    const shown = async () => (await tool(token, 'show_task', { number: 1 })).content[0]!.text;
+    expect(await shown()).toContain('Your approval is already proposed');
 
     // Discarded on the board, it no longer waits; proposed again, it waits again.
     expect((await act({ type: 'discard_proposal' })).status).toBe(200);
+    expect(await shown()).not.toContain('already proposed');
     expect((await task()).proposal).toBeNull();
     expect((await act({ type: 'discard_proposal' })).status).toBe(409);
     await tool(token, 'review', { number: 1, decision: 'approve' });
