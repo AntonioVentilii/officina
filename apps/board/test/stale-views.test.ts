@@ -71,6 +71,7 @@ test('reading the session again keeps the project on screen, whatever another ta
 test('the plan follows a new version, unless an older one was picked', async () => {
   const spec = (version: number) => ({
     version,
+    split: false,
     body: `Plan ${version}`,
     author: 'Spec writer',
     at: '2026-01-01T00:00:00Z'
