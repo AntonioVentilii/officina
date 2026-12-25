@@ -158,6 +158,24 @@ describe.skipIf(!url)('what a build round has to address', () => {
     ]);
   });
 
+  test("the interview's answers are none of the build's, when the plan is sent back before any approval", async () => {
+    const seeded = await resetAndSeed(pool);
+    const { task } = await createTask(pool, {
+      projectId: seeded.projectId,
+      title: 'Settings',
+      requesterId: seeded.ownerId
+    });
+    const blocked = { question: 'Which page?', askedOf: { role: 'owner' } };
+    const interviewer = { kind: 'agent', role: 'interviewer', version: 1 } as const;
+    for (const [actor, type, payload] of [
+      [interviewer, 'blocked', { blocked }],
+      [seeded.owner, 'unblocked', { answer: 'Settings.' }],
+      [seeded.owner, 'stage_changed', { from: 'spec_review', to: 'speccing' }]
+    ] as const)
+      await appendTaskEvent(pool, { taskId: task.id, actor, type, payload });
+    expect(await answersToBuild(pool, task.id, 'plan')).toEqual([]);
+  });
+
   test('a task reads its own answers alone, however far back it asks for them', async () => {
     const seeded = await resetAndSeed(pool);
     const taskId = await createTaskInVerifying(pool, seeded);
