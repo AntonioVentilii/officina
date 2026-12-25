@@ -160,7 +160,7 @@ export const peopleView = (
       ? { by: 'person' as const, reason: byPerson, who: developers }
       : { by: 'agent' as const, reason: null, who: [] },
     merge: {
-      by: mergedBy(row.approvalPlans.verifying, config.ok ? config.config : null),
+      by: mergedBy(row, config.ok ? config.config : null),
       who: facts.members.filter((member) => can(member, 'merge')).map((member) => name(member.id))
     }
   };

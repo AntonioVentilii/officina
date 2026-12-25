@@ -15,6 +15,10 @@ const lastWord = (task: string): string =>
 export const mergeIsHeld = (task: string): string =>
   `coalesce((select word.type = 'merge_held' ${lastWord(task)}), false)`;
 
+/** Whether that word is to leave it to a person. */
+export const mergeIsLeftToPeople = (task: string): string =>
+  `coalesce((select word.type = 'awaiting_merge' ${lastWord(task)}), false)`;
+
 export interface MergeWord {
   readonly type: string;
   /** The head a merge is held for. */
