@@ -80,10 +80,38 @@ const waivedWhenPassed = (
   return passed?.type === 'approval_recorded' ? passed.waived : null;
 };
 
+/** One line of a gate: who may meet a requirement, and which of them approved. */
+interface RequirementView {
+  readonly label: string;
+  readonly who: readonly { readonly id: string; readonly approved: boolean }[];
+  readonly waived: boolean;
+}
+
+/**
+ * The lines of a gate already passed. Its requirements are read from the task as it is now, and the
+ * lane, a guard or a role may have changed since: one nobody met is not asked any more, and whoever
+ * approved without meeting one of today's is still named.
+ */
+const asPassed = (
+  lines: readonly RequirementView[],
+  approved: ReadonlySet<string>
+): RequirementView[] => {
+  const met = lines.filter(({ waived, who }) => waived || who.some((person) => person.approved));
+  const named = new Set(met.flatMap(({ who }) => who.map(({ id }) => id)));
+  const others = [...approved].filter((id) => !named.has(id));
+  return others.length
+    ? [
+        ...met,
+        { label: 'approved by', who: others.map((id) => ({ id, approved: true })), waived: false }
+      ]
+    : met;
+};
+
 /**
  * The people of a task: who asked for it, who the approval policy expects at each gate (the
  * lane's policy plus what the chooser added, and the maintainer floor) with who already approved,
- * whom the chooser asked to check, and who merges. A gate already passed shows what it waived then.
+ * whom the chooser asked to check, and who merges. A gate already passed shows who approved it and
+ * what it waived then.
  * The requester approves only where a requirement names them, or where the project lets them meet
  * their own gates.
  */
@@ -116,24 +144,28 @@ export const peopleView = (
         const skipped = skippedGate(row, gate);
         // Nobody was asked to check a skipped result, so it names no approvers.
         const shown = skipped ? [] : shownRequirements(policy, row.userVisible, isWaived);
+        const lines = shown.map((requirement): RequirementView => {
+          const waived = isWaived(requirement);
+          const eligible = waived ? [] : eligibleMembers(requirement, context);
+          return {
+            label: describeRequirement(requirement),
+            who: eligible.map(({ id }) => ({ id, approved: approved.has(id) })),
+            waived
+          };
+        });
         return {
           gate,
           does,
           current: row.stage === gate,
           skipped,
-          requirements: shown.map((requirement) => {
-            const waived = isWaived(requirement);
-            const eligible = waived ? [] : eligibleMembers(requirement, context);
-            return {
-              label: describeRequirement(requirement),
+          requirements: (waivedThen && !skipped ? asPassed(lines, approved) : lines).map(
+            ({ label, who, waived }) => ({
+              label,
               // Each person says whether they approved: a name alone could be two members.
-              who: eligible.map((member) => ({
-                name: name(member.id),
-                approved: approved.has(member.id)
-              })),
+              who: who.map((person) => ({ name: name(person.id), approved: person.approved })),
               waived
-            };
-          }),
+            })
+          ),
           asked: (row.approvalPlans[gate]?.verifiers ?? []).map((verifier) =>
             name(verifier.memberId)
           )

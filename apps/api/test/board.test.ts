@@ -656,6 +656,22 @@ describe.skipIf(!url)('board api', () => {
     ]);
   });
 
+  test('a gate already passed names who approved it, whatever they or the task are now', async () => {
+    const cookie = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
+    await createReadyTask(pool, seeded, 'Rename settings', ['src/routes/+page.svelte']);
+    await pool.query("update project_roles set role = 'contributor' where member_id = $1", [
+      seeded.ownerId
+    ]);
+    const task = await json<TaskAnswer>(
+      await call(cookie, `/api/projects/${seeded.projectId}/tasks/1`)
+    );
+    expect(task.people.gates[0]?.requirements).toEqual([
+      { label: 'approved by', who: [{ name: 'Antonio', approved: true }], waived: false }
+    ]);
+    // The result's gate is still ahead: it says what is asked today.
+    expect(task.people.gates[1]?.requirements.map(({ label }) => label)).toContain('an owner');
+  });
+
   test('a gate already passed shows what it waived then, not who joined since', async () => {
     const owner = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
     // The copy lane asks for a product approver on the plan; nobody holds the domain yet.
