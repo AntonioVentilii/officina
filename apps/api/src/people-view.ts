@@ -67,7 +67,8 @@ const skippedGate = (
 ): string | null => {
   if (gate !== 'verifying') return null;
   if (row.mergedEarly) return MERGED_EARLY_GATE;
-  if (!isPast(row, gate)) return null;
+  // Let through once, it may have come back on the same commit and been checked by people since.
+  if (!row.autoVerified || !isPast(row, gate)) return null;
   // Of this head only: one that a fix round replaced says nothing about the next.
   const subject = gateSubject(row, gate);
   return events
