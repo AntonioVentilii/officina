@@ -18,3 +18,13 @@ export const goto = async (address: string) => {
   visited.push(address);
   page.url = new URL(address, page.url);
 };
+
+type Navigation = { readonly from: { readonly params: Record<string, string> } | null };
+let arrived = (_: Navigation) => {};
+
+/** SvelteKit's `afterNavigate`: `leftTask` runs what the page on screen asked for. */
+export const afterNavigate = (run: (navigation: Navigation) => void) => void (arrived = run);
+
+/** Tells the page on screen that the person came to it from a task. */
+export const leftTask = (number: number) =>
+  arrived({ from: { params: { number: String(number) } } });

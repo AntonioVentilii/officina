@@ -1,5 +1,13 @@
 <script lang="ts">
+  import { afterNavigate } from '$app/navigation';
   import BoardView from '#lib/components/BoardView.svelte';
+  import { focusAfterDrawer } from '#lib/drawer.ts';
+
+  // The board is drawn again each time a task is left, by its button, by Escape or by the browser's
+  // Back, so the focus is found there again, and brings the task's card back into view.
+  afterNavigate(({ from }) => {
+    if (from?.params?.number) focusAfterDrawer(document, Number(from.params.number))?.focus();
+  });
 </script>
 
 <BoardView />

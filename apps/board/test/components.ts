@@ -25,7 +25,7 @@ plugin({
       loader: 'object'
     }));
     build.module('$app/navigation', async () => ({
-      exports: { goto: (await app()).goto },
+      exports: { goto: (await app()).goto, afterNavigate: (await app()).afterNavigate },
       loader: 'object'
     }));
     build.onResolve({ filter: /\?raw$/ }, ({ path, importer }) => ({

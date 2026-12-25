@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { browser, drawn, mountComponent } from './components';
 import { proposedLearning, signedIn, taskDetail } from './fixtures';
 import { serve, type SentRequest } from './served';
+import { BOARD_HEADING_ID } from '../src/lib/drawer';
 import type { ConnectedApp } from '../src/lib/types';
 
 const { default: CommentForm } = await import('../src/lib/components/CommentForm.svelte');
@@ -16,6 +17,7 @@ const { default: TaskOverview } = await import('../src/lib/components/TaskOvervi
 const { default: Connect } = await import('../src/routes/connect/+page.svelte');
 const { default: Inbox } = await import('../src/routes/inbox/+page.svelte');
 const { default: Learnings } = await import('../src/routes/learnings/+page.svelte');
+const { default: BoardPage } = await import('../src/routes/+page.svelte');
 const { default: SignIn } = await import('../src/routes/signin/+page.svelte');
 const { board } = await import('../src/lib/state/board.svelte.ts');
 const { session } = await import('../src/lib/state/session.svelte.ts');
@@ -294,6 +296,15 @@ describe('the focus', () => {
     await view.close();
     opener.remove();
   });
+});
+
+test('goes back to the board from a task, however the task was left', async () => {
+  const { leftTask } = await import('./app.svelte.ts');
+  const view = await mountComponent(BoardPage, {});
+  expect(document.activeElement).toBe(document.body);
+  leftTask(7);
+  expect(document.activeElement?.id).toBe(BOARD_HEADING_ID);
+  await view.close();
 });
 
 describe('a button hidden while its action is at work', () => {

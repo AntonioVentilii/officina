@@ -4,7 +4,7 @@
   import { goto } from '$app/navigation';
   import { ApiError, get } from '#lib/api.ts';
   import { coalesce } from '#lib/coalesce.ts';
-  import { closesDrawer, focusAfterDrawer } from '#lib/drawer.ts';
+  import { closesDrawer } from '#lib/drawer.ts';
   import { inertAround } from '#lib/inert.ts';
   import { keepFocus } from '#lib/keep-focus.ts';
   import { latestOnly } from '#lib/latest.ts';
@@ -80,12 +80,7 @@
     });
   });
 
-  // The board is drawn again on the way back, so focus is found there again, not kept from before.
-  const close = () => {
-    // The page's own number ends with the page.
-    const left = number;
-    void goto('/', { reset: false }).then(() => focusAfterDrawer(document, left)?.focus());
-  };
+  const close = () => void goto('/', { reset: false });
 
   let layer: HTMLDivElement | undefined = $state();
   let dialog: HTMLDivElement | undefined = $state();
