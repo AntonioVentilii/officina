@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 import { ENGINE } from '@officina/core';
 import { Pool } from 'pg';
 import { applyCommand, buildLinksOf, inTransaction, setTaskLinks } from '../src';
+import { backendPid, untilWaitingOn } from './locks';
 import { applyOrThrow, createReadyTask, resetAndSeed, type Seeded } from './seed';
 
 const url = process.env.TEST_DATABASE_URL;
@@ -45,6 +46,26 @@ describe.skipIf(!url)('task links', () => {
           order by t.number, w.number`
       )
     ).rows;
+
+  test('a link to a sibling that is starting waits for it, then lands', async () => {
+    const parent = await createReadyTask(pool, seeded, 'Settings', ['src/a.ts']);
+    const starting = await createReadyTask(pool, seeded, 'Title', ['src/b.ts']);
+    const task = await createReadyTask(pool, seeded, 'Copy', ['src/c.ts']);
+    const start = await pool.connect();
+    try {
+      // The locks a dispatch or a claim takes, in its order: the task, then its parent.
+      const lock = 'select 1 from tasks where id = $1 for update';
+      await start.query('begin');
+      await start.query(lock, [starting.id]);
+      const linking = link(task.id, parent.id, [starting.id]);
+      await untilWaitingOn(pool, await backendPid(start));
+      await start.query(lock, [parent.id]);
+      await start.query('commit');
+      expect(await linking).toEqual({ changed: true, problem: null });
+    } finally {
+      start.release(true);
+    }
+  });
 
   test('links replace the earlier ones, and the same links set twice record one event', async () => {
     const parent = await createReadyTask(pool, seeded, 'Settings', ['src/a.ts']);
