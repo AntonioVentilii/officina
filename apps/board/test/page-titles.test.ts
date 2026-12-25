@@ -13,6 +13,7 @@ const { default: Learnings } = await import('../src/routes/learnings/+page.svelt
 const { default: Members } = await import('../src/routes/members/+page.svelte');
 const { default: Connect } = await import('../src/routes/connect/+page.svelte');
 const { default: SignIn } = await import('../src/routes/signin/+page.svelte');
+const { default: NotLoaded } = await import('../src/routes/+error.svelte');
 const { session } = await import('../src/lib/state/session.svelte.ts');
 
 let server: ReturnType<typeof serve>;
@@ -28,6 +29,7 @@ afterEach(() => {
   session.me = null;
   session.projectId = null;
   page.params = {};
+  page.status = 200;
 });
 
 const PAGES = [
@@ -47,6 +49,22 @@ for (const { Page, title } of PAGES)
     expect(browser.document.title).toBe(title);
     await view.close();
   });
+
+test.each([
+  { status: 500, title: 'Not loaded', says: 'Officina did not answer', offers: 'Try again' },
+  { status: 404, title: 'Not found', says: 'no page at this address', offers: 'Back to the board' }
+])(
+  'a page that answers $status says why and what to do',
+  async ({ status, title, says, offers }) => {
+    server = serve(() => ({}));
+    page.status = status;
+    const view = await mountComponent(NotLoaded, {});
+    expect(browser.document.title).toBe(`${title} · Officina`);
+    expect(view.page.textContent).toContain(says);
+    expect(view.page.querySelector('.btn')?.textContent).toBe(offers);
+    await view.close();
+  }
+);
 
 test("a task's tab reads its number until its title has loaded", async () => {
   page.params = { number: '5' };
