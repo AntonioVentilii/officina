@@ -10,7 +10,7 @@ export type BoardEvent =
       readonly number: number;
       readonly runId: string;
     }
-  /** Something about the project's members changed, such as a name, which every view may show. */
+  /** Something every view may show changed: a member, such as their name, or the project's config. */
   | { readonly kind: 'members'; readonly projectId: string };
 
 export interface RealtimeHub {

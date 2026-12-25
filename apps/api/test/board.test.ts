@@ -13,8 +13,10 @@ import {
   recordRunModel,
   renameMember,
   specShapeFor,
-  startRun
+  startRun,
+  updateProjectConfig
 } from '@officina/db';
+import { CONFIG_YAML } from '../../../packages/core/test/fixtures';
 import { ENGINE, handoffCommand, parseProjectConfig } from '@officina/core';
 import { Pool } from 'pg';
 import {
@@ -2587,6 +2589,18 @@ describe.skipIf(!url)('board api', () => {
     try {
       await openRequest();
       expect(await next.event).toEqual({ kind: 'task', projectId: seeded.projectId, number: 1 });
+    } finally {
+      next.unsubscribe();
+      await hub.close();
+    }
+  });
+
+  test("a project's new config reaches the boards open on it", async () => {
+    const hub = await startRealtime({ connectionString: url!, pool, log: () => {} });
+    const next = nextEvent(hub);
+    try {
+      await updateProjectConfig(pool, seeded.projectId, Bun.YAML.parse(CONFIG_YAML));
+      expect(await next.event).toEqual({ kind: 'members', projectId: seeded.projectId });
     } finally {
       next.unsubscribe();
       await hub.close();
