@@ -378,8 +378,13 @@ describe('a button that goes off while its request is sent', () => {
       new Promise((resolve) => {
         refuse = () => resolve(Response.json({ error: 'try again' }, { status: 503 }));
       });
-    await press(view, words);
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    const button = view.find('button', words);
+    button.focus();
+    button.click();
+    // Before it is drawn switched off: after that jsdom no longer lets the focus be taken.
+    button.blur();
+    await drawn();
+    expect(document.activeElement).toBe(document.body);
     refuse();
     await drawn();
     await drawn();
