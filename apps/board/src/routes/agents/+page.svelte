@@ -27,7 +27,7 @@
 
   <div class="roster">
     {#each board.agents as agent (agent.role)}
-      <div class="agent" class:running={agent.running}>
+      <div class="agent">
         <AgentAvatar role={agent.role} label={agent.label} running={agent.running} size={40} />
         <div class="info">
           <strong>{agent.label}</strong>

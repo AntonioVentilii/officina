@@ -28,7 +28,7 @@
     <button class="btn ghost icon" onclick={onclose} aria-label="Close"><X size={17} /></button>
   </div>
   <h1 id="task-{task.number}-title">{task.title}</h1>
-  <div class="track"><StageTrack stage={task.stage} working={task.running.length > 0} /></div>
+  <div><StageTrack stage={task.stage} working={task.running.length > 0} /></div>
 </header>
 
 <style>

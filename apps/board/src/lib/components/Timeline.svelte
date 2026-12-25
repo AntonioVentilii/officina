@@ -38,7 +38,7 @@
         </div>
       </li>
     {:else}
-      <li class="event">
+      <li>
         <span class="rail">
           {#if item.event.actorKind === 'agent'}
             <AgentAvatar role={item.event.actorRole ?? ''} label={item.event.actor} size={20} />
