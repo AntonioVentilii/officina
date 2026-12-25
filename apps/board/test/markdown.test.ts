@@ -24,6 +24,14 @@ describe('renderMarkdown', () => {
     expect([...items].map((item) => item.textContent)).toEqual(['☑ first', '☐ second']);
   });
 
+  test('a line a person typed stays a line, and one an agent wrapped is joined to the next', () => {
+    const source = 'Where: the settings page\nIt says now: "Settings"';
+    const typed = window.document.createElement('div');
+    typed.innerHTML = renderMarkdown(source, { typed: true });
+    expect(typed.querySelectorAll('br')).toHaveLength(1);
+    expect(rendered(source).querySelectorAll('br')).toHaveLength(0);
+  });
+
   test('ordinary Markdown keeps its headings, lists, https links and code', () => {
     const holder = rendered(
       [

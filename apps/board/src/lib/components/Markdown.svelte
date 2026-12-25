@@ -3,12 +3,14 @@
 
   interface Props {
     source: string;
+    /** Typed by a person, so its line breaks stay. */
+    typed?: boolean;
   }
 
-  let { source }: Props = $props();
+  let { source, typed = false }: Props = $props();
 
   // Agent-written text is data: rendered, then sanitized, and links open outside the board.
-  const html = $derived(renderMarkdown(source));
+  const html = $derived(renderMarkdown(source, { typed }));
 
   const external = (node: HTMLElement) => {
     const apply = () => {

@@ -34,7 +34,7 @@
               >{ago(item.at, clock.now)}</time
             >
           </div>
-          <Markdown source={item.comment.body} />
+          <Markdown source={item.comment.body} typed={item.comment.authorKind === 'member'} />
         </div>
       </li>
     {:else}
@@ -60,7 +60,7 @@
           {#each item.details as extra, index (index)}
             <details class="more">
               <summary>Details</summary>
-              <Markdown source={extra} />
+              <Markdown source={extra} typed={item.event.actorKind === 'member'} />
             </details>
           {/each}
         </div>

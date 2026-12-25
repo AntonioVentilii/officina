@@ -36,7 +36,7 @@
           >{ago(task.request.at, clock.now)}</time
         >
       </div>
-      <Markdown source={task.request.body} />
+      <Markdown source={task.request.body} typed />
     </div>
   </section>
 {/if}
