@@ -522,7 +522,7 @@ const questionWait = (
 ): WaitingOn => {
   const who = askedOfLabel(blocked.askedOf, names);
   const label = row.mergedEarly
-    ? `Merged on GitHub before verification: ${who} decides`
+    ? `Merged on GitHub without verification: ${who} decides`
     : blocked.handoff?.needs.length
       ? `Agents cannot go on: needs ${handoffWait(blocked, names)}`
       : `A question for ${who}`;

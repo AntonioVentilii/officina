@@ -1079,7 +1079,7 @@ describe.skipIf(!url)('api', () => {
       );
       expect(seen.waitingOn).toEqual({
         kind: 'people',
-        label: 'Merged on GitHub before verification: a maintainer decides',
+        label: 'Merged on GitHub without verification: a maintainer decides',
         me: true
       });
       expect(seen.actions).toContain('close_merged');

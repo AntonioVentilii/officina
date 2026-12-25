@@ -194,7 +194,7 @@
       <div>
         <div class="kicker caps">
           {task.paused ? 'Paused. ' : ''}{task.mergedEarly
-            ? 'Merged on GitHub before verification'
+            ? 'Merged on GitHub without verification'
             : task.blocked.needs.length
               ? `Agents cannot go on: for ${task.blocked.askedOf}`
               : `A question for ${task.blocked.askedOf}`}

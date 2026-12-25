@@ -917,7 +917,7 @@ describe.skipIf(!url)('connector for Claude', () => {
 
     const shown = (await tool(token, 'show_task', { number: 1 })).content[0]!.text;
     expect(shown).toContain(
-      'Now: Merged on GitHub before verification: a maintainer decides (your turn).\nPull request #42 was merged on GitHub by @octo-owner at 2026-11-20 12:35 UTC, before people verified it (the task was at verifying).'
+      'Now: Merged on GitHub without verification: a maintainer decides (your turn).\nPull request #42 was merged on GitHub by @octo-owner at 2026-11-20 12:35 UTC, before people verified it (the task was at verifying).'
     );
     expect(shown).toContain('close it as done with a reason, on the board');
     expect(shown).not.toContain('answer the open question');
