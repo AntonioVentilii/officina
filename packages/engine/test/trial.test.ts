@@ -147,6 +147,53 @@ describe('a trial build', () => {
     ]);
   });
 
+  test('reports what it knows when GitHub or the session cannot be read any more', async () => {
+    const script = () => [toolUse(pushed), idle('end_turn')];
+    const run = async (agents: ReturnType<typeof createFakePort>) => {
+      let read = 0;
+      const revoked: string[] = [];
+      const port = gitHubWith({
+        refSnapshot: async () => {
+          if (read++) throw new Error('GitHub is down');
+          return { branches: { main: 'aaa' }, tags: {} };
+        },
+        runToken: async () => 'ghs_run',
+        revokeToken: async (token) => void revoked.push(token)
+      });
+      const report = await runTrialBuild({ github: port, agents }, await trial());
+      expect(revoked).toEqual(['ghs_run']);
+      return report;
+    };
+    const unread = 'the refs could not be read once the trial ended: check what moved';
+
+    const ended = await run({
+      ...createFakePort(script),
+      sessionThreads: async () => {
+        throw new Error('overloaded');
+      }
+    });
+    expect(ended).toMatchObject({ outcome: { kind: 'result' }, measure: null, tokenRevoked: true });
+    expect(ended.problems).toEqual([
+      unread,
+      'the session was not measured (overloaded): run trial-measure --session sesn_1'
+    ]);
+
+    const agents = createFakePort(() => []);
+    const broken = await run({
+      ...agents,
+      send: async (sessionId, events) => {
+        if (events.some((event) => event.type === 'user.message')) throw new Error('refused');
+        await agents.send(sessionId, events);
+      }
+    });
+    expect(broken.outcome).toEqual({
+      kind: 'failed',
+      reason: 'the session could not be followed: refused'
+    });
+    expect(broken.problems).toEqual([unread]);
+    expect(agents.log).toContain('send sesn_1 user.interrupt');
+  });
+
   test('refuses a branch an earlier attempt already pushed, before writing or spending anything', async () => {
     const agents = createFakePort(() => []);
     const port = gitHubWith({
