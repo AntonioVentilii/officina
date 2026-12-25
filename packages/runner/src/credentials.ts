@@ -1,6 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { oidcFederationProvider } from '@anthropic-ai/sdk/lib/credentials/oidc-federation';
-import { TokenCache } from '@anthropic-ai/sdk/lib/credentials/token-cache';
 import { mintFlyIdentityToken } from './fly-oidc';
 
 export interface FederationSettings {
@@ -42,8 +41,10 @@ const ANTHROPIC_BASE_URL = 'https://api.anthropic.com';
 const CLIENT_OPTIONS = { maxRetries: 2, timeout: 120_000 } as const;
 
 /**
- * A federated client: the SDK swaps a fresh Fly identity token for a short-lived access token,
- * caches it, and refreshes it before it expires by minting another identity token.
+ * A federated client: the SDK swaps a fresh Fly identity token for a short-lived access token, caches
+ * it, and gets another before it expires or once Anthropic refuses it. `onRefreshError` hears of an
+ * exchange that failed. The keys the SDK would otherwise read from the environment are left out, since
+ * it would prefer them.
  */
 export const createFederatedClient = (
   federation: FederationSettings,
@@ -58,9 +59,17 @@ export const createFederatedClient = (
     baseURL: ANTHROPIC_BASE_URL,
     fetch
   });
-  const cache = new TokenCache(exchange, onRefreshError);
   return new Anthropic({
-    credentials: async () => ({ token: await cache.getToken(), expiresAt: null }),
+    apiKey: null,
+    authToken: null,
+    credentials: async (options) => {
+      try {
+        return await exchange(options);
+      } catch (error) {
+        onRefreshError(error);
+        throw error;
+      }
+    },
     ...CLIENT_OPTIONS
   });
 };

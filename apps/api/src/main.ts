@@ -89,7 +89,7 @@ const githubAccounts =
 
 const agents = anthropicAuth
   ? createAgentsPort(anthropicAuth, (error) =>
-      log('anthropic credentials refresh failed, keeping cached token', {
+      log('anthropic credentials refresh failed', {
         error: (error as Error).message
       })
     )
