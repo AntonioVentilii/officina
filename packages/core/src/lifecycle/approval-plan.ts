@@ -12,7 +12,7 @@ export const MERGE_MODES = ['person', 'auto'] as const;
 export type MergeMode = (typeof MERGE_MODES)[number];
 
 /**
- * Who builds an approved spec: the build agent, or a person with the technical role who claims it,
+ * Who builds an approved spec: the build agent, or a person who may `build` and claims it,
  * when the work is too big or too risky for agents. The chooser decides at spec review.
  */
 export const BUILD_MODES = ['agent', 'person'] as const;
