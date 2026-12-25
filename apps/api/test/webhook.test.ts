@@ -969,8 +969,6 @@ describe.skipIf(!url)('api', () => {
     };
     const reads: number[] = [];
     const github: PullRequestReader = {
-      fileContent: async () => null,
-      cancelAutoMerge: async () => {},
       pullRequest: async ({ pullRequest }) => {
         reads.push(pullRequest);
         const pr = states[pullRequest]!;
@@ -1043,8 +1041,6 @@ describe.skipIf(!url)('api', () => {
       const taskId = await reviewingWithPullRequest();
       const reads: number[] = [];
       const github: PullRequestReader = {
-        fileContent: async () => null,
-        cancelAutoMerge: async () => {},
         pullRequest: async ({ pullRequest }) => {
           reads.push(pullRequest);
           return {
@@ -1151,8 +1147,6 @@ describe.skipIf(!url)('api', () => {
       seeded.projectId
     ]);
     const github: PullRequestReader = {
-      fileContent: async () => null,
-      cancelAutoMerge: async () => {},
       pullRequest: async () => ({
         node_id: 'PR',
         head: { sha: 'abc' },

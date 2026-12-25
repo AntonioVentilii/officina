@@ -7,6 +7,7 @@ import {
 } from '@officina/db';
 import { GitHubError, type GitHubClient, type RepoRef } from '@officina/github';
 import type { Pool } from 'pg';
+import { basename } from 'node:path';
 
 /** The spec file a task's branch adds, found by the project's spec directory. */
 export const specPathIn = (
@@ -132,9 +133,9 @@ const commitStatus = async (
     branch: input.branch,
     text: input.text,
     sha: input.sha,
-    message: `docs(spec): mark ${input.path.split('/').pop()!.replace(/\.md$/, '')} ${input.status}`
+    message: `docs(spec): mark ${basename(input.path, '.md')} ${input.status}`
   });
-  if (!written?.commitSha) return { commitSha: null };
+  if (!written.commitSha) return { commitSha: null };
   return written.parentSha === input.expected
     ? { commitSha: written.commitSha }
     : { commitSha: null, unverified: written.commitSha };
@@ -168,17 +169,20 @@ const writeSpecStatus = async (
   if (!path) return 'no_spec';
   const file = await github.readFile({ ...input.ref, path, branch: input.branch });
   if (!file) return 'no_spec';
-  const text = withStatus(file.text, input.status);
+  const { status } = input;
+  const text = withStatus(file.text, status);
+  if (text === file.text) {
+    await recordSpecStatus(pool, input.taskId, { status, path, commitSha: null });
+    return 'unchanged';
+  }
   // The commit is recorded so a review of it counts as a review of the task's head: it only
   // changes the spec's status line on top of the work that was reviewed.
   await recordSpecStatus(pool, input.taskId, {
-    status: input.status,
+    status,
     path,
-    ...(text === file.text
-      ? { commitSha: null }
-      : await commitStatus(github, { ...input, path, text, sha: file.sha, expected }))
+    ...(await commitStatus(github, { ...input, path, text, sha: file.sha, expected }))
   });
-  return text === file.text ? 'unchanged' : 'updated';
+  return 'updated';
 };
 
 /**

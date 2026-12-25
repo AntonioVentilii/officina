@@ -80,7 +80,7 @@ export const seedReviewing = async (demo: Demo) => {
   await reviewing.spec();
   await reviewing.approve([demo.giulia, demo.owner]);
   await reviewing.build();
-  await reviewing.review(true);
+  await reviewing.reviewRunning();
 };
 
 export const seedBuilding = async (demo: Demo) => {
@@ -93,7 +93,7 @@ export const seedBuilding = async (demo: Demo) => {
   await building.accept();
   await building.spec();
   await building.approve([demo.owner]);
-  await building.build(true);
+  await building.buildRunning();
 };
 
 export const seedBlocked = async (demo: Demo) => {
@@ -149,7 +149,7 @@ export const seedSpecReview = async (demo: Demo) => {
     paths: [UI]
   });
   await specReview.accept();
-  await specReview.spec(false, false);
+  await specReview.specUnplanned();
 };
 
 export const seedRed = async (demo: Demo) => {
@@ -171,7 +171,7 @@ export const seedSpeccing = async (demo: Demo) => {
     paths: [UI]
   });
   await speccing.accept();
-  await speccing.spec(true);
+  await speccing.specRunning();
 };
 
 export const seedUnread = async (demo: Demo) => {

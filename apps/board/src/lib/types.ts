@@ -83,7 +83,7 @@ export interface Project {
 export type Look = 'fucina' | 'modernista' | 'tecnica';
 
 export interface Me {
-  readonly member: { readonly id: string; readonly name: string; readonly email: string };
+  readonly member: { readonly id: string; readonly name: string };
   readonly projects: readonly Project[];
   readonly github: { readonly login: string } | null;
   readonly githubAvailable: boolean;
@@ -135,9 +135,7 @@ export interface Card {
   readonly forcedModel: ModelTierOption | null;
   readonly running: readonly RunningAgent[];
   readonly fixRounds: number;
-  readonly specVersion: number;
   readonly createdAt: string;
-  readonly updatedAt: string;
   readonly stageSince: string;
   /** The result skipped people's check (a low-risk change); GitHub's rules merge it. */
   readonly autoVerified: boolean;

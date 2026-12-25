@@ -35,7 +35,6 @@ export interface BoardTaskRow {
   readonly costCents: number;
   readonly runningRoles: readonly string[];
   readonly createdAt: Date;
-  readonly updatedAt: Date;
   readonly stageSince: Date;
   /** The latest way into merging skipped people's verification. */
   readonly autoVerified: boolean;
@@ -63,7 +62,7 @@ const BOARD_COLUMNS = `
      where r.task_id = t.id and r.status ${RUN_IS_ACTIVE}),
     '{}'
   ) as "runningRoles",
-  t.created_at as "createdAt", t.updated_at as "updatedAt",
+  t.created_at as "createdAt",
   coalesce(
     (select max(e.created_at) from task_events e where e.task_id = t.id and e.type = 'stage_changed'),
     t.created_at
@@ -179,7 +178,6 @@ export interface RunRow {
   readonly startedAt: Date | null;
   readonly finishedAt: Date | null;
   readonly createdAt: Date;
-  readonly eventCount: number;
 }
 
 const RUN_COLUMNS = `
@@ -192,8 +190,7 @@ const RUN_COLUMNS = `
     'input', r.input_tokens, 'output', r.output_tokens,
     'cacheRead', r.cache_read_tokens, 'cacheWrite', r.cache_write_tokens
   ) end as tokens,
-  r.started_at as "startedAt", r.finished_at as "finishedAt", r.created_at as "createdAt",
-  (select count(*) from run_events e where e.run_id = r.id)::int as "eventCount"`;
+  r.started_at as "startedAt", r.finished_at as "finishedAt", r.created_at as "createdAt"`;
 
 export const listTaskRuns = async (db: Queryable, taskId: string): Promise<RunRow[]> =>
   (

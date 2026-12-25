@@ -33,7 +33,7 @@ export interface Run {
   readonly label: string;
   readonly agentVersion: number;
   readonly stage: string;
-  readonly status: 'running' | 'succeeded' | 'failed' | 'cancelled';
+  readonly status: 'running' | 'succeeded' | 'failed';
   /** The model the session ran at, its effort and why; null for runs from before the choice. */
   readonly model: { readonly id: string; readonly effort: string; readonly reason: string } | null;
   readonly costCents: number | null;
@@ -41,9 +41,7 @@ export interface Run {
   readonly tokens: RunTokens | null;
   readonly startedAt: string | null;
   readonly finishedAt: string | null;
-  readonly eventCount: number;
   readonly consoleUrl: string | null;
-  readonly result: unknown;
 }
 
 export type LogEntry = { readonly id: string; readonly at: string } & (

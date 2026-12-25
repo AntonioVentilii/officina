@@ -56,7 +56,8 @@ export const SPEC_BODY_MAX = 40_000;
 
 /**
  * What the approval chooser's checklist for verification may hold: its items and the rows of its
- * before/after table. Posted together as one comment, they stay under GitHub's limit at these sizes.
+ * before/after table. The largest checklist, checked at length, still fits one GitHub comment; the
+ * table is left out of it when both do not.
  */
 export const CHECKLIST_LIMITS = {
   /** How many items, and how long each. */

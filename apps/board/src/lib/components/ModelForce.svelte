@@ -15,7 +15,6 @@
   /** The select's value for "no tier forced": the engine's rule picks for each step. */
   const BY_RULE = '';
 
-  const forces = $derived(task.actions.includes('force_model'));
   let sending = $state(false);
 
   const choose = async (tier: string) => {
@@ -42,7 +41,7 @@
 
 <div class="model">
   <label for="task-{task.number}-model">Model</label>
-  {#if forces}
+  {#if task.actions.includes('force_model')}
     <select
       id="task-{task.number}-model"
       class="field"

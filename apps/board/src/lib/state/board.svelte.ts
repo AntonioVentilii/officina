@@ -56,7 +56,6 @@ class Board {
     const projectId = this.#projectId;
     if (!projectId) return false;
     const newer = this.#latest();
-    const stale = () => newer() || projectId !== this.#projectId;
     // Runs, learnings and members are for maintainers and owners; the API refuses them to anyone else.
     const technical = session.technical;
     try {
@@ -77,7 +76,7 @@ class Board {
           : { members: [] },
         get<{ notifications: Notice[] }>(`/api/projects/${projectId}/notifications`)
       ]);
-      if (stale()) return false;
+      if (newer()) return false;
       this.tasks = board.tasks;
       this.roleLabels = board.roleLabels;
       this.runs = runs.runs;
@@ -90,7 +89,7 @@ class Board {
       this.loaded = true;
       return true;
     } catch (error) {
-      if (stale()) return false;
+      if (newer()) return false;
       // An expired session sends the person to sign in; anything else is shown with a retry.
       if (error instanceof ApiError && error.status === 401) session.status = 'signed-out';
       else this.error = (error as Error).message;
@@ -107,10 +106,6 @@ class Board {
   /** An agent role's name as the API gives it, or the role itself until the board has loaded. */
   roleLabel(role: string): string {
     return this.roleLabels[role] ?? role;
-  }
-
-  get projectId() {
-    return this.#projectId ?? session.projectId;
   }
 }
 

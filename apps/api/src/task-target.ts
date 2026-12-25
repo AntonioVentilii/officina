@@ -24,8 +24,7 @@ export const resolveTarget = async (pool: Pool, target: Target) => {
         : 'the project has no owner'
     );
   }
-  const actor: Actor = { kind: 'member', memberId };
-  return { projectId, memberId, actor };
+  return { projectId, memberId };
 };
 
 /** A person acting on one project, already identified (by a session, or by the CLI's --as). */

@@ -68,7 +68,6 @@
   :global([data-look='tecnica']) .looks {
     padding: 0 20px;
     font-family: var(--font-num);
-    font-size: 11px;
     font-stretch: normal;
   }
 

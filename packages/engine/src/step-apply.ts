@@ -185,10 +185,8 @@ const mirrorToGitHub = async (
   output: AgentOutput<RunnerRole>,
   task: Task
 ): Promise<number | null> => {
-  const { context } = step;
   const linked = await pullRequestAfter(step, output, task.stage);
-  const pullRequest = context.pullRequest;
-  if (step.role === 'chooser' && pullRequest !== null) {
+  if (step.role === 'chooser' && linked !== null) {
     await afterApplied(step, 'officina.checklist_failed', () =>
       syncChecklistComment(step.deps.pool, step.deps.github, {
         taskId: step.taskId,

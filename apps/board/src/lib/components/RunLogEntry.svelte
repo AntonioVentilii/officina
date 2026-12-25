@@ -116,10 +116,6 @@
     color: var(--text);
   }
 
-  .message :global(.md) {
-    font-size: 14px;
-  }
-
   .thinking {
     font-size: 12.5px;
     font-style: italic;

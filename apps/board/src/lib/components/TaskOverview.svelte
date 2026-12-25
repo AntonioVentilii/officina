@@ -59,12 +59,11 @@
   </section>
 {/if}
 
-{#if task.checklist?.checklist?.length && (task.stage === 'verifying' || session.technical)}
+{#if task.checklist?.checklist.length && (task.stage === 'verifying' || session.technical)}
   <section>
     <h3 class="caps">What to check</h3>
     <Checklist
       view={task.checklist}
-      beforeAfter={task.checklist.beforeAfter ?? []}
       path="/api/projects/{session.projectId}/tasks/{task.number}/checks"
       onchanged={onchecked}
     />

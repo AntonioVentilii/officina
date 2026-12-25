@@ -23,8 +23,6 @@
     (filter.lanes = filter.lanes.includes(lane)
       ? filter.lanes.filter((item) => item !== lane)
       : [...filter.lanes, lane]);
-
-  const canRequest = $derived(session.can('request'));
 </script>
 
 <header class="toolbar">
@@ -83,7 +81,7 @@
     {/if}
   </div>
 
-  {#if canRequest}
+  {#if session.can('request')}
     <button class="btn primary new" onclick={onrequest}>
       <Plus size={16} strokeWidth={2.5} />New request
     </button>

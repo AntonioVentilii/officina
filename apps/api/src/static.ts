@@ -29,7 +29,7 @@ export const createBoardServer = (dir: string) => {
       return new Response('Bad request', { status: 400 });
     }
     const target = resolve(root, `.${decoded}`);
-    if (target.startsWith(root + sep) && !target.endsWith(sep)) {
+    if (target.startsWith(root + sep)) {
       const file = Bun.file(target);
       if (target !== resolve(root, 'index.html') && (await file.exists())) {
         return new Response(file, {

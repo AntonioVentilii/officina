@@ -1,6 +1,6 @@
 import { reviewerAtWork, type AgentRole } from './lifecycle/agent-roles';
 import { gatePlanned } from './lifecycle/gates';
-import { TERMINAL_STAGES, type Stage } from './lifecycle/stages';
+import type { Stage } from './lifecycle/stages';
 import type { Task } from './lifecycle/task';
 
 /** The agent whose work each stage waits on, `null` when it waits on people for this task. */
@@ -17,7 +17,7 @@ const AGENT_AT: Readonly<Partial<Record<Stage, (task: Task) => AgentRole | null>
 
 /** The agent roles whose work a task is waiting on right now. Held tasks wait on people, not agents. */
 export const nextAgentRoles = (task: Task): AgentRole[] => {
-  if (TERMINAL_STAGES.has(task.stage) || task.blocked || task.paused) return [];
+  if (task.blocked || task.paused) return [];
   const role = AGENT_AT[task.stage]?.(task);
   return role ? [role] : [];
 };

@@ -160,7 +160,6 @@ export const openMissingPullRequests = async (
   publicUrl: string
 ): Promise<TaskFailure[]> =>
   eachTaskOnItsOwn(taskIds, async (taskId) => {
-    if (!awaitsPullRequest(await loadTaskContext(pool, taskId))) return;
     // A step still running opens its own pull request.
     const built = recordedPush(await latestBuild(pool, taskId, BUILD_ROLES));
     if (!built) return;
@@ -353,8 +352,9 @@ const adoptOutsidePush = async (pool: Pool, github: AdoptPort, taskId: string) =
   const expected = await expectedHead(pool, taskId);
   const prHead = (await github.pullRequest({ ...ref, pullRequest: context.pullRequest })).head.sha;
   if (!expected || prHead === expected) return;
-  const base = context.defaultBranch;
-  if (await sameChange(github, ref, { base, verified: expected, head: prHead })) {
+  if (
+    await sameChange(github, ref, { base: context.defaultBranch, verified: expected, head: prHead })
+  ) {
     await carryHead(pool, github, { context, ref, headSha: prHead, from: expected });
     return;
   }

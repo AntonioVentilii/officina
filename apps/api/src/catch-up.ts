@@ -19,10 +19,10 @@ import {
   type WebhookDelivery
 } from '@officina/github';
 import type { Pool } from 'pg';
-import { handleWebhookAction, type ConfigReader } from './webhooks';
+import { handleWebhookAction } from './webhooks';
 
 /** What the catch-up for a missed pull request webhook reads from GitHub. */
-export type PullRequestReader = ConfigReader & Pick<GitHubClient, 'pullRequest'>;
+export type PullRequestReader = Pick<GitHubClient, 'pullRequest'>;
 
 /**
  * Applies the webhook's own handling when the pull request of a task that may have one was closed:
@@ -51,7 +51,7 @@ const catchUpPullRequest = async (pool: Pool, github: PullRequestReader, taskId:
         at: pr.merged_at
       }
     : { kind: 'pull_request_closed', repo, prNumber };
-  await handleWebhookAction(pool, action, github);
+  await handleWebhookAction(pool, action);
 };
 
 /**

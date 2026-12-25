@@ -32,7 +32,6 @@ export type SyncGitHubPort = Pick<
   | 'commentOnIssue'
   | 'editComment'
   | 'mergeWhenReady'
-  | 'cancelAutoMerge'
   | 'pullRequest'
   | 'resolveReviewThreads'
   | 'replyToReviewThreads'
@@ -105,7 +104,7 @@ const verifiedHead = async (
   const pr = await github.pullRequest({ ...ref, pullRequest });
   if (pr.state !== 'open') return null;
   const head = pr.head.sha;
-  if (expected && head === expected) return head;
+  if (head === expected) return head;
   await holdMerge(pool, { taskId, pullRequest, head });
   return null;
 };
@@ -121,7 +120,6 @@ const mergesOnItsOwn = (config: ProjectConfig, task: Task): boolean =>
 interface VerifiedResult extends MergingTask {
   /** The verified head on GitHub, the status commit included. */
   readonly head: string;
-  readonly taskHead: string | null;
   readonly autoMerge: boolean;
 }
 
@@ -132,12 +130,11 @@ interface VerifiedResult extends MergingTask {
 const handOffAutoVerified = async (
   pool: Pool,
   github: SyncGitHubPort,
-  { context, ref, pullRequest, head, taskHead, autoMerge }: VerifiedResult
+  { context, ref, pullRequest, head, autoMerge }: VerifiedResult
 ): Promise<boolean> =>
   !autoMerge ||
   autoMergeOnGitHub(pool, {
     context,
-    taskHead,
     actor: ENGINE,
     merge: () => github.mergeWhenReady({ ...ref, pullRequest, expectedHead: head })
   });
@@ -149,7 +146,7 @@ const handOffAutoVerified = async (
 const handOffVerified = async (
   pool: Pool,
   onBehalf: OnBehalf,
-  { context, pullRequest, head, taskHead, autoMerge }: VerifiedResult
+  { context, pullRequest, head, autoMerge }: VerifiedResult
 ): Promise<boolean> => {
   const taskId = context.task.id;
   await approveOnGitHub(pool, onBehalf, {
@@ -165,7 +162,6 @@ const handOffVerified = async (
   if (!account) return true;
   return autoMergeOnGitHub(pool, {
     context,
-    taskHead,
     actor: account.actor,
     merge: () => onBehalf.asUser.mergeWhenReady(account.token, context.repo, pullRequest, head)
   });
@@ -211,15 +207,14 @@ const finishVerifiedSpec = async (
   if (!head) return;
   // A review bot's comment still settling may send the work back: nothing is handed to GitHub yet.
   if (await hasPendingBotComments(pool, context)) return;
-  const taskHead = current.task.headSha;
   const autoMerge = mergesOnItsOwn(config, current.task);
   // A bot's comment arrived after the check above, or the task moved: neither handed to GitHub
   // nor to a person.
-  if (!(await handOff(pool, github, { ...merging, head, taskHead, autoMerge }, onBehalf))) return;
+  if (!(await handOff(pool, github, { ...merging, head, autoMerge }, onBehalf))) return;
   // Sent back while it was approved: neither handed to GitHub nor to a person (both checked under
   // the task's row lock).
   if (!(await handedToGitHub(pool, taskId)))
-    await awaitMerge(pool, { taskId, taskHead, pullRequest });
+    await awaitMerge(pool, { taskId, taskHead: current.task.headSha, pullRequest });
 };
 
 /** Finishes each task on its own: one that fails is reported and the others still go ahead. */

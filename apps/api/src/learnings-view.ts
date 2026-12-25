@@ -43,7 +43,6 @@ export const learningsView = async (pool: Pool, viewer: BoardViewer) => {
     text: row.text,
     status: row.status,
     taskNumber: row.taskNumber,
-    taskTitle: row.taskTitle,
     decidedBy: row.decidedBy ? (names.get(row.decidedBy) ?? 'a former member') : null,
     decidedAt: row.decidedAt,
     decisionNote: row.decisionNote,

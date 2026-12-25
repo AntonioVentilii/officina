@@ -8,7 +8,7 @@ import { domainEventOf, type RunRow, type TaskEventRow } from '@officina/db';
 export const upTo = <T extends { readonly createdAt: Date }>(
   rows: readonly T[],
   asOf?: Date
-): T[] => (asOf ? rows.filter((row) => row.createdAt <= asOf) : [...rows]);
+): readonly T[] => (asOf ? rows.filter((row) => row.createdAt <= asOf) : rows);
 
 /** The runs as they stood: one that had not finished yet shows as running, its cost not known. */
 export const runsAsOf = (runs: readonly RunRow[], asOf?: Date): RunRow[] =>

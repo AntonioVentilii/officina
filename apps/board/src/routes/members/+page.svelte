@@ -95,6 +95,7 @@
 
   <ul class="list">
     {#each board.members as member (member.id)}
+      {@const fresh = links[member.id]}
       <li>
         <div class="row">
           <MemberAvatar name={member.name} size={26} />
@@ -125,8 +126,7 @@
             </button>
           {/if}
         </div>
-        {#if links[member.id]}
-          {@const fresh = links[member.id]!}
+        {#if fresh}
           <div class="fresh">
             <input class="field" readonly value={fresh.url} aria-label="Invite link" />
             <button class="btn sm" onclick={() => copy(fresh.url)}>

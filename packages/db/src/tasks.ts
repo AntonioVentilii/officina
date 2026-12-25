@@ -45,10 +45,10 @@ interface NamedRequest {
 export const findRequestedTask = async (
   db: Queryable,
   request: NamedRequest
-): Promise<{ id: string; stage: Task['stage'] } | null> =>
+): Promise<{ number: number; stage: Task['stage'] } | null> =>
   (
-    await db.query<{ id: string; stage: Task['stage'] }>(
-      `select id, stage from tasks
+    await db.query<{ number: number; stage: Task['stage'] }>(
+      `select number, stage from tasks
        where project_id = $1 and requester_id = $2 and request_id = $3`,
       [request.projectId, request.requesterId, request.requestId]
     )
@@ -93,59 +93,31 @@ export interface TaskSummary {
   readonly stage: Task['stage'];
   readonly lane: Task['lane'];
   readonly blocked: Task['blocked'];
-  readonly pullRequest: number | null;
 }
 
 export const listTaskSummaries = async (db: Queryable, projectId: string): Promise<TaskSummary[]> =>
   (
-    await db.query<{
-      number: number;
-      title: string;
-      stage: Task['stage'];
-      lane: Task['lane'];
-      blocked: Task['blocked'];
-      github_pr: number | null;
-    }>(
-      'select number, title, stage, lane, blocked, github_pr from tasks where project_id = $1 order by number',
+    await db.query<TaskSummary>(
+      'select number, title, stage, lane, blocked from tasks where project_id = $1 order by number',
       [projectId]
     )
-  ).rows.map((row) => ({
-    number: row.number,
-    title: row.title,
-    stage: row.stage,
-    lane: row.lane,
-    blocked: row.blocked,
-    pullRequest: row.github_pr
-  }));
+  ).rows;
 
 export interface RunSummary {
   readonly role: string;
   readonly status: string;
   readonly costCents: number | null;
   readonly sessionId: string | null;
-  readonly result: unknown;
 }
 
 export const listRuns = async (db: Queryable, taskId: string): Promise<RunSummary[]> =>
   (
-    await db.query<{
-      agent_role: string;
-      status: string;
-      list_cost_cents: number | null;
-      external_id: string | null;
-      result: unknown;
-    }>(
-      `select agent_role, status, list_cost_cents, external_id, result from runs
-       where task_id = $1 order by created_at`,
+    await db.query<RunSummary>(
+      `select agent_role as role, status, list_cost_cents as "costCents", external_id as "sessionId"
+       from runs where task_id = $1 order by created_at`,
       [taskId]
     )
-  ).rows.map((row) => ({
-    role: row.agent_role,
-    status: row.status,
-    costCents: row.list_cost_cents,
-    sessionId: row.external_id,
-    result: row.result
-  }));
+  ).rows;
 
 export const listApprovedSubjects = async (
   db: Queryable,

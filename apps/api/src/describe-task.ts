@@ -1,6 +1,7 @@
 import {
   can,
   mergedEarlyText,
+  parseProjectConfig,
   readsTask,
   type ApprovalPlan,
   type Blocked,
@@ -155,11 +156,12 @@ const gateLines = async (
   pool: Pool,
   { projectId, context, names, shown }: Described
 ): Promise<string[]> => {
-  const { task, rawConfig } = context;
+  const { task } = context;
+  const config = parseProjectConfig(context.rawConfig);
   const approval = await approvalState(pool, task, {
     members: await listProjectMembers(pool, projectId),
     names,
-    rawConfig
+    config: config.ok ? config.config : null
   });
   return approval ? approvalLines(approval, task.approvalPlans[approval.gate], names, shown) : [];
 };
@@ -259,7 +261,7 @@ export const describeTask = async (
     ...specLines(described),
     ...(await runLines(pool, described, input.consoleWorkspace))
   ];
-  const reviews = await reviewFindingsFor(pool, viewer, { ...task, id: taskId });
+  const reviews = await reviewFindingsFor(pool, viewer, task);
   if (reviews?.latest) lines.push('', ...reviewLines(reviews, indent));
   const wait = await readyWait(pool, { id: taskId, stage: task.stage });
   const next = nextStep(context, reviews?.sentBack ?? false, wait);

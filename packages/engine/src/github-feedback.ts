@@ -67,31 +67,45 @@ export const overviewNotes = (what: string, by: string, body: string): string =>
     body.trim()
   ].join('\n\n');
 
+/** Feedback left on a task's pull request, for its builder. */
+interface Feedback {
+  readonly taskId: string;
+  readonly ref: RepoRef;
+  readonly pullRequest: number;
+  readonly by: string;
+  readonly headSha: string;
+  readonly source: GitHubFeedbackSource;
+  readonly review: ReviewNotes;
+}
+
+type Forwarded = { ok: true } | { ok: false; error: string };
+
 /**
- * Sends a task back to its builder with feedback left on GitHub, once per answer: an overview by a
+ * Sends a task back with feedback left on GitHub (`sendBack`), once per answer: an overview by a
  * bot whose last overview the builder already answered is not sent back again, so a bot that
- * reviews every push cannot loop the task. Auto-merge goes off if the task leaves merging. A review
- * refused because the task is blocked or paused is kept for `forwardHeldReviews`, in the same
- * transaction as the refusal. Auto-merge is left as it is while such a review waits: holding it
- * for a task held at merging is a follow-up of its own.
+ * reviews every push cannot loop the task.
  */
 export const forwardFeedback = async (
   pool: Pool,
   github: Pick<GitHubClient, 'cancelAutoMerge'> | undefined,
-  input: {
-    readonly taskId: string;
-    readonly ref: RepoRef;
-    readonly pullRequest: number;
-    readonly by: string;
-    readonly headSha: string;
-    readonly source: GitHubFeedbackSource;
-    readonly review: ReviewNotes;
-  }
-): Promise<{ ok: true } | { ok: false; error: string }> => {
-  const { taskId, review } = input;
-  if (review.overviewOnly && (await answeredOverviewLast(pool, taskId, input.by)))
-    return { ok: false, error: 'overview_already_answered' };
-  const { source } = input;
+  input: Feedback
+): Promise<Forwarded> =>
+  input.review.overviewOnly && (await answeredOverviewLast(pool, input.taskId, input.by))
+    ? { ok: false, error: 'overview_already_answered' }
+    : sendBack(pool, github, input);
+
+/**
+ * Sends a task back to its builder with feedback left on GitHub. Auto-merge goes off if the task
+ * leaves merging. A review refused because the task is blocked or paused is kept for
+ * `forwardHeldReviews`, in the same transaction as the refusal. Auto-merge is left as it is while
+ * such a review waits: holding it for a task held at merging is a follow-up of its own.
+ */
+const sendBack = async (
+  pool: Pool,
+  github: Pick<GitHubClient, 'cancelAutoMerge'> | undefined,
+  input: Feedback
+): Promise<Forwarded> => {
+  const { taskId, review, source } = input;
   const result = await inTransaction(pool, async (client) => {
     const applied = await applyCommandIn(client, {
       taskId,
@@ -185,7 +199,7 @@ const forwardSettledCommentsOf = async (
   const comments = await toForward(pool, taskId, settled);
   const last = comments.at(-1);
   if (!last) return;
-  const forwarded = await forwardFeedback(pool, github, {
+  const forwarded = await sendBack(pool, github, {
     taskId,
     ref: { installationId: context.installationId, repo: context.repo },
     pullRequest: context.pullRequest,

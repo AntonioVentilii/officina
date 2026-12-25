@@ -34,11 +34,9 @@
   --accent: #ffd400;
   --accent-text: #111111;
 
-  /* The sidebar is ink in both themes, so its colours do not follow the theme. */
-  --nav-bg: #111111;
+  /* The sidebar is ink in both themes, so its text does not follow the theme. */
   --nav-text: #ffffff;
   --nav-text-2: #b5b5b5;
-  --nav-rule: #333333;
 }
 
 :root,

@@ -34,11 +34,7 @@ export const createAccountRoutes = (deps: BoardApiDependencies) => {
         const signed = await signedIn(pool, request);
         const login = await githubLoginOf(pool, signed.member.id);
         return {
-          member: {
-            id: signed.member.id,
-            name: signed.member.displayName,
-            email: signed.member.email
-          },
+          member: { id: signed.member.id, name: signed.member.displayName },
           // What the member may do in each project, from the permission matrix, so the board
           // shows only what the API would accept.
           projects: await Promise.all(

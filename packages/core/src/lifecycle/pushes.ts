@@ -83,18 +83,18 @@ const holdFor = (task: Task, head: PushedHead, context: DecideContext, lane: Lan
  * onboarder must keep to, hold for whoever pushed.
  */
 const landPush = (
-  task: Task,
+  building: Task,
   head: PushedHead,
   context: DecideContext,
   ...before: DomainEvent[]
 ): Decision => {
   const actual = computeLane(head.changedPaths, context.config.laneMatcher);
-  const lane = stricterLane(task.lane ?? 'standard', actual);
-  const [guards, guardEvents] = guardedBy(task, context, head.changedPaths);
+  const lane = stricterLane(building.lane ?? 'standard', actual);
+  const [guards, guardEvents] = guardedBy(building, context, head.changedPaths);
   const pushed: DomainEvent[] = [...before];
-  if (lane !== task.lane) pushed.push({ type: 'lane_changed', from: task.lane, to: lane });
+  if (lane !== building.lane) pushed.push({ type: 'lane_changed', from: building.lane, to: lane });
   pushed.push(...guardEvents);
-  task = { ...task, guards };
+  const task = { ...building, guards };
 
   const held = holdFor(task, head, context, lane);
   if (held) {

@@ -113,7 +113,7 @@ export const approveOnGitHub = async (
   let approvedHead: string;
   try {
     const pr = await onBehalf.asUser.pullRequest(account.token, input.repo, input.pullRequest);
-    if (pr.merged || pr.state !== 'open') return;
+    if (pr.state !== 'open') return;
     const expected = await expectedHead(pool, input.taskId);
     // Someone pushed after the verification: approving now would put the member's name on a
     // commit they never checked.

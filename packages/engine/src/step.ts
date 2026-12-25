@@ -27,6 +27,7 @@ import { withRunToken, type LiveRuns } from './live-runs';
 import { guardRefs, recordStartingRefs } from './step-refs';
 import {
   gatherInputs,
+  reviewHeadOf,
   runSession,
   RunStoppedError,
   type ReviewHead,
@@ -68,18 +69,18 @@ export type StepResult =
   | { readonly status: 'discarded'; readonly reason: string }
   | { readonly status: 'skipped'; readonly reason: SkipReason };
 
-/** Asks a maintainer; with a `guard`, only while the task is still in the state it allows. */
+/** Asks a maintainer, only while the task is still in the state `guard` allows. */
 const blockTask = (
   pool: Pool,
   taskId: string,
   question: string,
-  guard?: (task: Task, client: PoolClient) => Promise<boolean>
+  guard: (task: Task, client: PoolClient) => Promise<boolean>
 ) =>
   applyCommand(pool, {
     taskId,
     command: { type: 'block', question, askedOf: { role: 'maintainer' } },
     actor: ENGINE,
-    ...(guard ? { guard } : {})
+    guard
   });
 
 /** One claimed run of a role on a task, and what every phase of the step reads. */
@@ -142,9 +143,9 @@ const refuseReviewHead = (step: Step, head: Extract<ReviewHead, { differingHead:
  * session used as soon as it ends, so a failure after it still records that.
  */
 const runClaimed = async (step: Step, reported: (usage: RunUsage) => void): Promise<StepResult> => {
-  const inputs = await gatherInputs(step);
-  if (inputs.reviewHead?.differingHead) return refuseReviewHead(step, inputs.reviewHead);
-  return runWithInputs(step, inputs, reported);
+  const reviewHead = await reviewHeadOf(step);
+  if (reviewHead?.differingHead) return refuseReviewHead(step, reviewHead);
+  return runWithInputs(step, await gatherInputs(step, reviewHead), reported);
 };
 
 /** The session and what follows it, once the step's inputs allow a run. */

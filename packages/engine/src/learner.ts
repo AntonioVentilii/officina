@@ -71,7 +71,7 @@ export const runLearnerStep = async (
     });
   }
   return learnerRun(deps, step, {
-    brief: async () => (await learnerBrief(deps, taskId, config)) ?? '',
+    brief: () => learnerBrief(pool, context, config),
     validate: checkEdits,
     keep: (output) =>
       insertLearnings(pool, {

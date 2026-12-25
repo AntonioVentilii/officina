@@ -99,19 +99,18 @@ export interface ConnectorTokens {
   readonly refreshToken: string;
 }
 
-/** A fresh access and refresh token for a grant; a new grant when `grantId` is not given. */
+/** A fresh access and refresh token for a grant. */
 export const issueConnectorTokens = async (
   db: Queryable,
   input: {
     clientId: string;
     memberId: string;
     resource: string;
-    grantId?: string;
+    grantId: string;
     accessTtlMs: number;
     refreshTtlMs: number;
   }
 ): Promise<ConnectorTokens> => {
-  const grantId = input.grantId ?? randomUUID();
   const accessToken = newToken();
   const refreshToken = newToken();
   await db.query(
@@ -122,7 +121,7 @@ export const issueConnectorTokens = async (
     [
       hashToken(accessToken),
       hashToken(refreshToken),
-      grantId,
+      input.grantId,
       input.clientId,
       input.memberId,
       input.resource,

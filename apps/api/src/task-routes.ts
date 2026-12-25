@@ -6,7 +6,7 @@ import type { BoardApiDependencies } from './api-dependencies';
 import { boardView, taskView } from './board';
 import { checklistCheckSchema, recordCheckAs } from './checks';
 import { commentAs } from './comments';
-import { actOnTaskAs, type TaskAction } from './decisions';
+import { actOnTaskAs } from './decisions';
 import { handInAs } from './hand-in';
 import { HttpError, mutation, parse, taskNumber } from './http';
 import { roleLabels } from './labels';
@@ -98,18 +98,16 @@ export const createTaskRoutes = (deps: BoardApiDependencies) => {
     .post('/api/projects/:projectId/tasks', async ({ request, params, body }) => {
       mutation(request);
       const viewer = await projectViewer(pool, request, params.projectId);
-      const { interview, ...input } = parse(requestSchema, body);
       return createRequestAs(pool, {
         projectId: viewer.projectId,
         memberId: viewer.memberId,
-        ...input,
-        skipInterview: interview === undefined ? undefined : !interview
+        ...parse(requestSchema, body)
       });
     })
     .post('/api/projects/:projectId/tasks/:number/actions', async ({ request, params, body }) => {
       mutation(request);
       const viewer = await projectViewer(pool, request, params.projectId);
-      const action = parse(actionSchema, body) as TaskAction;
+      const action = parse(actionSchema, body);
       return actOnTaskAs(pool, {
         projectId: viewer.projectId,
         memberId: viewer.memberId,

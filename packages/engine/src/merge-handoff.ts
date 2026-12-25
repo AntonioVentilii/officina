@@ -71,13 +71,12 @@ export const autoMergeOnGitHub = async (
   pool: Pool,
   input: {
     context: StoredTaskContext;
-    taskHead: string | null;
     actor: Actor;
     merge: () => Promise<'auto_merge' | 'merged'>;
   }
 ): Promise<boolean> => {
-  const taskId = input.context.task.id;
-  const at = { taskId, stage: 'merging', headSha: input.taskHead };
+  const { id: taskId, headSha } = input.context.task;
+  const at = { taskId, stage: 'merging', headSha };
   const tried = await whileTaskAt(pool, at, async (client) => {
     if (await autoMergeSpent(client, taskId)) return true;
     if (await hasPendingBotComments(client, input.context)) return false;

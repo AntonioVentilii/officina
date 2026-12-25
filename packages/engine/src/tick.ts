@@ -21,7 +21,7 @@ import {
   loadTaskContext,
   type StoredTaskContext
 } from '@officina/db';
-import { isRunnerRole, type RunnerRole } from '@officina/runner';
+import type { RunnerRole } from '@officina/runner';
 import type { Pool, PoolClient } from 'pg';
 import { heldForSpend } from './spend';
 import { runAgentStep, type EngineDependencies, type StepResult } from './step';
@@ -116,7 +116,7 @@ const rolesDue = async (
   pool: Pool,
   taskId: string,
   context: StoredTaskContext
-): Promise<readonly string[]> => {
+): Promise<readonly RunnerRole[]> => {
   // A plan made by rule runs no session, so it needs no spend allowance.
   const roles = nextAgentRoles((await planByRule(pool, taskId, context)) ?? context.task);
   // A task whose runs spent its budget starts none until a maintainer lets them go on.
@@ -143,8 +143,8 @@ export const collectDueSteps = async (
 ): Promise<{ dispatched: string[]; due: DueStep[] }> => {
   const dispatched: string[] = [];
   const due: DueStep[] = [];
-  const dueFor = (taskId: string, roles: readonly string[]) =>
-    due.push(...roles.filter(isRunnerRole).map((role) => ({ taskId, role })));
+  const dueFor = (taskId: string, roles: readonly RunnerRole[]) =>
+    due.push(...roles.map((role) => ({ taskId, role })));
 
   await closeMergedParents(pool, projectId);
 

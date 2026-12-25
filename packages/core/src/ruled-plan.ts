@@ -24,11 +24,10 @@ export const RULED_PLAN_RATIONALE =
 
 /**
  * Every approval the chooser could add at a gate: either approver role and each domain a member
- * holds (a domain nobody holds is waived), plus the lane's own requirements as they would read if
- * the chooser marked the change user-visible.
+ * holds (a domain nobody holds is waived). The lane's own roles and domains are among them, also those it
+ * asks for once the chooser marks the change user-visible.
  */
-const possibleAdditions = (policy: readonly Requirement[], members: readonly Member[]) => [
-  ...applicableRequirements(policy, true),
+const possibleAdditions = (members: readonly Member[]): Requirement[] => [
   ...APPROVER_ROLES.map((role) => ({ role })),
   ...[...new Set(members.flatMap((member) => member.domains))].map((domain) => ({ domain }))
 ];
@@ -75,7 +74,7 @@ export const ruledSpecPlan = (
     guards: task.guards
   };
   const inForce = applicableRequirements(policy, task.userVisible);
-  const settled = possibleAdditions(policy, members).every((addition) =>
+  const settled = possibleAdditions(members).every((addition) =>
     changesNothing(addition, inForce, eligibility)
   );
   if (!settled) return null;

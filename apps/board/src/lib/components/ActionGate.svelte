@@ -145,7 +145,7 @@
             Claim the build
           </button>
         {/if}
-        {#if actions.can('changes') && gate}
+        {#if actions.can('changes')}
           <button class="btn" onclick={() => (actions.mode = 'changes')}>Ask for changes</button>
         {/if}
         {#if actions.can('keep_whole')}
@@ -156,7 +156,7 @@
             Keep as one task
           </button>
         {/if}
-        {#if actions.can('approve') && gate}
+        {#if actions.can('approve')}
           {#if task.proposal}
             <ProposalNotice
               proposal={task.proposal}

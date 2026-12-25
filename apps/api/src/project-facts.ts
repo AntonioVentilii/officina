@@ -12,7 +12,6 @@ import type { BoardViewer } from './viewer';
 export interface ProjectFacts {
   readonly members: Awaited<ReturnType<typeof listProjectMembers>>;
   readonly names: ReadonlyMap<string, string>;
-  readonly rawConfig: unknown;
   /** The project's config, parsed once; `null` when it is invalid. */
   readonly config: ProjectConfig | null;
   /** The open onboarding task's number: until it is done, no other task is built. */
@@ -30,7 +29,6 @@ export const projectFacts = async (pool: Pool, viewer: BoardViewer): Promise<Pro
   return {
     members,
     names,
-    rawConfig: config,
     config: parsed.ok ? parsed.config : null,
     onboarding: onboarding?.number ?? null
   };

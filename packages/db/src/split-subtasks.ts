@@ -54,7 +54,7 @@ export const openSplitSubtasks = async (
   if (!parent?.split) return [];
   const opened: { id: string; number: number }[] = [];
   for (const [index, subtask] of parent.split.subtasks.entries()) {
-    const { task } = await insertTask(client, {
+    const { task, number } = await insertTask(client, {
       projectId: parent.projectId,
       title: subtask.title,
       requesterId: parent.requesterId,
@@ -67,9 +67,6 @@ export const openSplitSubtasks = async (
       ENGINE,
       subtaskRequest(parent.number, parent.split, subtask, index)
     );
-    const number = (
-      await client.query<{ number: number }>('select number from tasks where id = $1', [task.id])
-    ).rows[0]!.number;
     const links = await setTaskLinks(client, {
       projectId: parent.projectId,
       taskId: task.id,

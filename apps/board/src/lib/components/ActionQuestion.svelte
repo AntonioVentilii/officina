@@ -60,13 +60,11 @@
         <p class="needs">Needs {blocked.needs.join(', ')}.</p>
       {/if}
       <!-- Who may not close it reads only the early merge, never a question meant for another. -->
-      <div class="question">
-        <Markdown
-          source={task.mergedEarly && !actions.can('close_merged')
-            ? task.mergedEarly.text
-            : blocked.question}
-        />
-      </div>
+      <Markdown
+        source={task.mergedEarly && !actions.can('close_merged')
+          ? task.mergedEarly.text
+          : blocked.question}
+      />
     </div>
   </div>
   {#if blocked.options.length}
@@ -86,9 +84,7 @@
         placeholder="Why is it done without verification? It is kept in the task's history."
       ></textarea>
       <div class="buttons">
-        <button class="btn primary" disabled={actions.busy || !actions.text.trim()}
-          >Close as done</button
-        >
+        <button class="btn primary" disabled={!actions.text.trim()}>Close as done</button>
       </div>
     </form>
   {/if}
@@ -103,14 +99,11 @@
           : 'Your answer'}></textarea>
       <div class="buttons">
         {#if actions.can('submit')}
-          <button
-            type="button"
-            class="btn ghost"
-            disabled={actions.busy}
-            onclick={() => actions.submitAsIs()}>Submit as is</button
+          <button type="button" class="btn ghost" onclick={() => actions.submitAsIs()}
+            >Submit as is</button
           >
         {/if}
-        <button class="btn primary" disabled={actions.busy || !actions.text.trim()}>Answer</button>
+        <button class="btn primary" disabled={!actions.text.trim()}>Answer</button>
       </div>
     </form>
   {/if}
@@ -120,10 +113,6 @@
 <style>
   .blocked .head {
     align-items: flex-start;
-  }
-
-  .question :global(.md) {
-    font-size: 14px;
   }
 
   .needs {

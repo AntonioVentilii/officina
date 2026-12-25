@@ -3,17 +3,15 @@
   import { ago } from '#lib/format.ts';
   import { toasts } from '#lib/state/toasts.svelte.ts';
   import { latestChecks, type ChecklistView } from '#lib/checklist.ts';
-  import type { BeforeAfter } from '#lib/types.ts';
 
   interface Props {
     view: ChecklistView;
-    beforeAfter: readonly BeforeAfter[];
     /** Where a check is sent: the task's checks route. */
     path: string;
     onchanged: () => void;
   }
 
-  let { view, beforeAfter, path, onchanged }: Props = $props();
+  let { view, path, onchanged }: Props = $props();
 
   const latest = $derived(latestChecks(view));
   const ok = $derived(latest.filter((check) => check?.outcome === 'ok').length);
@@ -43,6 +41,7 @@
     }
   };
 
+  const beforeAfter = $derived(view.beforeAfter ?? []);
   const locales = $derived([...new Set(beforeAfter.map((row) => row.locale))]);
   let locale = $state<string | null>(null);
   const shownLocale = $derived(locale ?? locales[0] ?? null);

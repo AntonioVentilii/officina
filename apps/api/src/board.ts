@@ -2,7 +2,6 @@ import {
   GUARD_LABELS,
   MODEL_TIERS,
   MODEL_TIER_LABELS,
-  REVIEWER_ROLES,
   branchForTask,
   mergedEarlyText,
   openProposals,
@@ -25,7 +24,7 @@ import {
 import type { Pool } from 'pg';
 import { actorLabel, appView, viaView } from './actor-view';
 import { allowanceView } from './allowance';
-import { approvalState, approvalView, planView } from './approval-view';
+import { approvalState, approvalStateOf, approvalView, planView } from './approval-view';
 import { readyWait } from './build-wait';
 import { checklistView, type ChosenChecklist } from './checklist-view';
 import { CONFIDENTIAL, confidentialView, type ConfidentialView } from './confidential';
@@ -93,9 +92,7 @@ const cardView = (
   forcedModel: forcedModelView(row, viewer),
   running: row.runningRoles.map((role) => ({ role, label: roleLabel(role) })),
   fixRounds: row.fixRounds,
-  specVersion: row.specVersion,
   createdAt: row.createdAt,
-  updatedAt: row.updatedAt,
   stageSince: row.stageSince,
   autoVerified: row.autoVerified,
   autoMergeOn: row.autoMergeOn,
@@ -178,9 +175,8 @@ export const taskView = async (
   const row = await loadBoardTask(pool, viewer.projectId, number);
   if (!row) return null;
   const facts = await projectFacts(pool, viewer);
-  const [approval, context, specs, comments, events, runs, chooser, approvals, proposals, wait] =
+  const [context, specs, comments, events, runs, chooser, approvals, proposals, wait] =
     await Promise.all([
-      approvalState(pool, row, facts),
       loadTaskContext(pool, row.id),
       listSpecVersions(pool, row.id),
       listTaskComments(pool, row.id),
@@ -195,6 +191,7 @@ export const taskView = async (
   const proposal = openProposals(row, proposals, approvals).find(
     (open) => open.memberId === viewer.memberId
   );
+  const approval = approvalStateOf(row, facts, approvals);
   const technical = seesTechnical(viewer);
   const shown = confidentialView(row, viewer);
   return {
@@ -229,7 +226,6 @@ export const taskView = async (
         chosen: chooser as ChosenChecklist | null
       })
     ),
-    reviewers: REVIEWER_ROLES.map((role) => ({ role, label: roleLabel(role) })),
     actions: actionsFor(row, viewer, facts, wait),
     proposal: proposal ? { gate: proposal.gate, via: appView(proposal.via) } : null
   };

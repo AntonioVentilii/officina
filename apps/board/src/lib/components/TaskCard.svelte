@@ -12,12 +12,11 @@
 
   interface Props {
     card: Card;
-    repo: string | null;
     now: number;
     active?: boolean;
   }
 
-  let { card, repo, now, active = false }: Props = $props();
+  let { card, now, active = false }: Props = $props();
 
   const working = $derived(card.running.length > 0);
   const tecnica = $derived(look.current === 'tecnica');
@@ -35,7 +34,7 @@
   style:--hue={hue}
   class:sensitive={card.lane === 'red'}
   href="/tasks/{card.number}"
-  data-sveltekit-noscroll
+  data-sveltekit-reset="false"
 >
   <span class="band" aria-hidden="true"></span>
   <div class="top caps">
@@ -95,7 +94,7 @@
     <!-- Cells stay even when empty, so Tecnica's title block keeps its grid. -->
     <span class="num" title="Agent cost so far">{card.costCents ? money(card.costCents) : ''}</span>
     <span class="pr num" title="Pull request on GitHub"
-      >{session.technical && card.pullRequest && repo ? `PR ${card.pullRequest}` : ''}</span
+      >{session.technical && card.pullRequest ? `PR ${card.pullRequest}` : ''}</span
     >
   </div>
 </a>
@@ -274,7 +273,6 @@
     line-height: 1.3;
   }
 
-  :global([data-look='tecnica']) .you,
   .waiting.at-work {
     --loader-size: 12px;
     color: var(--text);

@@ -1146,7 +1146,7 @@ describe.skipIf(!url)('connector for Claude', () => {
     expect((await builderOf(taskId))!.stage).toBe('building');
   });
 
-  /** A reviewer's run as the engine records it, its result as the board's Agent runs tab reads it. */
+  /** A reviewer's run as the engine records it. */
   const reviewerRun = (taskId: string, role: string, status: string, result: unknown) =>
     pool.query(
       `insert into runs (task_id, stage, runner, agent_role, agent_version, status, result)

@@ -88,8 +88,6 @@
     if (closesDrawer(event.key, event.target instanceof Element ? event.target : null)) close();
   };
 
-  const canComment = $derived(task?.actions.includes('comment') ?? false);
-
   type TabEntry = readonly [Tab, string, string | number | null];
   // Agent runs quote the code, so they are for maintainers and owners; the API sends none otherwise.
   const tabs = $derived<readonly TabEntry[]>(
@@ -147,7 +145,7 @@
       </div>
     {:else}
       <TaskHeader {task} onclose={close} />
-      <StageStamp number={task.number} stage={task.stage} />
+      <StageStamp stage={task.stage} />
 
       <div class="scroll">
         <div class="next">
@@ -176,7 +174,7 @@
             <TaskRuns {task} bind:openRuns onchanged={onChanged} />
           {:else}
             <Timeline events={task.events} comments={task.comments} />
-            {#if canComment}
+            {#if task.actions.includes('comment')}
               <CommentForm {number} bind:comment bind:sending onsent={load} />
             {/if}
           {/if}

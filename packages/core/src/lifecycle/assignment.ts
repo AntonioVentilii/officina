@@ -74,11 +74,9 @@ export const claim: Handler<'claim'> = (task, _command, actor, context) => {
 
 export const release: Handler<'release'> = (task, _command, actor, context) => {
   if (task.stage !== 'building') return fail('wrong_stage');
-  const isBuilder =
-    actor.kind === 'member' &&
-    task.assignee?.kind === 'member' &&
-    task.assignee.memberId === actor.memberId;
-  if (!isBuilder && !memberCan(actor, context, 'steer')) return fail('not_allowed');
+  const holdsIt =
+    actor.kind === 'member' && task.assignee !== null && isAssignee(task.assignee, actor);
+  if (!holdsIt && !memberCan(actor, context, 'steer')) return fail('not_allowed');
   const [moved, stageEvent] = moveTo(task, 'ready', { assignee: null });
   return ok(moved, [stageEvent, { type: 'assigned', assignee: null }]);
 };

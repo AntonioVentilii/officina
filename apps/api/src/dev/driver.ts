@@ -114,46 +114,53 @@ export const seed = async (
   });
   await apply(demo, task.id, { type: 'submit_request' }, input.by);
   const plan = planFor(input.paths, memberIdOf(demo.giulia));
+  /** An agent still at work on the task, `events` into its session. */
+  const working = (stage: string, role: string, events: number) =>
+    run(demo, { taskId: task.id, stage, role, events, running: true });
+  const writeSpec = async () => {
+    await run(demo, {
+      taskId: task.id,
+      stage: 'speccing',
+      role: 'spec',
+      cost: 84,
+      result: { outcome: 'specced' }
+    });
+    const next = await apply(
+      demo,
+      task.id,
+      { type: 'post_spec', predictedPaths: input.paths, userVisible: true },
+      agent('spec')
+    );
+    await saveSpecVersion(demo.pool, {
+      taskId: task.id,
+      version: next.specVersion,
+      body: spec(input.title, input.request),
+      createdBy: agent('spec'),
+      predictedPaths: input.paths
+    });
+  };
+  const dispatch = () =>
+    apply(
+      demo,
+      task.id,
+      {
+        type: 'dispatch',
+        assignee: { kind: 'agent', role: 'builder' },
+        openInLane: 0
+      },
+      ENGINE
+    );
   return {
     id: task.id,
     accept: () => apply(demo, task.id, { type: 'accept' }, demo.owner),
-    spec: async (running = false, planned = true) => {
-      if (running)
-        return run(demo, {
-          taskId: task.id,
-          stage: 'speccing',
-          role: 'spec',
-          events: 6,
-          running: true
-        });
-      await run(demo, {
-        taskId: task.id,
-        stage: 'speccing',
-        role: 'spec',
-        cost: 84,
-        result: { outcome: 'specced' }
-      });
-      const next = await apply(
-        demo,
-        task.id,
-        { type: 'post_spec', predictedPaths: input.paths, userVisible: true },
-        agent('spec')
-      );
-      await saveSpecVersion(demo.pool, {
-        taskId: task.id,
-        version: next.specVersion,
-        body: spec(input.title, input.request),
-        createdBy: agent('spec'),
-        predictedPaths: input.paths
-      });
-      if (!planned)
-        return run(demo, {
-          taskId: task.id,
-          stage: 'spec_review',
-          role: 'chooser',
-          events: 5,
-          running: true
-        });
+    specRunning: () => working('speccing', 'spec', 6),
+    /** The spec is written and the chooser still plans who approves it. */
+    specUnplanned: async () => {
+      await writeSpec();
+      await working('spec_review', 'chooser', 5);
+    },
+    spec: async () => {
+      await writeSpec();
       await run(demo, {
         taskId: task.id,
         stage: 'spec_review',
@@ -175,25 +182,12 @@ export const seed = async (
         if (!isGate(before.stage)) return;
       }
     },
-    build: async (running = false) => {
-      await apply(
-        demo,
-        task.id,
-        {
-          type: 'dispatch',
-          assignee: { kind: 'agent', role: 'builder' },
-          openInLane: 0
-        },
-        ENGINE
-      );
-      if (running)
-        return run(demo, {
-          taskId: task.id,
-          stage: 'building',
-          role: 'builder',
-          events: 9,
-          running: true
-        });
+    buildRunning: async () => {
+      await dispatch();
+      await working('building', 'builder', 9);
+    },
+    build: async () => {
+      await dispatch();
       await run(demo, {
         taskId: task.id,
         stage: 'building',
@@ -216,16 +210,9 @@ export const seed = async (
       );
       await linkPullRequest(demo.pool, task.id, 1300 + Math.floor(Math.random() * 60));
     },
-    review: async (running = false) => {
-      // The reviewers take turns, so a review in progress is the spec reviewer's.
-      if (running)
-        return run(demo, {
-          taskId: task.id,
-          stage: 'reviewing',
-          role: 'reviewer_spec',
-          events: 4,
-          running: true
-        });
+    // The reviewers take turns, so a review in progress is the spec reviewer's.
+    reviewRunning: () => working('reviewing', 'reviewer_spec', 4),
+    review: async () => {
       for (const role of REVIEWER_ROLES) {
         await run(demo, {
           taskId: task.id,

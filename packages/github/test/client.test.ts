@@ -925,21 +925,27 @@ describe('cancel auto-merge', () => {
     expect(body.variables).toEqual({ id: 'PR_42' });
   });
 
-  test('auto-merge already off is the outcome wanted, not an error', async () => {
-    const off = () => json({ errors: [{ message: 'Pull request is not in auto merge state' }] });
-    const { fetchImpl } = fakeGitHub(routes(off));
+  const cancelAnswered = (message: string) => {
+    const { fetchImpl } = fakeGitHub(routes(() => json({ errors: [{ message }] })));
     const client = createGitHubClient({ appId: '1', privateKeyPem, fetch: fetchImpl });
-    await expect(client.cancelAutoMerge(ref)).resolves.toBeUndefined();
-  });
+    return client.cancelAutoMerge(ref);
+  };
 
-  test('any other refusal is an error, so the caller retries', async () => {
-    const refused = () => json({ errors: [{ message: 'Resource not accessible by integration' }] });
-    const { fetchImpl } = fakeGitHub(routes(refused));
-    const client = createGitHubClient({ appId: '1', privateKeyPem, fetch: fetchImpl });
-    const failure = client.cancelAutoMerge(ref);
-    await expect(failure).rejects.toBeInstanceOf(GitHubError);
-    await expect(failure).rejects.toThrow('Resource not accessible by integration');
-  });
+  test.each(['Pull request is not in auto merge state', 'Pull request Auto merge is not enabled'])(
+    'auto-merge already off is the outcome wanted, not an error: %s',
+    async (message) => {
+      await expect(cancelAnswered(message)).resolves.toBeUndefined();
+    }
+  );
+
+  test.each(['Resource not accessible by integration', 'GraphQL is not enabled for this app'])(
+    'any other refusal is an error, so the caller retries: %s',
+    async (message) => {
+      const failure = cancelAnswered(message);
+      await expect(failure).rejects.toBeInstanceOf(GitHubError);
+      await expect(failure).rejects.toThrow(message);
+    }
+  );
 });
 
 describe('GitHub as a person', () => {

@@ -64,10 +64,11 @@ const eventItem = (event: TaskEvent): EventItem | null => {
 /** How close two events of one actor are to count as one moment, in milliseconds. */
 const SAME_MOMENT = 2000;
 
+/** Whether `b`, which comes after `a`, belongs to the same moment. */
 const sameMoment = (a: EventItem, b: EventItem): boolean =>
   a.event.actor === b.event.actor &&
   a.event.via?.id === b.event.via?.id &&
-  Math.abs(new Date(b.at).getTime() - new Date(a.at).getTime()) < SAME_MOMENT;
+  new Date(b.at).getTime() - new Date(a.at).getTime() < SAME_MOMENT;
 
 /**
  * A task's events and comments in order. What one actor did at one moment reads as one sentence:

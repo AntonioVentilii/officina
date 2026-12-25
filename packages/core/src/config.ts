@@ -122,7 +122,7 @@ const normalizeLane = (lane: Lane, raw: RawLane): LaneSettings => {
     // Red is the lane where agents never build; config cannot switch that off.
     agentsBuild: lane === 'red' ? false : (raw.agents_build ?? defaults.agentsBuild),
     ...normalizeLimits(raw, defaults),
-    autoVerify: lane === 'green' && (raw.auto_verify ?? defaults.autoVerify),
+    autoVerify: raw.auto_verify ?? defaults.autoVerify,
     approvals: normalizeApprovals(raw.approvals)
   };
 };
@@ -189,6 +189,10 @@ export type ConfigResult =
   | { readonly ok: true; readonly config: ProjectConfig }
   | { readonly ok: false; readonly errors: readonly string[] };
 
+type ConfigFileResult =
+  | (Extract<ConfigResult, { ok: true }> & { readonly raw: unknown })
+  | Extract<ConfigResult, { ok: false }>;
+
 export const parseProjectConfig = (input: unknown): ConfigResult => {
   const parsed = projectConfigSchema.safeParse(input);
   if (!parsed.success) {
@@ -216,12 +220,14 @@ export const parseProjectConfig = (input: unknown): ConfigResult => {
   };
 };
 
-export const parseProjectConfigYaml = (yaml: string): ConfigResult => {
+/** A config file as `parseProjectConfig` reads it, with the document it holds, which is what is stored. */
+export const parseProjectConfigYaml = (yaml: string): ConfigFileResult => {
   let document: unknown;
   try {
     document = Bun.YAML.parse(yaml);
   } catch (error) {
     return { ok: false, errors: [`yaml: ${(error as Error).message}`] };
   }
-  return parseProjectConfig(document);
+  const parsed = parseProjectConfig(document);
+  return parsed.ok ? { ...parsed, raw: document } : parsed;
 };

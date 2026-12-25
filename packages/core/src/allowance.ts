@@ -7,8 +7,8 @@ import { optionKey, type QuestionOption } from './questions';
 import type { ApproverRole, Member } from './roles';
 
 /**
- * Who may allow a task more lines than its lane: in red, the lane people always build and the owner
- * approves, only the owner; elsewhere a maintainer, or the owner.
+ * Who may allow a task more lines than its lane: in red, the lane people always build, only the
+ * owner; elsewhere a maintainer, or the owner.
  */
 export const ALLOWS_DIFF: Readonly<Record<Lane, ApproverRole>> = {
   green: 'maintainer',

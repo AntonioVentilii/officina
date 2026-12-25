@@ -8,16 +8,22 @@ import {
   type Guard,
   type Member
 } from '@officina/core';
-import { listTaskEvents, listTaskRuns, type RunRow, type TaskEventRow } from '@officina/db';
+import {
+  listTaskEvents,
+  listTaskRuns,
+  stillRunning,
+  type RunRow,
+  type TaskEventRow
+} from '@officina/db';
 import { describeOutcome, unfinishedOutcomeSchema } from '@officina/runner';
 import type { Pool } from 'pg';
 import { z } from 'zod';
 import { roleLabel } from './labels';
 
 /**
- * What the reviewer agents found on each build of a task, read from their runs' results, the rows
- * the board's Agent runs tab shows, for `show_task` and `task show`, so a developer's Claude reads
- * why a build came back without opening the board.
+ * What the reviewer agents found on each build of a task, read from their runs' results, for
+ * `show_task` and `task show`, so a developer's Claude reads why a build came back without opening
+ * the board.
  */
 
 /** How much of the reviews one reply prints, so a long result never floods it. */
@@ -52,14 +58,13 @@ const failureText = (result: unknown): string | null => {
   return wrapped.success ? describeOutcome(wrapped.data.outcome) : null;
 };
 
-type Verdict = 'approve' | 'changes' | 'running' | 'failed' | 'cancelled';
+type Verdict = 'approve' | 'changes' | 'running' | 'failed';
 
 const VERDICT_WORDS: Readonly<Record<Verdict, string>> = {
   approve: 'approved',
   changes: 'asked for changes',
   running: 'is still reviewing',
-  failed: 'failed',
-  cancelled: 'was cancelled'
+  failed: 'failed'
 };
 
 interface Review {
@@ -110,8 +115,7 @@ const reviewOf = (run: ReviewRun): Review => {
   const discarded = discardedSchema.safeParse(run.result);
   if (discarded.success)
     return { label, ...written(discarded.data.output, discarded.data.discarded) };
-  const verdict: Verdict =
-    run.status === 'running' || run.status === 'cancelled' ? run.status : 'failed';
+  const verdict: Verdict = stillRunning(run) ? 'running' : 'failed';
   return {
     label,
     verdict,

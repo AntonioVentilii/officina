@@ -33,22 +33,16 @@ class LookState {
   // The API sends each project's look with its default already applied.
   current = $derived<Look>(this.chosen ?? session.project?.look ?? LOOKS[0].id);
 
-  #index = $derived(
-    Math.max(
-      0,
-      LOOKS.findIndex((option) => option.id === this.current)
-    )
-  );
   /** The current look with its label. */
-  option = $derived(LOOKS[this.#index] ?? LOOKS[0]);
+  option = $derived(LOOKS.find((option) => option.id === this.current) ?? LOOKS[0]);
   /** The look after the current one, the last leading back to the first. */
-  next = $derived(LOOKS[(this.#index + 1) % LOOKS.length] ?? LOOKS[0]);
+  next = $derived(LOOKS[LOOKS.indexOf(this.option) + 1] ?? LOOKS[0]);
 
   /** True while the page animates from one look to the other; picks wait until it is done. */
   switching = $state(false);
 
-  /** `from` is where the pick happened: the new look grows out of it in a circle. */
-  choose(look: Look, from?: { x: number; y: number }) {
+  /** `x` and `y` are where the pick happened: the new look grows out of it in a circle. */
+  choose(look: Look, { x, y }: { x: number; y: number }) {
     if (this.switching || look === this.current) return;
     const apply = () => {
       // The view transition snapshots the page right after this returns, so every component and
@@ -70,8 +64,6 @@ class LookState {
     }
     this.switching = true;
     root.dataset.lookSwitching = '';
-    const x = from?.x ?? innerWidth / 2;
-    const y = from?.y ?? innerHeight / 2;
     const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
     const transition = document.startViewTransition(apply);
     transition.ready
@@ -85,13 +77,17 @@ class LookState {
           }
         )
       )
-      .catch(() => {});
+      .catch(() => {
+        // The browser skipped the animation, for example in a hidden tab: the look changed anyway.
+      });
     transition.finished
       .finally(() => {
         delete root.dataset.lookSwitching;
         this.switching = false;
       })
-      .catch(() => {});
+      .catch(() => {
+        // Only `apply` failing ends here, and the browser has reported that already.
+      });
   }
 }
 
