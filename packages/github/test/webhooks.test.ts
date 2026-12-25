@@ -104,6 +104,7 @@ describe('webhook events', () => {
   const failedSuite = (extra: Record<string, unknown>) => ({
     action: 'completed',
     check_suite: {
+      id: 5,
       conclusion: 'failure',
       head_sha: 'abc',
       head_branch: 'officina/task-3',
@@ -121,6 +122,7 @@ describe('webhook events', () => {
         repo: 'ViciApp/vici-app',
         headSha: 'abc',
         branch: 'officina/task-3',
+        suiteId: 5,
         details: 'GitHub Actions: failure'
       });
   });
@@ -158,6 +160,7 @@ describe('webhook events', () => {
       repo: 'ViciApp/vici-app',
       headSha: 'abc',
       branch: null,
+      suiteId: null,
       details: 'vercel: failure (Build failed) https://ci.example/1'
     });
     expect(parseWebhookEvent('status', status('error'))).toMatchObject({

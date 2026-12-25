@@ -284,6 +284,48 @@ describe.skipIf(!url)('api', () => {
     expect(calls).toEqual(['cancelAutoMerge']);
   });
 
+  test('a Copilot review that could not run is no failed check', async () => {
+    const asked: unknown[] = [];
+    const checking = createApp({
+      pool,
+      webhookSecret: SECRET,
+      github: {
+        fileContent: async () => null,
+        copilotReviewFailed: async (of) => {
+          asked.push(of);
+          return of.suiteId === 5;
+        }
+      }
+    });
+    await pool.query('update projects set github_installation_id = 99 where id = $1', [
+      seeded.projectId
+    ]);
+    const taskId = await createTaskInMerging(pool, seeded);
+    await linkPullRequest(pool, taskId, 42);
+    const suite = (delivery: string, id: number) =>
+      deliver(checking, {
+        event: 'check_suite',
+        delivery,
+        payload: {
+          action: 'completed',
+          check_suite: {
+            id,
+            conclusion: 'failure',
+            head_sha: 'abc',
+            head_branch: 'officina/task-1',
+            app: { name: 'GitHub Actions' },
+            pull_requests: []
+          },
+          repository
+        }
+      });
+    await suite('c-1', 5);
+    expect(asked).toEqual([{ installationId: 99, repo: 'ViciApp/vici-app', suiteId: 5 }]);
+    expect((await loadTask(pool, taskId))?.task).toMatchObject({ stage: 'merging' });
+    await suite('c-2', 6);
+    expect((await loadTask(pool, taskId))?.task).toMatchObject({ stage: 'building' });
+  });
+
   test("a failed commit status on Officina's own status commit counts for the task's head", async () => {
     await pool.query('update projects set github_installation_id = 99 where id = $1', [
       seeded.projectId

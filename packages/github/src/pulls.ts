@@ -1,5 +1,5 @@
 import type { AppAuth, RepoRef } from './app-auth';
-import { failuresOn } from './checks';
+import { failuresOn, isCopilotReviewSuite } from './checks';
 import { GitHubError } from './http';
 import { mergeWhenReadyWith } from './merge';
 
@@ -114,6 +114,12 @@ export const createPullRequestCalls = ({ request, installationToken, graphql }: 
     return failuresOn((path) => request(path, { token }), ref.repo, ref);
   };
 
+  /** Whether a failed check suite is only a Copilot review that could not run (`isCopilotReviewSuite`). */
+  const copilotReviewFailed = async (ref: RepoRef & { readonly suiteId: number | null }) => {
+    const token = await installationToken(ref);
+    return isCopilotReviewSuite((path) => request(path, { token }), ref.repo, ref.suiteId);
+  };
+
   /**
    * Turns on auto-merge as the app, for a result that needed no person's check, so the branch
    * rules (checks, resolved threads, any required review) still decide when it lands.
@@ -156,6 +162,7 @@ export const createPullRequestCalls = ({ request, installationToken, graphql }: 
     closePullRequestsFrom,
     pullRequest,
     failedChecks,
+    copilotReviewFailed,
     mergeWhenReady,
     cancelAutoMerge
   };

@@ -1,3 +1,4 @@
+import { COPILOT_REVIEW_CHECK } from './copilot';
 import { everyPage, GitHubError } from './http';
 
 /**
@@ -19,6 +20,7 @@ interface SuitePullRequest {
 }
 
 export interface CheckSuite {
+  readonly id?: number;
   readonly conclusion?: string | null;
   readonly app?: { readonly name?: string };
   readonly head_branch?: string | null;
@@ -36,6 +38,26 @@ export const suiteBranch = (suite: CheckSuite): string | null =>
   (suite.pull_requests ?? []).every((pr) => pr.head?.repo?.id === pr.base?.repo?.id)
     ? suite.head_branch
     : null;
+
+type Get = <T>(path: string) => Promise<T>;
+
+/**
+ * Whether a failed check suite is only a Copilot review that could not run, for want of a quota for
+ * example. GitHub runs one as a workflow on the pull request's branch, so its suite reads as any
+ * other's, and only its checks say what it was: it says nothing about the work.
+ */
+export const isCopilotReviewSuite = async (
+  get: Get,
+  repo: string,
+  suiteId: number | null
+): Promise<boolean> => {
+  if (suiteId === null) return false;
+  const { check_runs: runs = [] } = await get<{
+    check_runs?: { readonly name: string; readonly conclusion: string | null }[];
+  }>(`/repos/${repo}/check-suites/${suiteId}/check-runs?per_page=100`);
+  const failed = runs.filter(({ conclusion }) => conclusion && FAILED_CONCLUSIONS.has(conclusion));
+  return failed.length > 0 && failed.every(({ name }) => name === COPILOT_REVIEW_CHECK);
+};
 
 export interface CommitStatus {
   readonly state?: string;
@@ -68,11 +90,11 @@ export const statusFailure = (status: CommitStatus): string | null => {
 /**
  * What already failed on a commit, its check suites that ran on `branch` and its latest commit
  * statuses, as the webhooks would have reported them: for a head Officina takes in after GitHub
- * sent those webhooks. A repository where the App may not read commit statuses (the permission is
+ * sent those webhooks. A Copilot review that could not run is not among them. A repository where the App may not read commit statuses (the permission is
  * not granted yet) has none to report, and its check suites still count.
  */
 export const failuresOn = async (
-  get: <T>(path: string) => Promise<T>,
+  get: Get,
   repo: string,
   ref: { readonly sha: string; readonly branch: string }
 ): Promise<string[]> => {
@@ -95,8 +117,13 @@ export const failuresOn = async (
     if (forbidden) return [];
     throw error;
   });
-  return [
-    ...suites.filter((suite) => suiteBranch(suite) === branch).map(suiteFailure),
-    ...statuses.map(statusFailure)
-  ].filter((failure): failure is string => failure !== null);
+  const failures: string[] = [];
+  for (const suite of suites) {
+    const failure = suiteBranch(suite) === branch ? suiteFailure(suite) : null;
+    if (failure && !(await isCopilotReviewSuite(get, repo, suite.id ?? null)))
+      failures.push(failure);
+  }
+  return [...failures, ...statuses.map(statusFailure)].filter(
+    (failure): failure is string => failure !== null
+  );
 };
