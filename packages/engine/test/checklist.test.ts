@@ -1,5 +1,11 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
-import { CHECK_EVIDENCE_MAX, CHECKLIST_LIMITS, type Actor } from '@officina/core';
+import {
+  CHECK_EVIDENCE_MAX,
+  CHECKLIST_LIMITS,
+  type Actor,
+  type AgentRole,
+  type Command
+} from '@officina/core';
 import { linkPullRequest, listChecks, recordCheck, type RecordedCheck } from '@officina/db';
 import { Pool } from 'pg';
 import {
@@ -275,6 +281,39 @@ describe.skipIf(!url)('checklist comment on the pull request', () => {
     expect(body.slice(body.indexOf('Earlier rounds'))).toContain('Commit `abc`');
     expect(body.slice(body.indexOf('Earlier rounds'))).toContain('**Sent back** by Antonio');
     expect(github.posted).toHaveLength(1);
+  });
+
+  test('a new checklist for the same head starts with nothing checked', async () => {
+    const github = fakeGitHub();
+    const taskId = await taskAtVerification();
+    expect(await tick(taskId, 0, 'ok')).toBe('recorded');
+
+    // A review sends the work back, the builder changes nothing, and the chooser runs again.
+    const by = (role: AgentRole): Actor => ({ kind: 'agent', role, version: 1 });
+    const steps: [Command, Actor][] = [
+      [
+        {
+          type: 'github_review',
+          headSha: 'abc',
+          by: 'alice',
+          source: { reviewId: 5 },
+          notes: 'Is it safe?',
+          overviewOnly: true
+        },
+        { kind: 'engine' }
+      ],
+      [{ type: 'unchanged', note: 'It is.' }, by('builder')],
+      [{ type: 'review', verdict: 'approve', notes: 'ok' }, by('reviewer_spec')],
+      [{ type: 'review', verdict: 'approve', notes: 'ok' }, by('reviewer_correctness')],
+      [{ type: 'choose', userVisible: true, plan: PLAN }, by('chooser')]
+    ];
+    for (const [command, actor] of steps) await applyOrThrow(pool, taskId, command, actor);
+    await recordChooserChecklist(pool, taskId, ['Pay with a real card']);
+
+    await sync(github, taskId);
+    expect(github.posted[0]).toContain('- [ ] **1.** Pay with a real card\n  - not checked');
+    expect(await listChecks(pool, taskId, 'abc')).toEqual([]);
+    expect(await tick(taskId, 0, 'ok')).toBe('recorded');
   });
 
   test('the same check sent twice is recorded once, a new finding is added, and a task that moved on takes none', async () => {

@@ -29,6 +29,15 @@ const CHECK_COLUMNS = `item, outcome, evidence, member_id as "memberId", channel
 /** A recorded check with the name of the person who made it, as people read it. */
 export type RecordedCheck = ChecklistCheck & { readonly name: string };
 
+/**
+ * Checks (their `created_at`) of the checklist the task `$1` has now. The same head may be verified
+ * twice, when the builder answered a review without changes, and each time the chooser writes its
+ * list anew: a check says nothing about the item that has its place on a later list.
+ */
+const OF_THIS_LIST = `created_at >= coalesce((select max(planned.created_at)
+  from task_events planned where planned.task_id = $1 and planned.type = 'approval_planned'
+    and planned.payload->>'gate' = 'verifying'), '-infinity')`;
+
 /** Every check of a head's checklist, oldest first, so the last one per item is where it stands. */
 export const listChecks = async (
   db: Queryable,
@@ -40,7 +49,7 @@ export const listChecks = async (
       `select c.item, c.outcome, c.evidence, c.member_id as "memberId", c.channel,
               c.created_at as at, m.display_name as name
        from checklist_checks c join members m on m.id = c.member_id
-       where c.task_id = $1 and c.head_sha = $2 order by c.id`,
+       where c.task_id = $1 and c.head_sha = $2 and c.${OF_THIS_LIST} order by c.id`,
       [taskId, headSha]
     )
   ).rows;
@@ -69,7 +78,8 @@ export const recordCheck = (pool: Pool, input: CheckInput): Promise<CheckRecordi
     const latest = (
       await client.query<ChecklistCheck>(
         `select ${CHECK_COLUMNS} from checklist_checks
-         where task_id = $1 and head_sha = $2 and item = $3 order by id desc limit 1`,
+         where task_id = $1 and head_sha = $2 and item = $3 and ${OF_THIS_LIST}
+         order by id desc limit 1`,
         [input.taskId, input.headSha, input.item]
       )
     ).rows[0];
