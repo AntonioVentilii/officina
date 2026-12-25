@@ -5,7 +5,7 @@ import { need } from './cli-flags';
 import { taskCommand, type CommandInput } from './cli-tasks';
 import { USAGE } from './cli-usage';
 import { accessLogText, invite, loginLink, membersText } from './people';
-import { SetupError, addProject, resolveModels, setupAgents } from './setup';
+import { addProject, resolveModels, setupAgents } from './setup';
 import { TaskCommandError } from './task-errors';
 import { isTrialCommand, trialCommand } from './trial';
 
@@ -49,14 +49,11 @@ const syncRoleAgents = async ({ pool }: CommandInput) => {
 };
 
 const registerProject = async ({ pool, flags }: CommandInput) => {
-  const {
-    workspace,
-    repo,
-    'owner-email': email,
-    'owner-name': name,
-    'config-file': configFile
-  } = flags;
-  if (!workspace || !repo || !email || !name) throw new SetupError(USAGE);
+  const workspace = need(flags.workspace, 'workspace');
+  const repo = need(flags.repo, 'repo');
+  const email = need(flags['owner-email'], 'owner-email');
+  const name = need(flags['owner-name'], 'owner-name');
+  const configFile = flags['config-file'];
   const result = await addProject(
     pool,
     { github: githubClient(), agents: agentsPort() },

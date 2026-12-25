@@ -1,4 +1,5 @@
 import { parseArgs } from 'node:util';
+import { errorText } from '@officina/core';
 import { USAGE } from './cli-usage';
 import { TaskCommandError } from './task-errors';
 
@@ -38,14 +39,35 @@ const FLAGS = {
   help: { type: 'boolean', short: 'h' }
 } as const;
 
-/** The command line, split into its words and the flags. */
-export const parseCommandLine = (args: string[]) =>
-  parseArgs({ args, allowPositionals: true, options: FLAGS });
+/** A mistake in the command line, told with everything the CLI takes. */
+const misused = (problem: string) => new TaskCommandError(`${problem}\n\n${USAGE}`);
+
+const parsed = (args: string[]) => {
+  try {
+    return parseArgs({ args, allowPositionals: true, options: FLAGS });
+  } catch (error) {
+    throw misused(errorText(error));
+  }
+};
+
+/**
+ * The command line, split into the words of its command and the flags. Any other loose word is
+ * refused: it is mostly the rest of a value typed without quotes, which would be cut to its start.
+ */
+export const parseCommandLine = (args: string[]) => {
+  const line = parsed(args);
+  const loose = line.positionals[line.positionals[0] === 'task' ? 2 : 1];
+  if (loose !== undefined)
+    throw misused(
+      `"${loose}" belongs to no flag: quote a value with spaces, and repeat the flag for each value`
+    );
+  return line;
+};
 
 export type CommandFlags = ReturnType<typeof parseCommandLine>['values'];
 
 export const need = (value: string | undefined, flag: string): string => {
-  if (!value) throw new TaskCommandError(`missing --${flag}\n\n${USAGE}`);
+  if (!value) throw misused(`missing --${flag}`);
   return value;
 };
 

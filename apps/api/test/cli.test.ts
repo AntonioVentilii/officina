@@ -1,6 +1,11 @@
 import { describe, expect, test } from 'bun:test';
+import { Pool } from 'pg';
 import { decodeArgs } from '../src/cli';
+import { runCommand } from '../src/cli-commands';
 import { taskActionFor } from '../src/cli-decisions';
+import { parseCommandLine } from '../src/cli-flags';
+import { USAGE } from '../src/cli-usage';
+import { TaskCommandError } from '../src/task-errors';
 
 describe('cli arguments', () => {
   test('base64-encoded arguments arrive exactly as typed, spaces, quotes and accents included', () => {
@@ -34,6 +39,43 @@ describe('cli arguments', () => {
     expect(usage).toStartWith('usage');
     expect(usage).toContain('one-time sign-in link to the board, valid 30 minutes');
     expect(usage).toContain('the link is valid 7 days');
+  });
+
+  test('a flag that is mistyped, or left without its value, is named with the usage', () => {
+    for (const [args, flag] of [
+      [['task', 'show', '--nmber', '3'], '--nmber'],
+      [['task', 'show', '--number'], '--number']
+    ] as const) {
+      const parsing = () => parseCommandLine([...args]);
+      expect(parsing).toThrow(TaskCommandError);
+      expect(parsing).toThrow(flag);
+      expect(parsing).toThrow(`\n\n${USAGE}`);
+    }
+  });
+
+  test('a word that belongs to no flag is refused instead of dropped', () => {
+    for (const [args, word] of [
+      [['task', 'create', '--title', 'Rename', 'the', 'button'], 'the'],
+      [['task', 'link', '--number', '1', '--after', '2', '3'], '3'],
+      [['trial-role', '--run-id', 'x', '--run', 'false'], 'false'],
+      [['members', 'list'], 'list']
+    ] as const) {
+      const parsing = () => parseCommandLine([...args]);
+      expect(parsing).toThrow(TaskCommandError);
+      expect(parsing).toThrow(`"${word}" belongs to no flag`);
+    }
+    const line = parseCommandLine([
+      'task',
+      'link',
+      '--number',
+      '1',
+      '--after',
+      '2',
+      '--after',
+      '3'
+    ]);
+    expect(line.positionals).toEqual(['task', 'link']);
+    expect(line.values.after).toEqual(['2', '3']);
   });
 
   test('each task subcommand applies its decision, and hand-back is the lifecycle release', () => {
@@ -75,5 +117,11 @@ describe('cli arguments', () => {
     expect(() => taskActionFor('answer', { option: 'c' })).toThrow('missing --version');
     expect(() => taskActionFor('answer', { option: 'c', version: 'seven' })).toThrow('--version');
     expect(() => taskActionFor('answer', {})).toThrow('missing --text');
+  });
+
+  test('registering a project names the flag that is missing', () => {
+    const flags = { workspace: 'acme', repo: 'acme/shop', 'owner-email': 'you@acme.dev' };
+    const pool = new Pool();
+    expect(runCommand({ pool, flags }, ['add-project'])).rejects.toThrow('missing --owner-name');
   });
 });
