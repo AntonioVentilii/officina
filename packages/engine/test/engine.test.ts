@@ -2412,7 +2412,7 @@ describe.skipIf(!url)('engine', () => {
         ref,
         branch: 'officina/task-1',
         base: 'main',
-        specDir: 'docs/specs',
+        docs: { specDir: 'docs/specs', specTemplate: null },
         status
       });
     const statusEvents = async () =>
@@ -2441,7 +2441,6 @@ describe.skipIf(!url)('engine', () => {
     });
     expect(await sync(clean, 'Verified (#42)')).toBe('updated');
     expect(await statusEvents()).toEqual([
-      expect.objectContaining({ commitSha: null, branchMoved: 'foreign' }),
       expect.objectContaining({ commitSha: null, unverified: 'status1' }),
       expect.objectContaining({ commitSha: 'status2' })
     ]);

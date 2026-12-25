@@ -5,10 +5,23 @@ import { COMPARE_FILE_LIMIT, changeFingerprint, type ComparedFile } from './comp
 /** Compare statuses of a file that is new at its path on the branch. */
 const ADDED_STATUSES: ReadonlySet<string> = new Set(['added', 'copied', 'renamed']);
 
-/** The paths a list of changed files touches, a renamed file under both names. */
-const touchedPaths = (files: readonly { filename: string; previous_filename?: string }[]) => [
-  ...new Set(files.flatMap((file) => [file.filename, file.previous_filename ?? []].flat()))
-];
+/**
+ * The paths a list of changed files touches, a renamed file under both names: first those the head
+ * holds, then those it no longer does.
+ */
+const touchedPaths = (
+  files: readonly { filename: string; previous_filename?: string; status?: string }[]
+) => {
+  const removed = files.filter((file) => file.status === 'removed');
+  const held = files.filter((file) => file.status !== 'removed');
+  return [
+    ...new Set([
+      ...held.map((file) => file.filename),
+      ...held.flatMap((file) => file.previous_filename ?? []),
+      ...removed.map((file) => file.filename)
+    ])
+  ];
+};
 
 /** What a branch, a head or a commit changes. */
 export const createChangeCalls = ({ request, installationToken }: AppAuth) => {

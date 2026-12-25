@@ -10,6 +10,7 @@ import { postSpecCommand } from './split';
 /** Facts the engine establishes itself after a builder reports a push, read from GitHub. */
 export interface PushFacts {
   readonly headSha: string;
+  /** The files the head holds first, then those it no longer does. */
   readonly changedPaths: readonly string[];
   /** Files the branch adds (new, copied, or renamed to a new path), for the catalog check. */
   readonly addedPaths: readonly string[];

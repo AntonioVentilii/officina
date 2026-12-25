@@ -1,3 +1,4 @@
+import type { ProjectConfig, PushFacts } from '@officina/core';
 import {
   expectedHead,
   hasTaskEvent,
@@ -8,16 +9,27 @@ import {
 import { GitHubError, type GitHubClient, type RepoRef } from '@officina/github';
 import type { Pool } from 'pg';
 
-/** The spec file a task's branch adds, found by the project's spec directory. */
+/** Where the project keeps its specs, and the template they are written from. */
+export type SpecDocs = Pick<ProjectConfig['docs'], 'specDir' | 'specTemplate'>;
+
+/**
+ * A task's spec among what its branch changes, found by the project's spec directory: the one it
+ * adds, or, for a task that goes on with an existing spec, the first it changes and still holds. The
+ * template may live there too, and a status written on it would start every later spec.
+ */
 export const specPathIn = (
-  changedPaths: readonly string[],
-  specDir: string | null
+  { addedPaths, changedPaths }: Pick<PushFacts, 'addedPaths' | 'changedPaths'>,
+  docs: SpecDocs | null
 ): string | null => {
-  if (!specDir) return null;
+  if (!docs?.specDir) return null;
   const pattern = new RegExp(
-    `^${specDir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\/$/, '')}/[^/]+\\.md$`
+    `^${docs.specDir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\/$/, '')}/[^/]+\\.md$`
   );
-  return changedPaths.find((path) => pattern.test(path)) ?? null;
+  return (
+    [...addedPaths, ...changedPaths].find(
+      (path) => path !== docs.specTemplate && pattern.test(path)
+    ) ?? null
+  );
 };
 
 /** The spec status a task's pull request gets once its result is verified. */
@@ -83,34 +95,6 @@ export const recordOwnStatusCommit = async (
 };
 
 /**
- * Records the status on a branch whose head is not the expected one. Officina's own status commit,
- * written by an earlier pass whose record was lost, stands for the task's head like any other.
- * Anything else holds commits nobody verified, and a status commit on top of them must not stand
- * for the task's head: recorded once, so the approval that follows sees the mismatch and skips.
- */
-const recordUnexpectedHead = async (
-  pool: Pool,
-  github: SpecStatusPort,
-  input: {
-    taskId: string;
-    ref: RepoRef;
-    status: string;
-    head: string;
-    expected: string | null;
-    path: string | null;
-  }
-): Promise<'updated' | 'moved'> => {
-  const { taskId, status, head, expected, path } = input;
-  const own =
-    expected !== null &&
-    path !== null &&
-    (await recordOwnStatusCommit(pool, github, { ...input, expected, path }));
-  if (own) return 'updated';
-  await recordSpecStatus(pool, taskId, { status, path: null, commitSha: null, branchMoved: head });
-  return 'moved';
-};
-
-/**
  * Commits the spec's new text. A push between reading the branch and writing would put the commit
  * on top of it instead of the `expected` head: such a commit is `unverified`.
  */
@@ -152,7 +136,8 @@ const writeSpecStatus = async (
     readonly ref: RepoRef;
     readonly branch: string;
     readonly base: string;
-    readonly specDir: string | null;
+    /** `null` while the project's config cannot be read: no spec is looked for. */
+    readonly docs: SpecDocs | null;
     readonly status: string;
   }
 ): Promise<'updated' | 'unchanged' | 'no_spec' | 'moved'> => {
@@ -161,9 +146,21 @@ const writeSpecStatus = async (
   }
   const facts = await github.pushFacts({ ...input.ref, base: input.base, branch: input.branch });
   const expected = await expectedHead(pool, input.taskId);
-  const path = specPathIn(facts.changedPaths, input.specDir);
+  const path = specPathIn(facts, input.docs);
   if (facts.headSha !== expected) {
-    return recordUnexpectedHead(pool, github, { ...input, head: facts.headSha, expected, path });
+    // Any head but Officina's own status commit holds commits nobody verified, and a status commit
+    // on top of them must not stand for the task's head. Nothing is recorded either, so the status
+    // is still set once that head is taken in and verified.
+    const own =
+      expected !== null &&
+      path !== null &&
+      (await recordOwnStatusCommit(pool, github, {
+        ...input,
+        head: facts.headSha,
+        expected,
+        path
+      }));
+    return own ? 'updated' : 'moved';
   }
   if (!path) return 'no_spec';
   const file = await github.readFile({ ...input.ref, path, branch: input.branch });
