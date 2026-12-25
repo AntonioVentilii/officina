@@ -4,7 +4,9 @@
   import { get, post } from '#lib/api.ts';
   import { ago, wordsFor } from '#lib/format.ts';
   import { latestOnly } from '#lib/latest.ts';
+  import { refreshesAll } from '#lib/live-events.ts';
   import { clock } from '#lib/state/clock.svelte.ts';
+  import { live } from '#lib/state/live.svelte.ts';
   import { toasts } from '#lib/state/toasts.svelte.ts';
   import type { AuthorizationProblem, ConnectedApp, ConnectedAppProblem } from '#lib/types.ts';
 
@@ -89,6 +91,13 @@
   };
 
   $effect(start);
+
+  // An app connected or cut off elsewhere, such as another tab, comes as a change to the member.
+  $effect(() =>
+    live.subscribe((event) => {
+      if (!asking && (event.kind === 'members' || refreshesAll(event))) void loadApps();
+    })
+  );
 
   const revoke = async (app: ConnectedApp) => {
     revoking = [...revoking, app.id];

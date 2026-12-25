@@ -11,6 +11,7 @@ const { board: shared } = await import('../src/lib/state/board.svelte.ts');
 const { live } = await import('../src/lib/state/live.svelte.ts');
 const { session } = await import('../src/lib/state/session.svelte.ts');
 const { createRawSnippet } = await import('svelte');
+const { default: ConnectPage } = await import('../src/routes/connect/+page.svelte');
 const { default: Layout } = await import('../src/routes/+layout.svelte');
 
 /** The member signed in, by this name and with these rights in each of two projects. */
@@ -104,6 +105,25 @@ test('switching project reads what its config says now, and stays on it', async 
   session.selectProject('p2');
   await drawn();
   expect(session.project).toMatchObject({ id: 'p2', look: 'fucina' });
+});
+
+test('the connected apps show one that was connected in another tab', async () => {
+  let grants: readonly unknown[] = [];
+  answer = (request) => (request.path === '/api/connector/grants' ? { grants } : answers(request));
+  const view = await mountComponent(ConnectPage, {});
+  expect(view.page.textContent).not.toContain('Claude for Ada');
+  grants = [
+    {
+      id: 'g1',
+      client: 'Claude for Ada',
+      returnsTo: ['claude.ai'],
+      renewedAt: '2026-01-01T00:00:00Z',
+      expiresAt: '2100-01-01T00:00:00Z'
+    }
+  ];
+  await tell({ kind: 'members', projectId: 'p1' });
+  expect(view.page.textContent).toContain('Claude for Ada');
+  await view.close();
 });
 
 test('an older answer about who is signed in never replaces a newer one', async () => {
