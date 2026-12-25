@@ -35,6 +35,7 @@
   .missing {
     display: flex;
     flex-direction: column;
+    align-items: flex-start;
     gap: 14px;
     padding: 28px;
   }
