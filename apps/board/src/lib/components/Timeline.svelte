@@ -2,9 +2,8 @@
   import { ago, dateTime } from '#lib/format.ts';
   import { timelineItems } from '#lib/timeline.ts';
   import type { Comment, TaskEvent } from '#lib/types.ts';
-  import AgentAvatar from './AgentAvatar.svelte';
+  import ActorAvatar from './ActorAvatar.svelte';
   import Markdown from './Markdown.svelte';
-  import MemberAvatar from './MemberAvatar.svelte';
   import ViaApp from './ViaApp.svelte';
   import { clock } from '#lib/state/clock.svelte.ts';
 
@@ -25,7 +24,14 @@
   {#each items as item (item.kind === 'event' ? `e${item.event.id}` : `c${item.comment.id}`)}
     {#if item.kind === 'comment'}
       <li class="comment">
-        <span class="rail"><MemberAvatar name={item.comment.author} size={24} /></span>
+        <span class="rail">
+          <ActorAvatar
+            kind={item.comment.authorKind}
+            role={item.comment.authorRole}
+            name={item.comment.author}
+            size={24}
+          />
+        </span>
         <div class="bubble">
           <div class="meta">
             <strong>{item.comment.author}</strong>
@@ -40,13 +46,12 @@
     {:else}
       <li class="event">
         <span class="rail">
-          {#if item.event.actorKind === 'agent'}
-            <AgentAvatar role={item.event.actorRole ?? ''} label={item.event.actor} size={20} />
-          {:else if item.event.actorKind === 'member'}
-            <MemberAvatar name={item.event.actor} size={20} />
-          {:else}
-            <span class="engine"></span>
-          {/if}
+          <ActorAvatar
+            kind={item.event.actorKind}
+            role={item.event.actorRole}
+            name={item.event.actor}
+            size={20}
+          />
         </span>
         <div class="line">
           <span
@@ -101,14 +106,6 @@
     width: 24px;
     z-index: 1;
     background: var(--bg);
-  }
-
-  /* Officina itself: a short bar across the rail, neither a person nor an agent. */
-  .engine {
-    width: 12px;
-    height: 3px;
-    margin-top: 9px;
-    background: var(--text);
   }
 
   .line {

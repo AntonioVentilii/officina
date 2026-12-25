@@ -21,6 +21,7 @@ const comment = (id: string, when: string): Comment => ({
   id,
   author: 'Ada',
   authorKind: 'member',
+  authorRole: null,
   via: null,
   body: 'Looks fine',
   at: when
