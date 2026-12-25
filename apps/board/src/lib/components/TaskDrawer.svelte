@@ -15,6 +15,7 @@
   import ActionPanel from './ActionPanel.svelte';
   import CommentForm from './CommentForm.svelte';
   import StageStamp from './StageStamp.svelte';
+  import TabTitle from './TabTitle.svelte';
   import TaskHeader from './TaskHeader.svelte';
   import TaskOverview from './TaskOverview.svelte';
   import TaskPlan from './TaskPlan.svelte';
@@ -121,6 +122,8 @@
 </script>
 
 <svelte:window onkeydown={onKey} />
+
+<TabTitle name={task ? `#${number} ${task.title}` : `Task ${number}`} />
 
 <div class="layer" bind:this={layer}>
   <div class="backdrop" onclick={close} aria-hidden="true"></div>

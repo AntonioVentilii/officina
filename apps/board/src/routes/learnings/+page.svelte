@@ -3,6 +3,7 @@
   import { session } from '#lib/state/session.svelte.ts';
   import { GraduationCap } from '@lucide/svelte';
   import LearningCard from '#lib/components/LearningCard.svelte';
+  import PageTitle from '#lib/components/PageTitle.svelte';
   import { board } from '#lib/state/board.svelte.ts';
   import type { Learning } from '#lib/types.ts';
 
@@ -27,7 +28,7 @@
 
 <div class="page">
   <header>
-    <h1 class="page-title">Learnings</h1>
+    <PageTitle name="Learnings" />
     <p class="muted">
       After every merged task the learner looks back at what slowed it down and proposes an exact
       edit to the project's docs or to an agent's prompt. Accepting a project learning opens a pull

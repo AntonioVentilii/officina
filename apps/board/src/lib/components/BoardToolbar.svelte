@@ -7,6 +7,7 @@
   import { session } from '#lib/state/session.svelte.ts';
   import type { Lane } from '#lib/types.ts';
   import LaneChip from './LaneChip.svelte';
+  import PageTitle from './PageTitle.svelte';
 
   interface Props {
     filter: BoardFilter;
@@ -28,7 +29,7 @@
 </script>
 
 <header class="toolbar">
-  <h1 class="page-title" id={BOARD_HEADING_ID} tabindex="-1">Board</h1>
+  <PageTitle name="Board" id={BOARD_HEADING_ID} tabindex={-1} />
   <div class="stats">
     <div class="stat">
       <span class="caps muted">Open</span>
@@ -92,7 +93,7 @@
 
 <style>
   /* The heading takes focus only when a drawer closes on a card the board does not show. */
-  h1:focus-visible {
+  .toolbar > :global(.page-title:focus-visible) {
     outline: none;
   }
 
