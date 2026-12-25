@@ -2,7 +2,7 @@ import { claimDelivery, markDeliveryHandled, releaseDelivery } from '@officina/d
 import { parseWebhookEvent, verifyWebhookSignature } from '@officina/github';
 import { Elysia } from 'elysia';
 import type { Pool } from 'pg';
-import { createBoardApi, type BoardApiDependencies } from './api';
+import { BOARD_REFUSALS, createBoardApi, type BoardApiDependencies } from './api';
 import { createConnector } from './connector';
 import { createBoardServer } from './static';
 import { handleWebhookAction, type ConfigReader } from './webhooks';
@@ -27,10 +27,12 @@ export interface AppDependencies {
 export const MAX_REQUEST_BYTES = 10 * 1024 * 1024;
 
 /**
- * The refusals Elysia words itself, for a request it cannot route or read. Any other code is an
- * unexpected error's own, such as Postgres's or a connection's.
+ * The codes of the refusals worded elsewhere: by the board's API, and by Elysia for a request it
+ * cannot route or read. Any other code is an unexpected error's own, such as Postgres's or a
+ * connection's.
  */
-const ANSWERED_BY_ELYSIA: ReadonlySet<string> = new Set([
+const WORDED_REFUSALS: ReadonlySet<string> = new Set([
+  ...Object.keys(BOARD_REFUSALS),
   'NOT_FOUND',
   'PARSE',
   'VALIDATION',
@@ -45,7 +47,7 @@ export const createApp = ({ pool, webhookSecret, github, board, boardDir }: AppD
       // Registered before the routes so it covers all of them. An unexpected error's message can
       // quote a GitHub response body or a query, so it stays in the server log.
       .onError(({ code, error, request, set }) => {
-        if (typeof code === 'number' || ANSWERED_BY_ELYSIA.has(code)) return;
+        if (typeof code === 'number' || WORDED_REFUSALS.has(code)) return;
         console.error(
           JSON.stringify({
             at: new Date().toISOString(),
