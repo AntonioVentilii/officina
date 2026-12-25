@@ -350,6 +350,37 @@ describe.skipIf(!url)('board api', () => {
     expect(parent.actions).not.toContain('claim');
   });
 
+  test('a result back at its check on the same head names who checks it, whatever let it through before', async () => {
+    const taskId = await createTaskInMerging(pool, seeded);
+    const cookie = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
+    await appendTaskEvent(pool, {
+      taskId,
+      actor: ENGINE,
+      type: 'auto_verified',
+      payload: { subject: 'sha:abc' }
+    });
+    const check = async () =>
+      (
+        await json<TaskAnswer>(await call(cookie, `/api/projects/${seeded.projectId}/tasks/1`))
+      ).people.gates.find(({ gate }) => gate === 'verifying');
+    expect((await check())?.skipped).toContain('skipped: a low-risk change');
+    // Back at its check on the same commit, once the reviewers and the chooser were through again.
+    await appendTaskEvent(pool, {
+      taskId,
+      actor: ENGINE,
+      type: 'stage_changed',
+      payload: { from: 'reviewing', to: 'choosing' }
+    });
+    await pool.query("update tasks set stage = 'verifying' where id = $1", [taskId]);
+    const again = await check();
+    expect(again?.skipped).toBeNull();
+    expect(again?.requirements.flatMap(({ who }) => who.map(({ name }) => name))).toContain(
+      'Antonio'
+    );
+    await pool.query("update tasks set stage = 'merging' where id = $1", [taskId]);
+    expect((await check())?.skipped).toBeNull();
+  });
+
   test("a merge the plan left to GitHub is said to be a person's once it waits for one", async () => {
     const taskId = await createTaskInMerging(pool, seeded);
     const cookie = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
