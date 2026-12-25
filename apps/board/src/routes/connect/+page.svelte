@@ -90,6 +90,9 @@
   };
 </script>
 
+<!-- Coming back from the app shows the page as it was left, with an answer still being sent. -->
+<svelte:window onpageshow={() => (busy = false)} />
+
 <div class="page">
   <header>
     <h1 class="page-title">{asking ? 'Connect an app' : 'Connected apps'}</h1>
