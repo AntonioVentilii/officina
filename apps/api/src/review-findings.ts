@@ -8,7 +8,13 @@ import {
   type Guard,
   type Member
 } from '@officina/core';
-import { listTaskEvents, listTaskRuns, type RunRow, type TaskEventRow } from '@officina/db';
+import {
+  listTaskEvents,
+  listTaskRuns,
+  stillRunning,
+  type RunRow,
+  type TaskEventRow
+} from '@officina/db';
 import { describeOutcome, unfinishedOutcomeSchema } from '@officina/runner';
 import type { Pool } from 'pg';
 import { z } from 'zod';
@@ -109,7 +115,7 @@ const reviewOf = (run: ReviewRun): Review => {
   const discarded = discardedSchema.safeParse(run.result);
   if (discarded.success)
     return { label, ...written(discarded.data.output, discarded.data.discarded) };
-  const verdict: Verdict = run.status === 'running' ? 'running' : 'failed';
+  const verdict: Verdict = stillRunning(run) ? 'running' : 'failed';
   return {
     label,
     verdict,
