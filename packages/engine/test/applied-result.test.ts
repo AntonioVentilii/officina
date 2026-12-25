@@ -13,6 +13,7 @@ import {
   applyOrThrow,
   createTaskInChoosing,
   createTaskInMerging,
+  createTaskInReviewing,
   recordChooserChecklist,
   resetAndSeed,
   type Seeded
@@ -65,7 +66,7 @@ describe.skipIf(!url)('a result the task took', () => {
       "update projects set github_installation_id = 99, agent_environment_id = 'env_1' where id = $1",
       [seeded.projectId]
     );
-    for (const role of ['builder', 'chooser'])
+    for (const role of ['builder', 'chooser', 'reviewer_spec'])
       await saveAgentVersion(pool, {
         role,
         externalAgentId: `agent_${role}`,
@@ -116,6 +117,59 @@ describe.skipIf(!url)('a result the task took', () => {
     await reached;
     await failOrphanedRuns(pool);
   };
+
+  /** The pool, which loses its connection the first time a run's end is written. */
+  const losingTheEnd = () => {
+    let lost = false;
+    const query = (text: string, values?: unknown[]) => {
+      if (lost || !text.startsWith('update runs set list_cost_cents'))
+        return pool.query(text, values);
+      lost = true;
+      return Promise.reject(new Error('Connection terminated unexpectedly'));
+    };
+    return new Proxy(pool, {
+      get: (target, key) => {
+        if (key === 'query') return query;
+        const value: unknown = Reflect.get(target, key);
+        return typeof value === 'function' ? value.bind(target) : value;
+      }
+    });
+  };
+
+  test("a checklist stays when the end of the chooser's run is lost", async () => {
+    const taskId = await createTaskInChoosing(pool, seeded);
+    const step = runAgentStep(
+      {
+        pool: losingTheEnd(),
+        publicUrl: PUBLIC_URL,
+        agents: chosen('Open it'),
+        github: gitHubWith({ installationToken: async () => 'token' })
+      },
+      taskId,
+      'chooser'
+    );
+    await expect(step).rejects.toThrow('Connection terminated unexpectedly');
+    expect(await stageOf(taskId)).toBe('verifying');
+    expect((await latestChosenChecklist(pool, taskId))?.checklist).toEqual(['Open it']);
+  });
+
+  test('nobody is asked to retry a review the task took when the end of its run is lost', async () => {
+    const taskId = await createTaskInReviewing(pool, seeded);
+    const step = runAgentStep(
+      {
+        pool: losingTheEnd(),
+        publicUrl: PUBLIC_URL,
+        agents: resultOf({ outcome: 'approve', summary: 'As planned.' }),
+        github: gitHubWith({ installationToken: async () => 'token' })
+      },
+      taskId,
+      'reviewer_spec'
+    );
+    await expect(step).rejects.toThrow('Connection terminated unexpectedly');
+    const task = (await loadTask(pool, taskId))?.task;
+    expect(task?.reviews).toMatchObject({ reviewer_spec: 'approve' });
+    expect(task?.blocked).toBeNull();
+  });
 
   test("each round's chooser writes its own checklist on the pull request, under its own head", async () => {
     const taskId = await createTaskInChoosing(pool, seeded);

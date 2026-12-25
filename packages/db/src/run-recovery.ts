@@ -1,6 +1,7 @@
-import { BUILD_ROLES } from '@officina/core';
+import { BUILD_ROLES, type RunUsage } from '@officina/core';
 import type { Pool, PoolClient } from 'pg';
-import { RUN_IS_ACTIVE } from './run-status';
+import { RUN_IS_ACTIVE, RUN_WAS_APPLIED } from './run-status';
+import { finishRun } from './runs';
 
 /** A run failed outside its step, with the session the caller interrupts. */
 export interface StoppedRun {
@@ -27,6 +28,20 @@ const failRunsWhere = async (
       [error, ...params]
     )
   ).rows.map((row) => ({ id: row.id, externalId: row.external_id }));
+
+/**
+ * Fails a run whose step threw. A result it had recorded stays beside the error: the task may have
+ * taken it, and what follows (the checklist, the pull request) is read from there. What the session
+ * used is then recorded as for any run ended already.
+ */
+export const failRun = async (
+  pool: Pool,
+  runId: string,
+  { usage, error }: { readonly usage: RunUsage; readonly error: string }
+) => {
+  await failRunsWhere(pool, error, 'r.id = $2', [runId]);
+  await finishRun(pool, runId, { status: 'failed', usage, result: {} });
+};
 
 /**
  * Runs left `running` by a previous engine process can never finish: their stream is gone. They are
@@ -67,6 +82,11 @@ export const markRunsPaused = async (client: PoolClient, taskId: string) => {
     [taskId, PAUSED_DURING_RUN]
   );
 };
+
+/** Whether the task took this run's result (`RUN_WAS_APPLIED`). */
+export const runWasApplied = async (client: PoolClient, runId: string): Promise<boolean> =>
+  ((await client.query(`select 1 from runs r where r.id = $1 and ${RUN_WAS_APPLIED}`, [runId]))
+    .rowCount ?? 0) > 0;
 
 /** Whether the run's task was paused while it was in progress, resumed since or not. */
 export const runWasPaused = async (client: PoolClient, runId: string): Promise<boolean> =>

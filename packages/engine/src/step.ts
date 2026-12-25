@@ -9,7 +9,7 @@ import {
   type RunUsage,
   type Task
 } from '@officina/core';
-import { applyCommand, finishRun } from '@officina/db';
+import { applyCommand, finishRun, failRun, runWasApplied } from '@officina/db';
 import { type GitHubClient } from '@officina/github';
 import {
   describeOutcome,
@@ -224,18 +224,17 @@ export const runAgentStep = async (
     if (error instanceof RunStoppedError) return { status: 'discarded', reason: error.message };
     const message = errorText(error);
     // Blocking stops the scheduler from retrying a step that fails the same way every time;
-    // answering the question retries it. Blocked first, while the run is still in progress.
+    // answering the question retries it. Blocked first, while the run is still in progress. A result
+    // the task took leaves nothing to retry, though a review does not move the task on by itself.
+    const unchanged = sameWork(step.context.task, step.runId);
     await blockTask(
       deps.pool,
       taskId,
       `The ${role} step failed unexpectedly: ${message}. Answer this question to retry it.`,
-      sameWork(step.context.task, step.runId)
+      async (current, client) =>
+        (await unchanged(current, client)) && !(await runWasApplied(client, step.runId))
     ).catch(() => {});
-    await finishRun(deps.pool, step.runId, {
-      status: 'failed',
-      usage,
-      result: { error: message }
-    });
+    await failRun(deps.pool, step.runId, { usage, error: message });
     throw error;
   }
 };
