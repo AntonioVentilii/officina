@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ChevronRight, CircleAlert, CircleCheck, GitPullRequest, Undo2 } from '@lucide/svelte';
   import type { Block } from '#lib/run-log.ts';
+  import { isActive } from '#lib/runs.ts';
   import type { Run } from '#lib/types.ts';
   import AgentAvatar from './AgentAvatar.svelte';
   import Markdown from './Markdown.svelte';
@@ -38,7 +39,8 @@
       <ChevronRight size={13} class="chev" />
       <span class="name mono">{block.name}</span>
       <span class="summary mono">{block.summary}</span>
-      {#if !block.result}<span class="spinner" role="img" aria-label="Running"></span>{/if}
+      {#if !block.result && isActive(run)}<span class="spinner" role="img" aria-label="Running"
+        ></span>{/if}
     </summary>
     {#if block.result}
       <pre class="output">{block.result.text || '(no output)'}</pre>

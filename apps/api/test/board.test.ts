@@ -1,19 +1,29 @@
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 import {
   appendRunEvent,
   appendTaskEvent,
   applyCommand,
+  createConnectorCode,
   createOnboardingTask,
   findTaskIdByNumber,
   finishRun,
+  forgetSpentGitHubAccount,
   HAND_IN_LEASE,
   insertLearnings,
+  issueConnectorTokens,
+  linkGitHubAccount,
   listLearnings,
   lockTaskLinks,
   recordRunModel,
+  redeemConnectorCode,
+  registerConnectorClient,
   renameMember,
+  revokeConnectorGrant,
+  saveGitHubAccount,
   specShapeFor,
-  startRun
+  startRun,
+  unlinkGitHubAccount
 } from '@officina/db';
 import { ENGINE, handoffCommand, parseProjectConfig } from '@officina/core';
 import { Pool } from 'pg';
@@ -2607,6 +2617,77 @@ describe.skipIf(!url)('board api', () => {
       expect(await next.event).toEqual({ kind: 'members', projectId: seeded.projectId });
     } finally {
       next.unsubscribe();
+      await hub.close();
+    }
+  });
+
+  /** Whether a change of the owner's reaches the boards open on their project. */
+  const told = async (
+    hub: Awaited<ReturnType<typeof startRealtime>>,
+    change: () => Promise<unknown>
+  ) => {
+    const next = nextEvent(hub);
+    try {
+      await change();
+      expect(await next.event).toEqual({ kind: 'members', projectId: seeded.projectId });
+    } finally {
+      next.unsubscribe();
+    }
+  };
+
+  test('a GitHub account connected, lost, back or disconnected reaches the boards open', async () => {
+    const hub = await startRealtime({ connectionString: url!, pool, log: () => {} });
+    const memberId = seeded.ownerId;
+    const account = {
+      memberId,
+      githubUserId: 42,
+      login: 'antonio',
+      accessTokenEnc: 'access',
+      accessExpiresAt: null,
+      refreshTokenEnc: 'refresh',
+      refreshExpiresAt: null
+    };
+    try {
+      await told(hub, () => linkGitHubAccount(pool, account));
+      await told(hub, () => forgetSpentGitHubAccount(pool, memberId, 'refresh', 'refresh_refused'));
+      // As a sign-in with GitHub does, which stores the account again.
+      await told(hub, () => saveGitHubAccount(pool, account));
+      await told(hub, () => unlinkGitHubAccount(pool, memberId));
+    } finally {
+      await hub.close();
+    }
+  });
+
+  test('Claude connected or cut off reaches the boards open', async () => {
+    const hub = await startRealtime({ connectionString: url!, pool, log: () => {} });
+    const app = (await registerConnectorClient(pool, { name: 'Claude', redirectUris: [] }))!;
+    const memberId = seeded.ownerId;
+    const code = await createConnectorCode(
+      pool,
+      { clientId: app.id, memberId, redirectUri: 'https://a', codeChallenge: 'c', resource: 'r' },
+      60_000
+    );
+    const input = {
+      clientId: app.id,
+      accepts: () => true,
+      accessTtlMs: 60_000,
+      refreshTtlMs: 60_000
+    };
+    try {
+      await told(hub, () => redeemConnectorCode(pool, code, input));
+      // Presented again, the code cuts off the app it connected.
+      await told(hub, () => redeemConnectorCode(pool, code, input));
+      const again = {
+        clientId: app.id,
+        memberId,
+        resource: 'r',
+        accessTtlMs: 60_000,
+        refreshTtlMs: 60_000
+      };
+      const grantId = randomUUID();
+      await issueConnectorTokens(pool, { ...again, grantId });
+      await told(hub, () => revokeConnectorGrant(pool, memberId, grantId));
+    } finally {
       await hub.close();
     }
   });

@@ -1,11 +1,12 @@
 import { get, post } from '#lib/api.ts';
-import { coalesce } from '#lib/coalesce.ts';
+import { coalesce, LIVE_BURST_MS } from '#lib/coalesce.ts';
 import { latestOnly } from '#lib/latest.ts';
-import { refreshesBoard } from '#lib/live-events.ts';
+import { refreshesBoard, refreshesProject } from '#lib/live-events.ts';
 import { isActive } from '#lib/runs.ts';
 import type { AgentRoleInfo, Card, Learning, MemberActivity, Notice, Run } from '#lib/types.ts';
 import { live } from './live.svelte';
 import { session } from './session.svelte';
+import { toasts } from './toasts.svelte';
 
 class Board {
   tasks = $state<Card[]>([]);
@@ -29,7 +30,13 @@ class Board {
   proposedLearnings = $derived(this.learnings.filter((item) => item.status === 'proposed'));
   running = $derived(this.runs.filter(isActive));
 
-  #refreshSoon = coalesce(() => this.refresh(), 250);
+  #refreshSoon = coalesce(() => this.refresh(), LIVE_BURST_MS);
+
+  /** The member who changed may be the one signed in, whose rights say what a refresh asks for. */
+  #refreshWithSessionSoon = coalesce(async () => {
+    await session.load().catch((error: Error) => toasts.show('error', error.message));
+    await this.refresh();
+  }, LIVE_BURST_MS);
 
   start(projectId: string) {
     if (this.#projectId === projectId) return;
@@ -46,7 +53,8 @@ class Board {
     this.error = null;
     this.#unsubscribe?.();
     this.#unsubscribe = live.subscribe((event) => {
-      if (refreshesBoard(event, this.#projectId)) this.#refreshSoon();
+      if (refreshesProject(event, this.#projectId)) this.#refreshWithSessionSoon();
+      else if (refreshesBoard(event, this.#projectId)) this.#refreshSoon();
     });
     void this.refresh();
   }
@@ -101,6 +109,8 @@ class Board {
   async dismiss(id: string) {
     await post(`/api/notifications/${id}/read`);
     this.notices = this.notices.filter((notice) => notice.id !== id);
+    // A refresh already under way may have read it as unread: this newer one replaces that.
+    await this.refresh();
   }
 
   /** An agent role's name as the API gives it, or the role itself until the board has loaded. */

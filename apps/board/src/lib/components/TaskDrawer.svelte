@@ -2,7 +2,7 @@
   import { isActive } from '#lib/runs.ts';
   import { goto } from '$app/navigation';
   import { ApiError, get } from '#lib/api.ts';
-  import { coalesce } from '#lib/coalesce.ts';
+  import { coalesce, LIVE_BURST_MS } from '#lib/coalesce.ts';
   import { closesDrawer, focusAfterDrawer } from '#lib/drawer.ts';
   import { inertAround } from '#lib/inert.ts';
   import { latestOnly } from '#lib/latest.ts';
@@ -80,7 +80,7 @@
     void load();
   };
 
-  const loadSoon = coalesce(() => load(), 250);
+  const loadSoon = coalesce(() => load(), LIVE_BURST_MS);
 
   $effect(() => {
     void load();
@@ -167,7 +167,7 @@
         <nav class="tabs" aria-label="Task sections">
           {#each tabs as [id, label, badge] (id)}
             <button
-              class="tab"
+              class="tab counted"
               class:on={tab === id}
               onclick={() => (tab = id)}
               aria-current={tab === id ? 'page' : undefined}
@@ -249,17 +249,7 @@
   }
 
   .tabs button {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 6px;
-    padding: 6px 0 8px;
-    margin-bottom: -1px;
-  }
-
-  .count {
-    font-weight: 300;
-    font-stretch: 75%;
-    font-size: 15px;
+    padding-top: 6px;
   }
 
   .content {
@@ -272,22 +262,7 @@
   }
 
   :global([data-look='tecnica']) .tabs {
-    background: var(--bg);
     border-bottom-width: 1.5px;
-  }
-
-  :global([data-look='tecnica']) .tabs button {
-    font-family: var(--font-display);
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    font-size: 13px;
-  }
-
-  :global([data-look='tecnica']) .count {
-    font-family: var(--font-num);
-    font-weight: 400;
-    font-size: 12px;
   }
 
   @keyframes enter {

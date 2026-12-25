@@ -1,8 +1,8 @@
 <script lang="ts">
   import { isActive } from '#lib/runs.ts';
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { get } from '#lib/api.ts';
-  import { coalesce } from '#lib/coalesce.ts';
+  import { coalesce, LIVE_BURST_MS } from '#lib/coalesce.ts';
   import { refreshesAll } from '#lib/live-events.ts';
   import { foldLog } from '#lib/run-log.ts';
   import { live } from '#lib/state/live.svelte.ts';
@@ -71,10 +71,11 @@
     }
   };
 
-  const loadSoon = coalesce(() => load(), 300);
+  const loadSoon = coalesce(() => load(), LIVE_BURST_MS);
 
   $effect(() => {
-    void load();
+    // Where the last page ended is no reason to start over.
+    untrack(() => void load());
     return live.subscribe((event) => {
       if (refreshesAll(event) || (event.kind === 'run' && event.runId === run.id)) loadSoon();
     });
@@ -116,7 +117,7 @@
   {/if}
 
   {#if running && loaded}
-    <div class="working"><span class="bar"></span>Working</div>
+    <div class="working narrow-caps"><span class="bar"></span>Working</div>
   {/if}
 </div>
 
@@ -158,10 +159,6 @@
     align-items: center;
     gap: 10px;
     padding: 6px 0 0 20px;
-    font-size: 11.5px;
-    font-stretch: 85%;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
     color: var(--text-2);
   }
 

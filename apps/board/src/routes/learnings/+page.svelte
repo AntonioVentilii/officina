@@ -25,8 +25,8 @@
   });
 </script>
 
-<div class="page">
-  <header>
+<div class="page-scroll">
+  <header class="page-head">
     <h1 class="page-title">Learnings</h1>
     <p class="muted">
       After every merged task the learner looks back at what slowed it down and proposes an exact
@@ -38,7 +38,7 @@
   <div class="tabs" role="group" aria-label="Status">
     {#each FILTERS as item (item.id)}
       <button
-        class="tab"
+        class="tab counted"
         class:on={filter === item.id}
         aria-pressed={filter === item.id}
         onclick={() => (filter = item.id)}
@@ -67,23 +67,7 @@
 </div>
 
 <style>
-  .page {
-    height: 100%;
-    overflow-y: auto;
-    padding-bottom: 48px;
-  }
-
-  header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: 12px 28px;
-    padding: 28px 32px 22px;
-    border-bottom: 3px solid var(--rule);
-  }
-
   header p {
-    margin: 0;
     max-width: 560px;
   }
 
@@ -102,20 +86,6 @@
     border-bottom: 1px solid var(--rule);
   }
 
-  .tabs button {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 6px;
-    padding: 4px 0 8px;
-    margin-bottom: -1px;
-  }
-
-  .count {
-    font-size: 15px;
-    font-weight: 300;
-    font-stretch: 75%;
-  }
-
   .list {
     display: flex;
     flex-direction: column;
@@ -130,38 +100,7 @@
     color: var(--text-2);
   }
 
-  /* Tecnica: a ruled header strip and condensed section heads, numbers in mono. */
-  :global([data-look='tecnica']) header {
-    align-items: center;
-    padding: 18px 24px;
-    background: var(--panel);
-    border-bottom-width: 1.5px;
-  }
-
-  :global([data-look='tecnica']) .count {
-    font-size: 12px;
-    font-weight: 400;
-    font-stretch: normal;
-    line-height: 1.5;
-  }
-
-  :global([data-look='tecnica']) .tabs button {
-    font-family: var(--font-display);
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    font-size: 13px;
-  }
-
   @media (max-width: 720px) {
-    header {
-      padding: 20px 16px 16px;
-    }
-
-    header :global(.page-title) {
-      font-size: 56px;
-    }
-
     .tabs,
     .list,
     .empty {

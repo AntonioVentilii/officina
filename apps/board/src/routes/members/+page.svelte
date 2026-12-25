@@ -16,7 +16,8 @@
 
   /** Fresh links by member id, shown until the page is left: the server keeps only their hash. */
   let links = $state<Record<string, { readonly url: string; readonly validDays: number }>>({});
-  let busy = $state<string | null>(null);
+  /** The members whose link is being made, whose button stays off until the API answers. */
+  let inviting = $state<string[]>([]);
 
   const linkText = (link: MemberActivity['link']): string => {
     if (!link) return 'No link on record';
@@ -27,7 +28,7 @@
 
   const sendLink = async (member: MemberActivity) => {
     if (!session.projectId) return;
-    busy = member.id;
+    inviting = [...inviting, member.id];
     try {
       const link = await post<{ url: string; validDays: number }>(
         `/api/projects/${session.projectId}/members/${member.id}/link`
@@ -37,7 +38,7 @@
     } catch (error) {
       toasts.show('error', (error as Error).message);
     } finally {
-      busy = null;
+      inviting = inviting.filter((id) => id !== member.id);
     }
   };
 
@@ -63,13 +64,17 @@
   );
   // A slow answer for a project no longer selected must not replace the selected one's log.
   const latestLog = latestOnly();
+  let logProjectId: string | null = null;
   $effect(() => {
     const projectId = session.projectId;
     void logVersion;
     const stale = latestLog();
-    accessLog = null;
+    const readable = session.can('see_access_log');
+    // Read again for the same project, the log on screen stays until the new one is here.
+    if (projectId !== logProjectId || !readable) accessLog = null;
+    logProjectId = projectId;
     logError = null;
-    if (!projectId || !session.can('see_access_log')) return;
+    if (!projectId || !readable) return;
     get<{ events: AccessEvent[] }>(`/api/projects/${projectId}/access-log`)
       .then((answer) => {
         if (!stale()) accessLog = answer.events;
@@ -85,8 +90,8 @@
   });
 </script>
 
-<div class="page">
-  <header>
+<div class="page-scroll">
+  <header class="page-head">
     <h1 class="page-title">Members</h1>
     <p class="muted">
       Who is in this project and how far each person got: whether they used their invite, when they
@@ -123,7 +128,11 @@
             <Plug size={14} />{member.claudeConnected ? 'Claude connected' : 'No Claude'}
           </div>
           {#if member.invitable}
-            <button class="btn sm" disabled={busy === member.id} onclick={() => sendLink(member)}>
+            <button
+              class="btn sm"
+              disabled={inviting.includes(member.id)}
+              onclick={() => sendLink(member)}
+            >
               <Link size={14} />New invite link
             </button>
           {/if}
@@ -144,7 +153,7 @@
 
   {#if accessLog || logError}
     <section class="log">
-      <h2>Access log</h2>
+      <h2 class="section-head">Access log</h2>
       <p class="muted">
         Sign-ins and sign-outs, sign-in links and who sent them, GitHub accounts, and the apps each
         member let act as them through the Claude connector. Kept for a year.
@@ -174,15 +183,8 @@
 </div>
 
 <style>
-  .page {
-    height: 100%;
-    overflow-y: auto;
-    padding-bottom: 48px;
-  }
-
   header {
-    padding: 28px 32px 22px;
-    border-bottom: 3px solid var(--rule);
+    display: block;
   }
 
   header p {
@@ -257,11 +259,6 @@
 
   .log h2 {
     margin: 0;
-    padding-bottom: 10px;
-    border-bottom: 1px solid var(--rule);
-    font-size: 22px;
-    font-weight: 800;
-    font-stretch: 75%;
   }
 
   .log > p {
@@ -288,17 +285,9 @@
     color: var(--text-2);
   }
 
-  /* Tecnica: a ruled header strip and a ruled list on panels. */
-  :global([data-look='tecnica']) :is(header, .list) {
-    background: var(--panel);
-  }
-
-  :global([data-look='tecnica']) header {
-    padding: 18px 24px;
-    border-bottom-width: 1.5px;
-  }
-
+  /* Tecnica: a ruled list on a panel. */
   :global([data-look='tecnica']) .list {
+    background: var(--panel);
     border: 1.5px solid var(--rule);
   }
 
@@ -318,14 +307,6 @@
     .log li {
       grid-template-columns: minmax(0, 1fr);
       gap: 2px;
-    }
-
-    header {
-      padding: 20px 16px 16px;
-    }
-
-    header :global(.page-title) {
-      font-size: 56px;
     }
 
     .row {

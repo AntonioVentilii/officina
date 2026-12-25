@@ -27,13 +27,15 @@
 
   /** Items of the checklist that are not ok yet, said before a "Looks good" passes over them. */
   const open = $derived(gate === 'result' && task.checklist ? stillOpen(task.checklist) : '');
+  /** Pressed once over items that were open, and some still are. */
+  const confirming = $derived(actions.confirming && open !== '');
   /** The approve button's label as shown, which the notice of an approval Claude proposed names. */
   const approveLabel = $derived(
     gate === 'spec'
       ? split
         ? 'Approve split'
         : 'Approve plan'
-      : actions.confirming
+      : confirming
         ? 'Approve anyway'
         : approvesOnGitHub
           ? 'Looks good, approve on GitHub'
@@ -61,11 +63,16 @@
     decline: 'Why is this declined? The requester sees it.'
   };
 
+  /** The form open in place of the buttons, if it is one of this section's. */
+  const writing = $derived(
+    actions.mode === 'changes' || actions.mode === 'decline' ? actions.mode : null
+  );
+
   const submitMode = (event: SubmitEvent) => {
     event.preventDefault();
-    const value = actions.text.trim();
+    const value = writing && actions.written[writing].trim();
     if (!value) return;
-    if (actions.mode === 'changes')
+    if (writing === 'changes')
       void actions.act({ type: 'changes', note: value }, 'Sent back with your notes');
     else void actions.act({ type: 'decline', reason: value }, 'Request declined');
   };
@@ -94,18 +101,18 @@
   {#if actions.work && actions.mode !== 'cancel'}<Working work={actions.work} />{/if}
   <!-- Hidden, not removed, while at work: a hand-in that fails keeps what was written in it. -->
   <div class="controls" class:away={actions.busy}>
-    {#if actions.mode === 'changes' || actions.mode === 'decline'}
-      <form onsubmit={submitMode}>
+    {#if writing}
+      <form class="written" onsubmit={submitMode}>
         <textarea
           class="field"
-          bind:value={actions.text}
+          bind:value={actions.written[writing]}
           rows="4"
-          placeholder={PLACEHOLDERS[actions.mode]}></textarea>
+          placeholder={PLACEHOLDERS[writing]}></textarea>
         <div class="buttons">
           <button type="button" class="btn ghost" onclick={() => (actions.mode = null)}>Back</button
           >
-          <button class="btn primary" disabled={!actions.text.trim()}>
-            {actions.mode === 'changes' ? 'Send back' : 'Decline'}
+          <button class="btn primary" disabled={!actions.written[writing].trim()}>
+            {writing === 'changes' ? 'Send back' : 'Decline'}
           </button>
         </div>
       </form>
@@ -164,7 +171,7 @@
               ondiscard={() => actions.act({ type: 'discard_proposal' }, 'Proposal discarded')}
             />
           {/if}
-          {#if actions.confirming}
+          {#if confirming}
             <span class="confirm">
               Still open: {open}. They show as such on the pull request.
               <button class="btn ghost" onclick={() => (actions.confirming = false)}>Back</button>
@@ -180,26 +187,9 @@
 </section>
 
 <style>
-  form {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  .buttons {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-
   /* The buttons stay where they are, in the section's own layout, and step aside while at work. */
   .controls {
     display: contents;
-  }
-
-  .away {
-    display: none;
   }
 
   .confirm {

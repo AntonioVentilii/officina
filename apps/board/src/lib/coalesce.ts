@@ -1,3 +1,6 @@
+/** How long a view gathers live events before it loads again: one change often sends several. */
+export const LIVE_BURST_MS = 250;
+
 /**
  * Runs `fn` at most once per `ms`, trailing, so bursts of events cost one request, and never while
  * its last run is still going: a call meanwhile runs it once more after that one ends. Each run

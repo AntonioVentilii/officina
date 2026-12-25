@@ -2,7 +2,8 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import type { ConnectedApp } from '@officina/core';
 import type { Pool, PoolClient } from 'pg';
 import { hashToken, newToken } from './auth';
-import { recordAccessEvent, recordConnectorUse } from './access';
+import { recordConnectorRevoke, recordConnectorUse } from './access';
+import { announceMemberChange } from './changes';
 import { inTransaction } from './transactions';
 
 type Queryable = Pool | PoolClient;
@@ -169,11 +170,8 @@ const revokeReplayedGrant = async (
     grant.grantId
   ]);
   if (!rowCount) return;
-  await recordAccessEvent(client, {
-    memberId: grant.memberId,
-    type: 'connector_revoked',
-    detail: { client: await clientName(client, grant.clientId), reason }
-  });
+  const name = await clientName(client, grant.clientId);
+  await recordConnectorRevoke(client, { memberId: grant.memberId, client: name, reason });
 };
 
 /**
@@ -225,6 +223,7 @@ export const redeemConnectorCode = (
       [hashToken(code), grantId]
     );
     if (!grantId) return null;
+    await announceMemberChange(client, found.memberId);
     return issueConnectorTokens(client, {
       clientId: input.clientId,
       memberId: found.memberId,
@@ -351,11 +350,8 @@ export const revokeConnectorGrant = (pool: Pool, memberId: string, grantId: stri
     );
     const clientId = rows[0]?.client_id;
     if (!clientId) return false;
-    await recordAccessEvent(client, {
-      memberId,
-      type: 'connector_revoked',
-      detail: { client: await clientName(client, clientId), reason: 'revoked' }
-    });
+    const name = await clientName(client, clientId);
+    await recordConnectorRevoke(client, { memberId, client: name, reason: 'revoked' });
     return true;
   });
 

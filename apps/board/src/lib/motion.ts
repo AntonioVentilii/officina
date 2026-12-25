@@ -17,6 +17,11 @@ export const settle = () => {
   settled = true;
 };
 
+/** Called while the board has nothing loaded, such as after a switch to another project. */
+export const unsettle = () => {
+  settled = false;
+};
+
 /** A card that changes column flies there; one that comes or goes on its own drops in or lifts out. */
 const [send, receive] = crossfade({
   duration: () => (moves() ? 600 : 0),

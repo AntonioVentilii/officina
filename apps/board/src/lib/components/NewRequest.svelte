@@ -68,7 +68,7 @@
 <Modal title="New request" {onclose}>
   <form id="new-request" onsubmit={submit}>
     <label>
-      <span>What do you need?</span>
+      <span class="narrow-caps">What do you need?</span>
       <input
         class="field"
         bind:value={title}
@@ -78,7 +78,7 @@
       />
     </label>
     <label>
-      <span>Details</span>
+      <span class="narrow-caps">Details</span>
       <textarea
         class="field"
         bind:value={request}
@@ -116,11 +116,7 @@
   }
 
   label span {
-    font-size: 11.5px;
-    font-stretch: 85%;
     font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
     color: var(--text-2);
   }
 

@@ -1,6 +1,6 @@
 <script lang="ts">
   import '../app.css';
-  import type { Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import Guide from '#lib/components/Guide.svelte';
@@ -82,7 +82,9 @@
 
   $effect(() => {
     if (session.status !== 'ready' || !session.projectId) return;
-    board.start(session.projectId);
+    const { projectId } = session;
+    // Loading reads what the member may see: a change of that must not cut the stream.
+    untrack(() => board.start(projectId));
     live.connect();
     // Signed out (or gone): the stream closes and stops reopening itself.
     return () => live.disconnect();
@@ -119,7 +121,7 @@
     <button class="btn" onclick={() => session.load()}>Try again</button>
   </div>
 {:else}
-  <div class="state"><span class="loader" aria-label="Loading"></span></div>
+  <div class="state"><span class="page-loader" aria-label="Loading"></span></div>
 {/if}
 
 {#if session.status === 'ready' && guide.open}
@@ -183,13 +185,6 @@
     font-size: 32px;
     font-weight: 800;
     font-stretch: 75%;
-  }
-
-  .loader {
-    width: 14px;
-    height: 14px;
-    background: var(--text);
-    animation: signal 1s ease-in-out infinite;
   }
 
   @media (max-width: 720px) {

@@ -23,6 +23,10 @@ export const refreshesAll = (event: LiveEvent) => event.projectId === EVERY_PROJ
 export const refreshesProject = (event: LiveEvent, projectId: string | null) =>
   refreshesAll(event) || (event.kind === 'members' && event.projectId === projectId);
 
+/** Whether what belongs to a member, whatever the project, refreshes on the event: their apps, say. */
+export const refreshesMember = (event: LiveEvent) =>
+  refreshesAll(event) || event.kind === 'members';
+
 /**
  * Whether the board of a project refreshes on the event. A line of a run's log changes nothing it
  * shows, and a running agent sends one per line, so it is left to the run's own log.

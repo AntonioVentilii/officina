@@ -8,9 +8,10 @@ import type { ClientBase } from 'pg';
 export const CHANGE_CHANNEL = 'officina';
 
 /**
- * Announces that something every view of a member shows (their name) changed, once for each project
- * they are in, so the boards open on those projects refresh. It takes the writer's transaction:
- * Postgres delivers the announcement only once that commits, and never if it rolls back.
+ * Announces that something every view of a member shows (their name, their GitHub account, whether
+ * Claude is connected) changed, once for each project they are in, so the boards open on those
+ * projects refresh. It takes the writer's transaction: Postgres delivers the announcement only once
+ * that commits, and never if it rolls back.
  */
 export const announceMemberChange = async (client: ClientBase, memberId: string): Promise<void> => {
   await client.query(
