@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 import { generateKeyPairSync } from 'node:crypto';
+import { join } from 'node:path';
 import { ENGINE } from '@officina/core';
 import {
   appendTaskEvent,
@@ -27,6 +28,7 @@ import { createFakePort } from '../../../packages/runner/test/fake-port';
 import { startEngine } from '../src/engine';
 
 const url = process.env.TEST_DATABASE_URL;
+const AGENTS_DIR = join(import.meta.dir, '../../../agents');
 /** The session of the run the last process left. */
 const ORPHAN = 'sesn_old';
 const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -63,7 +65,8 @@ describe.skipIf(!url)('engine', () => {
     answer: (pathname: string) => Response = (pathname) =>
       pathname.endsWith('/access_tokens')
         ? Response.json({ token: 'ghs_1', expires_at: '2999-01-01T00:00:00Z' })
-        : new Response('down', { status: 502 })
+        : new Response('down', { status: 502 }),
+    promptsDir?: string
   ) => {
     const seen: string[] = [];
     const down = Object.assign(
@@ -89,6 +92,7 @@ describe.skipIf(!url)('engine', () => {
       models: PINNED_RESOLVER,
       intervalMs: 600_000,
       publicUrl: 'https://officina.example',
+      ...(promptsDir ? { promptsDir } : {}),
       log: (message) => seen.push(message)
     });
     const deadline = Date.now() + 20_000;
@@ -121,6 +125,18 @@ describe.skipIf(!url)('engine', () => {
     expect(failed).toBe(0);
     expect(stopped).toBe(1);
     expect(read).toBeGreaterThan(1);
+  });
+
+  test('the agents are synced with the prompts at boot, and a sync that fails stops nothing', async () => {
+    // The versions the seed recorded carry this hash; a synced one carries its definition's.
+    const synced = async () =>
+      (await pool.query("select 1 from agent_versions where definition_hash <> 'h'")).rowCount;
+    const failed = await firstPass(undefined, undefined, '/nowhere');
+    expect(failed).toContain('agent sync failed, keeping the recorded versions');
+    expect(await synced()).toBe(0);
+
+    expect(await firstPass(undefined, undefined, AGENTS_DIR)).toContain('agents synced');
+    expect(await synced()).toBe(RUNNER_ROLES.length);
   });
 
   test('a pass runs its steps in order, logs each that fails, and still starts what is due', async () => {
