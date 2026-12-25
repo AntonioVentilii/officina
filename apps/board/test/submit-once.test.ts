@@ -63,6 +63,15 @@ describe('Enter pressed again before the answer', () => {
     await view.close();
   });
 
+  test('sends nothing for the Enter that only confirms a word being composed', async () => {
+    const view = await mountComponent(MemberName, { id: 'm2', name: 'Bo', renamable: true });
+    await view.click("Change Bo's name");
+    await enterTwice(view.page.querySelector('input'), { isComposing: true });
+    expect(posted()).toBe(0);
+    expect(view.page.querySelector('input')).not.toBeNull();
+    await view.close();
+  });
+
   test('sends nothing for a name left empty', async () => {
     const view = await mountComponent(MemberName, { id: 'm2', name: ' ', renamable: true });
     await view.click("Change  's name");

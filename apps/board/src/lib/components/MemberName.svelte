@@ -46,6 +46,8 @@
   };
 
   const keys = (event: KeyboardEvent) => {
+    // Japanese, Chinese and Korean keyboards confirm or drop a word with these same keys.
+    if (event.isComposing) return;
     if (event.key === 'Enter') void save();
     if (event.key === 'Escape') editing = false;
   };
