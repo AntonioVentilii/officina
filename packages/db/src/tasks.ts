@@ -3,7 +3,6 @@ import {
   READS_PROPOSALS,
   openProposals,
   type Actor,
-  type Approval,
   type Command,
   type Member,
   type ProposalEntry,
@@ -147,20 +146,29 @@ export const listRuns = async (db: Queryable, taskId: string): Promise<RunSummar
     result: row.result
   }));
 
+/**
+ * What each member approves on a task now: their latest decision on a subject is the one that counts,
+ * so an approval they followed with a request for changes is not one, even if the same commit comes
+ * back.
+ */
 export const listApprovedSubjects = async (
   db: Queryable,
   taskId: string
 ): Promise<{ memberId: string; subject: string }[]> =>
   (
     await db.query<{ memberId: string; subject: string }>(
-      `select member_id as "memberId", subject from approvals where task_id = $1 and decision = 'approve'`,
+      `select "memberId", subject from (
+         select distinct on (member_id, gate, subject) member_id as "memberId", subject, decision
+         from approvals where task_id = $1
+         order by member_id, gate, subject, created_at desc, decision desc) latest
+       where decision = 'approve'`,
       [taskId]
     )
   ).rows;
 
 /**
- * The approvals connected apps proposed on a task and the ones discarded, oldest first: what
- * `openProposals` reads to know which still wait.
+ * The approvals connected apps proposed on a task, the ones discarded and the ones members gave,
+ * oldest first: what `openProposals` reads to know which still wait.
  */
 export const listProposalHistory = async (
   db: Queryable,
@@ -171,21 +179,17 @@ export const listProposalHistory = async (
       `select type, payload->>'gate' as gate, payload->>'subject' as subject,
          payload->>'memberId' as "memberId", actor->'via' as via
        from task_events
-       where task_id = $1 and type in ('approval_proposed', 'approval_proposal_discarded')
+       where task_id = $1
+         and type in ('approval_proposed', 'approval_proposal_discarded', 'approval_recorded')
        order by id`,
       [taskId]
     )
   ).rows;
 
 /** The proposals still open on a task, read only for the commands that decide on them. */
-export const proposalsFor = async (
-  db: Queryable,
-  command: Command,
-  task: Task,
-  approvals: readonly Approval[]
-) =>
+export const proposalsFor = async (db: Queryable, command: Command, task: Task) =>
   READS_PROPOSALS.has(command.type)
-    ? openProposals(task, await listProposalHistory(db, task.id), approvals)
+    ? openProposals(task, await listProposalHistory(db, task.id))
     : [];
 
 /** One member's role in a project, or null when they hold none there. */

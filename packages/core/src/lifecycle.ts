@@ -173,20 +173,22 @@ export interface ApprovalProposal extends ProposedApproval {
 /** One entry of a task's proposals history, oldest first, as the store reads it from the events. */
 export type ProposalEntry =
   | ({ readonly type: 'approval_proposed'; readonly via: ConnectedApp } & ProposedApproval)
-  | ({ readonly type: 'approval_proposal_discarded' } & ProposedApproval);
+  | ({
+      readonly type: 'approval_proposal_discarded' | 'approval_recorded';
+    } & ProposedApproval);
 
 const sameProposal = (a: ProposedApproval, b: ProposedApproval) =>
   a.memberId === b.memberId && a.gate === b.gate && a.subject === b.subject;
 
 /**
  * The proposals still waiting: proposed for what the task's gate approves now, and since then
- * neither discarded nor met by the member's own approval of that subject. A new spec version or
- * head leaves an older proposal behind, so nobody confirms what they did not see.
+ * neither discarded nor met by the member's own approval of that subject, even one they took back
+ * later. A new spec version or head leaves an older proposal behind, so nobody confirms what they did
+ * not see.
  */
 export const openProposals = (
   task: Pick<Task, 'stage' | 'specVersion' | 'headSha'>,
-  history: readonly ProposalEntry[],
-  approvals: readonly Approval[]
+  history: readonly ProposalEntry[]
 ): ApprovalProposal[] => {
   if (!isGate(task.stage)) return [];
   const subject = gateSubject(task, task.stage);
@@ -198,15 +200,7 @@ export const openProposals = (
       open.push({ gate, subject: proposed, memberId, via });
     }
   }
-  return open.filter(
-    (proposal) =>
-      proposal.gate === task.stage &&
-      proposal.subject === subject &&
-      !approvals.some(
-        (approval) =>
-          approval.memberId === proposal.memberId && approval.subject === proposal.subject
-      )
-  );
+  return open.filter((proposal) => proposal.gate === task.stage && proposal.subject === subject);
 };
 
 export type Assignee =

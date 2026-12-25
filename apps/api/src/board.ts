@@ -1127,9 +1127,7 @@ export const taskView = async (
     ]);
   const label = (actor: Actor) => actorLabel(actor, facts.names);
   // The viewer's own approval that Claude proposed, waiting for them to confirm or discard it.
-  const proposal = openProposals(row, proposals, approvals).find(
-    (open) => open.memberId === viewer.memberId
-  );
+  const proposal = openProposals(row, proposals).find((open) => open.memberId === viewer.memberId);
   const [request, ...thread] = comments;
   const shown = confidentialView(row, viewer);
   return {

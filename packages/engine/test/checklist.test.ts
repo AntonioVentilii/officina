@@ -102,6 +102,17 @@ describe('checklist comment text', () => {
         autoVerified: false
       })
     ).toEqual({ kind: 'verified', by: ['Gio', 'Antonio'], at: AT });
+    expect(
+      verdictOf({
+        stage: 'merging',
+        decisions: [
+          decision('approve', 'Gio'),
+          decision('changes', 'Gio', 'Not yet'),
+          decision('approve', 'Antonio')
+        ],
+        autoVerified: false
+      })
+    ).toEqual({ kind: 'verified', by: ['Antonio'], at: AT });
     expect(verdictOf({ stage: 'building', decisions: [], autoVerified: false })).toEqual({
       kind: 'reopened'
     });

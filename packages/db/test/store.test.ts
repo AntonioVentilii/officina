@@ -7,6 +7,7 @@ import {
   failOrphanedRuns,
   failStaleRuns,
   finishRun,
+  listApprovedSubjects,
   loadTask,
   startRun
 } from '../src';
@@ -195,6 +196,24 @@ describe.skipIf(!url)('task store', () => {
     expect(rows.rows).toEqual([
       { gate: 'spec_review', subject: 'spec:1', decision: 'changes', note: 'cover Italian too' }
     ]);
+  });
+
+  test("a member's latest decision on a commit is the one that counts", async () => {
+    const { task } = await createTask(pool, { projectId, title: 'Copy', requesterId: antonioId });
+    const decide = (decision: 'approve' | 'changes', subject: string) =>
+      pool.query(
+        `insert into approvals (task_id, member_id, gate, subject, decision)
+         values ($1, $2, 'verifying', $3, $4)`,
+        [task.id, antonioId, subject, decision]
+      );
+    await decide('approve', 'sha:abc');
+    await decide('approve', 'sha:def');
+    await decide('changes', 'sha:abc');
+    expect(await listApprovedSubjects(pool, task.id)).toEqual([
+      { memberId: antonioId, subject: 'sha:def' }
+    ]);
+    await decide('approve', 'sha:abc');
+    expect(await listApprovedSubjects(pool, task.id)).toHaveLength(2);
   });
 
   test('task numbers are sequential per project', async () => {
