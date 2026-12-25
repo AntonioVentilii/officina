@@ -52,7 +52,9 @@
 
   // Owners only: who signed in, who sent links and which apps act for whom.
   let accessLog = $state<readonly AccessEvent[] | null>(null);
-  // Bumped when a member changes (a rename, which the log records), so it is read again.
+  let logError = $state<string | null>(null);
+  // Bumped when a member changes (a rename, which the log records) and by "Try again", so it is
+  // read again.
   let logVersion = $state(0);
   $effect(() =>
     live.subscribe((event) => {
@@ -66,13 +68,14 @@
     void logVersion;
     const stale = latestLog();
     accessLog = null;
+    logError = null;
     if (!projectId || !session.can('see_access_log')) return;
     get<{ events: AccessEvent[] }>(`/api/projects/${projectId}/access-log`)
       .then((answer) => {
         if (!stale()) accessLog = answer.events;
       })
       .catch((error: Error) => {
-        if (!stale()) toasts.show('error', error.message);
+        if (!stale() && !session.expired(error)) logError = error.message;
       });
   });
 
@@ -139,16 +142,22 @@
     {/each}
   </ul>
 
-  {#if accessLog}
+  {#if accessLog || logError}
     <section class="log">
       <h2>Access log</h2>
       <p class="muted">
         Sign-ins and sign-outs, sign-in links and who sent them, GitHub accounts, and the apps each
         member let act as them through the Claude connector. Kept for a year.
       </p>
-      {#if accessLog.length === 0}
+      {#if logError}
+        <p role="alert">
+          The access log could not load: {logError}
+          <button class="link-button" onclick={() => logVersion++}>Try again</button>
+        </p>
+      {/if}
+      {#if accessLog?.length === 0}
         <p class="muted">Nothing yet.</p>
-      {:else}
+      {:else if accessLog}
         <ol>
           {#each accessLog as event (event.id)}
             <li>

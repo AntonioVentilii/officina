@@ -16,6 +16,7 @@
   import CommentForm from './CommentForm.svelte';
   import StageStamp from './StageStamp.svelte';
   import TaskHeader from './TaskHeader.svelte';
+  import TaskNotShown from './TaskNotShown.svelte';
   import TaskOverview from './TaskOverview.svelte';
   import TaskPlan from './TaskPlan.svelte';
   import TaskRuns from './TaskRuns.svelte';
@@ -31,6 +32,8 @@
   let tab = $state<Tab>('overview');
   let task = $state<TaskDetail | null>(null);
   let missing = $state(false);
+  /** Why the task could not be shown at all; one already shown stays, and a toast says why. */
+  let loadError = $state<string | null>(null);
   let specVersion = $state<number | null>(null);
   let openRuns = $state<Record<string, boolean>>({});
   let comment = $state('');
@@ -38,6 +41,14 @@
 
   // A slow answer, or one for a task or project no longer shown, must not replace a newer one.
   const latest = latestOnly();
+
+  const explain = (error: unknown) => {
+    if (session.expired(error)) return;
+    const { message } = error as Error;
+    if (error instanceof ApiError && error.status === 404) missing = true;
+    else if (task) toasts.show('error', message);
+    else loadError = message;
+  };
 
   /** Loads the task; says whether this load is the one now shown. */
   const load = async (): Promise<boolean> => {
@@ -52,13 +63,21 @@
         if (isActive(run) && !(run.id in openRuns)) openRuns[run.id] = true;
       }
       task = next;
+      missing = false;
+      loadError = null;
       return true;
     } catch (error) {
       if (newer()) return false;
-      if (error instanceof ApiError && error.status === 404) missing = true;
-      else toasts.show('error', (error as Error).message);
+      explain(error);
       return false;
     }
+  };
+
+  const tryAgain = () => {
+    loadError = null;
+    // The button goes away with the words around it, and would take the focus along.
+    dialog?.focus();
+    void load();
   };
 
   const loadSoon = coalesce(() => load(), 250);
@@ -134,17 +153,8 @@
     aria-labelledby={task ? `task-${number}-title` : undefined}
     tabindex="-1"
   >
-    {#if missing}
-      <div class="missing">
-        <p>Task {number} does not exist in this project.</p>
-        <button class="btn" onclick={close}>Back to the board</button>
-      </div>
-    {:else if !task}
-      <div class="loading">
-        <div class="sk w30"></div>
-        <div class="sk w80 tall"></div>
-        <div class="sk w100"></div>
-      </div>
+    {#if missing || !task}
+      <TaskNotShown {number} {missing} {loadError} onclose={close} onretry={tryAgain} />
     {:else}
       <TaskHeader {task} onclose={close} />
       <StageStamp number={task.number} stage={task.stage} />
@@ -254,37 +264,6 @@
 
   .content {
     padding: 22px 28px 48px;
-  }
-
-  .loading,
-  .missing {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    padding: 28px;
-  }
-
-  .sk {
-    height: 14px;
-    background: var(--tint);
-    animation: signal 1.4s ease-in-out infinite;
-  }
-
-  .sk.tall {
-    height: 32px;
-  }
-
-  .w30 {
-    width: 30%;
-  }
-
-  .w80 {
-    width: 80%;
-  }
-
-  .w100 {
-    width: 100%;
-    height: 120px;
   }
 
   /* Tecnica: the task is a drawing sheet, a ruled header over the paper. */

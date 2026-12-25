@@ -1,4 +1,4 @@
-import { ApiError, get, post } from '#lib/api.ts';
+import { get, post } from '#lib/api.ts';
 import { coalesce } from '#lib/coalesce.ts';
 import { latestOnly } from '#lib/latest.ts';
 import { refreshesBoard } from '#lib/live-events.ts';
@@ -92,8 +92,7 @@ class Board {
     } catch (error) {
       if (stale()) return false;
       // An expired session sends the person to sign in; anything else is shown with a retry.
-      if (error instanceof ApiError && error.status === 401) session.status = 'signed-out';
-      else this.error = (error as Error).message;
+      if (!session.expired(error)) this.error = (error as Error).message;
       return false;
     }
   }

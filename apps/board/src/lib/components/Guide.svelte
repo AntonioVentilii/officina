@@ -1,7 +1,6 @@
 <script lang="ts">
   import { Bug, Copy, Lightbulb, PenLine } from '@lucide/svelte';
   import { session } from '#lib/state/session.svelte.ts';
-  import { toasts } from '#lib/state/toasts.svelte.ts';
   import Modal from './Modal.svelte';
 
   interface Draft {
@@ -54,12 +53,15 @@
   const canRequest = $derived(session.can('request'));
   const connectorUrl = $derived(session.me?.connectorUrl ?? '');
 
+  /** How copying went, said beside the button: a toast would sit under the dialog. */
+  let copied = $state('');
+
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(connectorUrl);
-      toasts.show('ok', 'Address copied');
+      copied = 'Copied';
     } catch {
-      toasts.show('error', 'Copy it by hand: the browser refused');
+      copied = 'Copy it by hand: the browser refused';
     }
   };
 </script>
@@ -116,6 +118,7 @@
             <button class="btn ghost icon sm" onclick={copy} aria-label="Copy the address"
               ><Copy size={13} /></button
             >
+            <span class="faint" role="status">{copied}</span>
           </span>
         </li>
         <li>

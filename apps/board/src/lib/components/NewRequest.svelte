@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { goto } from '$app/navigation';
   import { post } from '#lib/api.ts';
   import { board } from '#lib/state/board.svelte.ts';
@@ -19,6 +19,11 @@
   let title = $state(untrack(() => draft?.title ?? ''));
   let request = $state(untrack(() => draft?.request ?? ''));
   let busy = $state(false);
+  /** Why the request did not open, said in the form: a toast would sit under the dialog. */
+  let failed = $state('');
+  /** Whether the form was closed before its answer came: what is on screen by then is not its own. */
+  let closed = false;
+  onDestroy(() => (closed = true));
   // Starts as the API's default for this member: a maintainer's own request skips the interview.
   // `null` means the project interviews nobody, so there is no choice to offer or send.
   const offer = untrack(() => session.project?.interviews ?? null);
@@ -35,6 +40,7 @@
     event.preventDefault();
     if (!ready || !session.projectId) return;
     busy = true;
+    failed = '';
     try {
       const created = await post<{ number: number }>(`/api/projects/${session.projectId}/tasks`, {
         title: title.trim(),
@@ -43,12 +49,16 @@
         requestId
       });
       toasts.show('ok', `Request #${created.number} opened`);
+      void board.refresh();
+      if (closed) return;
       // The request exists now: a failed refresh must not leave the form open to be sent twice.
       onclose();
-      void board.refresh();
       await goto(`/tasks/${created.number}`);
     } catch (error) {
-      toasts.show('error', (error as Error).message);
+      if (session.expired(error)) return;
+      const { message } = error as Error;
+      if (closed) toasts.show('error', `"${title.trim()}" was not opened: ${message}`);
+      else failed = message;
     } finally {
       busy = false;
     }
@@ -82,6 +92,7 @@
         <span>Let an agent ask me a few questions first</span>
       </label>
     {/if}
+    {#if failed}<p class="error" role="alert">{failed}</p>{/if}
   </form>
   {#snippet footer()}
     <button class="btn ghost" type="button" onclick={onclose}>Cancel</button>
@@ -117,6 +128,12 @@
     font-family: var(--font-display);
     font-size: 12.5px;
     font-stretch: normal;
+    font-weight: 600;
+  }
+
+  .error {
+    margin: 0;
+    color: var(--danger);
     font-weight: 600;
   }
 
