@@ -115,9 +115,10 @@ describe('checklist comment text', () => {
 
   test('a new head folds the round written last into the earlier rounds', () => {
     const stored = { commentId: 1, headSha: 'abc', round: 'round abc', earlier: '', body: '' };
-    expect(foldedEarlier(stored, 'abc')).toBe('');
-    expect(foldedEarlier(stored, 'def')).toBe('round abc');
-    expect(foldedEarlier({ ...stored, earlier: 'round 000' }, 'def')).toBe(
+    const now = (headSha: string) => ({ headSha, round: `round ${headSha}` });
+    expect(foldedEarlier(stored, now('abc'))).toBe('');
+    expect(foldedEarlier(stored, now('def'))).toBe('round abc');
+    expect(foldedEarlier({ ...stored, earlier: 'round 000' }, now('def'))).toBe(
       'round abc\n\n---\n\nround 000'
     );
   });
@@ -283,10 +284,11 @@ describe.skipIf(!url)('checklist comment on the pull request', () => {
     expect(github.posted).toHaveLength(1);
   });
 
-  test('a new checklist for the same head starts with nothing checked', async () => {
+  test('a new checklist for the same head starts with nothing checked, and keeps what the last one found', async () => {
     const github = fakeGitHub();
     const taskId = await taskAtVerification();
-    expect(await tick(taskId, 0, 'ok')).toBe('recorded');
+    expect(await tick(taskId, 0, 'problem')).toBe('recorded');
+    await sync(github, taskId);
 
     // A review sends the work back, the builder changes nothing, and the chooser runs again.
     const by = (role: AgentRole): Actor => ({ kind: 'agent', role, version: 1 });
@@ -308,10 +310,13 @@ describe.skipIf(!url)('checklist comment on the pull request', () => {
       [{ type: 'choose', userVisible: true, plan: PLAN }, by('chooser')]
     ];
     for (const [command, actor] of steps) await applyOrThrow(pool, taskId, command, actor);
-    await recordChooserChecklist(pool, taskId, ['Pay with a real card']);
+    // The chooser may well write the same list again.
+    await recordChooserChecklist(pool, taskId, ['Read the title', 'Open the page']);
 
     await sync(github, taskId);
-    expect(github.posted[0]).toContain('- [ ] **1.** Pay with a real card\n  - not checked');
+    const [now, before] = (github.edited.at(-1)?.body ?? '').split('Earlier rounds');
+    expect(now).toContain('- [ ] **1.** Read the title\n  - not checked');
+    expect(before).toContain('  - problem: Antonio on the board');
     expect(await listChecks(pool, taskId, 'abc')).toEqual([]);
     expect(await tick(taskId, 0, 'ok')).toBe('recorded');
   });

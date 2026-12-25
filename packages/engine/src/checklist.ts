@@ -157,10 +157,34 @@ export const checklistComment = (input: {
   return fold(rounds.join(ROUND_SEPARATOR));
 };
 
-/** The earlier rounds after the head moved: the round last written goes on top of them. */
-export const foldedEarlier = (stored: ChecklistCommentRow | null, headSha: string): string => {
+const itemsIn = (round: string) =>
+  round
+    .split('\n')
+    .flatMap((line) => (/^- \[[ x]\] /.test(line) ? [line.slice('- [ ] '.length)] : []));
+
+const openIn = (round: string) =>
+  round.split('\n').filter((line) => line === checkLine(null)).length;
+
+/**
+ * Whether two rounds are of one checklist, the second written later: the same head and items, none
+ * of them open again, since checks are only added. The chooser writes its list anew when a head
+ * comes back to its check, and may write the same one.
+ */
+const sameList = (
+  stored: Pick<ChecklistCommentRow, 'headSha' | 'round'>,
+  now: { readonly headSha: string; readonly round: string }
+): boolean =>
+  stored.headSha === now.headSha &&
+  itemsIn(stored.round).join('\n') === itemsIn(now.round).join('\n') &&
+  openIn(now.round) <= openIn(stored.round);
+
+/** The earlier rounds once a new checklist began: the round last written goes on top of them. */
+export const foldedEarlier = (
+  stored: ChecklistCommentRow | null,
+  now: { readonly headSha: string; readonly round: string }
+): string => {
   if (!stored) return '';
-  if (stored.headSha === headSha || !stored.round) return stored.earlier;
+  if (!stored.round || sameList(stored, now)) return stored.earlier;
   return stored.earlier ? `${stored.round}${ROUND_SEPARATOR}${stored.earlier}` : stored.round;
 };
 
@@ -222,7 +246,7 @@ const checklistWanted = async (
     headSha,
     verdict: verdictOf({ stage: context.task.stage, decisions, autoVerified })
   });
-  const earlier = foldedEarlier(stored, headSha);
+  const earlier = foldedEarlier(stored, { headSha, round });
   const body = checklistComment({
     link: taskLink(publicUrl, context.projectId, context.number),
     round,
