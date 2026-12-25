@@ -8,6 +8,7 @@ import {
   cancelStaleAutoMerges,
   finishVerifiedSpecs,
   openMissingPullRequests,
+  readUnreadCosts,
   requestCopilotReviews,
   syncChecklistComments,
   type OnBehalf,
@@ -53,6 +54,9 @@ const PURGE_INTERVAL_MS = 60 * 60 * 1000;
 
 /** How often the scheduler asks GitHub to redeliver the webhook deliveries Officina missed. */
 const REDELIVERY_INTERVAL_MS = 60 * 1000;
+
+/** How often the cost of a run that ended without one is asked for again. */
+const UNREAD_COST_INTERVAL_MS = 60 * 1000;
 
 /** Well past a session's own deadline, so only a run its step no longer looks after is failed. */
 const STALE_RUN_MS = 2 * SESSION_DEADLINE_MS;
@@ -267,6 +271,7 @@ export const startEngine = async (input: {
   let lastPurge = 0;
   const deliveryCatchUp = createDeliveryCatchUp(input.github, Date.now);
   let lastRedelivery = 0;
+  let lastUnreadCosts = 0;
   const scheduler = startScheduler({
     intervalMs: input.intervalMs,
     // Every sub-step of a pass catches its own errors, so a rate limit never fails the pass: the
@@ -278,6 +283,13 @@ export const startEngine = async (input: {
       if (Date.now() - lastPurge >= PURGE_INTERVAL_MS) {
         lastPurge = Date.now();
         await purgeStaleRows(input.pool, input.log);
+      }
+      // Before the due steps, so what a task's runs cost is known when its next one may start.
+      if (Date.now() - lastUnreadCosts >= UNREAD_COST_INTERVAL_MS) {
+        lastUnreadCosts = Date.now();
+        await readUnreadCosts(input.pool, input.agents).catch((error: unknown) =>
+          input.log('run costs not read', { error: (error as Error).message })
+        );
       }
       // The first pass covers any downtime GitHub can still redeliver; the server already listens.
       // Not awaited: each request may take GitHub's whole timeout, and a backlog of them would
