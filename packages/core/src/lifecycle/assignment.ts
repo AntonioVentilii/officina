@@ -39,14 +39,22 @@ const assigneeRefusal = (
   return openInLane >= settings.wip ? 'wip_limit' : null;
 };
 
+/**
+ * Why a ready task is not to be built, whoever would build it: it waits for other tasks, or it was
+ * split into sub-tasks, which are built in its place, also when it was left without any.
+ */
+const notToBuild = (task: Task, context: DecideContext): DecisionError | null => {
+  if (context.buildWait) return 'awaiting_tasks';
+  return task.splitProposed ? 'split_proposed' : null;
+};
+
 export const dispatch: Handler<'dispatch'> = (task, command, actor, context) => {
   if (task.stage !== 'ready') return fail('wrong_stage');
   if (actor.kind !== 'engine') return fail('not_allowed');
   if (task.lane === null) return fail('no_lane');
   // Agents build in a project only once its agent docs exist, so they reuse what is there.
   if (task.kind === 'request' && context.onboardingOpen) return fail('awaiting_onboarding');
-  if (context.buildWait) return fail('awaiting_tasks');
-  const refusal = assigneeRefusal(task, task.lane, command, context);
+  const refusal = notToBuild(task, context) ?? assigneeRefusal(task, task.lane, command, context);
   if (refusal) return fail(refusal);
   const [moved, stageEvent] = moveTo(task, 'building', { assignee: command.assignee });
   return ok(moved, [stageEvent, { type: 'assigned', assignee: command.assignee }]);
@@ -58,7 +66,8 @@ export const claim: Handler<'claim'> = (task, _command, actor, context) => {
   const assignee: Assignee = { kind: 'member', memberId: actor.memberId };
   if (task.stage === 'ready') {
     // Order holds for work people build too: a waiting task is claimed once it waits for nothing.
-    if (context.buildWait) return fail('awaiting_tasks');
+    const refusal = notToBuild(task, context);
+    if (refusal) return fail(refusal);
     const [moved, stageEvent] = moveTo(task, 'building', { assignee });
     return ok(moved, [stageEvent, { type: 'assigned', assignee }]);
   }

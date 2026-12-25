@@ -45,8 +45,9 @@ const buildActions = (
   wait: BuildWait | null
 ): BoardAction[] => {
   if (!buildsTask(viewer, row)) return [];
-  // A task that waits for other tasks is claimed once it waits for nothing, as it is dispatched.
-  if (row.stage === 'ready') return wait ? [] : ['claim'];
+  // A task that waits for other tasks is claimed once it waits for nothing, as it is dispatched,
+  // and one split into sub-tasks never is.
+  if (row.stage === 'ready') return [wait, row.splitProposed].some(Boolean) ? [] : ['claim'];
   if (row.stage === 'building' && row.assignee?.kind === 'agent') return ['claim'];
   return row.stage === 'building' && row.assignee?.kind === 'member'
     ? heldBuildActions(row.assignee.memberId, viewer)

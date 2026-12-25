@@ -1821,6 +1821,16 @@ describe('sub-tasks and their order', () => {
     expect(free.step(task, { type: 'claim' }, asMember(owner)).stage).toBe('building');
   });
 
+  test('a task split into sub-tasks is never built itself, also once it was left without any', () => {
+    const driver = createDriver([owner], loadConfig(), { buildWait: null });
+    const split = { ...toReady(driver, PAGE_PATHS), splitProposed: true };
+    for (const [command, actor] of [
+      [dispatch, engine],
+      [{ type: 'claim' }, asMember(owner)]
+    ] as const)
+      expect(driver.attempt(split, command, actor)).toEqual({ ok: false, error: 'split_proposed' });
+  });
+
   test('taking over a build already under way is not held', () => {
     const building = dispatchAgent(
       createDriver([owner]),
