@@ -329,9 +329,11 @@ describe.skipIf(!url)('a developer hands in a build', () => {
     expect(github.calls).toEqual([]);
     expect((await loadTask(pool, taskId))?.task.stage).toBe('building');
 
-    const prBody =
-      '# Motivation\n\nThe new design.\n\n## changes\n\n- Ported it.\n\n# Tests\n\n- bun test';
-    expect(await handInBuild(deps, { ...input, prBody })).toMatchObject({
+    const written = (address: string) =>
+      `# Motivation\n\nThe new design.\n\n## changes\n\n- Ported it to ${address}.\n\n# Tests\n\n- bun test`;
+    const prBody = written('redis://:[redacted: looks like a secret]@cache:6379');
+    const typed = written('redis://:hunter2@cache:6379');
+    expect(await handInBuild(deps, { ...input, prBody: typed })).toMatchObject({
       ok: true,
       pullRequest: 7
     });

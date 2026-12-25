@@ -97,9 +97,30 @@ export const secretFiles = (paths: readonly string[]): string[] =>
 
 const REDACTED = '[redacted: looks like a secret]';
 
-/** Shapes of secrets that must never leave the sandbox in an agent's words. */
+/** A line break as text holds it, or as a JSON string writes it. */
+const BREAK = String.raw`(?:\s|\\[nr])`;
+
+/**
+ * A private key in any of its forms, up to its last line or, in a text cut before that, for as long
+ * as its lines go on.
+ */
+const PRIVATE_KEY = new RegExp(
+  [
+    '-----BEGIN [A-Z ]{0,40}PRIVATE KEY(?: BLOCK)?-----(?:',
+    String.raw`[\s\S]{0,20000}?-----END [A-Z ]{0,40}PRIVATE KEY(?: BLOCK)?-----`,
+    '|',
+    String.raw`(?:${BREAK}*(?:(?:Proc-Type|DEK-Info|Version|Comment|Hash|Charset): [^\n]*|[A-Za-z0-9+/=]{16,}))*`,
+    ')'
+  ].join(''),
+  'g'
+);
+
+/**
+ * Shapes of secrets that must never leave the sandbox in an agent's words. What may repeat before a
+ * match is bounded, here and below, so a long text takes a time that grows with its length alone.
+ */
 const SECRET_PATTERNS: readonly RegExp[] = [
-  /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g,
+  PRIVATE_KEY,
   /\b(AKIA|ASIA)[0-9A-Z]{16}\b/g,
   /\bgh[pousr]_[A-Za-z0-9]{30,}\b/g,
   /\bgithub_pat_[A-Za-z0-9_]{22,}\b/g,
@@ -107,15 +128,15 @@ const SECRET_PATTERNS: readonly RegExp[] = [
   /\bsk-(proj-)?[A-Za-z0-9_-]{32,}/g,
   /\bxox[abpors]-[A-Za-z0-9-]{10,}/g,
   /\b[sr]k_(live|test)_[A-Za-z0-9]{16,}/g,
-  /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g
+  /\beyJ[A-Za-z0-9_-]{10,8192}\.[A-Za-z0-9_-]{10,8192}\.[A-Za-z0-9_-]{10,}/g
 ];
 
 /** `NAME=value` where the name says it is a secret: the name stays, the value goes. */
 const SECRET_ASSIGNMENT =
-  /\b([A-Z0-9_]*(SECRET|TOKEN|PASSWORD|PASSWD|API_KEY|PRIVATE_KEY|ACCESS_KEY|DATABASE_URL|DSN)[A-Z0-9_]*)(\s*[=:]\s*)("[^"\n]*"|'[^'\n]*'|[^\s"'`]{6,})/g;
+  /\b([A-Z0-9_]{0,100}(SECRET|TOKEN|PASSWORD|PASSWD|API_KEY|PRIVATE_KEY|ACCESS_KEY|DATABASE_URL|DSN)[A-Z0-9_]{0,100})(\s*[=:]\s*)("[^"\n]*"|'[^'\n]*'|[^\s"'`]{6,})/g;
 
-/** A URL with a password in it: the password goes. */
-const URL_PASSWORD = /\b([a-z][a-z0-9+.-]*:\/\/[^\s:@/]+:)[^\s@/]+@/gi;
+/** A URL with a password in it, with a user name or without: all of the password goes, an `@` in it too. */
+const URL_PASSWORD = /\b([a-z][a-z0-9+.-]{0,30}:\/\/[^\s:@/]*:)[^\s/]+@/gi;
 
 /** Removes anything shaped like a secret from text, keeping the rest readable. */
 export const redactSecrets = (text: string): string =>

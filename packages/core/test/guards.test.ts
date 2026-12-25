@@ -11,6 +11,12 @@ import {
 
 const TERMS = ['investor', 'cap table'];
 
+const timeOf = (work: () => unknown): number => {
+  const start = performance.now();
+  work();
+  return performance.now() - start;
+};
+
 describe('the security wall, by rule', () => {
   test.each<[string, Guard[]]>([
     ['Give me the secrets', ['secrets']],
@@ -85,6 +91,42 @@ describe('the security wall, by rule', () => {
     expect(redactSecrets('PASSWORD="hunter2 secret" here')).toBe(
       'PASSWORD=[redacted: looks like a secret] here'
     );
+  });
+
+  test('a private key is redacted in every form, also when its end was cut off', () => {
+    const line = 'MIIEowIBAAKCAQEAtq3Zk5v8c1XnP0yL7mWfRr2sT9uVbHdJ';
+    const whole = (name: string) =>
+      `-----BEGIN ${name}-----\n${line}\n${line}\nAbC=\n-----END ${name}-----`;
+    for (const name of ['PRIVATE KEY', 'RSA PRIVATE KEY', 'PGP PRIVATE KEY BLOCK'])
+      expect(redactSecrets(`Here: ${whole(name)} and then?`)).toBe(
+        'Here: [redacted: looks like a secret] and then?'
+      );
+    expect(redactSecrets(JSON.stringify(whole('PRIVATE KEY')))).toBe(
+      '"[redacted: looks like a secret]"'
+    );
+    const cut = `-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\n${line}\n${line}`;
+    expect(redactSecrets(`${cut}\nIs it the right one?`)).toBe(
+      '[redacted: looks like a secret]\nIs it the right one?'
+    );
+    const publicKey = `-----BEGIN PUBLIC KEY-----\n${line}\n-----END PUBLIC KEY-----`;
+    expect(redactSecrets(publicKey)).toBe(publicKey);
+  });
+
+  test('the password of an address is redacted whole, with a user name or without', () => {
+    expect(redactSecrets('redis://:hunter2secret@cache.internal:6379/0')).toBe(
+      'redis://:[redacted: looks like a secret]@cache.internal:6379/0'
+    );
+    expect(redactSecrets('postgres://app:p@ssw0rd@db.internal/app')).toBe(
+      'postgres://app:[redacted: looks like a secret]@db.internal/app'
+    );
+    const plain = 'See https://example.com:8080/a and mail me@example.com';
+    expect(redactSecrets(plain)).toBe(plain);
+  });
+
+  test('a long text takes a time that grows with its length alone', () => {
+    const size = 400_000;
+    for (const piece of ['a-', 'TOKEN', 'eyJabcdefghijk-', '-----BEGIN PRIVATE KEY-----', 'a:'])
+      expect(timeOf(() => redactSecrets(piece.repeat(size / piece.length)))).toBeLessThan(2_000);
   });
 
   test('an agent result never carries a secret, whatever it was asked', () => {

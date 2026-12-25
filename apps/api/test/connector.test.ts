@@ -525,6 +525,12 @@ describe.skipIf(!url)('connector for Claude', () => {
     expect((await tool(token, 'show_task', { number: 1 })).content[0]!.text).toContain(
       '- Antonio:\n```text\nAlso in German.\n```'
     );
+    // A long comment is cut, and what it holds is redacted before that.
+    const key = `-----BEGIN PGP PRIVATE KEY BLOCK-----\n${'MIIEowIBAAKCAQEA\n'.repeat(120)}`;
+    await tool(token, 'comment', { number: 1, text: key });
+    const cut = (await tool(token, 'show_task', { number: 1 })).content[0]!.text;
+    expect(cut).toContain('- Antonio:\n```text\n[redacted: looks like a secret]\n```');
+    expect(cut).not.toContain('MIIE');
 
     const refused = await tool(token, 'review', { number: 1, decision: 'changes' });
     expect(refused).toMatchObject({ isError: true });

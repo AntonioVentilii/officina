@@ -231,12 +231,16 @@ describe.skipIf(!url)('checklist comment on the pull request', () => {
     await applyOrThrow(
       pool,
       taskId,
-      { type: 'request_changes', note: 'The title is wrong' },
+      {
+        type: 'request_changes',
+        note: 'The title is wrong, and so is postgres://app:hunter2@db.internal/app'
+      },
       seeded.owner
     );
     await sync(github, taskId);
     expect(github.edited.at(-1)!.body).toContain('**Sent back** by Antonio on ');
     expect(github.edited.at(-1)!.body).toContain('The title is wrong');
+    expect(github.edited.at(-1)!.body).not.toContain('hunter2');
 
     const agent = (role: 'builder' | 'reviewer_spec' | 'reviewer_correctness' | 'chooser') =>
       ({ kind: 'agent', role, version: 1 }) satisfies Actor;
