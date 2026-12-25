@@ -207,6 +207,8 @@ describe.skipIf(!url)('connector for Claude', () => {
   test('registration accepts https and loopback redirects only', async () => {
     expect((await register(['http://evil.example/cb'])).status).toBe(400);
     expect((await register(['https://claude.ai/cb#frag'])).status).toBe(400);
+    expect((await register([''])).status).toBe(400);
+    expect((await register(['https://claude.ai/cb', ''])).status).toBe(400);
     const local = await register(['http://localhost:4567/callback']);
     expect(local.status).toBe(201);
     expect(await json(local)).toMatchObject({ token_endpoint_auth_method: 'none' });
@@ -1558,6 +1560,10 @@ describe.skipIf(!url)('connector for Claude', () => {
   test('a member sees the apps they connected and revokes one from the board', async () => {
     const { tokens, clientId } = await connect();
     const cookie = await signIn();
+    // An address stored before every one was checked never keeps the list from loading.
+    await pool.query(
+      "update connector_clients set redirect_uris = array_append(redirect_uris, '')"
+    );
     const listed = await grants(cookie);
     expect(listed).toEqual([
       {

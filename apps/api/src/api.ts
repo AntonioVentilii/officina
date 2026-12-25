@@ -541,7 +541,11 @@ export const createBoardApi = (deps: BoardApiDependencies) => {
             id: grant.grantId,
             connection: connectionRef(grant.grantId),
             client: grant.clientName,
-            returnsTo: [...new Set(grant.redirectUris.map((uri) => new URL(uri).host))],
+            returnsTo: [
+              ...new Set(
+                grant.redirectUris.flatMap((uri) => (URL.canParse(uri) ? [new URL(uri).host] : []))
+              )
+            ],
             renewedAt: grant.renewedAt
           }))
         };
