@@ -302,6 +302,22 @@ describe.skipIf(!url)('board api', () => {
     ).toBe(2);
   });
 
+  test('a split whose sub-tasks were all taken off waits for no build', async () => {
+    const cookie = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
+    await createTaskWithSplit(pool, seeded);
+    const path = `/api/projects/${seeded.projectId}/tasks`;
+    await call(cookie, `${path}/1/actions`, { type: 'approve' });
+    await linkTask(pool, { number: 2, after: [] });
+    await linkTask(pool, { number: 3, after: [] });
+    const task = await json<TaskAnswer>(await call(cookie, `${path}/1`));
+    expect(task.waitingOn).toEqual({
+      kind: 'agent',
+      label: 'Never built itself: it was split, and has no sub-tasks left',
+      me: false
+    });
+    expect(task.actions).not.toContain('claim');
+  });
+
   test('a ready task that waits for other tasks says which, and offers no claim', async () => {
     const cookie = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
     const shared = 'src/routes/settings/+page.svelte';

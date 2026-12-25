@@ -129,6 +129,8 @@ const gateWait =
 
 const readyStageWait = ({ row, viewer, task, facts }: StageInput): WaitingOn => {
   if (task.wait) return agentWait(buildWaitLabel(task.wait));
+  if (row.splitProposed)
+    return agentWait('Never built itself: it was split, and has no sub-tasks left');
   const byPerson = buildReasonFor(facts.config, row, viewer);
   if (byPerson)
     return {
