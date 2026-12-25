@@ -294,13 +294,13 @@ const openAtExpectedHead = async (
 
 /**
  * Sends on the reviews kept while the task was held or built, oldest first, once it is neither
- * blocked nor paused, its build is in, and its pull request is open at the head Officina expects, as if each had just arrived:
- * the same overview guard, window, head check and auto-merge stop. A head that moved waits for a
- * later pass to take it in, which drops the reviews of the old one, and a pull request that merged
- * or closed waits for the catch-up to settle the task. Each is then recorded as dealt with,
- * sent or no longer applying, and never sent again; one that finds the task held again waits with
- * the rest. As with reviews arriving together, once one sends the task to building the later ones
- * meet the wrong stage and are dropped.
+ * blocked nor paused, its build is in, and its pull request is open at the head Officina expects,
+ * as if each had just arrived: the same overview guard, window, head check and auto-merge stop. A
+ * head that moved waits for a later pass to take it in, which drops the reviews of the old one, and
+ * a pull request that merged or closed waits for the catch-up to settle the task. Each is then
+ * recorded as dealt with, sent or no longer applying, and never sent again; one that finds the task
+ * held again waits with the rest. As with reviews arriving together, once one sends the task to
+ * building the later ones meet the wrong stage and are dropped.
  */
 const forwardHeldReviewsOf = async (pool: Pool, github: HeldReviewPort, taskId: string) => {
   const context = await loadTaskContext(pool, taskId);
