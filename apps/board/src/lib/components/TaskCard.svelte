@@ -115,6 +115,11 @@
     background: var(--hover);
   }
 
+  /* Inside the card: its column cuts what is drawn past its edge. */
+  .card:focus-visible {
+    outline-offset: -2px;
+  }
+
   .card.active {
     background: var(--tint);
   }

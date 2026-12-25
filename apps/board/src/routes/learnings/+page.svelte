@@ -170,7 +170,10 @@
     }
 
     .tabs {
-      overflow-x: auto;
+      /* Room for the ring of the tab in focus, which the row would cut. */
+      margin: 18px 12px 0;
+      padding: 4px 4px 0;
+      overflow: auto hidden;
     }
   }
 </style>
