@@ -55,7 +55,7 @@
       </span>
     </span>
     <span class="meta">
-      <span class="status">
+      <span>
         <span class="pill {STATUS[run.status].tone}">
           {#if running}<span class="dot"></span>{/if}{STATUS[run.status].label}
         </span>

@@ -24,7 +24,7 @@
 <ol class="timeline">
   {#each items as item (item.kind === 'event' ? `e${item.event.id}` : `c${item.comment.id}`)}
     {#if item.kind === 'comment'}
-      <li class="comment">
+      <li>
         <span class="rail"><MemberAvatar name={item.comment.author} size={24} /></span>
         <div class="bubble">
           <div class="meta">
