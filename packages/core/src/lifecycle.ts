@@ -255,8 +255,9 @@ export interface MergedEarly {
 }
 
 /**
- * The words that say a pull request merged before people verified it, the one place they are
- * written: the task's question, the board, `show_task` and the CLI all read them.
+ * The words that say a pull request merged without the people's check, which the task's question, the
+ * board, `show_task` and the CLI all read. Only the board's timeline words its own sentence
+ * (`apps/board/src/lib/closing.ts`), from the event.
  */
 export const mergedEarlyText = (merged: MergedEarly): string => {
   const by = merged.by ? ` by @${merged.by}` : '';
