@@ -1,3 +1,4 @@
+import { COPILOT_REVIEW_CHECK } from './copilot';
 import { everyPage, GitHubError } from './http';
 
 /**
@@ -19,6 +20,7 @@ interface SuitePullRequest {
 }
 
 export interface CheckSuite {
+  readonly id?: number;
   readonly conclusion?: string | null;
   readonly app?: { readonly name?: string };
   readonly head_branch?: string | null;
@@ -36,6 +38,35 @@ export const suiteBranch = (suite: CheckSuite): string | null =>
   (suite.pull_requests ?? []).every((pr) => pr.head?.repo?.id === pr.base?.repo?.id)
     ? suite.head_branch
     : null;
+
+type Get = <T>(path: string) => Promise<T>;
+
+/**
+ * Whether a suite that failed still says something against the work. Its checks tell: one run again
+ * may have passed since, and a Copilot review that could not run, for want of a quota for example,
+ * is a workflow on the pull request's branch like any other and says nothing about the work. A
+ * suite with no checks, such as one that could not start, or with one not finished yet, counts.
+ */
+export const suiteStillFails = async (
+  get: Get,
+  repo: string,
+  suiteId: number | null
+): Promise<boolean> => {
+  if (suiteId === null) return true;
+  const runs = await everyPage(async (page) => {
+    const { check_runs: batch } = await get<{
+      check_runs?: { readonly name: string; readonly conclusion: string | null }[];
+    }>(`/repos/${repo}/check-suites/${suiteId}/check-runs?${page}`);
+    return batch ?? [];
+  });
+  return (
+    runs.length === 0 ||
+    runs.some(
+      ({ name, conclusion }) =>
+        conclusion === null || (FAILED_CONCLUSIONS.has(conclusion) && name !== COPILOT_REVIEW_CHECK)
+    )
+  );
+};
 
 export interface CommitStatus {
   readonly state?: string;
@@ -68,11 +99,12 @@ export const statusFailure = (status: CommitStatus): string | null => {
 /**
  * What already failed on a commit, its check suites that ran on `branch` and its latest commit
  * statuses, as the webhooks would have reported them: for a head Officina takes in after GitHub
- * sent those webhooks. A repository where the App may not read commit statuses (the permission is
+ * sent those webhooks. Suites that no longer say anything against the work are left out
+ * (`suiteStillFails`). A repository where the App may not read commit statuses (the permission is
  * not granted yet) has none to report, and its check suites still count.
  */
 export const failuresOn = async (
-  get: <T>(path: string) => Promise<T>,
+  get: Get,
   repo: string,
   ref: { readonly sha: string; readonly branch: string }
 ): Promise<string[]> => {
@@ -95,8 +127,12 @@ export const failuresOn = async (
     if (forbidden) return [];
     throw error;
   });
-  return [
-    ...suites.filter((suite) => suiteBranch(suite) === branch).map(suiteFailure),
-    ...statuses.map(statusFailure)
-  ].filter((failure): failure is string => failure !== null);
+  const failures: string[] = [];
+  for (const suite of suites) {
+    const failure = suiteBranch(suite) === branch ? suiteFailure(suite) : null;
+    if (failure && (await suiteStillFails(get, repo, suite.id ?? null))) failures.push(failure);
+  }
+  return [...failures, ...statuses.map(statusFailure)].filter(
+    (failure): failure is string => failure !== null
+  );
 };

@@ -73,6 +73,8 @@ export type WebhookAction =
        * repository can set.
        */
       readonly branch: string | null;
+      /** The suite that failed; `null` for a commit status. */
+      readonly suiteId: number | null;
       readonly details: string;
     };
 
@@ -244,7 +246,14 @@ const checkSuiteAction: EventReader = (repo, payload) => {
   const branch = suiteBranch(suite);
   const details = suiteFailure(suite);
   return details && branch
-    ? { kind: 'checks_failed', repo, headSha: suite.head_sha, branch, details }
+    ? {
+        kind: 'checks_failed',
+        repo,
+        headSha: suite.head_sha,
+        branch,
+        suiteId: suite.id ?? null,
+        details
+      }
     : null;
 };
 
@@ -252,7 +261,7 @@ const statusAction: EventReader = (repo, payload) => {
   const status = payload as CommitStatus & { sha?: string };
   const details = status.sha ? statusFailure(status) : null;
   return details && status.sha
-    ? { kind: 'checks_failed', repo, headSha: status.sha, branch: null, details }
+    ? { kind: 'checks_failed', repo, headSha: status.sha, branch: null, suiteId: null, details }
     : null;
 };
 

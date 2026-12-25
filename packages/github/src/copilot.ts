@@ -4,6 +4,9 @@ export const COPILOT_REVIEWERS: ReadonlySet<string> = new Set([
   'Copilot'
 ]);
 
+/** The check GitHub runs a Copilot review as, in a suite of GitHub Actions like any other. */
+export const COPILOT_REVIEW_CHECK = 'copilot-pull-request-reviewer';
+
 /**
  * Copilot always submits a comment-state review and states its verdict as a heading in the body,
  * so the verdict is read from the text, not from the review's state.

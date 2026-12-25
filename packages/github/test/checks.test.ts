@@ -85,4 +85,27 @@ describe('what already failed on a commit', () => {
     const limited = new GitHubError(403, '/repos/x/commits/abc/status', 'rate limit', 1_000);
     await expect(failuresOn(answers(limited), 'ViciApp/vici-app', commit)).rejects.toBe(limited);
   });
+
+  describe('of a suite that failed', () => {
+    const run = (name: string, conclusion: string | null) => ({ name, conclusion });
+    const failuresWith = (runs: object[]) => {
+      const suite = { id: 1, conclusion: 'failure', head_branch: BRANCH, app: { name: 'CI' } };
+      const get = async <T>(path: string): Promise<T> => {
+        if (path.includes('/check-suites/1/')) return { check_runs: runs } as T;
+        return (path.includes('/check-suites') ? { check_suites: [suite] } : { statuses: [] }) as T;
+      };
+      return failuresOn(get, 'ViciApp/vici-app', commit);
+    };
+
+    test('counts it while one of its checks fails, is not finished, or it has none', async () => {
+      const passed = run('lint', 'success');
+      for (const runs of [[passed, run('test', 'failure')], [passed, run('test', null)], []])
+        expect(await failuresWith(runs)).toEqual(['CI: failure']);
+    });
+
+    test('leaves it out when only a Copilot review failed, or its checks passed when run again', async () => {
+      expect(await failuresWith([run('copilot-pull-request-reviewer', 'failure')])).toEqual([]);
+      expect(await failuresWith([run('lint', 'success'), run('test', 'success')])).toEqual([]);
+    });
+  });
 });
