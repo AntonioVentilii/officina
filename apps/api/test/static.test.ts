@@ -25,7 +25,8 @@ describe('board static server', async () => {
   });
 
   test('API paths and paths outside the build never get the shell or a file', async () => {
-    expect((await serve('/api/nope')).status).toBe(404);
+    for (const path of ['/api/nope', '/auth/nope', '/.well-known/openid-configuration'])
+      expect((await serve(path)).status).toBe(404);
     expect(await (await serve('/../../etc/passwd')).text()).toBe('<html>shell</html>');
     expect(await (await serve('/%2e%2e/%2e%2e/etc/passwd')).text()).toBe('<html>shell</html>');
   });

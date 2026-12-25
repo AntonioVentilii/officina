@@ -10,16 +10,19 @@ const HTML_HEADERS = {
   'x-content-type-options': 'nosniff'
 };
 
+/** Where programs ask and read the status: a page answered there would pass for what they look for. */
+const NOT_THE_BOARDS = ['/api/', '/auth/', '/.well-known/'];
+
 /**
  * Serves the board's static build. Paths that are not files get the app shell, so client routes
- * such as `/tasks/12` load directly; API paths never do, they get a JSON 404.
+ * such as `/tasks/12` load directly; the paths of `NOT_THE_BOARDS` get a JSON 404.
  */
 export const createBoardServer = (dir: string) => {
   const root = resolve(dir);
   const shell = Bun.file(resolve(root, 'index.html'));
 
   return async (pathname: string): Promise<Response> => {
-    if (pathname.startsWith('/api/') || pathname.startsWith('/auth/')) {
+    if (NOT_THE_BOARDS.some((prefix) => pathname.startsWith(prefix))) {
       return Response.json({ error: 'not found' }, { status: 404 });
     }
     let decoded: string;
