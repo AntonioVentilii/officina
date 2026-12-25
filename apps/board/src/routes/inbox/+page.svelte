@@ -17,6 +17,7 @@
   import { board } from '#lib/state/board.svelte.ts';
   import { clock } from '#lib/state/clock.svelte.ts';
   import { toasts } from '#lib/state/toasts.svelte.ts';
+  import { keepFocus } from '#lib/keep-focus.ts';
   import { inboxGroups, type InboxGroupId } from '#lib/inbox.ts';
 
   const ICONS: Record<InboxGroupId, typeof Inbox> = {
@@ -51,7 +52,7 @@
   };
 </script>
 
-<div class="page">
+<div class="page" {@attach keepFocus}>
   <header>
     <h1 class="page-title">Inbox</h1>
     <p class="muted">Everything that is waiting on you, oldest first within each group.</p>

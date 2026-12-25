@@ -83,8 +83,8 @@
       </label>
     {/if}
   </form>
-  {#snippet footer()}
-    <button class="btn ghost" type="button" onclick={onclose}>Cancel</button>
+  {#snippet footer(close)}
+    <button class="btn ghost" type="button" onclick={close}>Cancel</button>
     <button class="btn primary" type="submit" form="new-request" disabled={!ready || busy}>
       {busy ? 'Opening…' : 'Open request'}
     </button>

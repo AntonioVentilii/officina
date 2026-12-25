@@ -1,5 +1,6 @@
 <script lang="ts">
   import { LogOut, Monitor, Moon, Pencil, Sun } from '@lucide/svelte';
+  import { keepFocus } from '#lib/keep-focus.ts';
   import { session } from '#lib/state/session.svelte.ts';
   import LookStep from './LookStep.svelte';
   import MemberAvatar from './MemberAvatar.svelte';
@@ -18,7 +19,7 @@
 </script>
 
 {#if session.me}
-  <div class="me">
+  <div class="me" {@attach keepFocus}>
     <MemberAvatar name={session.me.member.name} size={26} />
     <div class="who">
       <!-- Everyone may change their own name, whatever their role. -->

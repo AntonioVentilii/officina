@@ -6,12 +6,15 @@
     title: string;
     onclose: () => void;
     children: Snippet;
-    footer?: Snippet;
+    /** Its buttons that close the dialog call `close`, so the browser gives the focus back. */
+    footer?: Snippet<[close: () => void]>;
   }
 
   let { title, onclose, children, footer }: Props = $props();
 
   let dialog: HTMLDialogElement | undefined = $state();
+
+  const close = () => dialog?.close();
 
   $effect(() => {
     dialog?.showModal();
@@ -27,12 +30,10 @@
   <div class="box">
     <header>
       <h2>{title}</h2>
-      <button class="btn ghost icon" onclick={() => dialog?.close()} aria-label="Close"
-        ><X size={16} /></button
-      >
+      <button class="btn ghost icon" onclick={close} aria-label="Close"><X size={16} /></button>
     </header>
     <div class="body">{@render children()}</div>
-    {#if footer}<footer>{@render footer()}</footer>{/if}
+    {#if footer}<footer>{@render footer(close)}</footer>{/if}
   </div>
 </dialog>
 

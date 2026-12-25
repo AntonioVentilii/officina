@@ -5,6 +5,7 @@
   import { coalesce } from '#lib/coalesce.ts';
   import { closesDrawer, focusAfterDrawer } from '#lib/drawer.ts';
   import { inertAround } from '#lib/inert.ts';
+  import { keepFocus } from '#lib/keep-focus.ts';
   import { latestOnly } from '#lib/latest.ts';
   import { refreshesTask } from '#lib/live-events.ts';
   import { board } from '#lib/state/board.svelte.ts';
@@ -150,7 +151,7 @@
       <StageStamp number={task.number} stage={task.stage} />
 
       <div class="scroll">
-        <div class="next">
+        <div class="next" {@attach keepFocus}>
           <ActionPanel {task} onchanged={onChanged} onwatch={watch} />
         </div>
 

@@ -73,13 +73,18 @@ Object.assign(globalThis, {
   matchMedia: () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} })
 });
 
-// jsdom has no modal dialogs: this one opens and closes, and says so, as a browser's does.
+// jsdom has no modal dialogs: this one opens and closes, gives the focus back to what had it before,
+// and says so, as a browser's does.
+const openers = new WeakMap<HTMLDialogElement, Element | null>();
 Object.assign(browser.HTMLDialogElement.prototype, {
   showModal(this: HTMLDialogElement) {
+    openers.set(this, document.activeElement);
     this.open = true;
   },
   close(this: HTMLDialogElement) {
     this.open = false;
+    const opener = openers.get(this);
+    if (opener instanceof browser.HTMLElement) opener.focus();
     this.dispatchEvent(new browser.Event('close'));
   }
 });

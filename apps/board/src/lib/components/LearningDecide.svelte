@@ -7,6 +7,7 @@
   import { fly } from 'svelte/transition';
   import { post } from '#lib/api.ts';
   import { board } from '#lib/state/board.svelte.ts';
+  import { keepFocus } from '#lib/keep-focus.ts';
   import { session } from '#lib/state/session.svelte.ts';
   import { toasts } from '#lib/state/toasts.svelte.ts';
   import type { Learning, LearningDecision } from '#lib/types.ts';
@@ -74,7 +75,7 @@
   };
 </script>
 
-<div class="swap">
+<div class="swap" {@attach keepFocus}>
   {#if work}
     <Working {work} />
   {:else if rejecting}
