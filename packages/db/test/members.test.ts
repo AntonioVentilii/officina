@@ -3,6 +3,7 @@ import { Pool } from 'pg';
 import {
   createInviteLink,
   createLoginLink,
+  createSession,
   issueConnectorTokens,
   listMemberActivity,
   listUnreadNotifications,
@@ -224,6 +225,26 @@ describe.skipIf(!url)('member activity', () => {
       expect(await signing).toBeNull();
     } finally {
       minting.release();
+    }
+  });
+
+  test('a sign-in under way does not hold up the one that names its member', async () => {
+    const token = await createLoginLink(pool, seeded.ownerId, HOUR_MS);
+    const other = await pool.connect();
+    try {
+      await other.query('begin');
+      // Holds the link, so the sign-in stops right after it locked the member.
+      await other.query('select 1 from login_links where member_id = $1 for update', [
+        seeded.ownerId
+      ]);
+      const signingIn = redeemLoginLink(pool, token);
+      await untilWaitingOn(pool, await backendPid(other));
+      // A row that names the member, as the notification to another owner does.
+      await createSession(other, seeded.ownerId);
+      await other.query('commit');
+      expect(await signingIn).toMatchObject({ memberId: seeded.ownerId });
+    } finally {
+      other.release(true);
     }
   });
 
