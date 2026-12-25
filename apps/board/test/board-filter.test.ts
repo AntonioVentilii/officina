@@ -1,34 +1,8 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
 import { boardColumns, type BoardFilter } from '../src/lib/board-filter';
-import type { Card, Stage } from '../src/lib/types';
-
-const card = (number: number, stage: Stage, extra: Partial<Card> = {}): Card => ({
-  number,
-  title: `Task ${number}`,
-  stage,
-  lane: 'standard',
-  blocked: null,
-  paused: false,
-  userVisible: false,
-  requester: 'Antonio',
-  pullRequest: null,
-  costCents: null,
-  forcedModel: null,
-  running: [],
-  fixRounds: 0,
-  specVersion: 1,
-  createdAt: '2026-01-01T00:00:00Z',
-  updatedAt: '2026-01-01T00:00:00Z',
-  stageSince: '2026-01-01T00:00:00Z',
-  autoVerified: false,
-  autoMergeOn: false,
-  learningPullRequests: [],
-  handingIn: null,
-  waitingOn: { kind: 'agent', label: 'An agent works on it', me: false },
-  guards: [],
-  ...extra
-});
+import { card } from './fixtures';
+import type { Card } from '../src/lib/types';
 
 const NO_FILTER: BoardFilter = { query: '', onlyMine: false, lanes: [], showClosed: false };
 
