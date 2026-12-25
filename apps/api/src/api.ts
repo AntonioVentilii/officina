@@ -233,6 +233,9 @@ class HttpError extends Error {
   }
 }
 
+/** The refusals the board's API words itself, each with its own status; an error's code is its name here. */
+export const BOARD_REFUSALS = { HttpError, TaskCommandError };
+
 interface Signed {
   readonly member: SessionMember;
   readonly projects: readonly MemberProject[];
@@ -361,7 +364,7 @@ export const createBoardApi = (deps: BoardApiDependencies) => {
 
   return (
     new Elysia()
-      .error({ HttpError, TaskCommandError })
+      .error(BOARD_REFUSALS)
       .onError(({ code, error, set }) => {
         if (code === 'HttpError') {
           set.status = error.status;
