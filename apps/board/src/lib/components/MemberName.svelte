@@ -46,8 +46,9 @@
   };
 
   const keys = (event: KeyboardEvent) => {
-    // Japanese, Chinese and Korean keyboards confirm or drop a word with these same keys.
-    if (event.isComposing) return;
+    // Japanese, Chinese and Korean keyboards confirm or drop a word with these same keys. Safari has
+    // ended the composition by then, and only the key code 229 still says so.
+    if (event.isComposing || event.keyCode === 229) return;
     if (event.key === 'Enter') void save();
     if (event.key === 'Escape') editing = false;
   };

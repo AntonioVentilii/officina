@@ -67,6 +67,7 @@ describe('Enter pressed again before the answer', () => {
     const view = await mountComponent(MemberName, { id: 'm2', name: 'Bo', renamable: true });
     await view.click("Change Bo's name");
     await enterTwice(view.page.querySelector('input'), { isComposing: true });
+    await enterTwice(view.page.querySelector('input'), { keyCode: 229 });
     expect(posted()).toBe(0);
     expect(view.page.querySelector('input')).not.toBeNull();
     await view.close();
