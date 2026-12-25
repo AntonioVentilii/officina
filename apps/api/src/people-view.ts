@@ -10,7 +10,6 @@ import {
   policyContext,
   sameRequirement,
   type Approval,
-  type Eligibility,
   type Gate,
   type Policy,
   type Requirement
@@ -23,15 +22,16 @@ import type { ProjectFacts } from './project-facts';
 import type { BoardViewer } from './viewer';
 
 /**
- * The requirements a gate shows people. The floor folds into an owner requirement only when someone
- * can meet that one: an owner requirement waived for want of an owner leaves the floor to read.
+ * The requirements a gate shows people. The floor folds into an owner requirement only when that one
+ * is not waived: an owner requirement waived for want of an owner leaves the floor to read.
  */
-const shownRequirements = (policy: Policy, userVisible: boolean, context: Eligibility) => {
+const shownRequirements = (
+  policy: Policy,
+  userVisible: boolean,
+  isWaived: (requirement: Requirement) => boolean
+) => {
   const applicable = applicableRequirements(policy, userVisible);
-  const meetable = applicable.filter(
-    (requirement) =>
-      requirement === APPROVAL_FLOOR || eligibleMembers(requirement, context).length > 0
-  );
+  const meetable = applicable.filter((requirement) => !isWaived(requirement));
   const collapsed = readable(meetable);
   return applicable.filter(
     (requirement) => !meetable.includes(requirement) || collapsed.includes(requirement)
@@ -80,12 +80,45 @@ const waivedWhenPassed = (
   return passed?.type === 'approval_recorded' ? passed.waived : null;
 };
 
+/** One line of a gate: who may meet a requirement, and which of them approved. */
+interface RequirementView {
+  readonly label: string;
+  readonly who: readonly { readonly id: string; readonly approved: boolean }[];
+  readonly waived: boolean;
+}
+
+/**
+ * The lines of a gate already passed. Its requirements are read from the task as it is now, and the
+ * lane, a guard or a role may have changed since: one nobody met is not asked any more, one waived
+ * then is still shown, and whoever approved without meeting one of today's is still named.
+ */
+const asPassed = (
+  lines: readonly RequirementView[],
+  approved: ReadonlySet<string>,
+  waivedThen: readonly Requirement[]
+): RequirementView[] => {
+  const kept = lines.filter(({ waived, who }) => waived || who.some((person) => person.approved));
+  const named = new Set(kept.flatMap(({ who }) => who.map(({ id }) => id)));
+  const others = [...approved].filter((id) => !named.has(id));
+  const labels = new Set(kept.map(({ label }) => label));
+  return [
+    ...kept,
+    ...waivedThen
+      .map(describeRequirement)
+      .filter((label) => !labels.has(label))
+      .map((label) => ({ label, who: [], waived: true })),
+    ...(others.length
+      ? [{ label: 'approved by', who: others.map((id) => ({ id, approved: true })), waived: false }]
+      : [])
+  ];
+};
+
 /**
  * The people of a task: who asked for it, who the approval policy expects at each gate (the
  * lane's policy plus what the chooser added, and the maintainer floor) with who already approved,
- * whom the chooser asked to check, and who merges. A gate already passed shows what it waived then.
- * The requester approves only where a requirement names them, or where the project lets them meet
- * their own gates.
+ * whom the chooser asked to check, and who merges. A gate already passed shows who approved it and
+ * what it waived then. The requester approves only where a requirement names them, or where the
+ * project lets them meet their own gates.
  */
 export const peopleView = (
   row: BoardTaskRow,
@@ -109,30 +142,36 @@ export const peopleView = (
         });
         const policy = effectivePolicy(config.config, row, gate);
         const waivedThen = waivedWhenPassed(recorded.events, gate, subject);
+        const isWaived = (requirement: Requirement) =>
+          waivedThen
+            ? waivedThen.some((other) => sameRequirement(other, requirement))
+            : requirement !== APPROVAL_FLOOR && eligibleMembers(requirement, context).length === 0;
         const skipped = skippedGate(row, gate);
         // Nobody was asked to check a skipped result, so it names no approvers.
-        const shown = skipped ? [] : shownRequirements(policy, row.userVisible, context);
+        const shown = skipped ? [] : shownRequirements(policy, row.userVisible, isWaived);
+        const lines = shown.map((requirement): RequirementView => {
+          const waived = isWaived(requirement);
+          const eligible = waived ? [] : eligibleMembers(requirement, context);
+          return {
+            label: describeRequirement(requirement),
+            who: eligible.map(({ id }) => ({ id, approved: approved.has(id) })),
+            waived
+          };
+        });
         return {
           gate,
           does,
           current: row.stage === gate,
           skipped,
-          requirements: shown.map((requirement) => {
-            const waived = waivedThen
-              ? waivedThen.some((other) => sameRequirement(other, requirement))
-              : eligibleMembers(requirement, context).length === 0 &&
-                requirement !== APPROVAL_FLOOR;
-            const eligible = waived ? [] : eligibleMembers(requirement, context);
-            return {
-              label: describeRequirement(requirement),
-              // Each person says whether they approved: a name alone could be two members.
-              who: eligible.map((member) => ({
-                name: name(member.id),
-                approved: approved.has(member.id)
-              })),
-              waived
-            };
-          }),
+          requirements: (waivedThen && !skipped
+            ? asPassed(lines, approved, waivedThen)
+            : lines
+          ).map(({ label, who, waived }) => ({
+            label,
+            // Each person says whether they approved: a name alone could be two members.
+            who: who.map((person) => ({ name: name(person.id), approved: person.approved })),
+            waived
+          })),
           asked: (row.approvalPlans[gate]?.verifiers ?? []).map((verifier) =>
             name(verifier.memberId)
           )
