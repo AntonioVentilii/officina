@@ -19,6 +19,10 @@
     parts.length < 2 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
 
   const items = $derived(timelineItems(events, comments));
+
+  /** Officina records a review left on GitHub, in the words of whoever wrote it there. */
+  const typedByPerson = ({ actorKind, payload }: TaskEvent) =>
+    actorKind === 'member' || payload.reviewer === 'github';
 </script>
 
 <ol class="timeline">
@@ -60,7 +64,7 @@
           {#each item.details as extra, index (index)}
             <details class="more">
               <summary>Details</summary>
-              <Markdown source={extra} typed={item.event.actorKind === 'member'} />
+              <Markdown source={extra} typed={typedByPerson(item.event)} />
             </details>
           {/each}
         </div>

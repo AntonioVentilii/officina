@@ -149,6 +149,7 @@ const conversationView = (
     request: request
       ? {
           author: actorLabel(request.author, names),
+          authorKind: request.author.kind,
           via: viaView(request.author),
           body: shown.text(request.body, request.author),
           at: request.createdAt
