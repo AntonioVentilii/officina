@@ -800,6 +800,202 @@ describe.skipIf(!url)('engine', () => {
       .filter((text) => text.includes('role: builder'));
     expect(briefs[0]).toContain('First round');
     expect(briefs[1]).toContain('Fix round');
+    expect(briefs[1]).toContain(held.blocked!.question);
+    expect(briefs[1]).toContain('Option (b): Reduce the change');
+  });
+
+  /** The briefs a role was sent, in order. */
+  const briefsFor = (agents: ReturnType<typeof createFakePort>, role: string) =>
+    agents.sent
+      .map((sent) => (sent.events[0] as { text?: string }).text ?? '')
+      .filter((text) => text.includes(`role: ${role}`));
+
+  test('a plan sent back reaches the spec agent with what people asked to change in it', async () => {
+    const taskId = await taskInSpeccing();
+    const agents = createFakePort(succeed);
+    const deps = { pool, github: fakeGitHub().port, agents, publicUrl: PUBLIC_URL };
+    await runAgentStep(deps, taskId, 'spec');
+    await applyOrThrow(
+      pool,
+      taskId,
+      { type: 'request_changes', note: 'Cover Italian too.' },
+      seeded.owner
+    );
+    await runAgentStep(deps, taskId, 'spec');
+    await applyOrThrow(
+      pool,
+      taskId,
+      { type: 'request_changes', note: 'Say Preferences.' },
+      seeded.owner
+    );
+    await runAgentStep(deps, taskId, 'spec');
+
+    const briefs = briefsFor(agents, 'spec');
+    expect(briefs).toHaveLength(3);
+    expect(briefs[0]).not.toContain('The plan before this one');
+    expect(briefs[1]).toContain('Change the settings title.');
+    expect(briefs[1]).toContain('Cover Italian too.');
+    expect(briefs[2]).toContain('version 2');
+    expect(briefs[2]).toContain('Say Preferences.');
+    // The second version answered the first note.
+    expect(briefs[2]).not.toContain('Cover Italian too.');
+  });
+
+  test('the plan people approved reaches the spec agent that has to split it', async () => {
+    const github = fakeGitHub({ diffLines: 2000 });
+    const agents = createFakePort(succeed);
+    const deps = { pool, github: github.port, agents, publicUrl: PUBLIC_URL };
+    const taskId = await taskInReady(github, agents);
+    await tick(deps, seeded.projectId);
+    const split = { type: 'answer', text: 'Option (a): Split', option: 'a' } as const;
+    await applyOrThrow(pool, taskId, split, seeded.owner);
+    expect((await loadTask(pool, taskId))?.task.stage).toBe('speccing');
+    await runAgentStep(deps, taskId, 'spec');
+    expect(briefsFor(agents, 'spec')[1]).toContain('Change the settings title.');
+  });
+
+  /** A build whose question was answered, checked by people who then asked for a change. */
+  const askedAndSentBack = async (github: ReturnType<typeof fakeGitHub>) => {
+    const taskId = await taskInReady(github, createFakePort(succeed));
+    let asked = false;
+    const agents = createFakePort((request) => {
+      if (asked || request.metadata.role !== 'builder') return succeed(request);
+      asked = true;
+      return [toolUse({ outcome: 'blocked', question: 'Which title?' }), idle('end_turn')];
+    });
+    const deps = { pool, github: github.port, agents, publicUrl: PUBLIC_URL };
+    await tick(deps, seeded.projectId);
+    await applyOrThrow(pool, taskId, { type: 'answer', text: 'Preferences.' }, seeded.owner);
+    await untilVerifying(deps, taskId);
+    const again = { type: 'request_changes', note: 'Cover the Italian screens too.' } as const;
+    await applyOrThrow(pool, taskId, again, seeded.owner);
+    return { taskId, agents, deps };
+  };
+
+  test('so does what people asked and answered while it was built', async () => {
+    const { taskId, agents, deps } = await askedAndSentBack(fakeGitHub());
+    // The fix round grew past the lane, and a maintainer picked Split.
+    await pool.query("update tasks set stage = 'speccing', assignee = null where id = $1", [
+      taskId
+    ]);
+    await runAgentStep(deps, taskId, 'spec');
+    const brief = briefsFor(agents, 'spec').at(-1);
+    expect(brief).toContain('Cover the Italian screens too.');
+    expect(brief).toContain('Which title?');
+  });
+
+  test('all of it is still there when the split it proposed is sent back', async () => {
+    const { taskId, deps } = await askedAndSentBack(fakeGitHub());
+    await pool.query("update tasks set stage = 'speccing', assignee = null where id = $1", [
+      taskId
+    ]);
+    const splitting = createFakePort(() => [
+      toolUse({
+        outcome: 'split',
+        why: 'Too large for one change.',
+        userVisible: true,
+        subtasks: [
+          { title: 'Rename the title', scope: 'The copy.', paths: [COPY] },
+          { title: 'Add the page', scope: 'The page.', paths: ['src/page.svelte'], after: [1] }
+        ]
+      }),
+      idle('end_turn')
+    ]);
+    for (const sentBack of [
+      { type: 'request_changes', note: 'Three sub-tasks, not two.' },
+      { type: 'keep_whole' }
+    ] as const) {
+      await runAgentStep({ ...deps, agents: splitting }, taskId, 'spec');
+      await applyOrThrow(pool, taskId, sentBack, seeded.owner);
+    }
+    const agents = createFakePort(succeed);
+    await runAgentStep({ ...deps, agents }, taskId, 'spec');
+    const [brief] = briefsFor(agents, 'spec');
+    expect(brief).toContain('version 1:\n\n# Spec\nChange the settings title.');
+    expect(brief).toContain('Cover the Italian screens too.');
+    expect(brief).toContain('Which title?');
+    expect(brief).toContain('version 3');
+    // The second split answered what was asked of the first.
+    expect(brief).not.toContain('Three sub-tasks, not two.');
+  });
+
+  test('it also reads the review on GitHub that sent it back, which it has to answer', async () => {
+    const github = fakeGitHub();
+    const agents = createFakePort(succeed);
+    const deps = { pool, github: github.port, agents, publicUrl: PUBLIC_URL };
+    const taskId = await taskInReady(github, createFakePort(succeed));
+    await untilVerifying(deps, taskId);
+    const review = {
+      type: 'github_review',
+      headSha: (await loadTask(pool, taskId))!.task.headSha!,
+      by: 'copilot',
+      source: { reviewId: 5 },
+      notes: 'Rename the flag.',
+      overviewOnly: false
+    } as const;
+    await applyOrThrow(pool, taskId, review, ENGINE);
+    // The pull request was closed and its branch deleted before any builder read the review.
+    await pool.query('update tasks set head_sha = null where id = $1', [taskId]);
+    await runAgentStep(deps, taskId, 'builder');
+    const brief = briefsFor(agents, 'builder').at(-1);
+    expect(brief).toContain('First round');
+    expect(brief).toContain('Rename the flag.');
+  });
+
+  test('a build started again from the default branch reads all people asked since the plan', async () => {
+    const { taskId, agents, deps } = await askedAndSentBack(fakeGitHub());
+    await runAgentStep(deps, taskId, 'builder');
+    // The pull request was closed and its branch deleted: nothing holds the earlier rounds' work.
+    await pool.query("update tasks set stage = 'building', head_sha = null where id = $1", [
+      taskId
+    ]);
+    await runAgentStep(deps, taskId, 'builder');
+    const brief = briefsFor(agents, 'builder').at(-1);
+    expect(brief).toContain('First round');
+    expect(brief).toContain('Cover the Italian screens too.');
+    expect(brief).toContain('Preferences.');
+  });
+
+  test("the spec agent's question is in the thread its next session reads", async () => {
+    const taskId = await taskInSpeccing();
+    let asked = false;
+    const agents = createFakePort((request) => {
+      if (asked) return succeed(request);
+      asked = true;
+      const question = 'Should archived items stay visible?';
+      return [toolUse({ outcome: 'blocked', question }), idle('end_turn')];
+    });
+    const deps = { pool, github: fakeGitHub().port, agents, publicUrl: PUBLIC_URL };
+    await runAgentStep(deps, taskId, 'spec');
+    await applyOrThrow(pool, taskId, { type: 'answer', text: 'Greyed out.' }, seeded.owner);
+    await runAgentStep(deps, taskId, 'spec');
+    expect(briefsFor(agents, 'spec')[1]).toContain('Should archived items stay visible?');
+  });
+
+  test("the answer to a build's question reaches the next build, and is gone once it pushed", async () => {
+    const github = fakeGitHub();
+    const planned = createFakePort(succeed);
+    const taskId = await taskInReady(github, planned);
+    let asked = false;
+    const agents = createFakePort((request) => {
+      if (asked || request.metadata.role !== 'builder') return succeed(request);
+      asked = true;
+      return [toolUse({ outcome: 'blocked', question: 'Which title?' }), idle('end_turn')];
+    });
+    const deps = { pool, github: github.port, agents, publicUrl: PUBLIC_URL };
+    await tick(deps, seeded.projectId);
+    await applyOrThrow(pool, taskId, { type: 'answer', text: 'Preferences.' }, seeded.owner);
+    await untilVerifying(deps, taskId);
+    const again = { type: 'request_changes', note: 'The button is too small.' } as const;
+    await applyOrThrow(pool, taskId, again, seeded.owner);
+    await runAgentStep(deps, taskId, 'builder');
+
+    const briefs = briefsFor(agents, 'builder');
+    expect(briefs).toHaveLength(3);
+    expect(briefs[1]).toContain('Which title?');
+    expect(briefs[1]).toContain('Preferences.');
+    expect(briefs[2]).toContain('The button is too small.');
+    expect(briefs[2]).not.toContain('Which title?');
   });
 
   test('a checklist GitHub refuses is recorded on the run and neither fails it nor blocks the task', async () => {

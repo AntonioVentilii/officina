@@ -64,23 +64,36 @@ const pushedOutput = async (step: Step, built: PushedBuild): Promise<RoleOutput>
   return { role: step.role, output: built, facts } as RoleOutput;
 };
 
+/**
+ * What a result adds to the thread, which keeps the whole conversation so that the spec agent and
+ * people read it as one: a question without its words, the answer after it would say nothing.
+ */
+const inThread = (output: AgentOutput<'interviewer' | 'spec'>): string | null => {
+  switch (output.outcome) {
+    case 'question':
+    case 'blocked':
+      return questionMarkdown(output.question, output.options);
+    case 'needs_person':
+      return `${output.why}\n\n**Needed:**\n${bulleted(output.asks)}`;
+    case 'complete':
+      return `**Summary.** ${output.summary}\n\n**Done when:**\n${bulleted(output.acceptance)}`;
+    default:
+      return null;
+  }
+};
+
+const bulleted = (items: readonly string[]): string => items.map((item) => `- ${item}`).join('\n');
+
 /** Writes what a result adds besides its command, in the same transaction as the command. */
 const recordAlongside =
   (step: Step, output: AgentOutput<RunnerRole>) =>
   async (client: PoolClient, task: Task): Promise<void> => {
+    if (step.role === 'interviewer' || step.role === 'spec') {
+      const said = inThread(output as AgentOutput<'interviewer' | 'spec'>);
+      if (said) await addComment(client, step.taskId, step.actor, said);
+    }
     if (step.role === 'interviewer') {
       const interview = output as AgentOutput<'interviewer'>;
-      // The thread keeps the whole conversation, so the spec writer and people read it as one.
-      const body =
-        interview.outcome === 'question'
-          ? questionMarkdown(interview.question, interview.options)
-          : interview.outcome === 'needs_person'
-            ? `${interview.why}\n\n**Needed:**\n${interview.asks.map((ask) => `- ${ask}`).join('\n')}`
-            : [
-                `**Summary.** ${interview.summary}`,
-                `**Done when:**\n${interview.acceptance.map((item) => `- ${item}`).join('\n')}`
-              ].join('\n\n');
-      await addComment(client, step.taskId, step.actor, body);
       if (interview.outcome === 'complete') {
         await setTaskTitle(client, step.taskId, interview.title);
       }

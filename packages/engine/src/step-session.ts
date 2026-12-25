@@ -7,18 +7,21 @@ import {
   type Task
 } from '@officina/core';
 import {
+  type AnsweredQuestion,
+  answersToBuild,
   appendRunEvent,
   countInterviewQuestions,
   expectedHead,
   feedbackSinceLastPush,
+  lastPlans,
   latestPushedPaths,
   listProjectMemberProfiles,
   listTaskComments,
   setRunExternalId,
   specShapeFor,
-  unansweredGitHubReviews,
   type StoredTaskContext,
-  type UnansweredGitHubReview
+  type UnansweredGitHubReview,
+  unansweredGitHubReviews
 } from '@officina/db';
 import { executeRun, type RunnerRole } from '@officina/runner';
 import { buildBrief, listsChangedPaths } from './brief';
@@ -161,6 +164,50 @@ export const taskBriefFields = (context: StoredTaskContext, config: ProjectConfi
 const briefHeadOf = (head: ReviewHead | null) =>
   head ? { sha: head.sha, pullRequest: head.pullRequest } : undefined;
 
+const askedDuringBuild = ({ question, answer }: AnsweredQuestion): string =>
+  `Asked during the build:\n\n${question}\n\nAnswer:\n\n${answer}`;
+
+/**
+ * The thread as the spec agent and the interviewer read it. The plan written before, sent back or
+ * to be split, follows it with what people asked to change and what the build asked them: each session
+ * starts anew, and none of it is whole in the thread.
+ */
+const requestThreadOf = async (step: Step): Promise<string[]> => {
+  const { pool } = step.deps;
+  const comments = (await listTaskComments(pool, step.taskId)).map((comment) => comment.body);
+  if (step.context.latestSpec === null) return comments;
+  return [
+    ...comments,
+    ...(await lastPlans(pool, step.taskId)).flatMap(({ version, body, changes }) => [
+      `The plan before this one, version ${version}:\n\n${body}`,
+      ...changes.map((note) => `What they asked to change in it:\n\n${note}`)
+    ]),
+    ...(await answersToBuild(pool, step.taskId, 'plan')).map(askedDuringBuild)
+  ];
+};
+
+/**
+ * What a build round starts from: the reviews and checks to answer, and the answers it asked for. A
+ * push holds what was asked before it, but a build that starts again from the default branch, its
+ * pull request closed and its branch gone, has none of it: it reads all people asked since the plan.
+ */
+const buildNotesOf = async (step: Step, inputs: SessionInputs): Promise<string[]> => {
+  const { pool } = step.deps;
+  const onBranch = onTaskBranch(step, inputs);
+  const answers = await answersToBuild(pool, step.taskId, onBranch ? 'last_build' : 'plan');
+  const unread = inputs.githubReviews.filter((review) => !review.carried);
+  return [
+    ...inputs.githubReviews.filter((review) => review.carried).map(carriedReviewNotes),
+    ...(onBranch
+      ? await feedbackSinceLastPush(pool, step.taskId)
+      : [
+          ...((await lastPlans(pool, step.taskId)).at(-1)?.changes ?? []),
+          ...unread.map((review) => review.notes)
+        ]),
+    ...answers.map(askedDuringBuild)
+  ];
+};
+
 const briefFor = async (step: Step, inputs: SessionInputs) => {
   const { context, config, role, taskId } = step;
   const { pool } = step.deps;
@@ -168,16 +215,8 @@ const briefFor = async (step: Step, inputs: SessionInputs) => {
     ...taskBriefFields(context, config),
     role,
     taskBranch: step.taskBranch,
-    requestThread:
-      role === 'spec' || role === 'interviewer'
-        ? (await listTaskComments(pool, taskId)).map((comment) => comment.body)
-        : [],
-    feedback: step.builds
-      ? [
-          ...inputs.githubReviews.filter((review) => review.carried).map(carriedReviewNotes),
-          ...(await feedbackSinceLastPush(pool, taskId))
-        ]
-      : [],
+    requestThread: role === 'spec' || role === 'interviewer' ? await requestThreadOf(step) : [],
+    feedback: step.builds ? await buildNotesOf(step, inputs) : [],
     firstRound: !onTaskBranch(step, inputs),
     prTemplate: inputs.prTemplate?.path ?? null,
     changedPaths: listsChangedPaths(role, gateOf(step))
