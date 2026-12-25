@@ -11,9 +11,12 @@ const { session } = await import('../src/lib/state/session.svelte.ts');
 let server: ReturnType<typeof serve>;
 
 beforeEach(() => {
-  server = serve(({ path }) => taskDetail({ number: 5, title: `Task five at ${path}` }));
   const [first] = signedIn().projects;
-  session.me = signedIn({ projects: first ? [first, { ...first, id: 'p2' }] : [] });
+  const me = signedIn({ projects: first ? [first, { ...first, id: 'p2' }] : [] });
+  server = serve(({ path }) =>
+    path === '/api/me' ? me : taskDetail({ number: 5, title: `Task five at ${path}` })
+  );
+  session.me = me;
   session.projectId = 'p1';
   page.params = { number: '5' };
 });
