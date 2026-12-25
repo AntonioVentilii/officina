@@ -96,7 +96,7 @@ const dispatchReady = async (
 ): Promise<Task | null> => {
   if (!task.lane || task.blocked || task.paused) return null;
   const config = parseProjectConfig(rawConfig);
-  // A task a person must build waits for a maintainer to claim it.
+  // A task a person must build waits for someone who may build to claim it.
   if (!config.ok || humanBuildReason(config.config, task) !== null) return null;
   if (await heldForSpend(pool, taskId)) return null;
   const result = await applyCommand(pool, {
