@@ -222,6 +222,28 @@ describe.skipIf(!url)('migrations', () => {
     }
   });
 
+  test('a migration cut off by a lost connection is named too, with what happened', async () => {
+    await client.query(
+      "delete from schema_migrations where name = '0016_workspace_name_unique.sql'"
+    );
+    await client.query('drop index workspaces_name');
+    const cut = new Client({ connectionString: url });
+    // Without a listener, the end of the connection would end the test run.
+    cut.on('error', () => {});
+    await cut.connect();
+    const pid = await backendPid(cut);
+    await client.query('begin');
+    await client.query('lock table workspaces');
+    const migrating = migrate(cut).catch((error: Error) => error.message);
+    await untilWaitingOn(client, await backendPid(client));
+    await client.query('select pg_terminate_backend($1)', [pid]);
+    await client.query('commit');
+    expect(await migrating).toMatch(
+      /^migration 0016_workspace_name_unique\.sql failed: .*terminat/
+    );
+    expect(await migrate(client)).toEqual(['0016_workspace_name_unique.sql']);
+  });
+
   test('a failing migration is named, recorded nowhere, and leaves the lock free', async () => {
     await client.query('drop schema public cascade; create schema public;');
     // A table the first migration creates is already there, so the first migration fails.

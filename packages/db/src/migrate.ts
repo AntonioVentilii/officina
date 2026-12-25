@@ -16,9 +16,15 @@ export const migrate = async (client: ClientBase): Promise<string[]> => {
   try {
     return await applyPending(client);
   } finally {
-    await client.query('select pg_advisory_unlock($1)', [MIGRATION_LOCK]);
+    await tidyUp(client.query('select pg_advisory_unlock($1)', [MIGRATION_LOCK]));
   }
 };
+
+/**
+ * Waits for what a migration leaves behind to be tidied up. On a connection that broke it cannot be, and
+ * need not: Postgres does both when the connection ends. The migration's own error is the one to read.
+ */
+const tidyUp = (query: Promise<unknown>): Promise<unknown> => query.catch(() => null);
 
 const applyPending = async (client: ClientBase): Promise<string[]> => {
   await client.query(
@@ -44,7 +50,7 @@ const applyPending = async (client: ClientBase): Promise<string[]> => {
       await client.query('insert into schema_migrations (name) values ($1)', [file]);
       await client.query('commit');
     } catch (error) {
-      await client.query('rollback');
+      await tidyUp(client.query('rollback'));
       throw new Error(`migration ${file} failed: ${(error as Error).message}`);
     }
     applied.push(file);
