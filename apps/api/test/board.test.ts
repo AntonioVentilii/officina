@@ -682,11 +682,12 @@ describe.skipIf(!url)('board api', () => {
     const taskId = await createTaskInVerifying(pool, seeded);
     const merge = { pullRequest: 42, by: 'octo-owner', at: '2026-11-20T12:35:07Z' };
     await applyOrThrow(pool, taskId, { type: 'merged', ...merge }, ENGINE);
+    const read = async () =>
+      json<TaskAnswer>(await call(owner, `/api/projects/${seeded.projectId}/tasks/1`));
+    expect((await read()).mergedEarlyHold).toBe(true);
     await applyOrThrow(pool, taskId, { type: 'close_merged', reason: 'On main.' }, seeded.owner);
 
-    const task = await json<TaskAnswer>(
-      await call(owner, `/api/projects/${seeded.projectId}/tasks/1`)
-    );
+    const task = await read();
     expect(task.stage).toBe('done');
     expect(task.people.gates[1]).toMatchObject({
       gate: 'verifying',
@@ -694,6 +695,7 @@ describe.skipIf(!url)('board api', () => {
       requirements: []
     });
     expect(task.mergedEarly).toMatchObject({ by: 'octo-owner', stage: 'verifying' });
+    expect(task.mergedEarlyHold).toBe(false);
   });
 
   test('the approval plan shows whom the chooser asked, and waits on them while approval is pending', async () => {

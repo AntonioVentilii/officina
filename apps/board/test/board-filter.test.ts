@@ -23,6 +23,7 @@ const card = (number: number, stage: Stage, extra: Partial<Card> = {}): Card => 
   stageSince: '2026-01-01T00:00:00Z',
   autoVerified: false,
   autoMergeOn: false,
+  mergedEarlyHold: false,
   learningPullRequests: [],
   handingIn: null,
   waitingOn: { kind: 'agent', label: 'An agent works on it', me: false },

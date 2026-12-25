@@ -99,6 +99,7 @@ const cardView = (
   stageSince: row.stageSince,
   autoVerified: row.autoVerified,
   autoMergeOn: row.autoMergeOn,
+  mergedEarlyHold: row.mergedEarly !== null && row.blocked !== null,
   learningPullRequests: learningPullRequestsFor(row, viewer),
   handingIn: handingInView(row, viewer, facts.names),
   waitingOn: waitingOn(row, viewer, task, facts)

@@ -143,6 +143,8 @@ export interface Card {
   readonly autoVerified: boolean;
   /** GitHub's auto-merge is on: it merges once checks pass, no person needs to press merge. */
   readonly autoMergeOn: boolean;
+  /** Held because its pull request merged before people verified it: it is closed, never answered. */
+  readonly mergedEarlyHold: boolean;
   /** Pull requests opened for the task's learnings; empty for those who do not see learnings. */
   readonly learningPullRequests: readonly LearningPullRequest[];
   /** A hand-in of the build under way, on any board or from the CLI, while its claim holds. */
