@@ -63,6 +63,7 @@ export const loginLink = async (
   const token = await inTransaction(pool, async (client) => {
     // Only the CLI on the server mints these: it is how someone who can reach the server gets in.
     await recordAccessEvent(client, { memberId, type: 'sign_in_link_created', actor: 'cli' });
+    await announceMemberChange(client, memberId);
     return createLoginLink(client, memberId, SIGN_IN_TTL_MS);
   });
   return signInUrl(input.publicUrl, token);

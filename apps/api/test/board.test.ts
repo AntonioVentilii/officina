@@ -2639,7 +2639,7 @@ describe.skipIf(!url)('board api', () => {
     }
   });
 
-  test('a first sign-in reaches the boards open on the project, a later one does not', async () => {
+  test('a first sign-in and a link from the CLI reach the boards open, a later sign-in does not', async () => {
     const link = await invite(pool, {
       publicUrl: PUBLIC_URL,
       email: 'tim@example.com',
@@ -2658,7 +2658,8 @@ describe.skipIf(!url)('board api', () => {
       // Announced after the second sign-in, so what that one announced would have come before it.
       await openRequest();
       await until(async () => heard.some((event) => event.kind === 'task'));
-      expect(heard.filter((event) => event.kind === 'members')).toHaveLength(1);
+      // The first sign-in, and the link the CLI made for the second.
+      expect(heard.filter((event) => event.kind === 'members')).toHaveLength(2);
     } finally {
       next.unsubscribe();
       await hub.close();
