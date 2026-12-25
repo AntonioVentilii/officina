@@ -54,6 +54,7 @@ describe('fly identity tokens', () => {
 describe('a federated client', () => {
   const { fetch: ownFetch } = globalThis;
   const { ANTHROPIC_API_KEY: ownKey } = process.env;
+  const browser = Object.getOwnPropertyDescriptor(globalThis, 'window');
   /** What each call to Anthropic was sent with, oldest first. */
   let sent: string[];
   let exchanges: number;
@@ -69,6 +70,8 @@ describe('a federated client', () => {
     exchangeFails = false;
     good = 'token-1';
     process.env.ANTHROPIC_API_KEY = 'a-key-of-this-computer';
+    // The board's tests leave a page behind them, and the SDK starts in no browser.
+    Reflect.deleteProperty(globalThis, 'window');
     const answer = async (input: string | URL | Request, init?: RequestInit) => {
       const url = input instanceof Request ? input.url : String(input);
       if (url.startsWith('http://localhost/v1/tokens/oidc')) return new Response(jwt);
@@ -93,6 +96,7 @@ describe('a federated client', () => {
 
   afterEach(() => {
     globalThis.fetch = ownFetch;
+    if (browser) Object.defineProperty(globalThis, 'window', browser);
     if (ownKey === undefined) delete process.env.ANTHROPIC_API_KEY;
     else process.env.ANTHROPIC_API_KEY = ownKey;
   });
