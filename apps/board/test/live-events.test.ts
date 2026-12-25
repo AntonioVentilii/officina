@@ -46,4 +46,10 @@ describe('refreshesTask', () => {
     expect(refreshesTask(task('p', 4), 'p', 3)).toBe(false);
     expect(refreshesTask(task('q', 3), 'p', 3)).toBe(false);
   });
+
+  test('a ready task, which may wait for another one, refreshes on any task of its project', () => {
+    expect(refreshesTask(task('p', 4), 'p', 3, true)).toBe(true);
+    expect(refreshesTask(task('q', 4), 'p', 3, true)).toBe(false);
+    expect(refreshesTask(logLine('p', 4), 'p', 3, true)).toBe(false);
+  });
 });

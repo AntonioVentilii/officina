@@ -158,7 +158,7 @@ export const inviteAgain = async (
     viewerId: string;
     memberId: string;
   }
-): Promise<string> => {
+): Promise<{ url: string; madeAt: Date }> => {
   if (!can({ role: input.viewerRole }, 'manage_members'))
     throw new TaskCommandError('only owners send invite links', 403);
   const result = await createInviteLink(pool, { ...input, ttlMs: INVITE_TTL_MS });
@@ -169,7 +169,7 @@ export const inviteAgain = async (
       type: 'sign_in_link_created',
       actor: { memberId: input.viewerId }
     });
-    return signInUrl(input.publicUrl, result.token);
+    return { url: signInUrl(input.publicUrl, result.token), madeAt: result.madeAt };
   }
   if (result.error === 'not_member') throw new TaskCommandError('member not found', 404);
   if (result.error === 'other_projects')

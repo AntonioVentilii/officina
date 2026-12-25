@@ -30,7 +30,17 @@ export const refreshesProject = (event: LiveEvent, projectId: string | null) =>
 export const refreshesBoard = (event: LiveEvent, projectId: string | null) =>
   refreshesAll(event) || (event.kind !== 'run' && event.projectId === projectId);
 
-/** Whether an open task refreshes on the event; a line of one of its runs' logs is the log's own. */
-export const refreshesTask = (event: LiveEvent, projectId: string | null, number: number) =>
+/**
+ * Whether an open task refreshes on the event; a line of one of its runs' logs is the log's own. What
+ * a task at `ready` waits for may be another task, whose merge writes nothing on this one, so it
+ * refreshes with the board.
+ */
+export const refreshesTask = (
+  event: LiveEvent,
+  projectId: string | null,
+  number: number,
+  ready = false
+) =>
+  (ready && refreshesBoard(event, projectId)) ||
   refreshesProject(event, projectId) ||
   (event.kind === 'task' && event.projectId === projectId && event.number === number);

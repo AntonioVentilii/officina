@@ -66,7 +66,7 @@
   $effect(() => {
     void load();
     return live.subscribe((event) => {
-      if (refreshesTask(event, session.projectId, number)) loadSoon();
+      if (refreshesTask(event, session.projectId, number, task?.stage === 'ready')) loadSoon();
     });
   });
 

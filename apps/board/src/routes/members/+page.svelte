@@ -5,6 +5,7 @@
   import MemberAvatar from '#lib/components/MemberAvatar.svelte';
   import MemberName from '#lib/components/MemberName.svelte';
   import { ago, dateTime } from '#lib/format.ts';
+  import { linkText, stillSignsIn, type InviteLink } from '#lib/invite-link.ts';
   import { latestOnly } from '#lib/latest.ts';
   import { refreshesProject } from '#lib/live-events.ts';
   import { live } from '#lib/state/live.svelte.ts';
@@ -15,29 +16,25 @@
   import type { AccessEvent, MemberActivity } from '#lib/types.ts';
 
   /** Fresh links by member id, shown until the page is left: the server keeps only their hash. */
-  let links = $state<Record<string, { readonly url: string; readonly validDays: number }>>({});
-  let busy = $state<string | null>(null);
-
-  const linkText = (link: MemberActivity['link']): string => {
-    if (!link) return 'No link on record';
-    if (link.usedAt) return `Used ${ago(link.usedAt, clock.now)}`;
-    if (link.state === 'expired') return `Expired ${ago(link.expiresAt, clock.now)}`;
-    return `Pending, valid until ${dateTime(link.expiresAt)}`;
-  };
+  let links = $state<Record<string, InviteLink>>({});
+  /** The members whose link is being made, whose button stays off until the API answers. */
+  let inviting = $state<string[]>([]);
 
   const sendLink = async (member: MemberActivity) => {
     if (!session.projectId) return;
-    busy = member.id;
+    inviting = [...inviting, member.id];
     try {
-      const link = await post<{ url: string; validDays: number }>(
+      const link = await post<InviteLink>(
         `/api/projects/${session.projectId}/members/${member.id}/link`
       );
       links = { ...links, [member.id]: link };
+      // The link has its own line in the log below.
+      logVersion++;
       await board.refresh();
     } catch (error) {
       toasts.show('error', (error as Error).message);
     } finally {
-      busy = null;
+      inviting = inviting.filter((id) => id !== member.id);
     }
   };
 
@@ -52,7 +49,7 @@
 
   // Owners only: who signed in, who sent links and which apps act for whom.
   let accessLog = $state<readonly AccessEvent[] | null>(null);
-  // Bumped when a member changes (a rename, which the log records), so it is read again.
+  // Bumped when the log gains a line, from a link just sent or a member who changed, so it is read again.
   let logVersion = $state(0);
   $effect(() =>
     live.subscribe((event) => {
@@ -61,12 +58,16 @@
   );
   // A slow answer for a project no longer selected must not replace the selected one's log.
   const latestLog = latestOnly();
+  let logProjectId: string | null = null;
   $effect(() => {
     const projectId = session.projectId;
     void logVersion;
     const stale = latestLog();
-    accessLog = null;
-    if (!projectId || !session.can('see_access_log')) return;
+    const readable = session.can('see_access_log');
+    // Read again for the same project, the log on screen stays until the new one is here.
+    if (projectId !== logProjectId || !readable) accessLog = null;
+    logProjectId = projectId;
+    if (!projectId || !readable) return;
     get<{ events: AccessEvent[] }>(`/api/projects/${projectId}/access-log`)
       .then((answer) => {
         if (!stale()) accessLog = answer.events;
@@ -95,6 +96,7 @@
 
   <ul class="list">
     {#each board.members as member (member.id)}
+      {@const fresh = links[member.id]}
       <li>
         <div class="row">
           <MemberAvatar name={member.name} size={26} />
@@ -110,7 +112,9 @@
           </div>
           <div class="fact">
             <span class="label caps">Latest link</span>
-            <span class:muted={member.link?.state === 'expired'}>{linkText(member.link)}</span>
+            <span class:muted={member.link?.state === 'expired'}
+              >{linkText(member.link, clock.now)}</span
+            >
           </div>
           <div class="fact">
             <span class="label caps">Last seen</span>
@@ -120,13 +124,16 @@
             <Plug size={14} />{member.claudeConnected ? 'Claude connected' : 'No Claude'}
           </div>
           {#if member.invitable}
-            <button class="btn sm" disabled={busy === member.id} onclick={() => sendLink(member)}>
+            <button
+              class="btn sm"
+              disabled={inviting.includes(member.id)}
+              onclick={() => sendLink(member)}
+            >
               <Link size={14} />New invite link
             </button>
           {/if}
         </div>
-        {#if links[member.id]}
-          {@const fresh = links[member.id]!}
+        {#if fresh && stillSignsIn(fresh, member)}
           <div class="fresh">
             <input class="field" readonly value={fresh.url} aria-label="Invite link" />
             <button class="btn sm" onclick={() => copy(fresh.url)}>

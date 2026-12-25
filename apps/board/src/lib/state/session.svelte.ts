@@ -42,9 +42,11 @@ class Session {
     try {
       const me = await get<Me>('/api/me');
       this.me = me;
-      const preferred = stored(PROJECT_KEY);
-      this.projectId =
-        me.projects.find((project) => project.id === preferred)?.id ?? me.projects[0]?.id ?? null;
+      // The project on screen first: another tab may have stored its own choice since.
+      const preferred = [this.projectId, stored(PROJECT_KEY)].find((id) =>
+        me.projects.some((project) => project.id === id)
+      );
+      this.projectId = preferred ?? me.projects[0]?.id ?? null;
       this.status = 'ready';
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {

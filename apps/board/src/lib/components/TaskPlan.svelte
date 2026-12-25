@@ -23,7 +23,7 @@
           <button
             class="tab"
             class:on={item.version === spec.version}
-            onclick={() => (version = item.version)}
+            onclick={() => (version = item === specs.at(-1) ? null : item.version)}
           >
             v{item.version}
           </button>

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { post } from '#lib/api.ts';
+  import { clock } from '#lib/state/clock.svelte.ts';
   import { ago } from '#lib/format.ts';
   import { toasts } from '#lib/state/toasts.svelte.ts';
   import { latestChecks, type ChecklistView } from '#lib/checklist.ts';
@@ -69,7 +70,10 @@
         </div>
         <p class="state faint">
           {#if check}
-            <strong>{check.outcomeLabel}</strong>, {check.by}, {ago(check.at)}{#if check.evidence}: {check.evidence}{/if}
+            <strong>{check.outcomeLabel}</strong>, {check.by}, {ago(
+              check.at,
+              clock.now
+            )}{#if check.evidence}: {check.evidence}{/if}
           {:else}
             Not checked
           {/if}

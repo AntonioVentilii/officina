@@ -1,6 +1,6 @@
 <script lang="ts">
   import { isActive } from '#lib/runs.ts';
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { get } from '#lib/api.ts';
   import { coalesce } from '#lib/coalesce.ts';
   import { refreshesAll } from '#lib/live-events.ts';
@@ -72,7 +72,8 @@
   const loadSoon = coalesce(() => load(), 300);
 
   $effect(() => {
-    void load();
+    // Where the last page ended is no reason to start over.
+    untrack(() => void load());
     return live.subscribe((event) => {
       if (refreshesAll(event) || (event.kind === 'run' && event.runId === run.id)) loadSoon();
     });

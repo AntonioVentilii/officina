@@ -30,7 +30,7 @@ export const createLoginLink = async (
 };
 
 export type InviteLinkResult =
-  | { readonly ok: true; readonly token: string }
+  | { readonly ok: true; readonly token: string; readonly madeAt: Date }
   | { readonly ok: false; readonly error: 'not_member' }
   | { readonly ok: false; readonly error: 'signed_in' | 'other_projects'; readonly name: string };
 
@@ -45,8 +45,8 @@ export const createInviteLink = (
   input: { projectId: string; memberId: string; viewerId: string; ttlMs: number }
 ): Promise<InviteLinkResult> =>
   inTransaction(pool, async (client) => {
-    const { rows } = await client.query<{ name: string; signed_in: boolean }>(
-      `select m.display_name as name, m.first_signed_in_at is not null as signed_in
+    const { rows } = await client.query<{ name: string; signed_in: boolean; now: Date }>(
+      `select m.display_name as name, m.first_signed_in_at is not null as signed_in, now()
        from members m join project_roles r on r.member_id = m.id and r.project_id = $2
        where m.id = $1 for update of m`,
       [input.memberId, input.projectId]
@@ -62,7 +62,9 @@ export const createInviteLink = (
        where member_id = $1 and used_at is null and expires_at > now()`,
       [input.memberId]
     );
-    return { ok: true, token: await createLoginLink(client, input.memberId, input.ttlMs) };
+    const token = await createLoginLink(client, input.memberId, input.ttlMs);
+    // The time of this transaction, which the link's own row takes too.
+    return { ok: true, token, madeAt: member.now };
   });
 
 /** The member a sign-in link signs in as, while it can still be used; it is not spent. */

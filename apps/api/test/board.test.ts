@@ -2296,7 +2296,7 @@ describe.skipIf(!url)('board api', () => {
       id: string;
       name: string;
       firstSignedInAt: string | null;
-      link: { state: string } | null;
+      link: { state: string; createdAt: string } | null;
       invitable: boolean;
     }
     const members = async (cookie: string): Promise<Listed[]> =>
@@ -2321,7 +2321,10 @@ describe.skipIf(!url)('board api', () => {
     expect((await call(owner, link, {}, false)).status).toBe(403);
     const fresh = await call(owner, link, {});
     expect(fresh.status).toBe(200);
-    const { url: freshUrl, validDays } = await json<{ url: string; validDays: number }>(fresh);
+    const made = await json<{ url: string; validDays: number; madeAt: string }>(fresh);
+    const { url: freshUrl, validDays, madeAt } = made;
+    // The page tells by it when a later link took this one's place.
+    expect((await members(owner)).find(({ id }) => id === tim.id)?.link?.createdAt).toBe(madeAt);
     expect(freshUrl).toStartWith(`${PUBLIC_URL}/signin#`);
     expect(validDays).toBe(7);
     await signIn(freshUrl);
