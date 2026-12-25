@@ -247,6 +247,11 @@
     outline: 1.5px solid var(--rule);
   }
 
+  /* Outside its frame, which the ring would hide in; there is room between these cards. */
+  :global([data-look='tecnica']) .card:focus-visible {
+    outline-offset: 2px;
+  }
+
   :global([data-look='tecnica']) .card.active {
     outline: 3px solid var(--rule);
     outline-offset: 0;
