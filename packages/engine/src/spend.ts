@@ -1,6 +1,6 @@
 import { ENGINE } from '@officina/core';
-import { applyCommand, taskSpendCents } from '@officina/db';
-import type { RunnerRole } from '@officina/runner';
+import { applyCommand, recordRunUsage, runsWithUnreadCost, taskSpendCents } from '@officina/db';
+import type { ManagedAgentsPort, RunnerRole } from '@officina/runner';
 import type { Pool } from 'pg';
 
 /**
@@ -41,4 +41,22 @@ export const heldForSpend = async (pool: Pool, taskId: string): Promise<boolean>
     actor: ENGINE
   });
   return held.ok;
+};
+
+/**
+ * Reads again the cost of the runs that ended without one, so it counts in the task's budget. One the
+ * API still does not give is tried on a later pass; how many were read, for the log.
+ */
+export const readUnreadCosts = async (
+  pool: Pool,
+  agents: Pick<ManagedAgentsPort, 'sessionUsage'>
+): Promise<number> => {
+  let read = 0;
+  for (const { id, sessionId } of await runsWithUnreadCost(pool)) {
+    const usage = await agents.sessionUsage(sessionId).catch(() => null);
+    if (!usage || usage.costCents === null) continue;
+    await recordRunUsage(pool, id, usage);
+    read += 1;
+  }
+  return read;
 };

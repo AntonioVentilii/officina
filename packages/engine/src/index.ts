@@ -31,7 +31,7 @@ export {
   reviewBotsIn,
   type ReviewNotes
 } from './github-feedback';
-export { TASK_BUDGET_CENTS } from './spend';
+export { readUnreadCosts, TASK_BUDGET_CENTS } from './spend';
 export {
   firstBuildChoice,
   planTrialBuild,
