@@ -47,8 +47,9 @@ export const USAGE = `usage (on your machine, prefix with scripts/officina; on t
     members                                  who is in the project, when they joined, whether their
                                              latest link was used, when they were last seen and
                                              whether they connected Claude
-    access-log                               who signed in or out, who sent sign-in links, which
-                                             GitHub accounts and Claude apps each member connected
+    access-log    [--before <event>]         who signed in or out, who sent sign-in links, which
+                                             GitHub accounts and Claude apps each member connected;
+                                             the latest, or the ones older than that event
 
     People commands also take --repo <owner/name> (optional with a single project).
 

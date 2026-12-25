@@ -5,7 +5,7 @@ import { PROMPTS_DIR, anthropicAuthFrom } from '@officina/runner';
 import { Pool } from 'pg';
 import { createAgentsPort } from './engine';
 import { USAGE } from './cli-usage';
-import { accessLogText, invite, loginLink, membersText } from './people';
+import { accessLogText, invite, isAccessEventId, loginLink, membersText } from './people';
 import { SetupError, addProject, resolveModels, setupAgents } from './setup';
 import { isTrialCommand, trialCommand } from './trial';
 import {
@@ -146,6 +146,7 @@ const main = async () => {
       'budget-usd': { type: 'string' },
       session: { type: 'string' },
       'run-id': { type: 'string' },
+      before: { type: 'string' },
       run: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' }
     }
@@ -247,7 +248,9 @@ const main = async () => {
     }
 
     if (command === 'access-log') {
-      console.log(await accessLogText(pool, { repo: values.repo }));
+      if (values.before !== undefined && !isAccessEventId(values.before))
+        throw new SetupError('--before must be the id of an access event, as the log gives it');
+      console.log(await accessLogText(pool, { repo: values.repo, before: values.before }));
       return;
     }
 

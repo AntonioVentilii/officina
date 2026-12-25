@@ -309,7 +309,7 @@ describe.skipIf(!url)('connector for Claude', () => {
     expect(
       (await json(await form({ ...refresh, refresh_token: rotated.refresh_token }))).error
     ).toBe('invalid_grant');
-    const log = await accessLogView(pool, seeded.projectId);
+    const { events: log } = await accessLogView(pool, seeded.projectId);
     expect(
       log.filter((event) => event.type === 'connector_revoked').map((event) => event.text)
     ).toEqual([
@@ -319,7 +319,7 @@ describe.skipIf(!url)('connector for Claude', () => {
     // Presented a third time, there is nothing left to revoke and nothing more to record.
     expect((await json(await form(exchange))).error).toBe('invalid_grant');
     expect(
-      (await accessLogView(pool, seeded.projectId)).filter(
+      (await accessLogView(pool, seeded.projectId)).events.filter(
         (event) => event.type === 'connector_revoked'
       )
     ).toHaveLength(1);
@@ -1590,7 +1590,7 @@ describe.skipIf(!url)('connector for Claude', () => {
 
     expect((await revoke(cookie, listed[0].id)).status).toBe(200);
     expect((await rpc(tokens.access_token, 'tools/list')).status).toBe(401);
-    const log = await accessLogView(pool, seeded.projectId);
+    const { events: log } = await accessLogView(pool, seeded.projectId);
     expect(
       log.filter((event) => event.type === 'connector_revoked').map((event) => event.text)
     ).toEqual(["revoked Claude's access"]);

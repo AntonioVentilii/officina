@@ -223,8 +223,11 @@ export const membersText = async (pool: Pool, input: { repo?: string | undefined
   ]);
 };
 
-/** How many access events the board and the CLI show: enough for a few weeks of a small team. */
-const ACCESS_LOG_LIMIT = 200;
+/** Whether a text can be the id of an access event, as the log gives it. */
+export const isAccessEventId = (text: string): boolean => /^\d{1,18}$/.test(text);
+
+/** How many access events the board and the CLI show at a time: a few weeks of a small team. */
+const ACCESS_LOG_PAGE = 200;
 
 const METHODS: Readonly<Record<string, string>> = {
   link: 'with a sign-in link',
@@ -267,23 +270,34 @@ export const describeAccessEvent = (event: AccessEventRow): string => {
   return ACCESS_SENTENCES[event.type](event.detail, by);
 };
 
-/** The project's access log, newest first, as the owners' Members page shows it. */
-export const accessLogView = async (pool: Pool, projectId: string) =>
-  (await listAccessEvents(pool, projectId, ACCESS_LOG_LIMIT)).map((event) => ({
+/**
+ * A page of the project's access log, newest first, as the owners' Members page shows it: the latest
+ * events, or the ones older than `before`, and whether older ones are left.
+ */
+export const accessLogView = async (pool: Pool, projectId: string, before?: string) => {
+  const found = await listAccessEvents(pool, projectId, { limit: ACCESS_LOG_PAGE + 1, before });
+  const events = found.slice(0, ACCESS_LOG_PAGE).map((event) => ({
     id: event.id,
     at: event.at,
     type: event.type,
     member: event.member,
     text: describeAccessEvent(event)
   }));
+  return { events, more: found.length > events.length };
+};
 
 /** The `access-log` command: the same log for owners at the server. */
-export const accessLogText = async (pool: Pool, input: { repo?: string | undefined }) => {
+export const accessLogText = async (
+  pool: Pool,
+  input: { repo?: string | undefined; before?: string | undefined }
+) => {
   const { projectId } = await projectFor(pool, input.repo);
-  const events = await accessLogView(pool, projectId);
-  if (events.length === 0) return 'No access events yet.';
-  return table([
+  const { events, more } = await accessLogView(pool, projectId, input.before);
+  if (events.length === 0)
+    return input.before ? 'No older access events.' : 'No access events yet.';
+  const lines = table([
     ['WHEN', 'WHO', 'WHAT'],
     ...events.map((event) => [at(event.at), event.member, event.text])
   ]);
+  return more ? `${lines}\n\nOlder ones: --before ${events.at(-1)!.id}` : lines;
 };
