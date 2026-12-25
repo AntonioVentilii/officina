@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
+import { announceMemberChange } from './changes';
 
 type Queryable = Pool | PoolClient;
 
@@ -70,6 +71,22 @@ export const recordConnectorUse = async (
      do nothing`,
     [use.memberId, use.clientId, use.clientName]
   );
+};
+
+/** Records why a member's app lost its access, and tells the boards open, which show who has one. */
+export const recordConnectorRevoke = async (
+  client: PoolClient,
+  {
+    memberId,
+    ...detail
+  }: {
+    readonly memberId: string;
+    readonly client: string;
+    readonly reason: 'revoked' | 'replayed_token' | 'replayed_code';
+  }
+) => {
+  await recordAccessEvent(client, { memberId, type: 'connector_revoked', detail });
+  await announceMemberChange(client, memberId);
 };
 
 export interface AccessEventRow {
