@@ -142,7 +142,7 @@ describe('the sentences timelineItems gathers', () => {
 
 test('each text says whether a person typed it, also in what was done at one moment', () => {
   const engine = { actor: 'Officina', actorKind: 'engine', actorRole: null } as const;
-  const [pushAndReview, byAgent] = timelineItems(
+  const [pushAndReview, byAgent, byMember] = timelineItems(
     [
       event('stage_changed', { ...engine, payload: { from: 'verifying', to: 'reviewing' } }),
       event('review_recorded', {
@@ -153,10 +153,18 @@ test('each text says whether a person typed it, also in what was done at one mom
       event('review_recorded', {
         payload: { reviewer: 'reviewer_spec', verdict: 'changes', notes: 'Three' },
         at: at(60)
+      }),
+      event('changes_requested', {
+        actor: 'Ada',
+        actorKind: 'member',
+        actorRole: null,
+        payload: { note: 'Four\nFive' },
+        at: at(120)
       })
     ],
     []
   );
   expect(pushAndReview).toMatchObject({ details: [{ text: 'One\nTwo', typed: true }] });
   expect(byAgent).toMatchObject({ details: [{ text: 'Three', typed: false }] });
+  expect(byMember).toMatchObject({ details: [{ text: 'Four\nFive', typed: true }] });
 });
