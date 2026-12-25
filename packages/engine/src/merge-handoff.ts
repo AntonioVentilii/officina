@@ -2,23 +2,24 @@ import { ENGINE, errorText, type Actor } from '@officina/core';
 import {
   appendTaskEvent,
   autoMergeSpent,
-  hasEventSinceMerging,
-  hasTaskEvent,
   whileTaskAt,
-  type StoredTaskContext
+  type StoredTaskContext,
+  lastMergeWord
 } from '@officina/db';
 import type { Pool } from 'pg';
 import { hasPendingBotComments } from './github-feedback';
 
 /**
- * Records that the pull request holds a commit nobody verified, once per such head: it must not be
- * merged until the commits are reviewed, and any auto-merge is turned off (`cancelStaleAutoMerges`).
+ * Records that the pull request holds a commit nobody verified, unless the latest word on its merge
+ * says so already: it must not be merged until the commits are reviewed, and any auto-merge is
+ * turned off (`cancelStaleAutoMerges`).
  */
 export const holdMerge = async (
   pool: Pool,
   input: { taskId: string; pullRequest: number; head: string }
 ) => {
-  if (await hasTaskEvent(pool, input.taskId, 'merge_held', { headSha: input.head })) return;
+  const last = await lastMergeWord(pool, input.taskId);
+  if (last?.type === 'merge_held' && last.headSha === input.head) return;
   await appendTaskEvent(pool, {
     taskId: input.taskId,
     actor: ENGINE,
@@ -28,7 +29,7 @@ export const holdMerge = async (
 };
 
 /**
- * Records, once per time the task reaches merging, that the engine's part is over and GitHub will
+ * Records, unless its latest word says so already, that the engine's part is over and GitHub will
  * not merge on its own: the pull request waits for a person to merge it. The board and the
  * timeline say whose turn it is from this. Only while the task is still in merging at the head it
  * was checked at, under its row lock, so a task sent back meanwhile is never left to a person.
@@ -39,7 +40,7 @@ export const awaitMerge = async (
 ) => {
   const at = { taskId: input.taskId, stage: 'merging', headSha: input.taskHead };
   await whileTaskAt(pool, at, async (client) => {
-    if (await hasEventSinceMerging(client, input.taskId, ['awaiting_merge'])) return;
+    if ((await lastMergeWord(client, input.taskId))?.type === 'awaiting_merge') return;
     await appendTaskEvent(client, {
       taskId: input.taskId,
       actor: ENGINE,

@@ -100,6 +100,7 @@ const cardView = (
   stageSince: row.stageSince,
   autoVerified: row.autoVerified,
   autoMergeOn: row.autoMergeOn,
+  mergeHeld: row.mergeHeld,
   learningPullRequests: learningPullRequestsFor(row, viewer),
   handingIn: handingInView(row, viewer, facts.names),
   waitingOn: waitingOn(row, viewer, task, facts)

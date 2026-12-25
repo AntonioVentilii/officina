@@ -52,10 +52,20 @@ const MERGED_EARLY_GATE =
   'skipped: the pull request was merged on GitHub before anyone verified it';
 
 /** Why a gate was skipped, or `null`: only the result's check can be, and only these two ways. */
-const skippedGate = (row: BoardTaskRow, gate: Gate): string | null => {
+const skippedGate = (
+  row: BoardTaskRow,
+  gate: Gate,
+  events: readonly TaskEventRow[]
+): string | null => {
   if (gate !== 'verifying') return null;
   if (row.mergedEarly) return MERGED_EARLY_GATE;
-  return row.autoVerified ? AUTO_VERIFIED_GATE : null;
+  // Of this head only: one that a fix round replaced says nothing about the next.
+  const subject = gateSubject(row, gate);
+  return events
+    .map(domainEventOf)
+    .some((event) => event.type === 'auto_verified' && event.subject === subject)
+    ? AUTO_VERIFIED_GATE
+    : null;
 };
 
 /**
@@ -109,7 +119,7 @@ export const peopleView = (
         });
         const policy = effectivePolicy(config.config, row, gate);
         const waivedThen = waivedWhenPassed(recorded.events, gate, subject);
-        const skipped = skippedGate(row, gate);
+        const skipped = skippedGate(row, gate, recorded.events);
         // Nobody was asked to check a skipped result, so it names no approvers.
         const shown = skipped ? [] : shownRequirements(policy, row.userVisible, context);
         return {
