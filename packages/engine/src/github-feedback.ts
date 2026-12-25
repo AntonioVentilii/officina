@@ -101,19 +101,24 @@ export const forwardFeedback = async (
 const BEFORE_HAND_IN: ReadonlySet<Stage> = new Set(['ready', 'building']);
 
 /**
- * Whether feedback on a task still to be handed in is about another commit than the one it holds:
- * most likely the push about to be. If it is an older one, the head check drops it.
+ * Whether feedback was refused only because the task is still to be handed in. It may be about the push
+ * about to be, or about the commit the task holds, which stays when the builder changes nothing: only
+ * the hand-in tells, and then the head check drops what no longer applies.
  */
-const comesNext = async (client: PoolClient, { taskId, headSha }: Feedback): Promise<boolean> => {
-  const task = (await loadTask(client, taskId))?.task;
-  return !!task && BEFORE_HAND_IN.has(task.stage) && task.headSha !== headSha;
+const waitsForHandIn = async (
+  db: Pool | PoolClient,
+  taskId: string,
+  refused: string
+): Promise<boolean> => {
+  if (refused !== 'wrong_stage') return false;
+  const task = (await loadTask(db, taskId))?.task;
+  return !!task && BEFORE_HAND_IN.has(task.stage);
 };
 
 /**
  * Sends a task back to its builder with feedback left on GitHub. Auto-merge goes off if the task
- * leaves merging. A review refused because the task is blocked or paused, or because its commit is
- * pushed but not handed in yet (`comesNext`), is kept for `forwardHeldReviews`, in the same
- * transaction as the refusal. Auto-merge is left as it is while such a review waits: holding it for
+ * leaves merging. A review refused because the task is blocked or paused, or still to be handed in
+ * (`waitsForHandIn`), is kept for `forwardHeldReviews`, in the same transaction as the refusal. Auto-merge is left as it is while such a review waits: holding it for
  * a task held at merging is a follow-up of its own. A review already sent back is refused: GitHub's
  * delivery of it is taken again when the process that handled it stopped before saying so, and
  * neither the stage nor the head need have moved since.
@@ -143,7 +148,7 @@ const sendBack = async (
     if (
       !applied.ok &&
       'reviewId' in source &&
-      (HELD.has(applied.error) || (await comesNext(client, input)))
+      (HELD.has(applied.error) || (await waitsForHandIn(client, taskId, applied.error)))
     )
       await holdGitHubReview(client, taskId, {
         reviewId: source.reviewId,
@@ -299,8 +304,7 @@ const openAtExpectedHead = async (
  * head that moved waits for a later pass to take it in, which drops the reviews of the old one, and
  * a pull request that merged or closed waits for the catch-up to settle the task. Each is then
  * recorded as dealt with, sent or no longer applying, and never sent again; one that finds the task
- * held again waits with the rest. As with reviews arriving together, once one sends the task to
- * building the later ones meet the wrong stage and are dropped.
+ * held again, or sent to building by the one before it, waits with the rest.
  */
 const forwardHeldReviewsOf = async (pool: Pool, github: HeldReviewPort, taskId: string) => {
   const context = await loadTaskContext(pool, taskId);
@@ -318,7 +322,11 @@ const forwardHeldReviewsOf = async (pool: Pool, github: HeldReviewPort, taskId: 
       source: { reviewId: held.reviewId },
       review: { notes: held.notes, overviewOnly: held.overviewOnly }
     });
-    if (!forwarded.ok && HELD.has(forwarded.error)) return;
+    if (
+      !forwarded.ok &&
+      (HELD.has(forwarded.error) || (await waitsForHandIn(pool, taskId, forwarded.error)))
+    )
+      return;
     await markHeldReviewHandled(pool, taskId, {
       reviewId: held.reviewId,
       by: held.by,

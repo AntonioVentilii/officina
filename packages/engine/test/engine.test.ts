@@ -3725,7 +3725,9 @@ describe.skipIf(!url)('engine', () => {
     await applyOrThrow(pool, taskId, { type: 'claim' }, seeded.owner);
     await applyOrThrow(pool, taskId, { type: 'release' }, seeded.owner);
     await forwardHeldReviews(pool, github.port, [taskId]);
-    expect((await heldGitHubReviews(pool, taskId)).map((held) => held.reviewId)).toEqual([33, 34]);
+    expect((await heldGitHubReviews(pool, taskId)).map((held) => held.reviewId)).toEqual([
+      32, 33, 34
+    ]);
     await applyOrThrow(pool, taskId, { type: 'claim' }, seeded.owner);
 
     await applyOrThrow(
@@ -3748,6 +3750,30 @@ describe.skipIf(!url)('engine', () => {
       reviews: { github: 'changes' }
     });
     expect(await feedbackSinceLastPush(pool, taskId)).toEqual([next.notes]);
+    expect(await heldGitHubReviews(pool, taskId)).toEqual([]);
+  });
+
+  test('a review that comes while the builder works on another is sent on if the build stays as it was', async () => {
+    const taskId = await createTaskInMerging(pool, seeded);
+    await linkPullRequest(pool, taskId, 42);
+    const github = fakeGitHub({ branchHead: 'abc' });
+    const bot = { reviewId: 41, by: 'copilot', notes: 'Is it safe?', overviewOnly: true };
+    expect(await reviewOnGitHub(github, taskId, bot)).toEqual({ ok: true });
+    const wrongStage = { ok: false, error: 'wrong_stage' };
+    const person = { by: 'alice', overviewOnly: false };
+    const first = { ...person, reviewId: 42, notes: 'This drops the last row.' };
+    const second = { ...person, reviewId: 43, notes: 'And the title.' };
+    expect(await reviewOnGitHub(github, taskId, first)).toEqual(wrongStage);
+    expect(await reviewOnGitHub(github, taskId, second)).toEqual(wrongStage);
+
+    const builder = { kind: 'agent', role: 'builder', version: 1 } as const;
+    await applyOrThrow(pool, taskId, { type: 'unchanged', note: 'It is.' }, builder);
+    await forwardHeldReviews(pool, github.port, [taskId]);
+    expect((await loadTask(pool, taskId))?.task).toMatchObject({
+      stage: 'reviewing',
+      headSha: 'abc',
+      reviews: { github: 'changes' }
+    });
     expect(await heldGitHubReviews(pool, taskId)).toEqual([]);
   });
 
