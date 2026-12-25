@@ -164,6 +164,15 @@ export const foldedEarlier = (stored: ChecklistCommentRow | null, headSha: strin
   return stored.earlier ? `${stored.round}${ROUND_SEPARATOR}${stored.earlier}` : stored.round;
 };
 
+/** The people whose latest decision on the head is an approval: one followed by a send-back is not. */
+const approvers = (decisions: readonly VerifyingDecision[]): string[] => {
+  const latest = new Map(decisions.map((decision) => [decision.memberId, decision]));
+  const names = [...latest.values()]
+    .filter(({ decision }) => decision === 'approve')
+    .map(({ name }) => name);
+  return [...new Set(names)];
+};
+
 /** Where the verification of a head stands, from people's decisions on it and the task's stage. */
 export const verdictOf = (input: {
   readonly stage: Task['stage'];
@@ -174,8 +183,7 @@ export const verdictOf = (input: {
   const last = input.decisions.at(-1);
   if (last?.decision === 'changes')
     return { kind: 'sent_back', by: last.name, at: last.at, note: last.note ?? '' };
-  const approvals = input.decisions.filter((decision) => decision.decision === 'approve');
-  const by = [...new Set(approvals.map((decision) => decision.name))];
+  const by = approvers(input.decisions);
   if ((input.stage === 'merging' || input.stage === 'done') && last)
     return { kind: 'verified', by, at: last.at };
   if (input.stage === 'verifying') return { kind: 'waiting', approvedBy: by };

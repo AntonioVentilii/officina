@@ -282,7 +282,7 @@ export const applyCommandIn = async (
 
   const members = await listProjectMembers(client, row.project_id);
   const approvals = await listApprovedSubjects(client, input.taskId);
-  const proposals = await proposalsFor(client, input.command, toStored(row).task, approvals);
+  const proposals = await proposalsFor(client, input.command, toStored(row).task);
 
   const before = toStored(row).task;
   if (input.guard && !(await input.guard(before, client))) return { ok: false, error: 'conflict' };

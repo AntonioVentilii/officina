@@ -131,7 +131,7 @@ describe('open proposals', () => {
   });
 
   test('a proposal waits until it is discarded or met by the member approving the same subject', () => {
-    expect(openProposals(at, [proposed('spec:2')], [])).toEqual([
+    expect(openProposals(at, [proposed('spec:2')])).toEqual([
       { gate: 'spec_review', subject: 'spec:2', memberId: owner.id, via: CLAUDE }
     ]);
     const discarded: ProposalEntry = {
@@ -140,14 +140,15 @@ describe('open proposals', () => {
       subject: 'spec:2',
       memberId: owner.id
     };
-    expect(openProposals(at, [proposed('spec:2'), discarded], [])).toEqual([]);
-    expect(
-      openProposals(at, [proposed('spec:2')], [{ memberId: owner.id, subject: 'spec:2' }])
-    ).toEqual([]);
+    expect(openProposals(at, [proposed('spec:2'), discarded])).toEqual([]);
+    const approved: ProposalEntry = { ...discarded, type: 'approval_recorded' };
+    expect(openProposals(at, [proposed('spec:2'), approved])).toEqual([]);
+    // Proposed again, once the member took that approval back.
+    expect(openProposals(at, [proposed('spec:2'), approved, proposed('spec:2')])).toHaveLength(1);
   });
 
   test('a new spec version or another stage leaves an older proposal behind', () => {
-    expect(openProposals(at, [proposed('spec:1')], [])).toEqual([]);
-    expect(openProposals({ ...at, stage: 'ready' }, [proposed('spec:2')], [])).toEqual([]);
+    expect(openProposals(at, [proposed('spec:1')])).toEqual([]);
+    expect(openProposals({ ...at, stage: 'ready' }, [proposed('spec:2')])).toEqual([]);
   });
 });
