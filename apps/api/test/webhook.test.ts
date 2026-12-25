@@ -508,6 +508,49 @@ describe.skipIf(!url)('api', () => {
     expect(notes.rows[0]?.notes).toContain(REVIEW_SCOPE_RULE);
   });
 
+  test("Officina's own answer in a review thread, a review to GitHub, leaves the verified task alone", async () => {
+    const answering = createApp({
+      pool,
+      webhookSecret: SECRET,
+      github: {
+        fileContent: async () => null,
+        reviewComments: async () => [{ path: 'src/a.ts', line: 3, body: 'Renamed it.' }],
+        appBotLogin: async () => 'officina[bot]'
+      }
+    });
+    await pool.query('update projects set github_installation_id = 99 where id = $1', [
+      seeded.projectId
+    ]);
+    const taskId = await createTaskInMerging(pool, seeded);
+    await linkPullRequest(pool, taskId, 42);
+    const review = async (delivery: string, login: string) =>
+      (
+        await deliver(answering, {
+          event: 'pull_request_review',
+          delivery,
+          payload: {
+            action: 'submitted',
+            review: {
+              id: 6,
+              state: 'commented',
+              body: '',
+              commit_id: 'abc',
+              author_association: 'NONE',
+              user: { login, type: 'Bot' }
+            },
+            pull_request: { number: 42 },
+            repository
+          }
+        })
+      ).json();
+
+    expect(await review('own-1', 'officina[bot]')).toEqual({ status: 'applied', outcomes: [] });
+    expect((await loadTask(pool, taskId))?.task).toMatchObject({ stage: 'merging' });
+    // The same review by another bot still counts.
+    expect(await review('own-2', 'reviewer[bot]')).toMatchObject({ outcomes: [{ ok: true }] });
+    expect((await loadTask(pool, taskId))?.task).toMatchObject({ stage: 'building' });
+  });
+
   test('a person asking for changes steers the work only with write access to the repository', async () => {
     const asked: unknown[] = [];
     const reviewing = createApp({

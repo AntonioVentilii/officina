@@ -42,7 +42,7 @@ export type WebhookOutcome =
 
 /** What webhooks need from GitHub: configs on push, and review comments and auto-merge on reviews. */
 export type ConfigReader = Pick<GitHubClient, 'fileContent'> &
-  Partial<Pick<GitHubClient, 'reviewComments' | 'cancelAutoMerge' | 'canWrite'>>;
+  Partial<Pick<GitHubClient, 'reviewComments' | 'cancelAutoMerge' | 'canWrite' | 'appBotLogin'>>;
 
 /**
  * A push to a project's default branch that touches its config refreshes the stored config. An
@@ -147,6 +147,21 @@ const installationOf = async (pool: Pool, repo: string): Promise<number | null> 
   (await findProjectsByRepo(pool, repo)).find((candidate) => candidate.installationId !== null)
     ?.installationId ?? null;
 
+/**
+ * Whether a review by this account may steer the work. GitHub makes a review of every answer in a
+ * thread, Officina's own included, which asks for nothing. A person needs write access to the
+ * repository: GitHub also calls a member of the owning organization, or a collaborator who may only
+ * read, a member or a collaborator.
+ */
+const mayReview = async (
+  github: ConfigReader,
+  installationId: number,
+  { bot, by, repo }: Extract<WebhookAction, { kind: 'pull_request_reviewed' }>
+): Promise<boolean> =>
+  bot
+    ? by !== (await github.appBotLogin?.())
+    : Boolean(await github.canWrite?.({ installationId, repo, login: by }));
+
 const handleReview = async (
   pool: Pool,
   github: ConfigReader | undefined,
@@ -157,10 +172,7 @@ const handleReview = async (
   if (taskIds.length === 0) return [];
   const installationId = await installationOf(pool, action.repo);
   if (!installationId) return [];
-  // A person steers the work only with write access to the repository: GitHub also calls a member
-  // of the owning organization, or a collaborator who may only read, a member or a collaborator.
-  const person = { installationId, repo: action.repo, login: action.by };
-  if (!action.bot && !(await github.canWrite?.(person))) return [];
+  if (!(await mayReview(github, installationId, action))) return [];
   const outcomes: WebhookOutcome[] = [];
   for (const taskId of taskIds) {
     const review = await reviewNotes(
