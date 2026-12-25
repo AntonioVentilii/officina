@@ -60,8 +60,9 @@
 
   const redeem = () => {
     const token = location.hash.slice(1);
-    // The link is spent on first use; drop it from the address bar and history straight away.
-    history.replaceState(null, '', `/signin${location.search}`);
+    // The link is spent on first use; drop it from the address bar and history straight away. The
+    // state is SvelteKit's: without it, coming Back here changes the address and not the page.
+    history.replaceState(history.state, '', `/signin${location.search}`);
     if (!token) {
       if (status === 'working' && !new URLSearchParams(location.search).get('error'))
         status = 'no-link';
