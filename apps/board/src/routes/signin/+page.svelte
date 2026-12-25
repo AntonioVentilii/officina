@@ -16,7 +16,9 @@
       'This GitHub account is connected to another member: they need to disconnect it first.'
   };
 
-  let status = $state<'working' | 'no-link' | 'failed' | 'confirm'>('working');
+  let status = $state<'working' | 'no-link' | 'link-failed' | 'github-failed' | 'confirm'>(
+    'working'
+  );
   let message = $state('');
   let github = $state(false);
 
@@ -31,8 +33,10 @@
       .catch(() => {});
     const error = new URLSearchParams(location.search).get('error');
     if (error) {
-      status = 'failed';
+      status = 'github-failed';
       message = wordsFor(PROBLEMS, error, 'The sign-in did not complete; try again.');
+      // Whoever was connecting GitHub from the board is still signed in, and goes back there.
+      void session.load();
     }
   });
 
@@ -53,7 +57,7 @@
           status = 'confirm';
           return;
         }
-        status = 'failed';
+        status = 'link-failed';
         message = error.message;
       });
   };
@@ -78,6 +82,12 @@
   });
 </script>
 
+{#snippet signInWithGitHub()}
+  {#if github}
+    <a class="btn github" href={githubHref} data-sveltekit-reload> Sign in with GitHub </a>
+  {/if}
+{/snippet}
+
 <div class="page">
   <div class="card">
     <Logo size={48} />
@@ -93,16 +103,21 @@
         <button class="btn primary" onclick={() => spend(held, true)}>Use this link</button>
         <a class="btn ghost" href={next}>Stay signed in</a>
       </div>
-    {:else if status === 'failed'}
+    {:else if status === 'link-failed'}
       <p class="error">{message}</p>
       <p class="muted">Ask an owner for a new link.</p>
-      {#if github}
-        <a class="btn github" href={githubHref} data-sveltekit-reload> Sign in with GitHub </a>
+      {@render signInWithGitHub()}
+    {:else if status === 'github-failed'}
+      <p class="error">{message}</p>
+      {#if session.me}
+        <a class="btn github" href={next}>Back to the board</a>
+      {:else if session.status !== 'loading'}
+        {@render signInWithGitHub()}
       {/if}
     {:else}
       <p class="muted">Sign in with the link an owner sent you.</p>
+      {@render signInWithGitHub()}
       {#if github}
-        <a class="btn github" href={githubHref} data-sveltekit-reload> Sign in with GitHub </a>
         <p class="faint small">Works once you have connected GitHub from the board.</p>
       {/if}
       <p class="faint small">
