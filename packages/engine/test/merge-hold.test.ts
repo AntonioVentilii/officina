@@ -139,6 +139,13 @@ describe.skipIf(!url)('a task held at merging', () => {
       )
     ).rows.map((row) => row.head);
 
+  const leftToPeople = async (taskId: string) =>
+    (
+      await pool.query(`select 1 from task_events where task_id = $1 and type = 'awaiting_merge'`, [
+        taskId
+      ])
+    ).rowCount;
+
   const HOLDS: { name: string; hold: Command; release: Command }[] = [
     { name: 'paused', hold: { type: 'pause' }, release: { type: 'resume' } },
     {
@@ -169,6 +176,19 @@ describe.skipIf(!url)('a task held at merging', () => {
     expect(await pass(taskId)).toEqual([]);
     expect(written).toEqual(['spec status', 'review closed', 'approval']);
   });
+
+  for (const { name, hold, release } of HOLDS)
+    test(`a task ${name} while its result is approved is left to a person only once the hold ends`, async () => {
+      await pool.query(`update projects set config = config #- '{pull_request,auto_merge}'`);
+      const taskId = await taskToHandOver();
+      const { pass } = github({ onApprove: () => applyOrThrow(pool, taskId, hold, seeded.owner) });
+      expect(await pass(taskId)).toEqual([]);
+      expect(await leftToPeople(taskId)).toBe(0);
+
+      await applyOrThrow(pool, taskId, release, seeded.owner);
+      expect(await github().pass(taskId)).toEqual([]);
+      expect(await leftToPeople(taskId)).toBe(1);
+    });
 
   test('a head nobody verified is still recorded while the task is held, for auto-merge to be turned off', async () => {
     const taskId = await taskToHandOver();
