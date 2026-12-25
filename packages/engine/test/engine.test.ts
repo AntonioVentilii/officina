@@ -884,6 +884,41 @@ describe.skipIf(!url)('engine', () => {
     expect(brief).toContain('Which title?');
   });
 
+  test('all of it is still there when the split it proposed is sent back', async () => {
+    const { taskId, deps } = await askedAndSentBack(fakeGitHub());
+    await pool.query("update tasks set stage = 'speccing', assignee = null where id = $1", [
+      taskId
+    ]);
+    const splitting = createFakePort(() => [
+      toolUse({
+        outcome: 'split',
+        why: 'Too large for one change.',
+        userVisible: true,
+        subtasks: [
+          { title: 'Rename the title', scope: 'The copy.', paths: [COPY] },
+          { title: 'Add the page', scope: 'The page.', paths: ['src/page.svelte'], after: [1] }
+        ]
+      }),
+      idle('end_turn')
+    ]);
+    for (const sentBack of [
+      { type: 'request_changes', note: 'Three sub-tasks, not two.' },
+      { type: 'keep_whole' }
+    ] as const) {
+      await runAgentStep({ ...deps, agents: splitting }, taskId, 'spec');
+      await applyOrThrow(pool, taskId, sentBack, seeded.owner);
+    }
+    const agents = createFakePort(succeed);
+    await runAgentStep({ ...deps, agents }, taskId, 'spec');
+    const [brief] = briefsFor(agents, 'spec');
+    expect(brief).toContain('version 1:\n\n# Spec\nChange the settings title.');
+    expect(brief).toContain('Cover the Italian screens too.');
+    expect(brief).toContain('Which title?');
+    expect(brief).toContain('version 3');
+    // The second split answered what was asked of the first.
+    expect(brief).not.toContain('Three sub-tasks, not two.');
+  });
+
   test('it also reads the review on GitHub that sent it back, which it has to answer', async () => {
     const github = fakeGitHub();
     const agents = createFakePort(succeed);

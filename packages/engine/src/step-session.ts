@@ -7,21 +7,21 @@ import {
   type Task
 } from '@officina/core';
 import {
-  answersToBuild,
   type AnsweredQuestion,
+  answersToBuild,
   appendRunEvent,
-  changesAskedOfPlan,
   countInterviewQuestions,
   expectedHead,
   feedbackSinceLastPush,
+  lastPlans,
   latestPushedPaths,
   listProjectMemberProfiles,
   listTaskComments,
   setRunExternalId,
   specShapeFor,
-  unansweredGitHubReviews,
   type StoredTaskContext,
-  type UnansweredGitHubReview
+  type UnansweredGitHubReview,
+  unansweredGitHubReviews
 } from '@officina/db';
 import { executeRun, type RunnerRole } from '@officina/runner';
 import { buildBrief, listsChangedPaths } from './brief';
@@ -174,14 +174,14 @@ const askedDuringBuild = ({ question, answer }: AnsweredQuestion): string =>
  */
 const requestThreadOf = async (step: Step): Promise<string[]> => {
   const { pool } = step.deps;
-  const { latestSpec, task } = step.context;
   const comments = (await listTaskComments(pool, step.taskId)).map((comment) => comment.body);
-  if (latestSpec === null) return comments;
-  const changes = await changesAskedOfPlan(pool, step.taskId);
+  if (step.context.latestSpec === null) return comments;
   return [
     ...comments,
-    `The plan before this one, version ${task.specVersion}:\n\n${latestSpec}`,
-    ...changes.map((note) => `What they asked to change in it:\n\n${note}`),
+    ...(await lastPlans(pool, step.taskId)).flatMap(({ version, body, changes }) => [
+      `The plan before this one, version ${version}:\n\n${body}`,
+      ...changes.map((note) => `What they asked to change in it:\n\n${note}`)
+    ]),
     ...(await answersToBuild(pool, step.taskId, 'plan')).map(askedDuringBuild)
   ];
 };
@@ -201,7 +201,7 @@ const buildNotesOf = async (step: Step, inputs: SessionInputs): Promise<string[]
     ...(onBranch
       ? await feedbackSinceLastPush(pool, step.taskId)
       : [
-          ...(await changesAskedOfPlan(pool, step.taskId)),
+          ...((await lastPlans(pool, step.taskId)).at(-1)?.changes ?? []),
           ...unread.map((review) => review.notes)
         ]),
     ...answers.map(askedDuringBuild)

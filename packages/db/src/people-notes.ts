@@ -1,21 +1,37 @@
 import type { Pool } from 'pg';
 import { SINCE_LAST_BUILD } from './runs';
 
+export interface PlanVersion {
+  readonly version: number;
+  readonly body: string;
+  /** What people asked to change in it, or in what was built from it, oldest first. */
+  readonly changes: readonly string[];
+}
+
 /**
- * What people asked to change since the spec agent wrote its last plan, oldest first: in the plan
- * itself, or in what was built from it.
+ * The plan the spec agent wrote last, and before it, when that one is a proposed split, the last
+ * plan written whole: a split sent back is written again from what it was to divide.
  */
-export const changesAskedOfPlan = async (pool: Pool, taskId: string): Promise<string[]> =>
+export const lastPlans = async (pool: Pool, taskId: string): Promise<PlanVersion[]> =>
   (
-    await pool.query<{ note: string }>(
-      `select payload->>'note' as note from task_events
-       where task_id = $1 and type = 'changes_requested'
-         and id > coalesce((select max(id) from task_events
-           where task_id = $1 and type = 'spec_versioned'), 0)
-       order by id`,
+    await pool.query<PlanVersion>(
+      `select s.version, s.body, array(
+         select asked.payload->>'note' from task_events asked
+         where asked.task_id = $1 and asked.type = 'changes_requested'
+           and s.version = (select (written.payload->>'version')::integer from task_events written
+             where written.task_id = $1 and written.type = 'spec_versioned' and written.id < asked.id
+             order by written.id desc limit 1)
+         order by asked.id
+       ) as changes
+       from spec_versions s
+       where s.task_id = $1 and s.version in (
+         (select max(version) from spec_versions where task_id = $1),
+         (select max(version) from spec_versions where task_id = $1 and split is null)
+       )
+       order by s.version`,
       [taskId]
     )
-  ).rows.map((row) => row.note);
+  ).rows;
 
 export interface AnsweredQuestion {
   readonly question: string;
@@ -47,8 +63,9 @@ export const answersToBuild = async (
        where answered.task_id = $1 and answered.type in ('unblocked', 'question_part_answered')
          and asked.role is distinct from 'spec'
          ${since === 'last_build' ? `and answered.id in (select id from task_events where task_id = $1 and ${SINCE_LAST_BUILD})` : ''}
-         and answered.id > coalesce((select max(id) from task_events
-           where task_id = $1 and type = 'stage_changed' and payload->>'from' = 'spec_review'), 0)
+         and answered.id > (select coalesce(
+             max(id) filter (where payload->>'to' = 'ready'), max(id), 0) from task_events
+           where task_id = $1 and type = 'stage_changed' and payload->>'from' = 'spec_review')
        order by answered.id`,
       [taskId]
     )
