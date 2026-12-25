@@ -83,6 +83,14 @@ describe('renderMarkdown', () => {
     expect(holder.innerHTML).not.toContain('alert(1)');
   });
 
+  test('classes and ids are dropped and the element stays', () => {
+    const holder = rendered('<p class="backdrop" id="board-heading">plain</p>\n\n```ts\n1\n```');
+
+    expect(holder.querySelector('p')?.textContent).toBe('plain');
+    expect(holder.querySelector('pre code')?.textContent).toBe('1\n');
+    expect(attributesOf(holder)).toEqual([]);
+  });
+
   test('inline styles are dropped and the element stays', () => {
     const holder = rendered('<p style="position:fixed;inset:0">covered</p>');
 
