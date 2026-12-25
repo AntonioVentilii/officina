@@ -9,3 +9,10 @@ try {
   var theme = localStorage.getItem('officina.theme');
   if (theme === 'dark' || theme === 'light') document.documentElement.dataset.theme = theme;
 } catch (error) {}
+
+// The browser's own bar starts in the page's colour as well, read from the styles of app.html; from
+// there routes/+layout.svelte keeps it in step.
+var ground = getComputedStyle(document.documentElement).backgroundColor;
+document.querySelectorAll('meta[name="theme-color"]').forEach(function (bar) {
+  bar.setAttribute('content', ground);
+});

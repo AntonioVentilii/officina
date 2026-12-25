@@ -1,6 +1,7 @@
 <script lang="ts">
   import '../app.css';
   import type { Snippet } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import Guide from '#lib/components/Guide.svelte';
@@ -45,6 +46,15 @@
 
   $effect(() => {
     document.documentElement.dataset.look = look.current;
+  });
+
+  // The browser's own bar takes the page's colour, whatever look and theme are picked here.
+  const systemLight = new MediaQuery('prefers-color-scheme: light');
+  $effect(() => {
+    void [theme, look.current, systemLight.current];
+    const ground = getComputedStyle(document.body).backgroundColor;
+    for (const bar of document.querySelectorAll('meta[name="theme-color"]'))
+      bar.setAttribute('content', ground);
   });
 
   const cycleTheme = () =>
