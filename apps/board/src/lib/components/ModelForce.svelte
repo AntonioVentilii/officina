@@ -87,6 +87,7 @@
 
   select {
     width: auto;
+    max-width: 100%;
   }
 
   p {

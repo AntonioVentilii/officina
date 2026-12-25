@@ -57,7 +57,7 @@
 
   /* Tecnica: the code sits in a ruled box, so it is as wide as it needs to be. */
   .avatar:has(.code) {
-    width: auto;
+    width: fit-content;
     min-width: var(--size);
   }
 

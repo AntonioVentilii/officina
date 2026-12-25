@@ -261,6 +261,8 @@ body {
   font-family: var(--font-sans);
   font-size: 14px;
   line-height: 1.5;
+  /* People and agents write paths and addresses anywhere, each one long word. */
+  overflow-wrap: break-word;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -355,6 +357,12 @@ button {
 
 .you strong {
   font-weight: 800;
+}
+
+/* Beside "You", the reason a person must act may hold a path longer than the card. */
+.you span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* Buttons */
@@ -472,6 +480,9 @@ textarea.field {
   color: var(--text-2);
   font-size: 14px;
   font-weight: 600;
+  /* A row of them scrolls on a phone. */
+  flex: none;
+  white-space: nowrap;
 }
 
 .tab:hover:not(:disabled),

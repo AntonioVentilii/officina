@@ -115,6 +115,11 @@
     background: var(--hover);
   }
 
+  /* Inside the card: its column cuts what is drawn past its edge. */
+  .card:focus-visible {
+    outline-offset: -2px;
+  }
+
   .card.active {
     background: var(--tint);
   }
@@ -204,7 +209,7 @@
 
   .meta {
     display: flex;
-    gap: 14px;
+    gap: 10px;
     font-size: 12px;
     font-stretch: 85%;
     letter-spacing: 0.04em;
@@ -214,6 +219,10 @@
   .who {
     color: var(--text);
     font-weight: 700;
+  }
+
+  .meta > * {
+    white-space: nowrap;
   }
 
   .pr {
@@ -236,6 +245,11 @@
   :global([data-look='tecnica']) .card:hover {
     background: var(--panel);
     outline: 1.5px solid var(--rule);
+  }
+
+  /* Outside its frame, which the ring would hide in; there is room between these cards. */
+  :global([data-look='tecnica']) .card:focus-visible {
+    outline-offset: 2px;
   }
 
   :global([data-look='tecnica']) .card.active {

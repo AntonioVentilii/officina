@@ -169,3 +169,12 @@ describe('what a screen reader reads', () => {
     expect(source).not.toContain('display: none');
   });
 });
+
+test("a run's tokens are words apart, so a narrow line can break between them", async () => {
+  const tokens = { input: 164, output: 72_500, cacheRead: 13_700_000, cacheWrite: 269_000 };
+  const view = await mountComponent(RunRow, { run: { ...run, tokens } });
+  expect(view.page.querySelector('.tokens')?.textContent?.trim()).toBe(
+    '164 in · 72.5K out · 13.7M cache read · 269K cache write'
+  );
+  await view.close();
+});

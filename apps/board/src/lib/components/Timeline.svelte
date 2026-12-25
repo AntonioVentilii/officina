@@ -111,6 +111,12 @@
     background: var(--text);
   }
 
+  .line,
+  .line > span,
+  .more {
+    min-width: 0;
+  }
+
   .line {
     display: flex;
     flex-wrap: wrap;
@@ -163,7 +169,8 @@
 
   .bubble .meta {
     display: flex;
-    gap: 10px;
+    flex-wrap: wrap;
+    gap: 2px 10px;
     align-items: baseline;
     margin-bottom: 4px;
     font-size: 13px;

@@ -114,6 +114,8 @@
     font-size: 13px;
     display: block;
     overflow-x: auto;
+    /* `anywhere` would shrink a column to a letter instead of letting the table scroll. */
+    overflow-wrap: break-word;
   }
 
   .md :global(th),

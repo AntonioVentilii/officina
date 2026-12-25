@@ -100,15 +100,21 @@
 
   .rename {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
     min-width: 0;
   }
 
   .rename .field {
-    flex: 1 1 auto;
+    /* Where the buttons would leave room for a few letters, they go under it. */
+    flex: 1 1 200px;
     min-width: 0;
     font-size: 14px;
+  }
+
+  .rename .btn {
+    flex: none;
   }
 
   /* Takes the colour of the text around it, so it sits as well in the sidebar as on a page. */

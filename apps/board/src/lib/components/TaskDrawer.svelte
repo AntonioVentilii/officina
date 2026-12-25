@@ -333,7 +333,7 @@
 
     .tabs {
       padding: 10px 16px 0;
-      overflow-x: auto;
+      overflow: auto hidden;
     }
   }
 </style>

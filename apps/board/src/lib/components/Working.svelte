@@ -63,6 +63,8 @@
     font-stretch: 85%;
     letter-spacing: 0.06em;
     text-transform: uppercase;
+    white-space: nowrap;
+    flex: none;
   }
 
   .detail {
@@ -74,7 +76,11 @@
     white-space: nowrap;
   }
 
+  /* A long name is cut before it reaches the time. */
   .who {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
 

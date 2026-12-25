@@ -97,6 +97,7 @@
 <style>
   section + section,
   section + .more,
+  .more + section,
   .more + .more {
     margin-top: 30px;
   }
@@ -124,8 +125,9 @@
 
   .who {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: 2px 8px;
     margin-bottom: 6px;
     font-size: 13px;
   }

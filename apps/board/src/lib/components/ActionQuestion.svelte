@@ -48,7 +48,7 @@
     {#if task.waitingOn.me && !task.paused && !actions.busy && look.current === 'tecnica'}<strong
         class="you-word">Question</strong
       >{:else}<CircleHelp size={18} />{/if}
-    <div>
+    <div class="grow">
       <div class="kicker caps">
         {task.paused ? 'Paused. ' : ''}{task.mergedEarly
           ? 'Merged on GitHub before verification'

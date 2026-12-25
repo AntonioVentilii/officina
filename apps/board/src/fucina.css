@@ -191,6 +191,11 @@
     border-left: 0;
     border-radius: 10px;
   }
+
+  /* A button is as wide as its row, its margins left out. */
+  :root[data-look='fucina'] .sidebar .nav button {
+    width: calc(100% - 20px);
+  }
 }
 
 :root[data-look='fucina'] .sidebar .nav a[aria-current='page'] {

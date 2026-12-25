@@ -49,7 +49,8 @@
 
   .versions {
     display: inline-flex;
-    gap: 12px;
+    flex-wrap: wrap;
+    gap: 2px 12px;
   }
 
   .versions button {

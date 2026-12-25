@@ -171,6 +171,17 @@
   min-width: 0;
 }
 
+/* On a phone the buttons go under the words, instead of leaving them a letter a line. */
+@media (max-width: 720px) {
+  .action-panel > .head {
+    flex-wrap: wrap;
+  }
+
+  .action-panel > .head > .grow {
+    flex-basis: 160px;
+  }
+}
+
 .action-panel .kicker {
   font-weight: 700;
   color: var(--text-2);

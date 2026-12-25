@@ -43,10 +43,15 @@
 
   .file {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: 0 8px;
     padding: 7px 0;
     font-size: 12px;
+  }
+
+  .file .mono {
+    min-width: 0;
   }
 
   .file .caps {

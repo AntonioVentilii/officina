@@ -78,7 +78,7 @@
 
   .words {
     display: grid;
-    grid-template-columns: auto 1fr;
+    grid-template-columns: auto minmax(0, 1fr);
     gap: 4px 10px;
     align-items: baseline;
     padding: 10px 12px;
@@ -128,6 +128,7 @@
   }
 
   .open .faint {
+    overflow-wrap: anywhere;
     text-decoration: none;
     font-size: 12px;
   }
