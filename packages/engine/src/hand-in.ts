@@ -96,12 +96,12 @@ const stageAfterChecks = async (
   input: HeadSource & { readonly pullRequest: number | null },
   task: Task
 ): Promise<Stage> => {
-  const { pullRequest, ...source } = input;
-  const sentBack = await sendBackRedChecks(deps.pool, deps.github, source, task);
+  const { pullRequest } = input;
+  const sentBack = await sendBackRedChecks(deps.pool, deps.github, input, task);
   if (!sentBack) return task.stage;
   // A hand-in repeated while the work was at its merge may be what takes it out of there.
   if (pullRequest !== null)
-    await stopAutoMergeOnLeaving(deps.pool, deps.github, { ...source, pullRequest }, sentBack);
+    await stopAutoMergeOnLeaving(deps.pool, deps.github, { ...input, pullRequest }, sentBack);
   if (sentBack.ok) return sentBack.task.stage;
   return (await loadTask(deps.pool, input.taskId))?.task.stage ?? task.stage;
 };
