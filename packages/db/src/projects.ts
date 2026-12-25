@@ -1,5 +1,6 @@
 import type { Role } from '@officina/core';
 import type { Pool, PoolClient } from 'pg';
+import { announceConfigChange } from './changes';
 
 type Queryable = Pool | PoolClient;
 
@@ -155,6 +156,7 @@ export const updateProjectConfig = async (db: Queryable, projectId: string, conf
     projectId,
     JSON.stringify(config)
   ]);
+  await announceConfigChange(db, projectId);
 };
 
 /** Projects the scheduler can work on: installed on GitHub and with an agent environment. */
