@@ -30,7 +30,10 @@ export const consumeOAuthState = async (
   return rows[0] ? { memberId: rows[0].member_id } : null;
 };
 
-/** Deletes the states that expired before anyone spent them; returns how many. */
+/**
+ * Deletes the states past their expiry: those to link an account nobody spent, and the sign-in ones
+ * kept since they were spent. Returns how many.
+ */
 export const purgeExpiredOAuthStates = async (db: Queryable): Promise<number> =>
   (await db.query('delete from oauth_states where expires_at <= now()')).rowCount ?? 0;
 
