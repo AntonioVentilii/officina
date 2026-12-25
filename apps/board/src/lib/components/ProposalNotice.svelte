@@ -33,10 +33,4 @@
     border-left: 3px solid currentColor;
     font-size: 13px;
   }
-
-  /* Inside the yellow block the panel's ink, not the page's: its own button styles stop at it. */
-  .proposal .btn {
-    border-color: currentColor;
-    color: inherit;
-  }
 </style>

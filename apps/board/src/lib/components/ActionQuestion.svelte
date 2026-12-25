@@ -117,10 +117,6 @@
     align-items: flex-start;
   }
 
-  .question :global(.md) {
-    font-size: 14px;
-  }
-
   .needs {
     margin: 4px 0 6px;
     font-size: 13.5px;
