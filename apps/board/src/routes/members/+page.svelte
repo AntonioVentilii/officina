@@ -5,7 +5,7 @@
   import MemberAvatar from '#lib/components/MemberAvatar.svelte';
   import MemberName from '#lib/components/MemberName.svelte';
   import { ago, dateTime } from '#lib/format.ts';
-  import { dated, linkText, stillSignsIn, type InviteLink } from '#lib/invite-link.ts';
+  import { linkText, stillSignsIn, type InviteLink } from '#lib/invite-link.ts';
   import { latestOnly } from '#lib/latest.ts';
   import { refreshesProject } from '#lib/live-events.ts';
   import { live } from '#lib/state/live.svelte.ts';
@@ -30,8 +30,7 @@
       links = { ...links, [member.id]: link };
       // The link has its own line in the log below.
       logVersion++;
-      if (await board.refresh())
-        links = { ...links, [member.id]: dated(link, member.id, board.members) };
+      await board.refresh();
     } catch (error) {
       toasts.show('error', (error as Error).message);
     } finally {

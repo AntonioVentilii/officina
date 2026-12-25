@@ -57,13 +57,13 @@ export const createProjectRoutes = (deps: BoardApiDependencies) => {
       if (!z.uuid().safeParse(params.memberId).success)
         throw new HttpError(404, 'member not found');
       return {
-        url: await inviteAgain(pool, {
+        ...(await inviteAgain(pool, {
           publicUrl: deps.publicUrl,
           projectId: viewer.projectId,
           viewerRole: viewer.role,
           viewerId: viewer.memberId,
           memberId: params.memberId
-        }),
+        })),
         validDays: INVITE_TTL_DAYS
       };
     })

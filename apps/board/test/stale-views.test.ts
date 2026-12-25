@@ -309,17 +309,20 @@ describe('the members page', () => {
         usedAt: null
       }
     });
-    answer = ({ path }) => (path.endsWith('/link') ? { url: 'https://x', validDays: 7 } : {});
+    answer = ({ path }) =>
+      path.endsWith('/link')
+        ? { url: 'https://x', validDays: 7, madeAt: '2026-01-01T10:00:00Z' }
+        : {};
     const { refresh } = board;
-    board.refresh = async () => {
-      board.members = [pending('2026-01-01T10:00:00Z')];
-      return true;
-    };
-    board.members = [member('m1', 'Ada')];
+    board.refresh = async () => false;
+    board.members = [pending('2026-01-01T09:00:00Z')];
     const view = await mountComponent(MembersPage, {});
     view.page.querySelector<HTMLButtonElement>('.row > button')?.click();
     await drawn();
     expect(view.page.querySelector<HTMLInputElement>('.fresh input')?.value).toBe('https://x');
+    board.members = [pending('2026-01-01T10:00:00Z')];
+    await drawn();
+    expect(view.page.querySelector('.fresh')).not.toBeNull();
     board.members = [pending('2026-01-01T10:05:00Z')];
     await drawn();
     expect(view.page.querySelector('.fresh')).toBeNull();

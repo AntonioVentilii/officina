@@ -5,20 +5,15 @@ import type { MemberActivity } from '#lib/types.ts';
 export interface InviteLink {
   readonly url: string;
   readonly validDays: number;
-  /** The time the API gives it, once the members are read again. */
-  readonly madeAt?: string | undefined;
+  readonly madeAt: string;
 }
 
-/** Whether the link still signs the member in: they have not yet, and no later link replaced it. */
+/**
+ * Whether the link still signs the member in: they have not yet, and no later link replaced it. The
+ * member's link on record is an older one until the members are read again.
+ */
 export const stillSignsIn = (link: InviteLink, member: MemberActivity): boolean =>
-  member.invitable && (link.madeAt === undefined || link.madeAt === member.link?.createdAt);
-
-/** The link with the time the API gives it, from the members as read after it was made. */
-export const dated = (
-  link: InviteLink,
-  memberId: string,
-  members: readonly MemberActivity[]
-): InviteLink => ({ ...link, madeAt: members.find(({ id }) => id === memberId)?.link?.createdAt });
+  member.invitable && (!member.link || member.link.createdAt <= link.madeAt);
 
 /** Where a member's latest link on record stands, in words. */
 export const linkText = (link: MemberActivity['link'], now: number): string => {
