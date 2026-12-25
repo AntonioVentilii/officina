@@ -45,9 +45,13 @@ export const handoffWait = (blocked: Blocked, names: ReadonlyMap<string, string>
     )
     .join('; ');
 
+/** Whether the waiting question can be handed to the member: they can take it, and it is news to them. */
+export const mayTake = (row: BoardTaskRow, blocked: Blocked, member: Member): boolean =>
+  takesQuestion(member, row) && !isAskedOf(member, blocked.askedOf);
+
 /**
- * Whom an owner may hand the waiting question to: every member who can take it (`takesQuestion`)
- * and is not asked it already. Empty for anyone who may not hand it.
+ * Whom an owner may hand the waiting question to: every member who can take it (`mayTake`).
+ * Empty for anyone who may not hand it.
  */
 const handToView = (
   row: BoardTaskRow,
@@ -57,7 +61,7 @@ const handToView = (
 ) =>
   can(viewerMember(viewer), 'hand_question') && !row.mergedEarly
     ? facts.members
-        .filter((member) => takesQuestion(member, row) && !isAskedOf(member, blocked.askedOf))
+        .filter((member) => mayTake(row, blocked, member))
         .map((member) => ({ id: member.id, name: facts.names.get(member.id) ?? 'a member' }))
     : [];
 

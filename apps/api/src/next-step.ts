@@ -1,4 +1,5 @@
 import {
+  buildsTask,
   canAnswer,
   canRequestChanges,
   canSubmitRequest,
@@ -6,7 +7,8 @@ import {
   isOnHold,
   type Blocked,
   type Member,
-  type Stage
+  type Stage,
+  type Task
 } from '@officina/core';
 import type { StoredTaskContext } from '@officina/db';
 import type { ApprovalState } from './approval-view';
@@ -42,6 +44,12 @@ const TURN_STEP: Partial<Record<Stage, string>> = {
     'push it, then: task hand-in --number {n} --title "<pull request title>" [--body "<pull request body>"]',
   merging: 'approve and merge the pull request there; the task closes itself'
 };
+
+/** `TURN_STEP`, but for whoever holds a build they may no longer build: they can only give it back. */
+const turnStep = (task: Pick<Task, 'stage' | 'guards'>, viewer: Member): string | undefined =>
+  task.stage === 'building' && !buildsTask(viewer, task)
+    ? 'task hand-back --number {n}'
+    : TURN_STEP[task.stage];
 
 /** The other way out of a gate, for whoever may send the work back and not only approve. */
 const CHANGES = 'or: task changes --number {n} --note "..."';
@@ -104,7 +112,7 @@ export const nextStep = (input: StepInput): string => {
   // A paused task can still have its question answered.
   if (isOnHold(task)) return ['the task is paused', held].filter(Boolean).join('; ');
   if (task.blocked) return held ?? waiting.label;
-  const turn = TURN_STEP[task.stage];
+  const turn = turnStep(task, input.viewer);
   // A done task may still wait for the pull request of a learning it gave.
   if (!turn) return waiting.kind === 'github' ? waiting.label : stageStep(input);
   const next = waiting.me ? `${waiting.label}   (${turn})` : waiting.label;

@@ -16,6 +16,7 @@ import {
 import type { BoardTaskRow } from '@officina/db';
 import type { ProjectFacts } from './project-facts';
 import { viewerMember, type BoardViewer } from './viewer';
+import { mayTake } from './question-view';
 
 type BoardAction =
   | 'submit'
@@ -44,18 +45,25 @@ const buildActions = (
   viewer: BoardViewer,
   wait: BuildWait | null
 ): BoardAction[] => {
+  if (row.stage === 'building' && row.assignee?.kind === 'member')
+    return heldBuildActions(row, row.assignee.memberId, viewer);
   if (!buildsTask(viewer, row)) return [];
   // A task that waits for other tasks is claimed once it waits for nothing, as it is dispatched.
   if (row.stage === 'ready') return wait ? [] : ['claim'];
-  if (row.stage === 'building' && row.assignee?.kind === 'agent') return ['claim'];
-  return row.stage === 'building' && row.assignee?.kind === 'member'
-    ? heldBuildActions(row.assignee.memberId, viewer)
-    : [];
+  return row.stage === 'building' && row.assignee ? ['claim'] : [];
 };
 
-/** What may be done with a build a member holds: theirs, or another's for whoever may steer. */
-const heldBuildActions = (holderId: string, viewer: BoardViewer): BoardAction[] => {
-  if (holderId === viewer.memberId) return ['hand_in', 'hand_back'];
+/**
+ * What may be done with a build a member holds: theirs, or another's for whoever may steer. Whoever
+ * holds it may always hand it back, also once they may no longer build the task.
+ */
+const heldBuildActions = (
+  row: BoardTaskRow,
+  holderId: string,
+  viewer: BoardViewer
+): BoardAction[] => {
+  if (holderId === viewer.memberId)
+    return buildsTask(viewer, row) ? ['hand_in', 'hand_back'] : ['hand_back'];
   return can(viewer, 'steer') ? ['hand_back'] : [];
 };
 
@@ -91,12 +99,14 @@ const questionActions = (
   row: BoardTaskRow,
   blocked: Blocked,
   member: Member,
-  writes: boolean
+  { writes, members }: { readonly writes: boolean; readonly members: readonly Member[] }
 ): BoardAction[] => {
   if (row.mergedEarly) return writes && canAnswer(member, blocked.askedOf) ? ['close_merged'] : [];
   return [
     ...(writes && canAnswer(member, blocked.askedOf) ? (['answer'] as const) : []),
-    ...(can(member, 'hand_question') ? (['hand_question'] as const) : [])
+    ...(can(member, 'hand_question') && members.some((other) => mayTake(row, blocked, other))
+      ? (['hand_question'] as const)
+      : [])
   ];
 };
 
@@ -110,7 +120,11 @@ const stageActions = (
   const member = viewerMember(viewer);
   // A paused task's question stays answerable: the lifecycle accepts an answer while paused, and
   // waitingOn alone says the task waits on whoever may resume it.
-  if (row.blocked) return questionActions(row, row.blocked, member, readsTask(viewer, row));
+  if (row.blocked)
+    return questionActions(row, row.blocked, member, {
+      writes: readsTask(viewer, row),
+      members: facts.members
+    });
   if (row.paused) return [];
   return [
     ...(row.stage === 'triage' && can(member, 'triage') ? (['accept', 'decline'] as const) : []),

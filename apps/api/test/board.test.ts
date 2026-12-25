@@ -1490,6 +1490,16 @@ describe.skipIf(!url)('board api', () => {
     expect(ready.actions).toContain('claim');
     expect(ready.actions).not.toContain('hand_back');
 
+    // Who may no longer build it, since the task became confidential, can still hand it back.
+    await call(builder, `${path}/actions`, { type: 'claim' });
+    await pool.query("update tasks set guards = array['confidential'] where id = $1", [taskId]);
+    expect((await json<TaskAnswer>(await call(builder, path))).actions).toEqual(['hand_back']);
+    const told = await describeTask(pool, { number: 1, asEmail: 'dev@example.com' });
+    expect(told).toContain('task hand-back --number 1');
+    expect(told).not.toContain('task hand-in');
+    expect(await json<{ stage: string }>(await handBack(builder))).toEqual({ stage: 'ready' });
+    await pool.query("update tasks set guards = '{}' where id = $1", [taskId]);
+
     // A maintainer may steer, so they hand back another person's build too.
     await call(builder, `${path}/actions`, { type: 'claim' });
     expect((await json<TaskAnswer>(await call(maintainer, path))).actions).toContain('hand_back');
