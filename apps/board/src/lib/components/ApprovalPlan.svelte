@@ -85,8 +85,9 @@
     gap: 10px;
   }
 
+  /* On a phone the head wraps before the words get narrower than this. */
   .grow {
-    flex: 1;
+    flex: 1 1 200px;
     min-width: 0;
   }
 
