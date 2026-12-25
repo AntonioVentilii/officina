@@ -58,7 +58,7 @@ export const diffHold = (
     {
       label: 'Split the spec into smaller tasks',
       detail:
-        'The task goes back to the spec agent, which proposes sub-tasks that each fit the limit; a maintainer then decides on them. The work pushed so far stays on the task branch.'
+        'The task goes back to the spec agent, which proposes sub-tasks that each fit the limit; people then decide on them, as on any plan. The work pushed so far stays on the task branch.'
     },
     { label: 'Reduce the change' },
     {

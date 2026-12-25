@@ -9,7 +9,8 @@ import { NUMBER, PROJECT, ToolError, actOnTaskFor, projectFor, tool, viewerFor }
 /** The member a question is handed to, named as `show_task` lists whom it can be handed to. */
 const handTarget = (
   task: TaskView,
-  name: string
+  name: string,
+  boardUrl: string
 ): { readonly id: string; readonly name: string } => {
   if (!task.blocked || !task.actions.includes('hand_question'))
     throw new ToolError(
@@ -21,6 +22,10 @@ const handTarget = (
   );
   const [match] = matches;
   if (match && matches.length === 1) return match;
+  if (match)
+    throw new ToolError(
+      `More than one member who can take it is called ${match.name}: pick which one on the task's page, ${boardUrl}`
+    );
   const who = task.blocked.handTo.map((member) => member.name).join(', ');
   throw new ToolError(
     who
@@ -221,8 +226,9 @@ export const handQuestionTool = tool({
     const project = projectFor(context, input.project);
     const task = await taskView(context.pool, viewerFor(context, project), input.number);
     if (!task) throw new ToolError(`There is no task ${input.number} in ${project.name}.`);
-    const to = handTarget(task, input.member);
+    const url = taskUrl(context.publicUrl, project.id, input.number);
+    const to = handTarget(task, input.member, url);
     await actOnTaskFor(context, input, { type: 'hand_question', memberId: to.id });
-    return `Handed to ${to.name}: the question on task ${input.number} now waits on them, in their whats_waiting_on_me and on the board. ${taskUrl(context.publicUrl, project.id, input.number)}`;
+    return `Handed to ${to.name}: the question on task ${input.number} now waits on them, in their whats_waiting_on_me and on the board. ${url}`;
   }
 });

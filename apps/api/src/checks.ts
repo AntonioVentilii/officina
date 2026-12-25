@@ -66,7 +66,9 @@ export const recordCheckAs = async (
 ): Promise<{ recorded: boolean }> => {
   const { taskId, headSha, items } = await checkableTask(pool, input);
   if (input.item > items)
-    throw new TaskCommandError(`the checklist has ${items} items; there is no item ${input.item}`);
+    throw new TaskCommandError(
+      `the checklist has ${items} ${items === 1 ? 'item' : 'items'}; there is no item ${input.item}`
+    );
   const recording = await recordCheck(pool, {
     taskId,
     headSha,
