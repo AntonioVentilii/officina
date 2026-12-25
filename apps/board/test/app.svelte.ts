@@ -19,12 +19,19 @@ export const goto = async (address: string) => {
   page.url = new URL(address, page.url);
 };
 
-type Navigation = { readonly from: { readonly params: Record<string, string> } | null };
+type Navigation = {
+  readonly from: { readonly url: URL; readonly params: Record<string, string> } | null;
+};
 let arrived = (_: Navigation) => {};
 
 /** SvelteKit's `afterNavigate`: `leftTask` runs what the page on screen asked for. */
 export const afterNavigate = (run: (navigation: Navigation) => void) => void (arrived = run);
 
-/** Tells the page on screen that the person came to it from a task. */
-export const leftTask = (number: number) =>
-  arrived({ from: { params: { number: String(number) } } });
+/** Tells the page on screen that the person came to it from a task, by a link that may name its project. */
+export const leftTask = (number: number, project?: string) =>
+  arrived({
+    from: {
+      url: new URL(`/tasks/${number}${project ? `?project=${project}` : ''}`, page.url),
+      params: { number: String(number) }
+    }
+  });

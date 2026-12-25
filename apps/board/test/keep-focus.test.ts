@@ -304,6 +304,12 @@ test('goes back to the board from a task, however the task was left', async () =
   expect(document.activeElement).toBe(document.body);
   leftTask(7);
   expect(document.activeElement?.id).toBe(BOARD_HEADING_ID);
+  const card = view.page.appendChild(document.createElement('a'));
+  card.href = '/tasks/7';
+  leftTask(7, 'a project the member is not in');
+  expect(document.activeElement?.id).toBe(BOARD_HEADING_ID);
+  leftTask(7, 'p1');
+  expect(document.activeElement).toBe(card);
   await view.close();
 });
 

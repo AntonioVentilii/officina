@@ -4,9 +4,9 @@ export const BOARD_HEADING_ID = 'board-heading';
 /**
  * Where focus goes once a task's drawer has closed and the board is drawn again: the task's card,
  * which opened it, or the board's heading when the card is not shown (a closed stage or a filter
- * hides it), so focus never falls to the page body.
+ * hides it) or no task was (`null`), so focus never falls to the page body.
  */
-export const focusAfterDrawer = (document: Document, number: number): HTMLElement | null =>
+export const focusAfterDrawer = (document: Document, number: number | null): HTMLElement | null =>
   document.querySelector<HTMLElement>(`a[href="/tasks/${number}"]`) ??
   document.getElementById(BOARD_HEADING_ID);
 
