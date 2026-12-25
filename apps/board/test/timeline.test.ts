@@ -52,7 +52,7 @@ describe('timelineItems', () => {
     expect(items[0]).toMatchObject({
       at: at(0),
       texts: ['wrote spec version 1', 'put it in the green lane', 'asked for changes'],
-      details: ['Shorter']
+      details: [{ text: 'Shorter', typed: false }]
     });
   });
 
@@ -85,7 +85,9 @@ describe('timelineItems', () => {
   test('a question shows in full below its line', () => {
     expect(
       timelineItems([event('blocked', { payload: { blocked: { question: 'Which name?' } } })], [])
-    ).toMatchObject([{ texts: ['asked a question'], details: ['Which name?'] }]);
+    ).toMatchObject([
+      { texts: ['asked a question'], details: [{ text: 'Which name?', typed: false }] }
+    ]);
   });
 });
 
@@ -136,4 +138,33 @@ describe('the sentences timelineItems gathers', () => {
       'could not approve on GitHub as @octo: no access'
     );
   });
+});
+
+test('each text says whether a person typed it, also in what was done at one moment', () => {
+  const engine = { actor: 'Officina', actorKind: 'engine', actorRole: null } as const;
+  const [pushAndReview, byAgent, byMember] = timelineItems(
+    [
+      event('stage_changed', { ...engine, payload: { from: 'verifying', to: 'reviewing' } }),
+      event('review_recorded', {
+        ...engine,
+        payload: { reviewer: 'github', by: 'ada', verdict: 'changes', notes: 'One\nTwo' },
+        at: at(1)
+      }),
+      event('review_recorded', {
+        payload: { reviewer: 'reviewer_spec', verdict: 'changes', notes: 'Three' },
+        at: at(60)
+      }),
+      event('changes_requested', {
+        actor: 'Ada',
+        actorKind: 'member',
+        actorRole: null,
+        payload: { note: 'Four\nFive' },
+        at: at(120)
+      })
+    ],
+    []
+  );
+  expect(pushAndReview).toMatchObject({ details: [{ text: 'One\nTwo', typed: true }] });
+  expect(byAgent).toMatchObject({ details: [{ text: 'Three', typed: false }] });
+  expect(byMember).toMatchObject({ details: [{ text: 'Four\nFive', typed: true }] });
 });

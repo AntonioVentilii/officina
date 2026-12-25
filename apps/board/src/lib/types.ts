@@ -221,7 +221,7 @@ export interface TaskDetail extends Card {
   readonly mergedEarly: { readonly text: string } | null;
   /** More lines than its lane allows, granted for this task alone; `null` when none was. */
   readonly allowance: Readonly<{ lines: number; lane: Lane; by: string; at: string | null }> | null;
-  readonly request: Pick<Comment, 'author' | 'via' | 'body' | 'at'> | null;
+  readonly request: Omit<Comment, 'id'> | null;
   readonly comments: readonly Comment[];
   readonly specs: readonly (Pick<Comment, 'author' | 'body' | 'at'> & {
     readonly version: number;

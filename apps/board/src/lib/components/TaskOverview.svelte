@@ -36,7 +36,8 @@
           >{ago(task.request.at, clock.now)}</time
         >
       </div>
-      <Markdown source={task.request.body} />
+      <!-- Officina writes the request of a sub-task, from the words of the agent that split it. -->
+      <Markdown source={task.request.body} typed={task.request.authorKind === 'member'} />
     </div>
   </section>
 {/if}

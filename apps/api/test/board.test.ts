@@ -267,6 +267,7 @@ describe.skipIf(!url)('board api', () => {
     ]);
     const second = await json<TaskAnswer>(await call(cookie, `${path}/3`));
     expect(second.request?.body).toContain('Sub-task 2 of 2 of task 1, from its approved split.');
+    expect(second.request?.authorKind).toBe('engine');
     expect(second.events.map((event: { type: string }) => event.type)).toContain('links_changed');
     const parent = await json<TaskAnswer>(await call(cookie, `${path}/1`));
     expect(parent.waitingOn.label).toBe('Built through its sub-tasks: task 2 and task 3');
@@ -463,7 +464,11 @@ describe.skipIf(!url)('board api', () => {
     const task = await json<TaskAnswer>(
       await call(cookie, `/api/projects/${seeded.projectId}/tasks/1`)
     );
-    expect(task.request).toMatchObject({ author: 'Antonio', body: 'Call it Preferences.' });
+    expect(task.request).toMatchObject({
+      author: 'Antonio',
+      authorKind: 'member',
+      body: 'Call it Preferences.'
+    });
     expect(task.comments).toEqual([
       expect.objectContaining({ author: 'Antonio', body: 'Thanks!' })
     ]);
