@@ -97,6 +97,7 @@
 <style>
   section + section,
   section + .more,
+  .more + section,
   .more + .more {
     margin-top: 30px;
   }
