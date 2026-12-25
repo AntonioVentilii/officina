@@ -3,8 +3,9 @@ import type { Pool, PoolClient } from 'pg';
 import { appendTaskEvent } from './task-history';
 
 /**
- * A review on GitHub that counts, refused because its task was blocked or paused, kept to be sent
- * on once the hold clears. `headSha` is the head it is about in the task's terms (`reviewedHead`).
+ * A review on GitHub that counts, refused because its task was blocked or paused or its push was not
+ * handed in yet, kept to be sent on once the task can take it. `headSha` is the head it is about in
+ * the task's terms (`reviewedHead`).
  */
 interface HeldReview {
   readonly reviewId: number;
@@ -16,9 +17,9 @@ interface HeldReview {
 }
 
 /**
- * The reviews kept while the task was held and not dealt with yet (`markHeldReviewHandled`),
- * oldest first. Not limited to the current build round: the lifecycle's head check judges whether
- * a review still applies.
+ * The reviews kept (`holdGitHubReview`) and not dealt with yet (`markHeldReviewHandled`), oldest
+ * first. Not limited to the current build round: the lifecycle's head check judges whether a review
+ * still applies.
  */
 export const heldGitHubReviews = async (pool: Pool, taskId: string): Promise<HeldReview[]> =>
   (
