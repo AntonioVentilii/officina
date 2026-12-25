@@ -62,11 +62,16 @@ describe('a task that cannot load', () => {
     answer = () => refused(503, 'the database is away');
     const view = await mountComponent(TaskDrawer, { number: 1 });
     expect(view.page.querySelector('[role=alert]')?.textContent).toContain('the database is away');
+    const inDrawer = () => document.activeElement?.getAttribute('role') === 'dialog';
+    view.find('button', 'Try again').focus();
+    await view.click('Try again');
+    expect(inDrawer()).toBe(true);
+    expect(view.find('button', 'Try again')).toBeDefined();
     answer = () => taskDetail({ title: 'Rename settings' });
     view.find('button', 'Try again').focus();
     await view.click('Try again');
     expect(view.page.querySelector('h1')?.textContent).toBe('Rename settings');
-    expect(document.activeElement?.getAttribute('role')).toBe('dialog');
+    expect(inDrawer()).toBe(true);
     await view.close();
   });
 
