@@ -52,6 +52,8 @@
   }
 
   dialog[open] {
+    /* The body scrolls: the browser's own scrolling would cut the frame at a fraction of a pixel. */
+    overflow: visible;
     animation: rise 0.22s var(--ease);
   }
 

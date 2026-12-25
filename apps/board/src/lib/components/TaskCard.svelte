@@ -204,7 +204,7 @@
 
   .meta {
     display: flex;
-    gap: 14px;
+    gap: 10px;
     font-size: 12px;
     font-stretch: 85%;
     letter-spacing: 0.04em;
@@ -214,6 +214,10 @@
   .who {
     color: var(--text);
     font-weight: 700;
+  }
+
+  .meta > * {
+    white-space: nowrap;
   }
 
   .pr {

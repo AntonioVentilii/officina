@@ -69,7 +69,7 @@
   .me {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     margin-top: 4px;
     padding: 16px 16px 0 24px;
     border-top: 1px solid var(--nav-rule);
@@ -84,8 +84,11 @@
     line-height: 1.2;
   }
 
+  /* Close enough for the longest role, contributor, to stay on one line. */
   .role {
     font-size: 11px;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
     color: var(--nav-text-2);
   }
 
