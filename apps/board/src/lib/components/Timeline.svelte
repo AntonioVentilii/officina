@@ -1,6 +1,6 @@
 <script lang="ts">
   import { ago, dateTime } from '#lib/format.ts';
-  import { timelineItems } from '#lib/timeline.ts';
+  import { timelineItems, typedByPerson } from '#lib/timeline.ts';
   import type { Comment, TaskEvent } from '#lib/types.ts';
   import AgentAvatar from './AgentAvatar.svelte';
   import Markdown from './Markdown.svelte';
@@ -19,10 +19,6 @@
     parts.length < 2 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
 
   const items = $derived(timelineItems(events, comments));
-
-  /** Officina records a review left on GitHub, in the words of whoever wrote it there. */
-  const typedByPerson = ({ actorKind, payload }: TaskEvent) =>
-    actorKind === 'member' || payload.reviewer === 'github';
 </script>
 
 <ol class="timeline">

@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { timelineItems } from '../src/lib/timeline';
+import { timelineItems, typedByPerson } from '../src/lib/timeline';
 import type { Comment, TaskEvent, Via } from '../src/lib/types';
 
 const at = (seconds: number) => new Date(Date.UTC(2026, 10, 20, 12) + seconds * 1000).toISOString();
@@ -136,4 +136,13 @@ describe('the sentences timelineItems gathers', () => {
       'could not approve on GitHub as @octo: no access'
     );
   });
+});
+
+test('a person typed what a member writes and a review left on GitHub, not what an agent reports', () => {
+  const by = (actorKind: 'member' | 'agent' | 'engine', reviewer?: string) =>
+    typedByPerson({ actorKind, payload: { reviewer } });
+  expect(by('member')).toBe(true);
+  expect(by('engine', 'github')).toBe(true);
+  expect(by('agent', 'reviewer_spec')).toBe(false);
+  expect(by('engine')).toBe(false);
 });

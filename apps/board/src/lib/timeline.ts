@@ -25,6 +25,16 @@ const sentence = (event: TaskEvent): string | null => {
   return words ? words(event.payload) : event.type.replaceAll('_', ' ');
 };
 
+/**
+ * Whether a person typed an event's words. Officina records a review left on GitHub, in the words of
+ * whoever wrote it there.
+ */
+export const typedByPerson = ({
+  actorKind,
+  payload
+}: Pick<TaskEvent, 'actorKind' | 'payload'>): boolean =>
+  actorKind === 'member' || payload.reviewer === 'github';
+
 /** The payload field each event's text below its sentence comes from. */
 const DETAIL_FIELDS: Readonly<Record<string, string>> = {
   changes_requested: 'note',
