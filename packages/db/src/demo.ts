@@ -41,6 +41,23 @@ export const spreadDemoHistory = async (pool: Pool): Promise<void> => {
     await client.query('set session_replication_role = replica');
     await client.query(`
       update tasks set created_at = now() - interval '10 hours' - random() * interval '4 days'`);
+    // Each run right after the last event recorded before it, read before the events move too.
+    await client.query(`
+      with placed as (
+        select r.id, t.created_at + seen.events * interval '23 minutes'
+          + row_number() over (partition by r.task_id, seen.events order by r.created_at)
+            * interval '5 minutes' as at
+        from runs r join tasks t on t.id = r.task_id
+        cross join lateral (select count(*) as events from task_events e
+          where e.task_id = r.task_id and e.created_at < r.created_at) seen
+      )
+      update runs r set
+        created_at = p.at,
+        started_at = case when r.status ${RUN_IS_ACTIVE} then now() - interval '6 minutes'
+                          else p.at end,
+        finished_at = case when r.status ${RUN_IS_ACTIVE} then null
+                           else p.at + interval '4 minutes 12 seconds' end
+      from placed p where p.id = r.id`);
     await client.query(`
       with ordered as (
         select e.id, t.created_at
@@ -53,14 +70,6 @@ export const spreadDemoHistory = async (pool: Pool): Promise<void> => {
     await client.query(`
       update spec_versions s set created_at = t.created_at + interval '40 minutes'
       from tasks t where t.id = s.task_id`);
-    await client.query(`
-      update runs r set
-        created_at = t.created_at + interval '30 minutes',
-        started_at = case when r.status ${RUN_IS_ACTIVE} then now() - interval '6 minutes'
-                          else t.created_at + interval '30 minutes' end,
-        finished_at = case when r.status ${RUN_IS_ACTIVE} then null
-                           else t.created_at + interval '34 minutes 12 seconds' end
-      from tasks t where t.id = r.task_id`);
   } finally {
     await client.query('reset session_replication_role');
     client.release();

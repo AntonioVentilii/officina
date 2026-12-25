@@ -27,6 +27,7 @@ describe.skipIf(!url)('the demo workshop', () => {
   test('a build its reviewers approved reads as approved, with what they wrote', async () => {
     // The first task of the demo is done, so its build was reviewed.
     const shown = await describeTask(pool, { number: 1 });
+    expect(shown).toContain('Reviews of build 1');
     for (const reviewer of ['Spec reviewer', 'Code reviewer'])
       expect(shown).toContain(`- ${reviewer} approved:\n    Matches the spec; checks pass.`);
   });
