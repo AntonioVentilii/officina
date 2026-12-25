@@ -312,8 +312,9 @@ export const SINCE_LAST_BUILD = `id > coalesce((select max(id) from task_events 
   and type in ('pushed', 'build_unchanged')), 0)`;
 
 /**
- * Review notes, change requests and CI failures since the builder last pushed or finished a round
- * unchanged, oldest first.
+ * Review notes, change requests, CI failures and files no catalog page lists, since the builder
+ * last pushed or finished a round unchanged, oldest first. Changes asked of the plan are not among
+ * them: the plan approved since has settled them.
  */
 export const feedbackSinceLastPush = async (pool: Pool, taskId: string): Promise<string[]> =>
   (
@@ -322,7 +323,8 @@ export const feedbackSinceLastPush = async (pool: Pool, taskId: string): Promise
        from task_events
        where task_id = $1
          and ${SINCE_LAST_BUILD}
-         and (type in ('changes_requested', 'ci_failed')
+         and (type = 'ci_failed'
+              or (type = 'changes_requested' and payload->>'stage' = 'verifying')
               or (type = 'review_recorded' and payload->>'verdict' = 'changes')
               or (type = 'guardrail_tripped' and payload->>'guardrail' = 'unlisted_files'))
        order by id`,
