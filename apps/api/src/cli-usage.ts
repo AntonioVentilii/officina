@@ -17,7 +17,7 @@ export const USAGE = `usage (on your machine, prefix with scripts/officina; on t
     task submit   --number <n>                 send a request to triage without more questions
     task accept   --number <n>
     task claim    --number <n>                 build it yourself instead of the agent
-    task hand-in  --number <n> --title "<pull request title>" [--checked "<what you checked>" ...]
+    task hand-in  --number <n> --title "<pull request title>" [--checked "<what you checked>"]...
                   [--body "<pull request body>"]
                                                after pushing ${branchForTask('<n>')}: send your build to review;
                                                --body only when the project names a pull request
@@ -35,7 +35,7 @@ export const USAGE = `usage (on your machine, prefix with scripts/officina; on t
     task force-model --number <n> --tier ${MODEL_CHOICES.join('|')}
                                                with steer: every agent step on the task runs on that
                                                tier instead of the one the rule picks; ${BY_RULE} gives it back
-    task link     --number <n> [--parent <p>] [--after <m> ...]   sets the task's parent and the tasks it waits for, replacing earlier links; with neither, it removes them
+    task link     --number <n> [--parent <p>] [--after <m>]...   sets the task's parent and the tasks it waits for, replacing earlier links; with neither, it removes them
 
     Every task command also takes --repo <owner/name> (optional with a single project)
     and --as <email> (defaults to the project owner).

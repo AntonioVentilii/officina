@@ -53,6 +53,31 @@ describe('cli arguments', () => {
     }
   });
 
+  test('a word that belongs to no flag is refused instead of dropped', () => {
+    for (const [args, word] of [
+      [['task', 'create', '--title', 'Rename', 'the', 'button'], 'the'],
+      [['task', 'link', '--number', '1', '--after', '2', '3'], '3'],
+      [['trial-role', '--run-id', 'x', '--run', 'false'], 'false'],
+      [['members', 'list'], 'list']
+    ] as const) {
+      const parsing = () => parseCommandLine([...args]);
+      expect(parsing).toThrow(TaskCommandError);
+      expect(parsing).toThrow(`"${word}" belongs to no flag`);
+    }
+    const line = parseCommandLine([
+      'task',
+      'link',
+      '--number',
+      '1',
+      '--after',
+      '2',
+      '--after',
+      '3'
+    ]);
+    expect(line.positionals).toEqual(['task', 'link']);
+    expect(line.values.after).toEqual(['2', '3']);
+  });
+
   test('each task subcommand applies its decision, and hand-back is the lifecycle release', () => {
     expect(taskActionFor('hand-back', {})).toEqual({ type: 'release' });
     expect(taskActionFor('claim', {})).toEqual({ type: 'claim' });
