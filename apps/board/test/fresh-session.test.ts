@@ -10,6 +10,7 @@ import type { Me, Permission } from '../src/lib/types';
 const { board: shared } = await import('../src/lib/state/board.svelte.ts');
 const { live } = await import('../src/lib/state/live.svelte.ts');
 const { session } = await import('../src/lib/state/session.svelte.ts');
+const { toasts } = await import('../src/lib/state/toasts.svelte.ts');
 const { createRawSnippet } = await import('svelte');
 const { default: ConnectPage } = await import('../src/routes/connect/+page.svelte');
 const { default: Layout } = await import('../src/routes/+layout.svelte');
@@ -107,23 +108,61 @@ test('switching project reads what its config says now, and stays on it', async 
   expect(session.project).toMatchObject({ id: 'p2', look: 'fucina' });
 });
 
-test('the connected apps show one that was connected in another tab', async () => {
-  let grants: readonly unknown[] = [];
-  answer = (request) => (request.path === '/api/connector/grants' ? { grants } : answers(request));
-  const view = await mountComponent(ConnectPage, {});
-  expect(view.page.textContent).not.toContain('Claude for Ada');
-  grants = [
-    {
-      id: 'g1',
-      client: 'Claude for Ada',
-      returnsTo: ['claude.ai'],
-      renewedAt: '2026-01-01T00:00:00Z',
-      expiresAt: '2100-01-01T00:00:00Z'
-    }
-  ];
-  await tell({ kind: 'members', projectId: 'p1' });
-  expect(view.page.textContent).toContain('Claude for Ada');
-  await view.close();
+describe('the connected apps', () => {
+  const claude = {
+    id: 'g1',
+    connection: '#1',
+    client: 'Claude for Ada',
+    returnsTo: ['claude.ai'],
+    renewedAt: '2026-01-01T00:00:00Z'
+  };
+  /** Answers the list of apps with what `grants` gives, and the rest as signed in. */
+  const listing = (grants: () => unknown) => (request: SentRequest) =>
+    request.path === '/api/connector/grants' ? grants() : answers(request);
+
+  test('show one that was connected in another tab', async () => {
+    let grants: readonly unknown[] = [];
+    answer = listing(() => ({ grants }));
+    const view = await mountComponent(ConnectPage, {});
+    expect(view.page.textContent).not.toContain('Claude for Ada');
+    grants = [claude];
+    await tell({ kind: 'members', projectId: 'p1' });
+    expect(view.page.textContent).toContain('Claude for Ada');
+    await view.close();
+  });
+
+  test('stay on screen when a refresh fails', async () => {
+    let down = false;
+    answer = listing(() =>
+      down ? Response.json({ error: 'internal' }, { status: 500 }) : { grants: [claude] }
+    );
+    const view = await mountComponent(ConnectPage, {});
+    down = true;
+    await tell({ kind: 'members', projectId: 'p1' });
+    expect(view.page.textContent).toContain('Claude for Ada');
+    expect(toasts.items.map((toast) => toast.text)).toContain('internal');
+    await view.close();
+  });
+
+  test('never offer to revoke again one that was just revoked', async () => {
+    const waiting: ((answer: unknown) => void)[] = [];
+    let revoked = false;
+    answer = listing(() =>
+      revoked ? new Promise((resolve) => waiting.push(resolve)) : { grants: [claude] }
+    );
+    const view = await mountComponent(ConnectPage, {});
+    revoked = true;
+    await view.click('Revoke');
+    // The API tells of the change too, so a second load overtakes the page's own.
+    await tell({ kind: 'members', projectId: 'p1' });
+    waiting[0]?.({ grants: [] });
+    await drawn();
+    expect(view.page.querySelector<HTMLButtonElement>('.apps button')?.disabled).toBe(true);
+    waiting[1]?.({ grants: [] });
+    await drawn();
+    expect(view.page.querySelector('.apps')).toBeNull();
+    await view.close();
+  });
 });
 
 test('an older answer about who is signed in never replaces a newer one', async () => {

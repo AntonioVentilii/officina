@@ -4,7 +4,7 @@
   import { get, post } from '#lib/api.ts';
   import { ago, wordsFor } from '#lib/format.ts';
   import { latestOnly } from '#lib/latest.ts';
-  import { refreshesAll } from '#lib/live-events.ts';
+  import { refreshesMember } from '#lib/live-events.ts';
   import { clock } from '#lib/state/clock.svelte.ts';
   import { live } from '#lib/state/live.svelte.ts';
   import { toasts } from '#lib/state/toasts.svelte.ts';
@@ -40,7 +40,7 @@
   let refused = $state(false);
   let busy = $state(false);
   let apps = $state<readonly ConnectedApp[] | null>(null);
-  /** The apps being revoked, whose button stays off until the API answers and the list reloads. */
+  /** The apps being revoked: the button of one stays off until it leaves the list, or could not be. */
   let revoking = $state<string[]>([]);
 
   // The app that asked (for example Claude) sent these through `/oauth/authorize`; the API checks
@@ -65,7 +65,11 @@
       failure = '';
       show(answer);
     } catch (error) {
-      if (!stale()) fail((error as Error).message);
+      if (stale()) return;
+      const { message } = error as Error;
+      // A list already shown stays: only its refresh failed.
+      if (apps) toasts.show('error', message);
+      else fail(message);
     }
   };
 
@@ -95,7 +99,7 @@
   // An app connected or cut off elsewhere, such as another tab, comes as a change to the member.
   $effect(() =>
     live.subscribe((event) => {
-      if (!asking && (event.kind === 'members' || refreshesAll(event))) void loadApps();
+      if (!asking && refreshesMember(event)) void loadApps();
     })
   );
 
@@ -104,12 +108,13 @@
     try {
       await post(`/api/connector/grants/${app.id}/revoke`);
       toasts.show('ok', `${app.client} can no longer act for you.`);
+      await loadApps();
     } catch (error) {
       const { message } = error as Error;
       toasts.show('error', wordsFor(REVOKE_PROBLEMS, message, message));
+      await loadApps();
+      revoking = revoking.filter((id) => id !== app.id);
     }
-    await loadApps();
-    revoking = revoking.filter((id) => id !== app.id);
   };
 
   const decide = async (allow: boolean) => {

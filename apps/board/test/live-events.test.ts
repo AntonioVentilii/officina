@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import {
   EVERY_PROJECT,
   refreshesBoard,
+  refreshesMember,
   refreshesTask,
   type LiveEvent
 } from '../src/lib/live-events';
@@ -46,4 +47,10 @@ describe('refreshesTask', () => {
     expect(refreshesTask(task('p', 4), 'p', 3)).toBe(false);
     expect(refreshesTask(task('q', 3), 'p', 3)).toBe(false);
   });
+});
+
+test('what belongs to a member refreshes on a change in any of their projects, not on a task', () => {
+  expect(refreshesMember(members)).toBe(true);
+  expect(refreshesMember(reconnect)).toBe(true);
+  expect(refreshesMember(task('p', 3))).toBe(false);
 });
