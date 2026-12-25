@@ -190,6 +190,8 @@ export const syncSpecStatus = async (
   github: SpecStatusPort,
   input: Parameters<typeof writeSpecStatus>[2]
 ): ReturnType<typeof writeSpecStatus> => {
+  // Asked on every pass until the merge: a project without specs needs nothing read from GitHub.
+  if (!input.docs?.specDir) return 'no_spec';
   try {
     return await writeSpecStatus(pool, github, input);
   } catch (error) {
