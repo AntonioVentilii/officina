@@ -48,7 +48,7 @@ const linkedMember = async (
 ): Promise<string | null> => {
   // An email alone names whoever has it; with a repository, that project's member, since the same
   // address may be a member of two workspaces.
-  if (input.email && !input.repo) return (await findMemberByEmail(pool, input.email))?.id ?? null;
+  if (input.email && !input.repo) return findMemberByEmail(pool, input.email);
   const { projectId } = await projectFor(pool, input.repo);
   return resolveProjectMember(pool, projectId, input.email);
 };

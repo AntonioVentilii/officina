@@ -204,13 +204,10 @@ export const listMemberProjects = async (
     )
   ).rows;
 
-export const findMemberByEmail = async (
-  db: Queryable,
-  email: string
-): Promise<{ id: string; workspaceId: string } | null> =>
+export const findMemberByEmail = async (db: Queryable, email: string): Promise<string | null> =>
   (
-    await db.query<{ id: string; workspaceId: string }>(
-      'select id, workspace_id as "workspaceId" from members where lower(email) = lower($1) order by created_at limit 1',
+    await db.query<{ id: string }>(
+      'select id from members where lower(email) = lower($1) order by created_at limit 1',
       [email]
     )
-  ).rows[0] ?? null;
+  ).rows[0]?.id ?? null;
