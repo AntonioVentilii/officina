@@ -32,7 +32,8 @@ describe('webhook events', () => {
           merged: true,
           number: 42,
           merged_by: { login: 'octo-owner' },
-          merged_at: '2026-11-20T12:35:07Z'
+          merged_at: '2026-11-20T12:35:07Z',
+          head: { sha: 'abc' }
         },
         repository
       })
@@ -40,6 +41,7 @@ describe('webhook events', () => {
       kind: 'pull_request_merged',
       repo: 'ViciApp/vici-app',
       prNumber: 42,
+      headSha: 'abc',
       by: 'octo-owner',
       at: '2026-11-20T12:35:07Z'
     });
@@ -49,13 +51,14 @@ describe('webhook events', () => {
     expect(
       parseWebhookEvent('pull_request', {
         action: 'closed',
-        pull_request: { merged: true, number: 42, merged_by: null },
+        pull_request: { merged: true, number: 42, merged_by: null, head: { sha: 'abc' } },
         repository
       })
     ).toEqual({
       kind: 'pull_request_merged',
       repo: 'ViciApp/vici-app',
       prNumber: 42,
+      headSha: 'abc',
       by: null,
       at: null
     });

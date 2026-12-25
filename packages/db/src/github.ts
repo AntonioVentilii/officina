@@ -332,9 +332,9 @@ const STANDS_FOR_HEAD = `exists (
   select 1 from task_events e where ${STANDING_EVENTS} and ${standingSha('e')} = $2)`;
 
 /**
- * The head a review, a check or a status is about, in the task's terms. A commit standing for the
+ * The head a review, a check, a status or a merge is about, in the task's terms. A commit standing for the
  * task's head (Officina's own status commit, or a head carried from an update with the same
- * change) holds the reviewed work, so feedback on it is feedback on the task's head; any other
+ * change) holds the reviewed work, so what is said of it is said of the task's head; any other
  * commit is passed through and judged by the lifecycle.
  */
 export const reviewedHead = async (pool: Pool, taskId: string, commitId: string): Promise<string> =>

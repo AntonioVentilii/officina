@@ -91,7 +91,11 @@ describe('solo owner', () => {
     task = driver.step(task, { type: 'approve' }, asMember(owner));
     expect(task.stage).toBe('merging');
 
-    task = driver.step(task, { type: 'merged', pullRequest: 42, by: null, at: null }, engine);
+    task = driver.step(
+      task,
+      { type: 'merged', pullRequest: 42, headSha: 'abc', by: null, at: null },
+      engine
+    );
     expect(task.stage).toBe('done');
   });
 
@@ -1706,7 +1710,11 @@ describe('onboarding', () => {
     expect(task.stage).toBe('verifying');
     task = driver.step(task, { type: 'approve' }, asMember(owner));
     expect(task.stage).toBe('merging');
-    task = driver.step(task, { type: 'merged', pullRequest: 42, by: null, at: null }, engine);
+    task = driver.step(
+      task,
+      { type: 'merged', pullRequest: 42, headSha: 'abc', by: null, at: null },
+      engine
+    );
     expect(task.stage).toBe('done');
   });
 
@@ -2542,6 +2550,7 @@ describe('a pull request merged before its task reached merging', () => {
   const MERGE = {
     type: 'merged',
     pullRequest: 42,
+    headSha: 'abc',
     by: 'octo-owner',
     at: '2026-11-20T12:35:07Z'
   } as const satisfies Command;
@@ -2559,6 +2568,36 @@ describe('a pull request merged before its task reached merging', () => {
       },
       asAgent('builder')
     );
+
+  test('a task at merging ends with its verified head, and is held when another one was merged', () => {
+    const driver = team();
+    const merging = driver.step(
+      driver.step(
+        buildAndReview(
+          driver,
+          dispatchAgent(driver, toReady(driver, COPY_PATHS)),
+          'abc',
+          COPY_PATHS
+        ),
+        { type: 'choose', userVisible: true, plan: PLAN },
+        asAgent('chooser')
+      ),
+      { type: 'approve' },
+      asMember(owner)
+    );
+    expect(merging.stage).toBe('merging');
+    expect(driver.step(merging, MERGE, engine).stage).toBe('done');
+
+    const held = driver.step(merging, { ...MERGE, headSha: 'later' }, engine);
+    expect(held).toMatchObject({ stage: 'merging', mergedEarly: { stage: 'merging' } });
+    expect(held.blocked?.question).toContain('at a commit nobody had verified');
+    expect(driver.attempt(held, { ...MERGE, headSha: 'later' }, engine)).toEqual({
+      ok: false,
+      error: 'merged_early'
+    });
+    const reason = 'The later commit was checked on main.';
+    expect(driver.step(held, { type: 'close_merged', reason }, asMember(owner)).stage).toBe('done');
+  });
 
   test('a task at reviewing is held for a maintainer, saying who merged it and when', () => {
     const driver = team();

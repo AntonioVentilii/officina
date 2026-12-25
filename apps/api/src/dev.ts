@@ -35,6 +35,9 @@ import { Pool } from 'pg';
 import { createApp } from './app';
 import { startRealtime } from './realtime';
 
+/** The head every built task of the demo holds. */
+const BUILT_HEAD = 'cbefa7769acd0115833fa190d22ab6d92c4ff612';
+
 const CONTAINER = 'officina-dev';
 const PORT = 55_433;
 
@@ -316,7 +319,7 @@ const seed = async (
         task.id,
         {
           type: 'push',
-          headSha: 'cbefa7769acd0115833fa190d22ab6d92c4ff612',
+          headSha: BUILT_HEAD,
           changedPaths: input.paths,
           addedPaths: [],
           catalogPages: {},
@@ -445,7 +448,12 @@ const seedDemo = async (pool: Pool) => {
   await done.review();
   await done.choose();
   await done.approve([owner, giulia]);
-  const merge = { pullRequest: 1300, by: 'marco-dev', at: new Date().toISOString() };
+  const merge = {
+    pullRequest: 1300,
+    headSha: BUILT_HEAD,
+    by: 'marco-dev',
+    at: new Date().toISOString()
+  };
   await apply(demo, done.id, { type: 'merged', ...merge }, ENGINE);
   const learnerRun = await run(demo, done.id, 'done', 'learner', { cost: 31, result: {} });
   await insertLearnings(pool, {

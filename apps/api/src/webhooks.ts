@@ -302,7 +302,8 @@ export const handleWebhookAction = async (
   const outcomes: WebhookOutcome[] = [];
   const { prNumber: pullRequest, by, at } = action;
   for (const taskId of await findTasksByPullRequest(pool, action.repo, action.prNumber)) {
-    const command = { type: 'merged', pullRequest, by, at } as const;
+    const headSha = await reviewedHead(pool, taskId, action.headSha);
+    const command = { type: 'merged', pullRequest, headSha, by, at } as const;
     const result = await applyCommand(pool, { taskId, command, actor: ENGINE });
     outcomes.push(result.ok ? { taskId, ok: true } : { taskId, ok: false, error: result.error });
   }

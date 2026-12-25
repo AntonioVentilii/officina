@@ -240,7 +240,10 @@ export interface Blocked {
   readonly split?: { readonly option: string };
 }
 
-/** The task's pull request merged on GitHub before the task reached `merging`, as GitHub reported it. */
+/**
+ * The task's pull request merged on GitHub before the task reached `merging`, or at `merging` with
+ * another head than the verified one, as GitHub reported it.
+ */
 export interface MergedEarly {
   readonly pullRequest: number;
   /** The GitHub login that merged it; null when GitHub names nobody. */
@@ -258,7 +261,9 @@ export interface MergedEarly {
 export const mergedEarlyText = (merged: MergedEarly): string => {
   const by = merged.by ? ` by @${merged.by}` : '';
   const at = merged.at ? ` at ${merged.at.slice(0, 16).replace('T', ' ')} UTC` : '';
-  return `Pull request #${merged.pullRequest} was merged on GitHub${by}${at}, before people verified it (the task was at ${merged.stage}).`;
+  const how =
+    merged.stage === 'merging' ? 'at a commit nobody had verified' : 'before people verified it';
+  return `Pull request #${merged.pullRequest} was merged on GitHub${by}${at}, ${how} (the task was at ${merged.stage}).`;
 };
 
 export interface Task {
@@ -393,6 +398,8 @@ export type Command =
   | {
       readonly type: 'merged';
       readonly pullRequest: number;
+      /** The head that was merged, in the task's own terms (`reviewedHead`). */
+      readonly headSha: string;
       readonly by: string | null;
       readonly at: string | null;
     }
@@ -1246,9 +1253,9 @@ const unblockedBy = (
 };
 
 /**
- * The task's pull request merged on GitHub. At `merging` that is the end of the task; earlier, the
- * merge skipped the people's check, so it is recorded and the task held for whoever decides. A
- * task held or paused at `merging` waits as it always has.
+ * The task's pull request merged on GitHub. At `merging`, with the verified head, that is the end of
+ * the task; earlier or with another head, the merge skipped the people's check, so it is recorded
+ * and the task held for whoever decides. A task held or paused at `merging` waits as it always has.
  */
 const merged = (
   task: Task,
@@ -1256,7 +1263,8 @@ const merged = (
   actor: Actor,
   context: DecideContext
 ): Decision => {
-  if (task.stage === 'merging') return mergedAtMerging(task, actor);
+  if (task.stage === 'merging' && command.headSha === task.headSha)
+    return mergedAtMerging(task, actor);
   if (actor.kind !== 'engine') return fail('not_allowed');
   if (!WITH_PULL_REQUEST.has(task.stage) || task.headSha === null) return fail('wrong_stage');
   // A redelivered webhook or a second catch-up finds it already recorded.

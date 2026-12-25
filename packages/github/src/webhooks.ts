@@ -33,6 +33,8 @@ export type WebhookAction =
       readonly kind: 'pull_request_merged';
       readonly repo: string;
       readonly prNumber: number;
+      /** The head of the pull request as it was merged. */
+      readonly headSha: string;
       /** The GitHub login that merged it, and when (ISO 8601); null when GitHub did not say. */
       readonly by: string | null;
       readonly at: string | null;
@@ -100,15 +102,18 @@ export const parseWebhookEvent = (event: string | null, payload: unknown): Webho
         number?: number;
         merged_by?: { login?: string } | null;
         merged_at?: string | null;
+        head?: { sha?: string };
       };
     };
     const pull = body.pull_request;
     if (body.action !== 'closed' || !pull?.number) return null;
     if (pull.merged !== true) return { kind: 'pull_request_closed', repo, prNumber: pull.number };
+    if (!pull.head?.sha) return null;
     return {
       kind: 'pull_request_merged',
       repo,
       prNumber: pull.number,
+      headSha: pull.head.sha,
       by: pull.merged_by?.login ?? null,
       at: pull.merged_at ?? null
     };

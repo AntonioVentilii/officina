@@ -636,7 +636,7 @@ describe.skipIf(!url)('board api', () => {
   test('a result closed after an early merge reads its check as skipped and names no approvers', async () => {
     const owner = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
     const taskId = await createTaskInVerifying(pool, seeded);
-    const merge = { pullRequest: 42, by: 'octo-owner', at: '2026-11-20T12:35:07Z' };
+    const merge = { pullRequest: 42, headSha: 'abc', by: 'octo-owner', at: '2026-11-20T12:35:07Z' };
     await applyOrThrow(pool, taskId, { type: 'merged', ...merge }, ENGINE);
     await applyOrThrow(pool, taskId, { type: 'close_merged', reason: 'On main.' }, seeded.owner);
 
@@ -1965,6 +1965,7 @@ describe.skipIf(!url)('board api', () => {
       kind: 'pull_request_merged',
       repo: 'ViciApp/vici-app',
       prNumber: 1498,
+      headSha: 'abc',
       by: null,
       at: null
     });

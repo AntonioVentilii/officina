@@ -905,7 +905,13 @@ describe.skipIf(!url)('connector for Claude', () => {
     await applyOrThrow(
       pool,
       taskId,
-      { type: 'merged', pullRequest: 42, by: 'octo-owner', at: '2026-11-20T12:35:07Z' },
+      {
+        type: 'merged',
+        pullRequest: 42,
+        headSha: 'abc',
+        by: 'octo-owner',
+        at: '2026-11-20T12:35:07Z'
+      },
       ENGINE
     );
 

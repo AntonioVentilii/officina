@@ -424,6 +424,7 @@ describe.skipIf(!url)('learning decisions', () => {
       kind: 'pull_request_merged',
       repo: 'ViciApp/vici-app',
       prNumber: 77,
+      headSha: 'abc',
       by: null,
       at: null
     });
@@ -513,6 +514,7 @@ describe.skipIf(!url)('learning decisions', () => {
       kind: 'pull_request_merged',
       repo: 'viciapp/VICI-APP',
       prNumber: 77,
+      headSha: 'abc',
       by: null,
       at: null
     });
@@ -1126,6 +1128,7 @@ describe.skipIf(!url)('learning decisions', () => {
       kind: 'pull_request_merged',
       repo: 'ViciApp/vici-app',
       prNumber: 77,
+      headSha: 'abc',
       by: null,
       at: null
     });

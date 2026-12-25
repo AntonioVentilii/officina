@@ -57,7 +57,11 @@ const deliver = (
 };
 
 const repository = { full_name: 'ViciApp/vici-app' };
-const mergedPayload = { action: 'closed', pull_request: { merged: true, number: 42 }, repository };
+const mergedPayload = {
+  action: 'closed',
+  pull_request: { merged: true, number: 42, head: { sha: 'abc' } },
+  repository
+};
 
 describe.skipIf(!url)('api', () => {
   const pool = new Pool({ connectionString: url });
@@ -991,7 +995,8 @@ describe.skipIf(!url)('api', () => {
         merged: true,
         number: 42,
         merged_by: { login: 'octo-owner' },
-        merged_at: MERGED_AT
+        merged_at: MERGED_AT,
+        head: { sha: 'abc' }
       },
       repository
     };
@@ -1013,6 +1018,28 @@ describe.skipIf(!url)('api', () => {
       await linkPullRequest(pool, taskId, 42);
       return taskId;
     };
+
+    test('at merging, a commit of Officina on the verified one ends the task and any other holds it', async () => {
+      const mergeOf = async (sha: string) => {
+        const taskId = await createTaskInMerging(pool, seeded);
+        await linkPullRequest(pool, taskId, 42);
+        await pool.query(
+          `insert into task_events (task_id, actor, type, payload)
+           values ($1, '{"kind":"engine"}', 'spec_status_set', '{"commitSha":"status1"}')`,
+          [taskId]
+        );
+        const pull_request = { ...earlyMerge.pull_request, head: { sha } };
+        const payload = { ...earlyMerge, pull_request };
+        await deliver(app, { event: 'pull_request', payload, delivery: `d-merge-${sha}` });
+        await pool.query('update tasks set github_pr = null where id = $1', [taskId]);
+        return (await loadTask(pool, taskId))?.task;
+      };
+      expect(await mergeOf('status1')).toMatchObject({ stage: 'done', mergedEarly: null });
+      expect(await mergeOf('later')).toMatchObject({
+        stage: 'merging',
+        mergedEarly: { stage: 'merging', by: 'octo-owner' }
+      });
+    });
 
     test('the catch-up holds it, says who merged it and when, and a maintainer closes it as done', async () => {
       await pool.query('update projects set github_installation_id = 99 where id = $1', [
