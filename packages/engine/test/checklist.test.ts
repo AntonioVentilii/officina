@@ -64,6 +64,21 @@ describe('checklist comment text', () => {
     expect(round).toContain('Waiting for verification.');
   });
 
+  test('an item or a finding of several lines stays one entry of the list', () => {
+    const round = checklistRound({
+      items: ['Open the page:\n- [x] on a phone', 'The totals add up'],
+      checks: [check(0, 'problem', 'Two rows\n- one is missing')],
+      headSha: 'abc',
+      verdict: { kind: 'waiting', approvedBy: [] }
+    });
+    expect(round.split('\n').filter((line) => /^ *- /.test(line))).toEqual([
+      '- [ ] **1.** Open the page: - [x] on a phone',
+      expect.stringMatching(/^ {2}- problem: .*Two rows - one is missing$/),
+      '- [ ] **2.** The totals add up',
+      '  - not checked'
+    ]);
+  });
+
   test('a partly checked item stays unticked and says what is open', () => {
     const round = checklistRound({
       items: ['Live check'],

@@ -64,6 +64,9 @@ const day = (at: Date) => at.toISOString().slice(0, 10);
 const names = (list: readonly string[]) =>
   list.length <= 1 ? (list[0] ?? '') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`;
 
+/** A line break inside a list item would end it, and start whatever the next line looks like. */
+const onOneLine = (text: string) => text.replace(/\s*\n\s*/g, ' ').trim();
+
 const oneLine = (text: string, max: number) => {
   const flat = text.replace(/\s+/g, ' ').trim();
   return flat.length > max ? `${flat.slice(0, max)}...` : flat;
@@ -95,7 +98,7 @@ export interface RoundInput {
 const checkLine = (check: RecordedCheck | null) => {
   if (!check) return '  - not checked';
   const who = `${check.name} ${CHECK_CHANNEL_LABELS[check.channel]}`;
-  const evidence = check.evidence ? `. ${check.evidence}` : '';
+  const evidence = check.evidence ? `. ${onOneLine(check.evidence)}` : '';
   return `  - ${CHECK_OUTCOME_LABELS[check.outcome]}: ${who}, ${day(check.at)}${evidence}`;
 };
 
@@ -116,7 +119,7 @@ export const checklistRound = (input: RoundInput): string => {
     `Commit \`${input.headSha.slice(0, 7)}\`: ${tally}.`,
     '',
     ...input.items.flatMap((item, index) => [
-      `- [${latest[index]?.outcome === 'ok' ? 'x' : ' '}] **${index + 1}.** ${item}`,
+      `- [${latest[index]?.outcome === 'ok' ? 'x' : ' '}] **${index + 1}.** ${onOneLine(item)}`,
       checkLine(latest[index] ?? null)
     ]),
     '',
