@@ -1,6 +1,13 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 import { CHECK_EVIDENCE_MAX, CHECKLIST_LIMITS, type Actor } from '@officina/core';
-import { linkPullRequest, listChecks, recordCheck, type RecordedCheck } from '@officina/db';
+import {
+  CHECKLIST_CLAIM_LEASE,
+  claimChecklistComment,
+  linkPullRequest,
+  listChecks,
+  recordCheck,
+  type RecordedCheck
+} from '@officina/db';
 import { Pool } from 'pg';
 import {
   PLAN,
@@ -220,6 +227,19 @@ describe.skipIf(!url)('checklist comment on the pull request', () => {
     expect(await sync(github, taskId)).toBe('edited');
     expect(github.edited.at(-1)!.body).toContain('**Verified** by Antonio on ');
     expect(github.edited.at(-1)!.body).toContain('- [ ] **2.** Open the page\n  - not checked');
+    expect(github.posted).toHaveLength(1);
+  });
+
+  test('one writer posts the comment, and a claim left behind is taken over after its lease', async () => {
+    const taskId = await taskAtVerification();
+    expect(await claimChecklistComment(pool, taskId, 42)).toBe(true);
+    const github = fakeGitHub();
+    expect(await sync(github, taskId)).toBe('none');
+    await pool.query(
+      'update checklist_comments set claimed_at = claimed_at - $1::interval - $1::interval',
+      [CHECKLIST_CLAIM_LEASE]
+    );
+    expect(await sync(github, taskId)).toBe('posted');
     expect(github.posted).toHaveLength(1);
   });
 

@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 import {
+  addComment,
   appendRunEvent,
   appendTaskEvent,
   applyCommand,
@@ -8,14 +9,23 @@ import {
   finishRun,
   HAND_IN_LEASE,
   insertLearnings,
+  listChecks,
   listLearnings,
+  createTask,
   lockTaskLinks,
   recordRunModel,
   renameMember,
+  saveSpecVersion,
   specShapeFor,
   startRun
 } from '@officina/db';
-import { ENGINE, handoffCommand, parseProjectConfig } from '@officina/core';
+import {
+  ENGINE,
+  handoffCommand,
+  parseProjectConfig,
+  type Actor,
+  type Command
+} from '@officina/core';
 import { Pool } from 'pg';
 import {
   applyOrThrow,
@@ -360,6 +370,26 @@ describe.skipIf(!url)('board api', () => {
     expect(refused.status).toBe(400);
     const bare = await call(cookie, `${path}/checks`, { item: 1, outcome: 'ok', evidence: ' ' });
     expect(bare.status).toBe(400);
+    // Only who may check results records one, and only on a task they may read.
+    const check = { item: 1, outcome: 'ok', evidence: 'Opened it.' };
+    const member = (name: string, role: string) =>
+      invite(pool, {
+        publicUrl: PUBLIC_URL,
+        email: `${name}@example.com`,
+        name,
+        role,
+        domains: []
+      }).then(signIn);
+    const watcher = await member('wim', 'watcher');
+    expect((await call(watcher, `${path}/checks`, check)).status).toBe(403);
+    const watched = await json<TaskAnswer>(await call(watcher, path));
+    expect(watched.checklist).toMatchObject({ canCheck: false });
+    await pool.query("update tasks set guards = '{confidential}'");
+    const outside = await call(await member('gio', 'contributor'), `${path}/checks`, check);
+    expect(outside.status).toBe(404);
+    await pool.query("update tasks set guards = '{}'");
+    expect(await listChecks(pool, taskId, 'abc')).toEqual([]);
+
     const sent = await call(cookie, `${path}/checks`, {
       item: 2,
       outcome: 'problem',
@@ -1093,6 +1123,130 @@ describe.skipIf(!url)('board api', () => {
       'I can help.'
     ]);
     expect((await call(tim, `${path}/actions`, pick)).status).toBe(200);
+  });
+
+  test('GitHub is said to merge a result only where the project lets it', async () => {
+    const taskId = await createTaskInVerifying(pool, seeded);
+    const cookie = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
+    await pool.query(
+      `update tasks set approval_plans = jsonb_set(approval_plans, '{verifying,merge}', '"auto"') where id = $1`,
+      [taskId]
+    );
+    const mergedBy = async () =>
+      (await json<TaskAnswer>(await call(cookie, `/api/projects/${seeded.projectId}/tasks/1`)))
+        .people.merge.by;
+    expect(await mergedBy()).toBe('person');
+    await pool.query(
+      `update projects set config = jsonb_set(config, '{pull_request}', coalesce(config->'pull_request', '{}') || '{"auto_merge": true}')`
+    );
+    expect(await mergedBy()).toBe('auto');
+  });
+
+  test('nobody is asked to approve a plan before the chooser has said who does', async () => {
+    const { task } = await createTask(pool, {
+      projectId: seeded.projectId,
+      title: 'Rename settings',
+      requesterId: seeded.ownerId
+    });
+    const apply = (command: Command, actor: Actor) => applyOrThrow(pool, task.id, command, actor);
+    await apply({ type: 'submit_request' }, seeded.owner);
+    await apply({ type: 'accept' }, seeded.owner);
+    await apply(
+      { type: 'post_spec', predictedPaths: ['src/settings.ts'], userVisible: false },
+      { kind: 'agent', role: 'spec', version: 1 }
+    );
+    const cookie = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
+    const seen = async () => {
+      const { waitingOn, actions } = await json<TaskAnswer>(
+        await call(cookie, `/api/projects/${seeded.projectId}/tasks/1`)
+      );
+      return { label: waitingOn.label, approves: actions.includes('approve') };
+    };
+    expect(await seen()).toEqual({ label: 'Deciding who approves', approves: false });
+    await apply({ type: 'plan_approval', userVisible: false, plan: PLAN }, ENGINE);
+    expect(await seen()).toMatchObject({ approves: true });
+  });
+
+  test('nothing written on a confidential task reaches who may not read it, on the board or the command line', async () => {
+    const taskId = await createTaskInVerifying(pool, seeded);
+    const member = (name: string, domains: string[]) =>
+      invite(pool, {
+        publicUrl: PUBLIC_URL,
+        email: `${name}@example.com`,
+        name,
+        role: 'contributor',
+        domains
+      }).then(signIn);
+    const gio = await member('gio', []);
+    const tim = await member('tim', ['confidential']);
+
+    // Each place that holds words of the task says which it is.
+    await saveSpecVersion(pool, {
+      taskId,
+      version: 1,
+      body: 'word-in-spec',
+      createdBy: seeded.owner
+    });
+    await addComment(pool, taskId, seeded.owner, 'word-in-request');
+    await addComment(pool, taskId, seeded.owner, 'word-in-comment');
+    await recordChooserChecklist(pool, taskId, ['word-in-checklist']);
+    for (const [type, payload] of [
+      ['changes_requested', { stage: 'spec_review', note: 'word-in-note' }],
+      ['unblocked', { answer: 'word-in-answer' }]
+    ] as const)
+      await appendTaskEvent(pool, { taskId, actor: seeded.owner, type, payload });
+    await pool.query(
+      `update tasks set guards = '{confidential}',
+         approval_plans = jsonb_set(approval_plans, '{verifying,rationale}', '"word-in-plan"')
+       where id = $1`,
+      [taskId]
+    );
+    const read = async (cookie: string, name: string) => {
+      const project = `/api/projects/${seeded.projectId}`;
+      return {
+        board: JSON.stringify(await json<BoardAnswer>(await call(cookie, `${project}/board`))),
+        page: JSON.stringify(await json<TaskAnswer>(await call(cookie, `${project}/tasks/1`))),
+        cli: await describeTask(pool, { number: 1, asEmail: `${name}@example.com` })
+      };
+    };
+    const words = (text: string) => [...new Set(text.match(/word-in-[a-z]+/g))].sort();
+
+    const byTim = await read(tim, 'tim');
+    expect(words(byTim.page)).toEqual([
+      'word-in-answer',
+      'word-in-checklist',
+      'word-in-comment',
+      'word-in-note',
+      'word-in-plan',
+      'word-in-request',
+      'word-in-spec'
+    ]);
+    expect(words(byTim.cli)).toEqual(['word-in-checklist', 'word-in-plan', 'word-in-spec']);
+    const byGio = await read(gio, 'gio');
+    expect(words(Object.values(byGio).join())).toEqual([]);
+
+    // The card shows the question a task waits on, and how it merged before its verification.
+    await pool.query(`update tasks set blocked = $2, merged_early = $3 where id = $1`, [
+      taskId,
+      {
+        question: 'word-in-question',
+        askedOf: { role: 'contributor' },
+        options: [{ label: 'word-in-option' }, { label: 'None' }]
+      },
+      { pullRequest: 7, by: 'octocat', at: null, stage: 'verifying' }
+    ]);
+    expect(words((await read(tim, 'tim')).board)).toEqual(['word-in-question']);
+    const turnOf = async (cookie: string) =>
+      (await json<TaskAnswer>(await call(cookie, `/api/projects/${seeded.projectId}/tasks/1`)))
+        .waitingOn.me;
+    expect([await turnOf(tim), await turnOf(gio)]).toEqual([true, false]);
+    const open = await read(tim, 'tim');
+    expect(open.page).toContain('#7');
+    expect(words(open.cli)).toContain('word-in-option');
+    const closed = await read(gio, 'gio');
+    expect(words(Object.values(closed).join())).toEqual([]);
+    expect(closed.page).not.toContain('#7');
+    expect(closed.page).not.toContain('"pullRequest":7');
   });
 
   test('a product decision waits on whoever holds product, and an account on the owner', async () => {

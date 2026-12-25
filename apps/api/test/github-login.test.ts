@@ -250,6 +250,11 @@ describe.skipIf(!url)('GitHub sign-in', () => {
       signedIn.headers.getSetCookie().some((cookie) => cookie.startsWith('officina_session='))
     ).toBe(true);
 
+    const { rows } = await pool.query<{ detail: object }>(
+      "select detail from access_events where type = 'signed_in' order by id desc limit 1"
+    );
+    expect(rows[0]?.detail).toMatchObject({ method: 'github', login: 'antonio' });
+
     const replay = await callback(app, second.state, second.oauth);
     expect(replay.headers.get('location')).toContain('/signin?error=');
   });

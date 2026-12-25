@@ -49,7 +49,7 @@ const tokenRoute = (expiresAt: string) => () =>
 
 describe('app JWT', () => {
   test('is signed with the app key and carries a short, backdated lifetime', () => {
-    const jwt = createAppJwt('4965437', privateKeyPem, 1_000_000);
+    const jwt = createAppJwt('123456', privateKeyPem, 1_000_000);
     const [header, payload, signature] = jwt.split('.') as [string, string, string];
     expect(JSON.parse(Buffer.from(header, 'base64url').toString())).toEqual({
       alg: 'RS256',
@@ -58,7 +58,7 @@ describe('app JWT', () => {
     expect(JSON.parse(Buffer.from(payload, 'base64url').toString())).toEqual({
       iat: 999_940,
       exp: 1_000_540,
-      iss: '4965437'
+      iss: '123456'
     });
     const valid = createVerify('RSA-SHA256')
       .update(`${header}.${payload}`)
@@ -349,13 +349,32 @@ describe('GitHub client', () => {
     expect(await check(() => new Response('No common ancestor', { status: 404 }))).toBe(false);
   });
 
+  test('GitHub being down is an error, never an answer about a commit, a file or a person', async () => {
+    const down = () => new Response('Bad gateway', { status: 502 });
+    const { fetchImpl } = fakeGitHub({
+      'POST /app/installations/99/access_tokens': tokenRoute('2099-01-01T00:00:00Z'),
+      'GET /repos/ViciApp/vici-app/compare/t1...main': down,
+      'GET /repos/ViciApp/vici-app/contents/a.md': down,
+      'GET /repos/ViciApp/vici-app/collaborators/ada/permission': down
+    });
+    const client = createGitHubClient({ appId: '1', privateKeyPem, fetch: fetchImpl });
+    const refused = { status: 502 };
+    await expect(client.isOnBranch({ ...ref, sha: 't1', branch: 'main' })).rejects.toMatchObject(
+      refused
+    );
+    await expect(client.readFile({ ...ref, path: 'a.md', branch: 'main' })).rejects.toMatchObject(
+      refused
+    );
+    await expect(client.canWrite({ ...ref, login: 'ada' })).rejects.toMatchObject(refused);
+  });
+
   test('only a pull request merged on top of the old head counts as a merge', async () => {
-    const merged = [{ merged_at: '2026-11-01', merge_commit_sha: 'm1', base: { ref: 'main' } }];
-    const check = async (status: string) => {
+    const merged = { merged_at: '2026-11-01', merge_commit_sha: 'm1', base: { ref: 'main' } };
+    const check = async (status: string, pull: object = merged) => {
       const { fetchImpl } = fakeGitHub({
         'POST /app/installations/99/access_tokens': tokenRoute('2099-01-01T00:00:00Z'),
         'GET /repos/ViciApp/vici-app/compare/old...m1': () => json({ status }),
-        'GET /repos/ViciApp/vici-app/commits/m1/pulls': () => json(merged)
+        'GET /repos/ViciApp/vici-app/commits/m1/pulls': () => json([pull])
       });
       const client = createGitHubClient({ appId: '1', privateKeyPem, fetch: fetchImpl });
       return client.isPullRequestMerge({ ...ref, sha: 'm1', base: 'main', since: 'old' });
@@ -364,6 +383,10 @@ describe('GitHub client', () => {
     // An older merge commit: the branch was rewritten back in history.
     expect(await check('behind')).toBe(false);
     expect(await check('diverged')).toBe(false);
+    // A pull request that only holds the commit: still open, landed as another one, or elsewhere.
+    expect(await check('ahead', { ...merged, merged_at: null })).toBe(false);
+    expect(await check('ahead', { ...merged, merge_commit_sha: 'm2' })).toBe(false);
+    expect(await check('ahead', { ...merged, base: { ref: 'release' } })).toBe(false);
   });
 
   test("a commit's parents and the paths it changes, a rename under both names", async () => {
@@ -383,6 +406,28 @@ describe('GitHub client', () => {
       parents: ['h1'],
       paths: ['docs/specs/a.md', 'src/b.ts', 'src/a.ts']
     });
+  });
+
+  test('a new version of a file names the one it replaces', async () => {
+    const { fetchImpl, calls } = fakeGitHub({
+      'POST /app/installations/99/access_tokens': tokenRoute('2099-01-01T00:00:00Z'),
+      'PUT /repos/ViciApp/vici-app/contents/a.md': () => json({ commit: { sha: 'c1' } })
+    });
+    const client = createGitHubClient({ appId: '1', privateKeyPem, fetch: fetchImpl });
+    const file = { ...ref, path: 'a.md', branch: 'b', text: 'new', message: 'docs: a' };
+    await client.updateFile({ ...file, sha: 'blob1' });
+    expect(calls.at(-1)!.body).toMatchObject({ sha: 'blob1', branch: 'b' });
+  });
+
+  test('a comparison without its file list reports an unbounded diff', async () => {
+    const { fetchImpl } = fakeGitHub({
+      'POST /app/installations/99/access_tokens': tokenRoute('2099-01-01T00:00:00Z'),
+      'GET /repos/ViciApp/vici-app/branches/officina%2Fbig': () => json({ commit: { sha: 'h' } }),
+      'GET /repos/ViciApp/vici-app/compare/main...h': () => json({})
+    });
+    const client = createGitHubClient({ appId: '1', privateKeyPem, fetch: fetchImpl });
+    const facts = await client.pushFacts({ ...ref, base: 'main', branch: 'officina/big' });
+    expect(facts.diffLines).toBe(Number.MAX_SAFE_INTEGER);
   });
 
   test('a possibly truncated file list reports an unbounded diff', async () => {
@@ -413,7 +458,9 @@ describe('GitHub client', () => {
           sha: 'blob1'
         }),
       'GET /repos/ViciApp/vici-app/contents/docs/ai/notes.md': () =>
-        json([{ type: 'file', name: 'a.md', path: 'docs/ai/notes.md/a.md' }])
+        json([{ type: 'file', name: 'a.md', path: 'docs/ai/notes.md/a.md' }]),
+      'GET /repos/ViciApp/vici-app/contents/vendor/lib': () =>
+        json({ type: 'submodule', sha: 'commit1' })
     });
     const client = createGitHubClient({ appId: '1', privateKeyPem, fetch: fetchImpl });
     expect(await client.repoInstallationId('ViciApp/vici-app')).toBe(99);
@@ -427,6 +474,8 @@ describe('GitHub client', () => {
     expect(
       await client.fileContent({ ...ref, path: 'docs/ai/notes.md', branch: 'main' })
     ).toBeNull();
+    // Nor is another repository held at a path.
+    expect(await client.fileContent({ ...ref, path: 'vendor/lib', branch: 'main' })).toBeNull();
   });
 
   test('opens pull requests and surfaces GitHub errors with status and path', async () => {

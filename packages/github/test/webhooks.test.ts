@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { createHmac } from 'node:crypto';
 import { parseWebhookEvent, verifyWebhookSignature } from '../src';
 
 describe('webhook signatures', () => {
@@ -17,12 +18,96 @@ describe('webhook signatures', () => {
     expect(verifyWebhookSignature(secret, body, null)).toBe(false);
     expect(verifyWebhookSignature(secret, body, signature.replace('sha256=', 'sha1='))).toBe(false);
     expect(verifyWebhookSignature(secret, body, 'sha256=00')).toBe(false);
-    expect(verifyWebhookSignature('', body, signature)).toBe(false);
+    // Not even a body signed with it: an empty secret verifies nothing.
+    const unsigned = `sha256=${createHmac('sha256', '').update(body).digest('hex')}`;
+    expect(verifyWebhookSignature('', body, unsigned)).toBe(false);
   });
 });
 
 describe('webhook events', () => {
   const repository = { full_name: 'ViciApp/vici-app' };
+
+  test('a delivery that names less than it takes to act on asks for nothing', () => {
+    const bot = { login: 'copilot[bot]', type: 'Bot' };
+    const pull = { merged: true, number: 42 };
+    const review = { id: 1, state: 'commented', commit_id: 'abc', user: bot };
+    const comment = { id: 1, body: 'Rename it.', user: bot };
+    const suite = { conclusion: 'failure', head_sha: 'abc', head_branch: 'officina/task-1' };
+    const status = { sha: 'abc', state: 'failure', context: 'lint' };
+    // Each is acted on when whole, and by none of its parts.
+    const cases: [event: string, whole: object, partly: object[]][] = [
+      [
+        'pull_request',
+        { action: 'closed', pull_request: pull },
+        [{ action: 'closed' }, { action: 'closed', pull_request: { merged: true } }]
+      ],
+      [
+        'pull_request_review',
+        { action: 'submitted', review, pull_request: { number: 42 } },
+        [
+          { action: 'submitted', pull_request: { number: 42 } },
+          { action: 'submitted', review },
+          ...['id', 'commit_id', 'user', 'state'].map((field) => ({
+            action: 'submitted',
+            review: { ...review, [field]: undefined },
+            pull_request: { number: 42 }
+          })),
+          {
+            action: 'submitted',
+            review: { ...review, user: { type: 'Bot' } },
+            pull_request: { number: 42 }
+          }
+        ]
+      ],
+      [
+        'issue_comment',
+        { action: 'created', issue: { number: 42, pull_request: {} }, comment },
+        [
+          { action: 'created', issue: { number: 42, pull_request: {} } },
+          { action: 'created', issue: { number: 42 }, comment },
+          ...[
+            { ...comment, id: undefined },
+            { ...comment, user: { type: 'Bot' } }
+          ].map((part) => ({
+            action: 'created',
+            issue: { number: 42, pull_request: {} },
+            comment: part
+          }))
+        ]
+      ],
+      [
+        'check_suite',
+        { action: 'completed', check_suite: suite },
+        [
+          { action: 'requested', check_suite: suite },
+          { action: 'completed' },
+          { action: 'completed', check_suite: { ...suite, head_sha: undefined } },
+          { action: 'completed', check_suite: { ...suite, head_branch: null } },
+          { action: 'completed', check_suite: { ...suite, conclusion: null } }
+        ]
+      ],
+      [
+        'status',
+        status,
+        [
+          { ...status, sha: undefined },
+          { ...status, state: undefined }
+        ]
+      ]
+    ];
+    for (const [event, whole, partly] of cases) {
+      expect(parseWebhookEvent(event, { ...whole, repository })).not.toBeNull();
+      expect(parseWebhookEvent(event, whole)).toBeNull();
+      for (const part of partly)
+        expect([event, part, parseWebhookEvent(event, { ...part, repository })]).toEqual([
+          event,
+          part,
+          null
+        ]);
+    }
+    for (const payload of [null, undefined, 'push', 7])
+      expect(parseWebhookEvent('push', payload)).toBeNull();
+  });
 
   test('a merged pull request says who merged it and when', () => {
     expect(
@@ -239,15 +324,10 @@ describe('webhook events', () => {
     ).toBeNull();
   });
 
-  test('successful, neutral or commit-less check suites and unknown events are ignored', () => {
-    const suite = (conclusion: string, head_sha: string | null = 'abc') => ({
-      action: 'completed',
-      check_suite: { conclusion, head_sha },
-      repository
-    });
-    expect(parseWebhookEvent('check_suite', suite('success'))).toBeNull();
-    expect(parseWebhookEvent('check_suite', suite('neutral'))).toBeNull();
-    expect(parseWebhookEvent('check_suite', suite('failure', null))).toBeNull();
+  test('check suites that did not fail or name no commit, and unknown events are ignored', () => {
+    for (const conclusion of ['success', 'neutral', 'cancelled', 'skipped'])
+      expect(parseWebhookEvent('check_suite', failedSuite({ conclusion }))).toBeNull();
+    expect(parseWebhookEvent('check_suite', failedSuite({ head_sha: null }))).toBeNull();
     expect(parseWebhookEvent('push', { ref: 'refs/tags/v1', repository })).toBeNull();
     expect(parseWebhookEvent('pull_request', 'not an object')).toBeNull();
   });

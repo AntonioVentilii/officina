@@ -254,6 +254,18 @@ describe.skipIf(!url)('connector for Claude', () => {
       `${PUBLIC_URL}/connect?error=unsupported_response_type`
     );
 
+    for (const [field, value, error] of [
+      ['code_challenge_method', 'plain', 'pkce_required'],
+      ['code_challenge', 'short', 'pkce_required'],
+      ['resource', 'https://elsewhere.example/mcp', 'unknown_resource'],
+      ['scope', 'officina admin', 'unknown_scope']
+    ] as const) {
+      const { query } = authorizationRequest(client.client_id);
+      query.set(field, value);
+      const refused = await handle(`/oauth/authorize?${query}`);
+      expect(refused.headers.get('location')).toBe(`${PUBLIC_URL}/connect?error=${error}`);
+    }
+
     // Signed in, the consent page gets the code to word, not an address to go to.
     const cookie = await signIn();
     const signedIn = await handle('/api/connector/authorization?client_id=nope', {
@@ -380,6 +392,14 @@ describe.skipIf(!url)('connector for Claude', () => {
       );
   });
 
+  test('a redirect to a site is matched whole, its port included', async () => {
+    const { client_id } = await json<ClientAnswer>(await register(['https://app.example/cb']));
+    const { query } = authorizationRequest(client_id, 'https://app.example:8443/cb');
+    expect((await handle(`/oauth/authorize?${query}`)).headers.get('location')).toBe(
+      `${PUBLIC_URL}/connect?error=unregistered_redirect`
+    );
+  });
+
   test('a code and a refresh token work only for the client they were issued to', async () => {
     const a = (await json<ClientAnswer>(await register())).client_id;
     const b = (await json<ClientAnswer>(await register())).client_id;
@@ -485,6 +505,10 @@ describe.skipIf(!url)('connector for Claude', () => {
       })
     );
     expect(new URL(consent.redirect).searchParams.get('error')).toBe('access_denied');
+    const log = await json<AccessLogAnswer>(
+      await handle(`/api/projects/${seeded.projectId}/access-log`, { headers: { cookie } })
+    );
+    expect(log.events.map((event) => event.text)).toContain('refused Claude');
   });
 
   test('Claude opens a request, sees its inbox and thread, and comments as the member', async () => {
@@ -997,6 +1021,8 @@ describe.skipIf(!url)('connector for Claude', () => {
       evidence: 'read in the diff'
     });
     expect(late.content[0]!.text).toBe('the task is not waiting for its result to be checked');
+    const merging = (await tool(token, 'show_task', { number: 1 })).content[0]!.text;
+    expect(merging).not.toContain('What to check');
   });
 
   test('Claude hands in a build the member claimed and pushed, and the pull request opens', async () => {
@@ -1515,12 +1541,19 @@ describe.skipIf(!url)('connector for Claude', () => {
       'Antonio signed in with a sign-in link'
     ]);
 
-    // A contributor cannot read it.
+    // Only owners read it: neither a contributor nor a maintainer.
     const gio = await signIn('gio@example.com');
-    const refused = await handle(`/api/projects/${seeded.projectId}/access-log`, {
-      headers: { cookie: gio }
-    });
-    expect(refused.status).toBe(403);
+    for (const role of ['contributor', 'maintainer']) {
+      await pool.query(
+        `update project_roles set role = $1
+         where member_id = (select id from members where email = 'gio@example.com')`,
+        [role]
+      );
+      const refused = await handle(`/api/projects/${seeded.projectId}/access-log`, {
+        headers: { cookie: gio }
+      });
+      expect(refused.status).toBe(403);
+    }
 
     // Once past the retention window, it is purged; nothing newer is touched.
     await pool.query(

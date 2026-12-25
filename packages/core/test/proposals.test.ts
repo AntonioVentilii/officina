@@ -146,6 +146,20 @@ describe('open proposals', () => {
     ).toEqual([]);
   });
 
+  test("a member's discard leaves a colleague's proposal, and one of another version, waiting", () => {
+    const colleague = { ...proposed('spec:2'), memberId: 'marco' };
+    const discarded = (subject: string): ProposalEntry => ({
+      type: 'approval_proposal_discarded',
+      gate: 'spec_review',
+      subject,
+      memberId: owner.id
+    });
+    const waiting = (history: readonly ProposalEntry[]) =>
+      openProposals(at, history, []).map(({ memberId }) => memberId);
+    expect(waiting([proposed('spec:2'), colleague, discarded('spec:2')])).toEqual(['marco']);
+    expect(waiting([proposed('spec:2'), discarded('spec:1')])).toEqual([owner.id]);
+  });
+
   test('a new spec version or another stage leaves an older proposal behind', () => {
     expect(openProposals(at, [proposed('spec:1')], [])).toEqual([]);
     expect(openProposals({ ...at, stage: 'ready' }, [proposed('spec:2')], [])).toEqual([]);

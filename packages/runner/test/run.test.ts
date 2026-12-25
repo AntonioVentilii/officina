@@ -275,6 +275,25 @@ describe('executeRun', () => {
     expect((await report).outcome).toEqual({ kind: 'result', output: approve });
     expect(port.sent.at(-1)!.events).toEqual([{ type: 'user.interrupt' }]);
   });
+
+  test('a result accepted stands when the session can no longer be reached at its end', async () => {
+    const port = createFakePort(() => [toolUse(approve), hang]);
+    const lost = async () => {
+      throw new Error('connection lost');
+    };
+    const report = await executeRun(
+      {
+        ...port,
+        send: async (sessionId, events) =>
+          events.some((event) => event.type === 'user.interrupt')
+            ? lost()
+            : port.send(sessionId, events),
+        sessionUsage: lost
+      },
+      { role: 'reviewer_spec', session, brief: 'Review it.', deadlineMs: 20 }
+    );
+    expect(report.outcome).toEqual({ kind: 'result', output: approve });
+  });
 });
 
 const unfinished = (outcome: RunOutcome) => {
@@ -285,6 +304,17 @@ const unfinished = (outcome: RunOutcome) => {
 describe('a session that reports an error before it stops', () => {
   const spendLimit =
     'You have reached your specified workspace API usage limits. You will regain access on 2026-12-01 at 00:00 UTC.';
+
+  test('a billing error says that only the Console settles it', async () => {
+    const { report } = run([
+      running(),
+      sessionError('billing_error', 'Your credit balance is too low.'),
+      idle('retries_exhausted')
+    ]);
+    expect(describeOutcome(unfinished((await report).outcome))).toContain(
+      'until its billing is resolved in the Anthropic Console'
+    );
+  });
 
   test('the spend limit fails the run with its message, and says when access returns and where the limit is raised', async () => {
     const { outcome } = await run([

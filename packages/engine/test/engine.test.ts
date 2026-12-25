@@ -128,6 +128,8 @@ const fakeGitHub = (
     merges?: string[];
     /** Who GitHub's activity says pushed each branch, and the sha it left; by default the App. */
     pushes?: Record<string, { actor: string; after: string } | null>;
+    /** GitHub's activity goes further back than the page it gives. */
+    activityCut?: boolean;
     /** Runs when the refs are read after the build, while its run still counts as running. */
     afterBuild?: () => Promise<void>;
     /** The shas already on the default branch. */
@@ -146,6 +148,8 @@ const fakeGitHub = (
     failed?: string[];
     /** Heads whose change is the same as the verified one's; any other head's change differs. */
     sameChangeAs?: string[];
+    /** GitHub cut the lists of those, so nothing can be said of what they change. */
+    changeUnknown?: boolean;
     cancelFails?: boolean;
     /** How many times opening the pull request fails before it works. */
     openFails?: number;
@@ -176,7 +180,10 @@ const fakeGitHub = (
       const name = (args[0] as { refName: string }).refName.replace('refs/heads/', '');
       const push = options.pushes?.[name];
       if (push === null) return { activities: [], complete: true };
-      return { activities: [push ?? { actor: APP_LOGIN, after: 'evil' }], complete: true };
+      return {
+        activities: [push ?? { actor: APP_LOGIN, after: 'evil' }],
+        complete: !options.activityCut
+      };
     },
     isOnBranch: async (...args: unknown[]) => {
       calls.push({ method: 'isOnBranch', args });
@@ -270,7 +277,9 @@ const fakeGitHub = (
       calls.push({ method: 'changeOf', args });
       const { head } = args[0] as { head: string };
       return head === 'abc' || options.sameChangeAs?.includes(head)
-        ? 'change of abc'
+        ? options.changeUnknown
+          ? null
+          : 'change of abc'
         : `change of ${head}`;
     }
   };
@@ -2350,6 +2359,46 @@ describe.skipIf(!url)('engine', () => {
     ]);
   });
 
+  /** What a build is held for, once the refs around it read as `github` gives them. */
+  const heldFor = async (github: ReturnType<typeof fakeGitHub>) => {
+    const agents = createFakePort(succeed);
+    const taskId = await taskInReady(github, agents);
+    await tick({ pool, github: github.port, agents, publicUrl: PUBLIC_URL }, seeded.projectId);
+    return (await loadTask(pool, taskId))?.task.blocked?.question;
+  };
+
+  test('a tag or a branch deleted during the build stops it', async () => {
+    const before = {
+      branches: { ...REFS.branches, 'release/1': 'r1' },
+      tags: { ...REFS.tags, 'v9.9.9': 't9' }
+    };
+    const question = await heldFor(fakeGitHub({ refs: [before, REFS] }));
+    expect(question).toContain('tag v9.9.9 was deleted');
+    expect(question).toContain('branch release/1 was deleted');
+  });
+
+  test('a push by a person stops the build when GitHub shows only part of the activity', async () => {
+    const question = await heldFor(
+      fakeGitHub({
+        refs: [REFS, { branches: { ...REFS.branches, 'feature/x': 'person1' }, tags: REFS.tags }],
+        pushes: { 'feature/x': { actor: 'octocat', after: 'person1' } },
+        activityCut: true
+      })
+    );
+    expect(question).toContain('branch feature/x was created');
+  });
+
+  test('refs GitHub cannot give after the build stop it', async () => {
+    const question = await heldFor(
+      fakeGitHub({
+        afterBuild: async () => {
+          throw new Error('GitHub 502 on the refs');
+        }
+      })
+    );
+    expect(question).toContain('the refs could not be checked (GitHub 502 on the refs)');
+  });
+
   test('a branch that moved with no pusher GitHub can name stops the build', async () => {
     const github = fakeGitHub({
       refs: [REFS, { branches: { ...REFS.branches, 'feature/x': 'ghost' }, tags: REFS.tags }],
@@ -3279,6 +3328,17 @@ describe.skipIf(!url)('engine', () => {
     const failures = await forwardSettledComments(pool, fakeGitHub().port, ['not-a-task', taskId]);
     expect(failures.map((failure) => failure.taskId)).toEqual(['not-a-task']);
     expect((await loadTask(pool, taskId))?.task.stage).toBe('building');
+  });
+
+  test('two changes GitHub cut short are never taken for the same one', async () => {
+    const taskId = await createTaskInMerging(pool, seeded);
+    await linkPullRequest(pool, taskId, 42);
+    const github = fakeGitHub({ branchHead: 'upd1', sameChangeAs: ['upd1'], changeUnknown: true });
+    await adoptOutsidePushes(pool, github.port, [taskId]);
+    expect((await loadTask(pool, taskId))?.task).toMatchObject({
+      stage: 'reviewing',
+      headSha: 'upd1'
+    });
   });
 
   test('an update from the default branch with the same change keeps the verification, and merges as the new head', async () => {

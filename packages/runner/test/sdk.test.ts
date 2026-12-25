@@ -69,6 +69,18 @@ describe('the SDK port', () => {
       },
       'GET /v1/sessions/sesn_1/threads/sthr_p/events': { data: [TOOL_USE], next_page: null },
       'POST /v1/environments': { id: 'env_1' },
+      'POST /v1/sessions/sesn_1/events': { data: [] },
+      'GET /v1/environments': {
+        data: [
+          { id: 'env_shop', name: 'officina-shop' },
+          { id: 'env_farm', name: 'officina-farm' }
+        ],
+        next_page: null
+      },
+      'GET /v1/models': {
+        data: [{ id: 'claude-opus-5-5', type: 'model', created_at: '2026-09-01T00:00:00Z' }],
+        has_more: false
+      },
       'POST /v1/environments/env_1': { id: 'env_1' },
       'POST /v1/agents': { id: 'agent_builder', version: 1 },
       'POST /v1/agents/agent_spec': { id: 'agent_spec', version: 3 },
@@ -150,6 +162,49 @@ describe('the SDK port', () => {
           budget: { type: 'limit', max_list_cost: { amount: '300', currency: 'USD' } }
         }
       }
+    ]);
+  });
+
+  test('sends the brief, the answer to a result and an interrupt as the session takes them', async () => {
+    const { port, calls } = fakeClient();
+    await port.send('sesn_1', [
+      { type: 'user.message', text: 'Build it.' },
+      { type: 'user.custom_tool_result', toolUseId: 'sevt_2', text: 'Too short.', isError: true },
+      { type: 'user.custom_tool_result', toolUseId: 'sevt_3', text: 'Accepted.', isError: false },
+      { type: 'user.interrupt' }
+    ]);
+    expect(calls).toEqual([
+      {
+        method: 'POST',
+        path: '/v1/sessions/sesn_1/events',
+        body: {
+          events: [
+            { type: 'user.message', content: [{ type: 'text', text: 'Build it.' }] },
+            {
+              type: 'user.custom_tool_result',
+              custom_tool_use_id: 'sevt_2',
+              content: [{ type: 'text', text: 'Too short.' }],
+              is_error: true
+            },
+            {
+              type: 'user.custom_tool_result',
+              custom_tool_use_id: 'sevt_3',
+              content: [{ type: 'text', text: 'Accepted.' }],
+              is_error: false
+            },
+            { type: 'user.interrupt' }
+          ]
+        }
+      }
+    ]);
+  });
+
+  test("finds a project's environment by its own name, and lists each model with its date", async () => {
+    const { port } = fakeClient();
+    expect(await port.findEnvironmentByName('officina-farm')).toEqual({ id: 'env_farm' });
+    expect(await port.findEnvironmentByName('officina-nowhere')).toBeNull();
+    expect(await port.listModels()).toEqual([
+      { id: 'claude-opus-5-5', createdAt: '2026-09-01T00:00:00Z' }
     ]);
   });
 

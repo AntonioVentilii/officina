@@ -547,7 +547,12 @@ describe.skipIf(!url)('api', () => {
     ]);
     const taskId = await createTaskInMerging(pool, seeded);
     await linkPullRequest(pool, taskId, 42);
-    const review = async (delivery: string, login: string, association: string) =>
+    const review = async (
+      delivery: string,
+      login: string,
+      association: string,
+      state = 'changes_requested'
+    ) =>
       (
         await deliver(reviewing, {
           event: 'pull_request_review',
@@ -556,7 +561,7 @@ describe.skipIf(!url)('api', () => {
             action: 'submitted',
             review: {
               id: 6,
-              state: 'changes_requested',
+              state,
               body: 'Please rename.',
               commit_id: 'abc',
               author_association: association,
@@ -571,6 +576,11 @@ describe.skipIf(!url)('api', () => {
     // An organization member without access to the repository, or a collaborator who only reads.
     expect(await review('p-1', 'member', 'MEMBER')).toEqual({ status: 'applied', outcomes: [] });
     expect(await review('p-2', 'reader', 'COLLABORATOR')).toEqual({
+      status: 'applied',
+      outcomes: []
+    });
+    // A plain comment may only be a question, whoever left it.
+    expect(await review('p-0', 'writer', 'COLLABORATOR', 'commented')).toEqual({
       status: 'applied',
       outcomes: []
     });

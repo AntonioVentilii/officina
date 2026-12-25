@@ -94,6 +94,34 @@ describe.skipIf(!url)('learner', () => {
     ]);
   });
 
+  test('a project learning goes only to a Markdown file of the repository, and replaces only what is there', async () => {
+    const parsed = parseProjectConfig({ version: 1, docs: { entry: 'AGENTS.md' } });
+    if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
+    const problems = learningProblems({
+      deps: { github: fakeGitHub() },
+      repoRef: { installationId: 99, repo: 'ViciApp/vici-app' },
+      branch: 'main',
+      config: parsed.config
+    });
+    const onProject = (edit: Learning['edit']) => learning({ target: 'project', edit });
+    expect(
+      await problems({
+        learnings: [
+          onProject({ file: 'src/app.ts', text: 'x' }),
+          onProject({ file: '../x.md', text: 'x' }),
+          onProject({ file: '/x.md', text: 'x' })
+        ]
+      })
+    ).toEqual([
+      'learnings.0: project edits go to a Markdown file in the repository, not src/app.ts',
+      'learnings.1: project edits go to a Markdown file in the repository, not ../x.md',
+      'learnings.2: project edits go to a Markdown file in the repository, not /x.md'
+    ]);
+    expect(
+      await problems({ learnings: [onProject({ file: 'NOTES.md', find: 'old', text: 'new' })] })
+    ).toEqual(['learnings.0: NOTES.md does not exist, so there is nothing to replace']);
+  });
+
   const doneTask = async () => {
     const taskId = await createTaskInMerging(pool, seeded);
     await applyOrThrow(
@@ -104,6 +132,21 @@ describe.skipIf(!url)('learner', () => {
     );
     return taskId;
   };
+
+  test('a task done more than two weeks ago is no longer looked back at', async () => {
+    const taskId = await doneTask();
+    const doneDaysAgo = (days: number) =>
+      pool.query('update tasks set updated_at = now() - make_interval(days => $2) where id = $1', [
+        taskId,
+        days
+      ]);
+    await doneDaysAgo(15);
+    expect((await collectDueSteps({ pool }, seeded.projectId)).due).toEqual([]);
+    await doneDaysAgo(13);
+    expect((await collectDueSteps({ pool }, seeded.projectId)).due).toEqual([
+      { taskId, role: 'learner' }
+    ]);
+  });
 
   test('a done task is looked back at once, and only edits that apply exactly are kept', async () => {
     const taskId = await doneTask();
