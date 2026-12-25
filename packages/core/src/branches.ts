@@ -30,6 +30,9 @@ export const repoUrl = (repo: string): string => `https://github.com/${repo}`;
 export const pullRequestUrl = (repo: string, pullRequest: number): string =>
   `${repoUrl(repo)}/pull/${pullRequest}`;
 
+/** Where GitHub shows a commit. */
+export const commitUrl = (repo: string, sha: string): string => `${repoUrl(repo)}/commit/${sha}`;
+
 /** Where the board opens a task. Task numbers are per project, so the link names the project. */
 export const taskUrl = (publicUrl: string, projectId: string, taskNumber: number): string =>
   `${withoutTrailingSlash(publicUrl)}/tasks/${taskNumber}?project=${projectId}`;

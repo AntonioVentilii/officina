@@ -46,15 +46,10 @@
     <dt>Fix rounds</dt>
     <dd>{task.fixRounds}</dd>
   {/if}
-  {#if task.headSha && task.repo}
+  {#if task.headSha && task.headUrl}
     <dt>Head commit</dt>
     <dd>
-      <a
-        class="mono link"
-        href="https://github.com/{task.repo}/commit/{task.headSha}"
-        target="_blank"
-        rel="noopener noreferrer"
-      >
+      <a class="mono link" href={task.headUrl} target="_blank" rel="noopener noreferrer">
         {shortSha(task.headSha)}
       </a>
     </dd>

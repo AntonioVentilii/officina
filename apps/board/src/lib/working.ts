@@ -1,3 +1,4 @@
+import { opensPullRequest } from '#lib/learning-status.ts';
 import type { Learning, LearningDecision } from '#lib/learning-types.ts';
 import type { Card } from '#lib/types.ts';
 
@@ -38,7 +39,7 @@ const wordsOf = (learning: Learning, decision: LearningDecision | null) => {
   const words = DECISION_WORK[decision];
   return {
     label: words.label,
-    detail: learning.target === 'agent' ? words.board : words.pullRequest
+    detail: opensPullRequest(learning) ? words.pullRequest : words.board
   };
 };
 

@@ -217,11 +217,12 @@ export interface TaskDetail extends Card {
         readonly handTo: readonly { readonly id: string; readonly name: string }[];
       })
     | null;
-  readonly repo: string | null;
   /** The task branch a person who claimed the build pushes to. */
   readonly branch: string;
   readonly pullRequestUrl: string | null;
   readonly headSha: string | null;
+  /** Where GitHub shows that commit. */
+  readonly headUrl: string | null;
   /**
    * Its pull request merged on GitHub before people verified it, in the words that say who merged
    * it and when. The API also sends `by`, `at`, `stage` and `pullRequest`, which the board does not

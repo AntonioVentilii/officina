@@ -9,3 +9,10 @@ export const LEARNING_STATUS: Readonly<
   applied: { label: 'Applied', tone: 'ok' },
   rejected: { label: 'Rejected', tone: '' }
 };
+
+/**
+ * Whether accepting a learning opens a pull request on the project: an edit to Officina's own prompts
+ * stays on the board (`editsProject` in core).
+ */
+export const opensPullRequest = ({ target }: Pick<Learning, 'target'>): boolean =>
+  target !== 'agent';

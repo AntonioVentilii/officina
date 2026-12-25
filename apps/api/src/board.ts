@@ -6,6 +6,7 @@ import {
   branchForTask,
   mergedEarlyText,
   openProposals,
+  commitUrl,
   pullRequestUrl,
   readsTask,
   type ModelTier
@@ -170,6 +171,10 @@ const conversationView = (
 const pullRequestOf = (repo: string | undefined, pullRequest: number | null): string | null =>
   repo && pullRequest ? pullRequestUrl(repo, pullRequest) : null;
 
+/** Where the head the task holds is, once it was built. */
+const headOf = (repo: string | undefined, headSha: string | null): string | null =>
+  repo && headSha ? commitUrl(repo, headSha) : null;
+
 export const taskView = async (
   pool: Pool,
   viewer: BoardViewer,
@@ -201,10 +206,10 @@ export const taskView = async (
   return {
     ...cardView(row, viewer, { approval, wait }, facts),
     blocked: row.blocked && blockedView(row, row.blocked, viewer, facts),
-    repo: context?.repo ?? null,
     branch: branchForTask(row.number),
     pullRequestUrl: shown.value(pullRequestOf(context?.repo, row.pullRequest)),
     headSha: shown.value(row.headSha),
+    headUrl: shown.value(headOf(context?.repo, row.headSha)),
     mergedEarly: mergedEarlyView(row, viewer),
     allowance: allowanceView(row, events, facts.names),
     ...conversationView(comments, shown, facts.names),

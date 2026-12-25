@@ -1,16 +1,15 @@
 <!-- A learning's edit as it would land: the file, where it goes, and the diff people approve. -->
 <script lang="ts">
+  import { opensPullRequest } from '#lib/learning-status.ts';
   import { Bot, FileText } from '@lucide/svelte';
   import { editLines } from '#lib/diff.ts';
   import type { Learning } from '#lib/types.ts';
 
   interface Props {
     learning: Learning;
-    /** Whether accepting it opens a pull request, rather than staying with Officina's prompts. */
-    opensPullRequest: boolean;
   }
 
-  let { learning, opensPullRequest }: Props = $props();
+  let { learning }: Props = $props();
 
   const TARGET_LABELS = {
     docs: 'agent docs',
@@ -24,7 +23,7 @@
 
 <div class="change">
   <div class="file">
-    {#if opensPullRequest}<FileText size={13} />{:else}<Bot size={13} />{/if}
+    {#if opensPullRequest(learning)}<FileText size={13} />{:else}<Bot size={13} />{/if}
     <span class="mono">{learning.file}</span>
     <span class="caps faint">
       {TARGET_LABELS[learning.target]} ·

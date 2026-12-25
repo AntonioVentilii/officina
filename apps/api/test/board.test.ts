@@ -1005,12 +1005,12 @@ describe.skipIf(!url)('board api', () => {
     // Its pull request is the confidential change itself: no link, number or head for Gio.
     await pool.query(`update tasks set github_pr = 12, head_sha = 'abc' where number = 6`);
     const linkless = await json<TaskAnswer>(await call(gio, `${project}/tasks/6`));
-    expect([linkless.pullRequest, linkless.pullRequestUrl, linkless.headSha]).toEqual([
-      null,
-      null,
-      null
-    ]);
-    expect((await json<TaskAnswer>(await call(tim, `${project}/tasks/6`))).pullRequest).toBe(12);
+    const { pullRequest, pullRequestUrl, headSha, headUrl } = linkless;
+    expect([pullRequest, pullRequestUrl, headSha, headUrl]).toEqual([null, null, null, null]);
+    expect(await json<TaskAnswer>(await call(tim, `${project}/tasks/6`))).toMatchObject({
+      pullRequest: 12,
+      headUrl: 'https://github.com/ViciApp/vici-app/commit/abc'
+    });
     const cli = await describeTask(pool, { number: 6, asEmail: 'gio@example.com' });
     expect(cli).toContain('Confidential: only members');
     expect(cli).not.toContain('Draft the investor update');
