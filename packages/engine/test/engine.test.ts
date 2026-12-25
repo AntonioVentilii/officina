@@ -3462,14 +3462,20 @@ describe.skipIf(!url)('engine', () => {
   const reviewOnGitHub = (
     github: ReturnType<typeof fakeGitHub>,
     taskId: string,
-    review: { reviewId: number; by: string; notes: string; overviewOnly: boolean }
+    review: {
+      reviewId: number;
+      by: string;
+      notes: string;
+      overviewOnly: boolean;
+      headSha?: string;
+    }
   ) =>
     forwardFeedback(pool, github.port, {
       taskId,
       ref: { installationId: 99, repo: 'ViciApp/vici-app' },
       pullRequest: 42,
       by: review.by,
-      headSha: 'abc',
+      headSha: review.headSha ?? 'abc',
       source: { reviewId: review.reviewId },
       review: { notes: review.notes, overviewOnly: review.overviewOnly }
     });
@@ -3697,6 +3703,78 @@ describe.skipIf(!url)('engine', () => {
       expect(await githubReviewCount(taskId)).toBe(0);
       expect(await heldGitHubReviews(pool, taskId)).toHaveLength(1);
     }
+  });
+
+  test('a review of a push not handed in yet is kept, and joins the review of that push', async () => {
+    const taskId = await createTaskInMerging(pool, seeded);
+    await linkPullRequest(pool, taskId, 42);
+    const github = fakeGitHub({ branchHead: 'next' });
+    const review = { by: 'alice', overviewOnly: false };
+    const onOldHead = { ...review, reviewId: 31, notes: 'Rename the flag.' };
+    expect(await reviewOnGitHub(github, taskId, onOldHead)).toEqual({ ok: true });
+
+    const wrongStage = { ok: false, error: 'wrong_stage' };
+    const late = { ...review, reviewId: 32, notes: 'Also this.' };
+    expect(await reviewOnGitHub(github, taskId, late)).toEqual(wrongStage);
+    const older = { ...review, reviewId: 33, notes: 'Old news.', headSha: 'older' };
+    expect(await reviewOnGitHub(github, taskId, older)).toEqual(wrongStage);
+    const next = { ...review, reviewId: 34, notes: 'This drops the last row.', headSha: 'next' };
+    expect(await reviewOnGitHub(github, taskId, next)).toEqual(wrongStage);
+    await forwardHeldReviews(pool, github.port, [taskId]);
+    // A build given back waits at ready with its push on the branch, until someone hands it in.
+    await applyOrThrow(pool, taskId, { type: 'claim' }, seeded.owner);
+    await applyOrThrow(pool, taskId, { type: 'release' }, seeded.owner);
+    await forwardHeldReviews(pool, github.port, [taskId]);
+    expect((await heldGitHubReviews(pool, taskId)).map((held) => held.reviewId)).toEqual([
+      32, 33, 34
+    ]);
+    await applyOrThrow(pool, taskId, { type: 'claim' }, seeded.owner);
+
+    await applyOrThrow(
+      pool,
+      taskId,
+      {
+        type: 'push',
+        headSha: 'next',
+        changedPaths: [COPY],
+        addedPaths: [],
+        catalogPages: {},
+        diffLines: 3
+      },
+      seeded.owner
+    );
+    await forwardHeldReviews(pool, github.port, [taskId]);
+    expect((await loadTask(pool, taskId))?.task).toMatchObject({
+      stage: 'reviewing',
+      headSha: 'next',
+      reviews: { github: 'changes' }
+    });
+    expect(await feedbackSinceLastPush(pool, taskId)).toEqual([next.notes]);
+    expect(await heldGitHubReviews(pool, taskId)).toEqual([]);
+  });
+
+  test('a review that comes while the builder works on another is sent on if the build stays as it was', async () => {
+    const taskId = await createTaskInMerging(pool, seeded);
+    await linkPullRequest(pool, taskId, 42);
+    const github = fakeGitHub({ branchHead: 'abc' });
+    const bot = { reviewId: 41, by: 'copilot', notes: 'Is it safe?', overviewOnly: true };
+    expect(await reviewOnGitHub(github, taskId, bot)).toEqual({ ok: true });
+    const wrongStage = { ok: false, error: 'wrong_stage' };
+    const person = { by: 'alice', overviewOnly: false };
+    const first = { ...person, reviewId: 42, notes: 'This drops the last row.' };
+    const second = { ...person, reviewId: 43, notes: 'And the title.' };
+    expect(await reviewOnGitHub(github, taskId, first)).toEqual(wrongStage);
+    expect(await reviewOnGitHub(github, taskId, second)).toEqual(wrongStage);
+
+    const builder = { kind: 'agent', role: 'builder', version: 1 } as const;
+    await applyOrThrow(pool, taskId, { type: 'unchanged', note: 'It is.' }, builder);
+    await forwardHeldReviews(pool, github.port, [taskId]);
+    expect((await loadTask(pool, taskId))?.task).toMatchObject({
+      stage: 'reviewing',
+      headSha: 'abc',
+      reviews: { github: 'changes' }
+    });
+    expect(await heldGitHubReviews(pool, taskId)).toEqual([]);
   });
 
   test('a review while the task is not held records no hold', async () => {

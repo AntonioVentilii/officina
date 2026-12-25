@@ -15,7 +15,7 @@ export const GITHUB_SENTENCES: Sentences = {
   pull_request_linked: (p) => `linked pull request #${p.pullRequest}`,
   pull_request_closed: (p) => `found pull request #${p.pullRequest} closed without a merge`,
   github_review_held: (p) =>
-    `kept @${p.by}'s review from GitHub for the builder until the task is no longer on hold`,
+    `kept @${p.by}'s review from GitHub, to send it on once the task can take it`,
   github_review_handled: (p) =>
     // A review sent on already has its `review_recorded` line.
     p.outcome === 'forwarded'

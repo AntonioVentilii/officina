@@ -3,8 +3,9 @@ import type { Pool, PoolClient } from 'pg';
 import { appendTaskEvent } from './task-history';
 
 /**
- * A review on GitHub that counts, refused because its task was blocked or paused, kept to be sent
- * on once the hold clears. `headSha` is the head it is about in the task's terms (`reviewedHead`).
+ * A review on GitHub that counts, refused because its task was blocked or paused or its push was not
+ * handed in yet, kept to be sent on once the task can take it. `headSha` is the head it is about in
+ * the task's terms (`reviewedHead`).
  */
 interface HeldReview {
   readonly reviewId: number;
@@ -16,9 +17,9 @@ interface HeldReview {
 }
 
 /**
- * The reviews kept while the task was held and not dealt with yet (`markHeldReviewHandled`),
- * oldest first. Not limited to the current build round: the lifecycle's head check judges whether
- * a review still applies.
+ * The reviews kept (`holdGitHubReview`) and not dealt with yet (`markHeldReviewHandled`), oldest
+ * first. Not limited to the current build round: the lifecycle's head check judges whether a review
+ * still applies.
  */
 export const heldGitHubReviews = async (pool: Pool, taskId: string): Promise<HeldReview[]> =>
   (
@@ -34,10 +35,10 @@ export const heldGitHubReviews = async (pool: Pool, taskId: string): Promise<Hel
   ).rows.map((row) => row.payload);
 
 /**
- * Keeps a review refused while its task was held (`github_review_held`). It takes the client of
- * the transaction that refused it, which holds the task's row lock: an answer or a resume cannot
- * clear the hold in between, so the scheduler never finds the task free with the review not yet
- * kept. A review is kept once per task, whatever came of it since.
+ * Keeps a review refused while its task was held, or not handed in yet (`github_review_held`). It
+ * takes the client of the transaction that refused it, which holds the task's row lock: an answer
+ * or a resume cannot clear the hold in between, so the scheduler never finds the task free with the
+ * review not yet kept. A review is kept once per task, whatever came of it since.
  */
 export const holdGitHubReview = async (
   client: PoolClient,
