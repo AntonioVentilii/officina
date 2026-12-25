@@ -178,15 +178,17 @@ describe('a trial build', () => {
       'the session was not measured (overloaded): run trial-measure --session sesn_1'
     ]);
 
-    const agents = createFakePort(() => [
-      () => {
-        throw new Error('the stream broke');
+    const agents = createFakePort(() => []);
+    const broken = await run({
+      ...agents,
+      send: async (sessionId, events) => {
+        if (events.some((event) => event.type === 'user.message')) throw new Error('refused');
+        await agents.send(sessionId, events);
       }
-    ]);
-    const broken = await run(agents);
+    });
     expect(broken.outcome).toEqual({
       kind: 'failed',
-      reason: 'the session could not be followed: the stream broke'
+      reason: 'the session could not be followed: refused'
     });
     expect(broken.problems).toEqual([unread]);
     expect(agents.log).toContain('send sesn_1 user.interrupt');
