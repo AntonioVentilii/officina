@@ -291,7 +291,7 @@ export interface Task {
   readonly guards: readonly Guard[];
   /** More lines than its lane allows, granted for this task alone; `null` when none was. */
   readonly diffAllowance: DiffAllowance | null;
-  /** Set once, when its pull request merged on GitHub before the task reached `merging`. */
+  /** Set once, when its pull request merged on GitHub without the people's check (`MergedEarly`). */
   readonly mergedEarly: MergedEarly | null;
   /**
    * Its current spec version proposes a split into sub-tasks instead of one spec: it is never
@@ -403,7 +403,7 @@ export type Command =
       readonly by: string | null;
       readonly at: string | null;
     }
-  /** A person closes as done a task whose pull request merged before it reached `merging`. */
+  /** A person closes as done a task whose pull request merged without the people's check. */
   | { readonly type: 'close_merged'; readonly reason: string }
   /** A check or a commit status failed on `headSha`, the task's head in its own terms. */
   | { readonly type: 'ci_failed'; readonly headSha: string; readonly details: string }

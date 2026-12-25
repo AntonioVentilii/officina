@@ -650,6 +650,17 @@ describe.skipIf(!url)('board api', () => {
     expect(task.mergedEarly).toMatchObject({ by: 'octo-owner', stage: 'verifying' });
   });
 
+  test('a result merged at a later commit than the verified one says so where its check is', async () => {
+    const owner = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
+    const taskId = await createTaskInMerging(pool, seeded);
+    const merge = { pullRequest: 42, headSha: 'later', by: 'octo-owner', at: null };
+    await applyOrThrow(pool, taskId, { type: 'merged', ...merge }, ENGINE);
+
+    const task = await json(await call(owner, `/api/projects/${seeded.projectId}/tasks/1`));
+    expect(task.people.gates[1].skipped).toContain('at a later commit than the verified one');
+    expect(task.mergedEarly.text).toContain('at a commit nobody had verified');
+  });
+
   test('the approval plan shows whom the chooser asked, and waits on them while approval is pending', async () => {
     const owner = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
     const join = (email: string, name: string, role: 'contributor' | 'watcher') =>

@@ -49,6 +49,7 @@ import {
   type Gate,
   type Eligibility,
   type Member,
+  type MergedEarly,
   type ModelTier,
   type Policy,
   type ProjectConfig,
@@ -890,14 +891,16 @@ const GATE_PEOPLE = [
 /** What a result's gate says when the lifecycle let it skip people's check (`canAutoVerify`). */
 const AUTO_VERIFIED_GATE = "skipped: a low-risk change the agents and GitHub's checks reviewed";
 
-/** What a result's gate says when its pull request merged on GitHub before anyone checked it. */
-const MERGED_EARLY_GATE =
-  'skipped: the pull request was merged on GitHub before anyone verified it';
+/** What a result's gate says when its pull request merged on GitHub without it, by when it did. */
+const mergedEarlyGate = ({ stage }: MergedEarly): string =>
+  stage === 'merging'
+    ? 'skipped: the pull request was merged on GitHub at a later commit than the verified one'
+    : 'skipped: the pull request was merged on GitHub before anyone verified it';
 
 /** Why a gate was skipped, or `null`: only the result's check can be, and only these two ways. */
 const skippedGate = (row: BoardTaskRow, gate: Gate): string | null => {
   if (gate !== 'verifying') return null;
-  if (row.mergedEarly) return MERGED_EARLY_GATE;
+  if (row.mergedEarly) return mergedEarlyGate(row.mergedEarly);
   return row.autoVerified ? AUTO_VERIFIED_GATE : null;
 };
 
