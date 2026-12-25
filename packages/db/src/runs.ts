@@ -217,12 +217,12 @@ export const finishRun = async (
 
 /** Everything the engine needs about a task and its project to prepare an agent run. */
 export const loadTaskContext = async (
-  pool: Pool,
+  db: Pool | PoolClient,
   taskId: string
 ): Promise<StoredTaskContext | null> => {
-  const stored = await loadTask(pool, taskId);
+  const stored = await loadTask(db, taskId);
   if (!stored) return null;
-  const { rows } = await pool.query<{
+  const { rows } = await db.query<{
     number: number;
     title: string;
     project_id: string;
