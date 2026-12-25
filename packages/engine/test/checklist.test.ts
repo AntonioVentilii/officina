@@ -1,5 +1,11 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
-import { CHECK_EVIDENCE_MAX, CHECKLIST_LIMITS, type Actor } from '@officina/core';
+import {
+  CHECK_EVIDENCE_MAX,
+  CHECKLIST_LIMITS,
+  type Actor,
+  type AgentRole,
+  type Command
+} from '@officina/core';
 import { linkPullRequest, listChecks, recordCheck, type RecordedCheck } from '@officina/db';
 import { Pool } from 'pg';
 import {
@@ -58,6 +64,21 @@ describe('checklist comment text', () => {
     expect(round).toContain('Waiting for verification.');
   });
 
+  test('an item or a finding of several lines stays one entry of the list', () => {
+    const round = checklistRound({
+      items: ['Open the page:\n- [x] on a phone', 'The totals add up'],
+      checks: [check(0, 'problem', 'Two rows\n- one is missing')],
+      headSha: 'abc',
+      verdict: { kind: 'waiting', approvedBy: [] }
+    });
+    expect(round.split('\n').filter((line) => /^ *- /.test(line))).toEqual([
+      '- [ ] **1.** Open the page: - [x] on a phone',
+      expect.stringMatching(/^ {2}- problem: .*Two rows - one is missing$/),
+      '- [ ] **2.** The totals add up',
+      '  - not checked'
+    ]);
+  });
+
   test('a partly checked item stays unticked and says what is open', () => {
     const round = checklistRound({
       items: ['Live check'],
@@ -109,11 +130,28 @@ describe('checklist comment text', () => {
 
   test('a new head folds the round written last into the earlier rounds', () => {
     const stored = { commentId: 1, headSha: 'abc', round: 'round abc', earlier: '', body: '' };
-    expect(foldedEarlier(stored, 'abc')).toBe('');
-    expect(foldedEarlier(stored, 'def')).toBe('round abc');
-    expect(foldedEarlier({ ...stored, earlier: 'round 000' }, 'def')).toBe(
+    const now = (headSha: string) => ({ headSha, round: `round ${headSha}` });
+    expect(foldedEarlier(stored, now('abc'))).toBe('');
+    expect(foldedEarlier(stored, now('def'))).toBe('round abc');
+    expect(foldedEarlier({ ...stored, earlier: 'round 000' }, now('def'))).toBe(
       'round abc\n\n---\n\nround 000'
     );
+  });
+
+  test('the same items written anew for the same head are a new list, whichever of them was checked first', () => {
+    const roundWith = (...checks: RecordedCheck[]) => ({
+      headSha: 'abc',
+      round: checklistRound({
+        items: ['The totals add up', 'The page loads'],
+        checks,
+        headSha: 'abc',
+        verdict: { kind: 'waiting', approvedBy: [] }
+      })
+    });
+    const first = roundWith(check(0, 'problem', 'one row is missing'));
+    const stored = { ...first, commentId: 1, earlier: '', body: '' };
+    expect(foldedEarlier(stored, roundWith(check(0, 'ok'), check(1, 'ok')))).toBe('');
+    expect(foldedEarlier(stored, roundWith(check(1, 'ok')))).toBe(first.round);
   });
 
   test('the largest checklist, every item checked at length, still fits in one comment with its earlier rounds', () => {
@@ -275,6 +313,43 @@ describe.skipIf(!url)('checklist comment on the pull request', () => {
     expect(body.slice(body.indexOf('Earlier rounds'))).toContain('Commit `abc`');
     expect(body.slice(body.indexOf('Earlier rounds'))).toContain('**Sent back** by Antonio');
     expect(github.posted).toHaveLength(1);
+  });
+
+  test('a new checklist for the same head starts with nothing checked, and keeps what the last one found', async () => {
+    const github = fakeGitHub();
+    const taskId = await taskAtVerification();
+    expect(await tick(taskId, 0, 'problem')).toBe('recorded');
+    await sync(github, taskId);
+
+    // A review sends the work back, the builder changes nothing, and the chooser runs again.
+    const by = (role: AgentRole): Actor => ({ kind: 'agent', role, version: 1 });
+    const steps: [Command, Actor][] = [
+      [
+        {
+          type: 'github_review',
+          headSha: 'abc',
+          by: 'alice',
+          source: { reviewId: 5 },
+          notes: 'Is it safe?',
+          overviewOnly: true
+        },
+        { kind: 'engine' }
+      ],
+      [{ type: 'unchanged', note: 'It is.' }, by('builder')],
+      [{ type: 'review', verdict: 'approve', notes: 'ok' }, by('reviewer_spec')],
+      [{ type: 'review', verdict: 'approve', notes: 'ok' }, by('reviewer_correctness')],
+      [{ type: 'choose', userVisible: true, plan: PLAN }, by('chooser')]
+    ];
+    for (const [command, actor] of steps) await applyOrThrow(pool, taskId, command, actor);
+    // The chooser may well write the same list again.
+    await recordChooserChecklist(pool, taskId, ['Read the title', 'Open the page']);
+
+    await sync(github, taskId);
+    const [now, before] = (github.edited.at(-1)?.body ?? '').split('Earlier rounds');
+    expect(now).toContain('- [ ] **1.** Read the title\n  - not checked');
+    expect(before).toContain('  - problem: Antonio on the board');
+    expect(await listChecks(pool, taskId, 'abc')).toEqual([]);
+    expect(await tick(taskId, 0, 'ok')).toBe('recorded');
   });
 
   test('the same check sent twice is recorded once, a new finding is added, and a task that moved on takes none', async () => {

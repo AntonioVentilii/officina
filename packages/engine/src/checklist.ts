@@ -64,6 +64,9 @@ const day = (at: Date) => at.toISOString().slice(0, 10);
 const names = (list: readonly string[]) =>
   list.length <= 1 ? (list[0] ?? '') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`;
 
+/** A line break inside a list item would end it, and start whatever the next line looks like. */
+const onOneLine = (text: string) => text.replace(/\s*\n\s*/g, ' ').trim();
+
 const oneLine = (text: string, max: number) => {
   const flat = text.replace(/\s+/g, ' ').trim();
   return flat.length > max ? `${flat.slice(0, max)}...` : flat;
@@ -95,7 +98,7 @@ export interface RoundInput {
 const checkLine = (check: RecordedCheck | null) => {
   if (!check) return '  - not checked';
   const who = `${check.name} ${CHECK_CHANNEL_LABELS[check.channel]}`;
-  const evidence = check.evidence ? `. ${check.evidence}` : '';
+  const evidence = check.evidence ? `. ${onOneLine(check.evidence)}` : '';
   return `  - ${CHECK_OUTCOME_LABELS[check.outcome]}: ${who}, ${day(check.at)}${evidence}`;
 };
 
@@ -116,7 +119,7 @@ export const checklistRound = (input: RoundInput): string => {
     `Commit \`${input.headSha.slice(0, 7)}\`: ${tally}.`,
     '',
     ...input.items.flatMap((item, index) => [
-      `- [${latest[index]?.outcome === 'ok' ? 'x' : ' '}] **${index + 1}.** ${item}`,
+      `- [${latest[index]?.outcome === 'ok' ? 'x' : ' '}] **${index + 1}.** ${onOneLine(item)}`,
       checkLine(latest[index] ?? null)
     ]),
     '',
@@ -157,10 +160,44 @@ export const checklistComment = (input: {
   return fold(rounds.join(ROUND_SEPARATOR));
 };
 
-/** The earlier rounds after the head moved: the round last written goes on top of them. */
-export const foldedEarlier = (stored: ChecklistCommentRow | null, headSha: string): string => {
+/** The items of a written round, each with whether somebody checked it. */
+const itemsIn = (round: string) =>
+  round
+    .split('\n')
+    .flatMap((line, index, lines) =>
+      /^- \[[ x]\] /.test(line)
+        ? [{ item: line.slice('- [ ] '.length), checked: lines[index + 1] !== checkLine(null) }]
+        : []
+    );
+
+/**
+ * Whether two rounds are of one checklist, the second written later: the same head and items, none
+ * of them open again, since checks are only added. The chooser writes its list anew when a head
+ * comes back to its check, and may write the same one.
+ */
+const sameList = (
+  stored: Pick<ChecklistCommentRow, 'headSha' | 'round'>,
+  now: { readonly headSha: string; readonly round: string }
+): boolean => {
+  const before = itemsIn(stored.round);
+  const after = itemsIn(now.round);
+  return (
+    stored.headSha === now.headSha &&
+    before.length === after.length &&
+    before.every(({ item, checked }, index) => {
+      const same = after[index];
+      return same?.item === item && (same.checked || !checked);
+    })
+  );
+};
+
+/** The earlier rounds once a new checklist began: the round last written goes on top of them. */
+export const foldedEarlier = (
+  stored: ChecklistCommentRow | null,
+  now: { readonly headSha: string; readonly round: string }
+): string => {
   if (!stored) return '';
-  if (stored.headSha === headSha || !stored.round) return stored.earlier;
+  if (!stored.round || sameList(stored, now)) return stored.earlier;
   return stored.earlier ? `${stored.round}${ROUND_SEPARATOR}${stored.earlier}` : stored.round;
 };
 
@@ -222,7 +259,7 @@ const checklistWanted = async (
     headSha,
     verdict: verdictOf({ stage: context.task.stage, decisions, autoVerified })
   });
-  const earlier = foldedEarlier(stored, headSha);
+  const earlier = foldedEarlier(stored, { headSha, round });
   const body = checklistComment({
     link: taskLink(publicUrl, context.projectId, context.number),
     round,
