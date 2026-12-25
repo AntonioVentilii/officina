@@ -8,7 +8,8 @@ const page = (cards: string) => {
   document.body.innerHTML = `
     <h1 id="${BOARD_HEADING_ID}" tabindex="-1">Board</h1>
     <div id="columns">${cards}</div>
-    <div id="drawer"><button id="close">Close</button><textarea id="comment"></textarea></div>
+    <div id="drawer"><button id="close">Close</button><textarea id="comment"></textarea>
+      <input id="title" /><select id="member"></select></div>
     <dialog id="guide" open><button id="next">Next</button></dialog>`;
   return document;
 };
@@ -26,13 +27,15 @@ describe('focusAfterDrawer', () => {
 });
 
 describe('closesDrawer', () => {
-  test('Escape closes the drawer, except in a comment or in a native dialog open above it', () => {
+  test('Escape closes the drawer, except in a field or in a native dialog open above it', () => {
     const document = page('');
     const at = (id: string) => document.getElementById(id);
     expect(closesDrawer('Escape', at('close'))).toBe(true);
     expect(closesDrawer('Escape', document.body)).toBe(true);
     expect(closesDrawer('Escape', null)).toBe(true);
     expect(closesDrawer('Escape', at('comment'))).toBe(false);
+    expect(closesDrawer('Escape', at('title'))).toBe(false);
+    expect(closesDrawer('Escape', at('member'))).toBe(false);
     expect(closesDrawer('Escape', at('next'))).toBe(false);
     expect(closesDrawer('Escape', at('guide'))).toBe(false);
     expect(closesDrawer('Enter', at('close'))).toBe(false);

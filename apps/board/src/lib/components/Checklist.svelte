@@ -18,13 +18,22 @@
   const latest = $derived(latestChecks(view));
   const ok = $derived(latest.filter((check) => check?.outcome === 'ok').length);
 
-  let open = $state<number | null>(null);
+  let asked = $state<{ headSha: string | null; index: number; item: string | undefined } | null>(
+    null
+  );
+  // The item whose form is open. A new build brings a list of its own, the same build may get a new
+  // one, and whoever may no longer check has nothing to record.
+  const open = $derived(
+    view.canCheck && asked?.headSha === view.headSha && asked.item === view.checklist[asked.index]
+      ? asked.index
+      : null
+  );
   let outcome = $state('ok');
   let evidence = $state('');
   let busy = $state(false);
 
   const start = (index: number) => {
-    open = open === index ? null : index;
+    asked = open === index ? null : { headSha: view.headSha, index, item: view.checklist[index] };
     outcome = latest[index]?.outcome ?? 'ok';
     evidence = '';
   };
@@ -34,7 +43,8 @@
     busy = true;
     try {
       await post(path, { item: index + 1, outcome, evidence: evidence.trim() });
-      open = null;
+      // Another item's form may have been opened meanwhile, with something typed in it.
+      if (open === index) asked = null;
       onchanged();
     } catch (error) {
       toasts.show('error', (error as Error).message);
@@ -45,7 +55,10 @@
 
   const locales = $derived([...new Set(beforeAfter.map((row) => row.locale))]);
   let locale = $state<string | null>(null);
-  const shownLocale = $derived(locale ?? locales[0] ?? null);
+  // The language picked stays only while the checklist of the latest build still has it.
+  const shownLocale = $derived(
+    locale !== null && locales.includes(locale) ? locale : (locales[0] ?? null)
+  );
   const rows = $derived(beforeAfter.filter((row) => row.locale === shownLocale));
 </script>
 
@@ -92,7 +105,7 @@
               placeholder="How you checked it, and what is still open"
             />
             <div class="buttons">
-              <button type="button" class="btn ghost" onclick={() => (open = null)}>Back</button>
+              <button type="button" class="btn ghost" onclick={() => (asked = null)}>Back</button>
               <button class="btn primary" disabled={busy || !evidence.trim()}>Record</button>
             </div>
           </form>

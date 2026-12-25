@@ -11,9 +11,9 @@ export const focusAfterDrawer = (document: Document, number: number): HTMLElemen
   document.getElementById(BOARD_HEADING_ID);
 
 /**
- * Whether a key pressed while the drawer is open closes it. Escape in a comment being typed is left
- * to the comment, and Escape in a native dialog open above the drawer (the welcome guide) belongs
- * to that dialog, which closes on its own.
+ * Whether a key pressed while the drawer is open closes it. Escape in a field is left to the
+ * field, so what is typed there stays, and Escape in a native dialog open above the drawer (the
+ * welcome guide) belongs to that dialog, which closes on its own.
  */
 export const closesDrawer = (key: string, target: Element | null): boolean =>
-  key === 'Escape' && !target?.closest('textarea, dialog[open]');
+  key === 'Escape' && !target?.closest('input, textarea, select, dialog[open]');

@@ -12,6 +12,9 @@
   let { title, onclose, children, footer }: Props = $props();
 
   let dialog: HTMLDialogElement | undefined = $state();
+  // Text selected from a field and let go over the backdrop is a click there too, so a click
+  // closes the dialog only when it began on the backdrop.
+  let pressedOn: EventTarget | null = null;
 
   $effect(() => {
     dialog?.showModal();
@@ -21,7 +24,8 @@
 <dialog
   bind:this={dialog}
   {onclose}
-  onclick={(event) => event.target === dialog && dialog?.close()}
+  onpointerdown={(event) => (pressedOn = event.target)}
+  onclick={(event) => event.target === dialog && pressedOn === dialog && dialog?.close()}
   aria-label={title}
 >
   <div class="box">
