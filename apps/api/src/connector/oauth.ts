@@ -119,8 +119,7 @@ export const registerClient = async (pool: Pool, body: unknown) => {
       'invalid_client_metadata',
       'only public clients (token_endpoint_auth_method none) are supported'
     );
-  const bad = input.redirect_uris.find((uri) => !allowedRedirect(uri));
-  if (bad)
+  if (!input.redirect_uris.every(allowedRedirect))
     throw new OAuthError(
       'invalid_redirect_uri',
       'redirect URIs must be https, or http on localhost, without a fragment'
