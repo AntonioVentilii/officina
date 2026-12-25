@@ -1,4 +1,4 @@
-import { findOption, optionAnswer, type Command, type ModelTier } from '@officina/core';
+import { findOption, isGate, optionAnswer, type Command, type ModelTier } from '@officina/core';
 import {
   addComment,
   applyCommandIn,
@@ -178,9 +178,7 @@ export const actOnTaskAs = async (
     });
   });
   if (!result.ok) throw new TaskCommandError(ERROR_TEXT[result.error]);
-  const recorded = result.events.find((event) => event.type === 'approval_recorded');
-  return {
-    stage: result.task.stage,
-    ...(recorded && recorded.type === 'approval_recorded' ? { satisfied: recorded.satisfied } : {})
-  };
+  const { stage } = result.task;
+  // An approval that satisfies its gate moves the task past it, one given twice included.
+  return { stage, ...(action.type === 'approve' ? { satisfied: !isGate(stage) } : {}) };
 };

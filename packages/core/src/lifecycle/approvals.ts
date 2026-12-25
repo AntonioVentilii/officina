@@ -16,7 +16,7 @@ import type { DomainEvent } from './events';
 import { backToBuilding } from './fix-rounds';
 import { canRequestChanges, effectivePolicy, gatePlanned, gateSubject } from './gates';
 import { withWordsOf } from './owner-hold';
-import { sameProposal } from './proposals';
+import { hasApproved, sameProposal } from './proposals';
 import type { Task } from './task';
 
 /**
@@ -65,7 +65,9 @@ export const approve: Handler<'approve'> = (task, _command, actor, context) => {
     pending: result.pending,
     waived: result.waived
   };
-  if (!result.satisfied) return ok(task, [recorded]);
+  // Approved again while others are still missing, there is nothing new to record.
+  if (!result.satisfied)
+    return ok(task, hasApproved(context.approvals, approval) ? [] : [recorded]);
   const [moved, stageEvent] = moveTo(task, gate === 'spec_review' ? 'ready' : 'merging');
   // An approved split opens its sub-tasks (the store does, with the event); the task is then
   // built through them and never itself.
@@ -84,10 +86,12 @@ export const proposeApproval: Handler<'propose_approval'> = (task, _command, act
   // Proposed again, or already approved by the member, there is nothing to wait for: nothing new
   // to record.
   const open = (context.proposals ?? []).some((other) => sameProposal(other, proposal));
-  const approved = context.approvals.some(
-    (approval) => approval.memberId === proposal.memberId && approval.subject === proposal.subject
+  return ok(
+    task,
+    open || hasApproved(context.approvals, proposal)
+      ? []
+      : [{ type: 'approval_proposed', ...proposal }]
   );
-  return ok(task, open || approved ? [] : [{ type: 'approval_proposed', ...proposal }]);
 };
 
 export const discardProposal: Handler<'discard_proposal'> = (task, _command, actor, context) => {

@@ -10,6 +10,7 @@ import {
   moveTo,
   ok,
   type DecideContext,
+  type Decision,
   type DecisionError,
   type Handler
 } from './decision';
@@ -52,6 +53,22 @@ export const dispatch: Handler<'dispatch'> = (task, command, actor, context) => 
   return ok(moved, [stageEvent, { type: 'assigned', assignee: command.assignee }]);
 };
 
+/** A build under way, claimed by a member. */
+const takenOver = (
+  task: Task,
+  assignee: Assignee,
+  actor: Actor,
+  context: DecideContext
+): Decision => {
+  // Claimed again by whoever already builds it, there is nothing new to record.
+  if (task.assignee && isAssignee(task.assignee, actor)) return ok(task, []);
+  // Taking a build over from the agent is anyone's who may build; from another person, only
+  // someone who may steer the work.
+  if (task.assignee?.kind === 'member' && !memberCan(actor, context, 'steer'))
+    return fail('not_allowed');
+  return ok({ ...task, assignee }, [{ type: 'assigned', assignee }]);
+};
+
 export const claim: Handler<'claim'> = (task, _command, actor, context) => {
   const builder = memberFor(actor, context);
   if (actor.kind !== 'member' || !builder || !buildsTask(builder, task)) return fail('not_allowed');
@@ -62,14 +79,9 @@ export const claim: Handler<'claim'> = (task, _command, actor, context) => {
     const [moved, stageEvent] = moveTo(task, 'building', { assignee });
     return ok(moved, [stageEvent, { type: 'assigned', assignee }]);
   }
-  // Taking a build over from the agent is anyone's who may build; from another person, only
-  // someone who may steer the work.
-  if (task.stage === 'building') {
-    if (task.assignee?.kind === 'member' && !memberCan(actor, context, 'steer'))
-      return fail('not_allowed');
-    return ok({ ...task, assignee }, [{ type: 'assigned', assignee }]);
-  }
-  return fail('wrong_stage');
+  return task.stage === 'building'
+    ? takenOver(task, assignee, actor, context)
+    : fail('wrong_stage');
 };
 
 export const release: Handler<'release'> = (task, _command, actor, context) => {

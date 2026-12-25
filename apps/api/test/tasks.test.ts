@@ -199,7 +199,8 @@ describe.skipIf(!url)('task commands', () => {
     expect(asWatcher).not.toContain('$1.20');
   });
 
-  test('approving a spec moves it to ready', async () => {
+  /** Opens task 1 on the copy path and takes it to `spec_review`, planned by the chooser. */
+  const taskInSpecReview = async (): Promise<string> => {
     await createRequest(pool, request);
     await actOnTask(pool, { number: 1, action: { type: 'accept' } });
     const taskId = (await findTaskIdByNumber(pool, seeded.projectId, 1))!;
@@ -219,10 +220,43 @@ describe.skipIf(!url)('task commands', () => {
       { type: 'plan_approval', userVisible: true, plan: PLAN },
       { kind: 'agent', role: 'chooser', version: 1 }
     );
+    return taskId;
+  };
+
+  test('approving a spec moves it to ready', async () => {
+    await taskInSpecReview();
     expect(await actOnTask(pool, { number: 1, action: { type: 'approve' } })).toEqual({
       stage: 'ready',
       satisfied: true
     });
+  });
+
+  test('approving twice while someone else is missing records one approval and says so again', async () => {
+    await invite(pool, {
+      publicUrl: 'x',
+      email: 'gio@example.com',
+      name: 'Gio',
+      role: 'contributor',
+      domains: ['product']
+    });
+    const taskId = await taskInSpecReview();
+    const approve = () => actOnTask(pool, { number: 1, action: { type: 'approve' } });
+    expect(await approve()).toEqual({ stage: 'spec_review', satisfied: false });
+    expect(await approve()).toEqual({ stage: 'spec_review', satisfied: false });
+    const approvals = await pool.query('select 1 from approvals where task_id = $1', [taskId]);
+    expect(approvals.rowCount).toBe(1);
+    const events = await pool.query(
+      "select 1 from task_events where task_id = $1 and type = 'approval_recorded'",
+      [taskId]
+    );
+    expect(events.rowCount).toBe(1);
+    // Nobody is missing any more: the same approval now passes the gate, and is still one.
+    await pool.query(
+      "delete from project_roles where member_id = (select id from members where email = 'gio@example.com')"
+    );
+    expect(await approve()).toEqual({ stage: 'ready', satisfied: true });
+    const kept = await pool.query('select 1 from approvals where task_id = $1', [taskId]);
+    expect(kept.rowCount).toBe(1);
   });
 
   test('a maintainer links tasks once, and a contributor may not link them', async () => {

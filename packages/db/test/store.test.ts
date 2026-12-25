@@ -197,6 +197,38 @@ describe.skipIf(!url)('task store', () => {
     ]);
   });
 
+  test('an approval given again is one, unless the member asked for changes in between', async () => {
+    const { task } = await createTask(pool, { projectId, title: 'Copy', requesterId: antonioId });
+    await apply(task.id, { type: 'submit_request' }, antonio);
+    await apply(task.id, { type: 'accept' }, antonio);
+    const spec = { type: 'post_spec', predictedPaths: copyPaths, userVisible: false } as const;
+    await apply(task.id, spec, agent('spec'));
+    await apply(
+      task.id,
+      { type: 'plan_approval', userVisible: false, plan: PLAN },
+      agent('chooser')
+    );
+    const decided = async (decision: 'approve' | 'changes') =>
+      pool.query(
+        `insert into approvals (task_id, member_id, gate, subject, decision)
+         values ($1, $2, 'spec_review', 'spec:1', $3)`,
+        [task.id, antonioId, decision]
+      );
+    const approvals = async () =>
+      (
+        await pool.query("select 1 from approvals where task_id = $1 and decision = 'approve'", [
+          task.id
+        ])
+      ).rowCount;
+    await decided('approve');
+    await decided('changes');
+    await apply(task.id, { type: 'approve' }, antonio);
+    expect(await approvals()).toBe(2);
+    await pool.query("update tasks set stage = 'spec_review' where id = $1", [task.id]);
+    await apply(task.id, { type: 'approve' }, antonio);
+    expect(await approvals()).toBe(2);
+  });
+
   test('task numbers are sequential per project', async () => {
     await createTask(pool, { projectId, title: 'One', requesterId: antonioId });
     await createTask(pool, { projectId, title: 'Two', requesterId: antonioId });

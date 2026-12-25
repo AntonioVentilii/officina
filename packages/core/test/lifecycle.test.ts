@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import {
   canAutoVerify,
   canSubmitRequest,
+  decide,
   effectivePolicy,
   evaluatePolicy,
   humanBuildReason,
@@ -1952,6 +1953,30 @@ describe('the requester is not assumed to approve their own task', () => {
     expect(task.stage).toBe('ready');
   });
 
+  test('approving again while someone else is still missing records nothing new', () => {
+    const driver = createDriver([owner, marco], loadConfig(SEPARATE));
+    const task = driver.step(plannedSpec(driver), { type: 'approve' }, asMember(marco));
+    expect(driver.attempt(task, { type: 'approve' }, asMember(marco))).toEqual({
+      ok: true,
+      task,
+      events: []
+    });
+    expect(driver.step(task, { type: 'approve' }, asMember(owner)).stage).toBe('ready');
+  });
+
+  test('approving again counts once nobody else is missing any more', () => {
+    const config = loadConfig(SEPARATE);
+    const waiting = createDriver([owner, marco], config);
+    const task = waiting.step(plannedSpec(waiting), { type: 'approve' }, asMember(marco));
+    const left = decide(task, { type: 'approve' }, asMember(marco), {
+      config,
+      members: [marco],
+      approvals: [{ memberId: marco.id, subject: 'spec:1' }],
+      onboardingOpen: false
+    });
+    expect(left).toMatchObject({ ok: true, task: { stage: 'ready' } });
+  });
+
   test('with self_approval off, someone else must meet the maintainer floor', () => {
     const driver = createDriver([owner, marco], loadConfig(SEPARATE));
     let task = driver.step(plannedSpec(driver), { type: 'approve' }, asMember(marco));
@@ -2027,6 +2052,12 @@ describe('work agents cannot or should not do goes to a person', () => {
     expect(task).toMatchObject({
       stage: 'building',
       assignee: { kind: 'member', memberId: 'dev' }
+    });
+    // Claimed again by whoever builds it, it is still theirs and nothing new is recorded.
+    expect(driver.attempt(task, { type: 'claim' }, asMember(dev))).toEqual({
+      ok: true,
+      task,
+      events: []
     });
     expect(driver.attempt(task, { type: 'claim' }, asMember(other))).toEqual({
       ok: false,
