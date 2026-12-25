@@ -11,6 +11,7 @@ import {
   loadTask,
   markDeliveryHandled,
   purgeOldDeliveries,
+  recordHeadCarried,
   releaseDelivery,
   setProjectRole,
   unansweredGitHubReviews,
@@ -283,6 +284,23 @@ describe.skipIf(!url)('api', () => {
     const stored = await loadTask(pool, taskId);
     expect(stored?.task).toMatchObject({ stage: 'building', fixRounds: 1 });
     expect(calls).toEqual(['cancelAutoMerge']);
+  });
+
+  test('a failed check of a commit that an update of the branch replaced counts for nothing', async () => {
+    const taskId = await createTaskInMerging(pool, seeded);
+    const carried = { taskId, stage: 'merging', taskHead: 'abc', from: 'abc', headSha: 'upd1' };
+    expect(await recordHeadCarried(pool, carried)).toBe(true);
+    const failed = async (sha: string) =>
+      (
+        await deliver(app, {
+          event: 'status',
+          delivery: `s-${sha}`,
+          payload: { sha, state: 'failure', context: 'vercel', repository }
+        })
+      ).json();
+    expect(await failed('abc')).toEqual({ status: 'applied', outcomes: [] });
+    expect((await loadTask(pool, taskId))?.task).toMatchObject({ stage: 'merging' });
+    expect(await failed('upd1')).toEqual({ status: 'applied', outcomes: [{ taskId, ok: true }] });
   });
 
   test("a failed commit status on Officina's own status commit counts for the task's head", async () => {
