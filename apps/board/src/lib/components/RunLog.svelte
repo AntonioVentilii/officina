@@ -86,7 +86,7 @@
 
 <div class="log" bind:this={scroller} onscroll={onScroll}>
   {#if !loaded}
-    <div class="skeleton"></div>
+    <div class="skeleton" role="img" aria-label="Loading"></div>
     <div class="skeleton short"></div>
   {:else if blocks.length === 0}
     <p class="faint empty">

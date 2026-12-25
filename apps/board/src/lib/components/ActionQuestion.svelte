@@ -84,7 +84,7 @@
         bind:value={actions.written.close_merged}
         rows="3"
         placeholder="Why is it done without verification? It is kept in the task's history."
-      ></textarea>
+        aria-label="Why it is done without verification"></textarea>
       <div class="buttons">
         <button class="btn primary" disabled={actions.busy || !actions.written.close_merged.trim()}
           >Close as done</button
@@ -100,7 +100,8 @@
         rows="3"
         placeholder={blocked.options.length
           ? 'Your own answer, or a note to send with the option you choose'
-          : 'Your answer'}></textarea>
+          : 'Your answer'}
+        aria-label="Your answer"></textarea>
       <div class="buttons">
         {#if actions.can('submit')}
           <button

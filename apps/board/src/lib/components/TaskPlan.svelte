@@ -23,6 +23,7 @@
           <button
             class="tab"
             class:on={item.version === spec.version}
+            aria-pressed={item.version === spec.version}
             onclick={() => (version = item.version)}
           >
             v{item.version}

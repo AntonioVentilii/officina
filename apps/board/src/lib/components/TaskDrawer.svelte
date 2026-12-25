@@ -140,7 +140,7 @@
         <button class="btn" onclick={close}>Back to the board</button>
       </div>
     {:else if !task}
-      <div class="loading">
+      <div class="loading" role="img" aria-label="Loading">
         <div class="sk w30"></div>
         <div class="sk w80 tall"></div>
         <div class="sk w100"></div>

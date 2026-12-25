@@ -119,7 +119,7 @@
     <button class="btn" onclick={() => session.load()}>Try again</button>
   </div>
 {:else}
-  <div class="state"><span class="loader" aria-label="Loading"></span></div>
+  <div class="state"><span class="loader" role="img" aria-label="Loading"></span></div>
 {/if}
 
 {#if session.status === 'ready' && guide.open}

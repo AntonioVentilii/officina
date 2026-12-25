@@ -103,12 +103,18 @@
   }
 
   @media (max-width: 640px) {
-    .label {
-      display: none;
+    .current .label {
+      white-space: nowrap;
     }
 
-    .current .label {
-      display: block;
+    /* Only the current step has room for its name; the others are only out of sight, so
+       a screen reader still reads them. */
+    li:not(.current) .label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
       white-space: nowrap;
     }
   }

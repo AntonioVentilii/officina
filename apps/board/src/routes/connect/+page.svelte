@@ -146,7 +146,7 @@
         </div>
       </div>
     {:else}
-      <span class="loader" aria-label="Loading"></span>
+      <span class="loader" role="img" aria-label="Loading"></span>
     {/if}
   </section>
 </div>
