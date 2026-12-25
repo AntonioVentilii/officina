@@ -1,3 +1,5 @@
+import { untrack } from 'svelte';
+
 export interface Toast {
   readonly id: number;
   readonly kind: 'ok' | 'error';
@@ -10,7 +12,8 @@ class Toasts {
 
   show(kind: Toast['kind'], text: string) {
     const id = this.#next++;
-    this.items = [...this.items, { id, kind, text }];
+    // Untracked: an effect that shows one would depend on the list it changes, and run without end.
+    this.items = [...untrack(() => this.items), { id, kind, text }];
     setTimeout(() => this.dismiss(id), kind === 'error' ? 7000 : 3500);
   }
 
