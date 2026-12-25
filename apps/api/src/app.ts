@@ -26,6 +26,18 @@ export interface AppDependencies {
  */
 export const MAX_REQUEST_BYTES = 10 * 1024 * 1024;
 
+/**
+ * The refusals Elysia words itself, for a request it cannot route or read. Any other code is an
+ * unexpected error's own, such as Postgres's or a connection's.
+ */
+const ANSWERED_BY_ELYSIA: ReadonlySet<string> = new Set([
+  'NOT_FOUND',
+  'PARSE',
+  'VALIDATION',
+  'INVALID_COOKIE_SIGNATURE',
+  'INVALID_FILE_TYPE'
+]);
+
 export const createApp = ({ pool, webhookSecret, github, board, boardDir }: AppDependencies) => {
   const serveBoard = boardDir ? createBoardServer(boardDir) : null;
   return (
@@ -33,7 +45,7 @@ export const createApp = ({ pool, webhookSecret, github, board, boardDir }: AppD
       // Registered before the routes so it covers all of them. An unexpected error's message can
       // quote a GitHub response body or a query, so it stays in the server log.
       .onError(({ code, error, request, set }) => {
-        if (code !== 'UNKNOWN' && code !== 'INTERNAL_SERVER_ERROR') return;
+        if (typeof code === 'number' || ANSWERED_BY_ELYSIA.has(code)) return;
         console.error(
           JSON.stringify({
             at: new Date().toISOString(),

@@ -842,6 +842,41 @@ describe.skipIf(!url)('api', () => {
     expect(((await (await push()).json()) as { status: string }).status).toBe('applied');
   });
 
+  test('an error with a code of its own is logged and answered like any other', async () => {
+    const broken = createApp({
+      pool,
+      webhookSecret: SECRET,
+      github: {
+        fileContent: async () => {
+          throw Object.assign(new Error('relation "members" does not exist'), { code: '42P01' });
+        }
+      }
+    });
+    await pool.query('update projects set github_installation_id = 99 where id = $1', [
+      seeded.projectId
+    ]);
+    const lines: string[] = [];
+    const logged = console.error;
+    console.error = (line: string) => void lines.push(line);
+    try {
+      const failed = await deliver(broken, {
+        event: 'push',
+        delivery: 'd-coded',
+        payload: {
+          ref: 'refs/heads/main',
+          commits: [{ modified: ['.github/officina.yml'] }],
+          repository
+        }
+      });
+      expect(failed.status).toBe(500);
+      expect(await failed.json()).toEqual({ error: 'internal' });
+    } finally {
+      console.error = logged;
+    }
+    expect(lines.join()).toContain('relation \\"members\\" does not exist');
+    expect((await broken.handle(new Request('http://officina.test/nowhere'))).status).toBe(404);
+  });
+
   test('unrelated events and unlinked pull requests are acknowledged without effect', async () => {
     const ignored = await deliver(app, { event: 'push', payload: { repository }, delivery: 'd-3' });
     expect(await ignored.json()).toEqual({ status: 'ignored', outcomes: [] });
