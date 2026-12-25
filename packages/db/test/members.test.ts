@@ -3,6 +3,7 @@ import { Pool } from 'pg';
 import {
   createInviteLink,
   createLoginLink,
+  createSession,
   issueConnectorTokens,
   listMemberActivity,
   listUnreadNotifications,
@@ -207,6 +208,44 @@ describe.skipIf(!url)('member activity', () => {
       ok: false,
       error: 'not_member'
     });
+  });
+
+  test('a sign-in racing a fresh invite link waits for it, and the link it replaced signs nobody in', async () => {
+    const tim = await addMember('Tim', 'contributor');
+    const old = await createLoginLink(pool, tim, HOUR_MS);
+    // The two locks `createInviteLink` takes, held in its order while the sign-in starts between them.
+    const minting = await pool.connect();
+    try {
+      await minting.query('begin');
+      await minting.query('select id from members where id = $1 for update', [tim]);
+      const signing = redeemLoginLink(pool, old);
+      await untilWaitingOn(pool, await backendPid(minting));
+      await minting.query('update login_links set expires_at = now() where member_id = $1', [tim]);
+      await minting.query('commit');
+      expect(await signing).toBeNull();
+    } finally {
+      minting.release();
+    }
+  });
+
+  test('a sign-in under way does not hold up the one that names its member', async () => {
+    const token = await createLoginLink(pool, seeded.ownerId, HOUR_MS);
+    const other = await pool.connect();
+    try {
+      await other.query('begin');
+      // Holds the link, so the sign-in stops right after it locked the member.
+      await other.query('select 1 from login_links where member_id = $1 for update', [
+        seeded.ownerId
+      ]);
+      const signingIn = redeemLoginLink(pool, token);
+      await untilWaitingOn(pool, await backendPid(other));
+      // A row that names the member, as the notification to another owner does.
+      await createSession(other, seeded.ownerId);
+      await other.query('commit');
+      expect(await signingIn).toMatchObject({ memberId: seeded.ownerId });
+    } finally {
+      other.release(true);
+    }
   });
 
   test('a fresh invite link needs every project the member is in, and replaces a pending one', async () => {

@@ -78,13 +78,21 @@ export const loginLinkMember = async (db: Queryable, token: string): Promise<str
 /**
  * Spends a sign-in link and opens a session, both or neither: a failure after spending it would
  * otherwise burn the link without signing anyone in. A link works once, and only before it expires.
- * A member's first link also records their first sign-in, which tells the project owners.
+ * A member's first link also records their first sign-in, which tells the project owners. The
+ * member's row is locked before the link's, the order a fresh invite link takes them in, so the two
+ * wait for each other instead of deadlocking. The lock lets others name the member meanwhile, as the
+ * sign-in of another owner does, which tells this one.
  */
 export const redeemLoginLink = (
   pool: Pool,
   token: string
 ): Promise<{ sessionToken: string; memberId: string } | null> =>
   inTransaction(pool, async (client) => {
+    await client.query(
+      `select m.id from members m join login_links l on l.member_id = m.id
+       where l.token_hash = $1 for no key update of m`,
+      [hashToken(token)]
+    );
     const { rows } = await client.query<{ member_id: string }>(
       `update login_links set used_at = now()
        where token_hash = $1 and used_at is null and expires_at > now()
