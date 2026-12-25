@@ -636,7 +636,7 @@ const approvalLines = (
 ): string[] => {
   if (!approval.planned) return ['', 'Waiting for the approval chooser to decide who approves.'];
   const needed = [
-    `Approval needed from: ${approval.pending.map(describeRequirement).join(', ') || 'nobody (satisfied)'}`,
+    `Approval needed from: ${approval.pending.map(describeRequirement).join(', ') || 'someone the policy names, once more: this commit was approved before'}`,
     ...(approval.waived.length
       ? [
           `Waived (nobody holds the role yet): ${approval.waived.map(describeRequirement).join(', ')}`
