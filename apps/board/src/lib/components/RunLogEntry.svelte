@@ -116,6 +116,11 @@
     color: var(--text);
   }
 
+  /* Its code is wider than the other looks' drawings. */
+  :global([data-look='tecnica']) .mark {
+    left: -32px;
+  }
+
   .message :global(.md) {
     font-size: 14px;
   }

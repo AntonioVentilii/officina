@@ -248,10 +248,12 @@
       border-top-color: var(--nav-text);
     }
 
-    /* A tab's count sits on its icon's corner, which stays in place however narrow the tab is. */
+    /* A tab's count sits on its icon's corner, which stays in place however narrow the tab is, and
+       over the next tab's ground when it is wider. */
     .badge,
     .running {
       position: absolute;
+      z-index: 1;
       top: 2px;
       left: calc(50% + 4px);
       margin: 0;

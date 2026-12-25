@@ -111,6 +111,10 @@
     font-size: 14px;
   }
 
+  .rename .btn {
+    flex: none;
+  }
+
   /* Takes the colour of the text around it, so it sits as well in the sidebar as on a page. */
   .edit {
     flex: none;
