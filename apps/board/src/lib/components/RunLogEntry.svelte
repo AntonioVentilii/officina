@@ -176,6 +176,10 @@
     border-bottom: 1px solid var(--border);
   }
 
+  .event span {
+    min-width: 0;
+  }
+
   .event :global(svg) {
     flex: none;
     margin-top: 2px;

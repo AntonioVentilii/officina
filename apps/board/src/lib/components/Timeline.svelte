@@ -111,6 +111,11 @@
     background: var(--text);
   }
 
+  .line,
+  .line > span {
+    min-width: 0;
+  }
+
   .line {
     display: flex;
     flex-wrap: wrap;

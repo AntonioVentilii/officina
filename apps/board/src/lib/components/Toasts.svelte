@@ -44,6 +44,11 @@
     text-underline-offset: 3px;
   }
 
+  /* A flex item is as wide as its longest word, a path for example, unless told otherwise. */
+  .toast span {
+    min-width: 0;
+  }
+
   .toast :global(svg) {
     flex: none;
     margin-top: 2px;

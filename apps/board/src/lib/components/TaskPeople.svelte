@@ -97,6 +97,7 @@
     flex-wrap: wrap;
     gap: 6px;
     margin: 0;
+    overflow-wrap: anywhere;
   }
 
   .stack {
