@@ -1,3 +1,4 @@
+import { onTestFinished } from 'bun:test';
 import { plugin } from 'bun';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -115,6 +116,15 @@ export const mountComponent = async <Props extends Record<string, unknown>>(
   const page = document.body.appendChild(document.createElement('div'));
   const live = reactive(props);
   const mounted = mount(component, { target: page, props: live });
+  let open = true;
+  const close = async () => {
+    if (!open) return;
+    open = false;
+    await unmount(mounted);
+    page.remove();
+  };
+  // A test that fails never reaches its own `close`, and what it left would answer in the next ones.
+  onTestFinished(close);
   await drawn();
   const find = <Element extends keyof HTMLElementTagNameMap>(tag: Element, words: string) => {
     const found = [...page.querySelectorAll(tag)].find((element) =>
@@ -144,9 +154,6 @@ export const mountComponent = async <Props extends Record<string, unknown>>(
       field.dispatchEvent(new browser.Event('input', { bubbles: true }));
       await drawn();
     },
-    close: async () => {
-      await unmount(mounted);
-      page.remove();
-    }
+    close
   };
 };
