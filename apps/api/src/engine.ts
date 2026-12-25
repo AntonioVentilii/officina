@@ -287,8 +287,9 @@ export const startEngine = async (input: {
       // Before the due steps, so what a task's runs cost is known when its next one may start.
       if (Date.now() - lastUnreadCosts >= UNREAD_COST_INTERVAL_MS) {
         lastUnreadCosts = Date.now();
-        await readUnreadCosts(input.pool, input.agents).catch((error: unknown) =>
-          input.log('run costs not read', { error: (error as Error).message })
+        await readUnreadCosts(input.pool, input.agents).then(
+          (read) => read > 0 && input.log('run costs read', { runs: read }),
+          (error: unknown) => input.log('run costs not read', { error: (error as Error).message })
         );
       }
       // The first pass covers any downtime GitHub can still redeliver; the server already listens.
