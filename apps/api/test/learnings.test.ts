@@ -166,14 +166,15 @@ describe.skipIf(!url)('learning decisions', () => {
     return (await listLearnings(pool, seeded.projectId))[0]!;
   };
 
-  test('the list holds every proposed learning, and only the newest decided ones, newest first', async () => {
+  test('the list holds every proposed learning, and only the last decided ones, newest first', async () => {
     const waiting = await propose('docs');
     /** Copies the proposed learning once per second after it, so each is newer than the last. */
     const copies = (status: 'proposed' | 'rejected', from: number, count: number) =>
       pool.query(
-        `insert into learnings (project_id, task_id, run_id, title, text, evidence, target, file, proposed_change, status, created_at)
+        `insert into learnings (project_id, task_id, run_id, title, text, evidence, target, file, proposed_change, status, created_at, decided_at)
          select project_id, task_id, run_id, $2 || ' ' || n, text, evidence, target, file, proposed_change,
-           $2, created_at + n * interval '1 second'
+           $2, created_at + n * interval '1 second',
+           case when $2 <> 'proposed' then created_at + n * interval '1 second' end
          from learnings, generate_series($3::int, $4::int) n where id = $1`,
         [waiting.id, status, from, from + count - 1]
       );
@@ -187,6 +188,17 @@ describe.skipIf(!url)('learning decisions', () => {
     expect(titles('rejected')).toHaveLength(DECIDED_LEARNINGS_LISTED);
     expect(listed[0]!.title).toBe(`rejected ${2 * DECIDED_LEARNINGS_LISTED + extra}`);
     expect(listed.at(-1)!.id).toBe(waiting.id);
+
+    // The oldest one stays on the page once it is decided, after all the others.
+    await pool.query(
+      `update learnings set status = 'accepted', decided_at = created_at + interval '1 day' where id = $1`,
+      [waiting.id]
+    );
+    const decided = (await listLearnings(pool, seeded.projectId)).filter(
+      (each) => each.status !== 'proposed'
+    );
+    expect(decided).toHaveLength(DECIDED_LEARNINGS_LISTED);
+    expect(decided.at(-1)!.id).toBe(waiting.id);
   });
 
   /** Hands a learning back to the learner, as an accept that found its edit stale does. */

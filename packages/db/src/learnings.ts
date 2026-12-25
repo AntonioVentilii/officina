@@ -106,7 +106,7 @@ export const DECIDED_LEARNINGS_LISTED = 200;
 
 /**
  * A project's learnings, newest first: every one still waiting for a decision, since the list is
- * where people decide them, and the newest `DECIDED_LEARNINGS_LISTED` of the others.
+ * where people decide them, and the last `DECIDED_LEARNINGS_LISTED` decided of the others.
  */
 export const listLearnings = async (db: Queryable, projectId: string): Promise<LearningRow[]> =>
   (
@@ -114,7 +114,7 @@ export const listLearnings = async (db: Queryable, projectId: string): Promise<L
       `select ${COLUMNS} from learnings l left join tasks t on t.id = l.task_id
        where l.project_id = $1 and (l.status = 'proposed' or l.id in (
          select id from learnings where project_id = $1 and status <> 'proposed'
-         order by created_at desc limit $2))
+         order by decided_at desc nulls last, created_at desc limit $2))
        order by l.created_at desc`,
       [projectId, DECIDED_LEARNINGS_LISTED]
     )
