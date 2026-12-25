@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
+import { Pool } from 'pg';
 import { decodeArgs } from '../src/cli';
+import { runCommand } from '../src/cli-commands';
 import { taskActionFor } from '../src/cli-decisions';
 import { parseCommandLine } from '../src/cli-flags';
 import { USAGE } from '../src/cli-usage';
@@ -90,5 +92,11 @@ describe('cli arguments', () => {
     expect(() => taskActionFor('answer', { option: 'c' })).toThrow('missing --version');
     expect(() => taskActionFor('answer', { option: 'c', version: 'seven' })).toThrow('--version');
     expect(() => taskActionFor('answer', {})).toThrow('missing --text');
+  });
+
+  test('registering a project names the flag that is missing', () => {
+    const flags = { workspace: 'acme', repo: 'acme/shop', 'owner-email': 'you@acme.dev' };
+    const pool = new Pool();
+    expect(runCommand({ pool, flags }, ['add-project'])).rejects.toThrow('missing --owner-name');
   });
 });
