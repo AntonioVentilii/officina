@@ -2,6 +2,7 @@
   import { post } from '#lib/api.ts';
   import { ago } from '#lib/format.ts';
   import { toasts } from '#lib/state/toasts.svelte.ts';
+  import { untilReloaded } from '#lib/state/until-reloaded.svelte.ts';
   import { latestChecks, type ChecklistView } from '#lib/checklist.ts';
   import type { BeforeAfter } from '#lib/types.ts';
 
@@ -10,7 +11,8 @@
     beforeAfter: readonly BeforeAfter[];
     /** Where a check is sent: the task's checks route. */
     path: string;
-    onchanged: () => void;
+    /** Loads the checklist again; says whether that load landed. */
+    onchanged: () => Promise<boolean>;
   }
 
   let { view, beforeAfter, path, onchanged }: Props = $props();
@@ -22,6 +24,16 @@
   let outcome = $state('ok');
   let evidence = $state('');
   let busy = $state(false);
+  /** The item whose check was just recorded: its form stays until a reload shows the check. */
+  let recorded: number | null = null;
+  const settle = untilReloaded(
+    () => view,
+    () => {
+      busy = false;
+      if (recorded !== null && open === recorded) open = null;
+      recorded = null;
+    }
+  );
 
   const start = (index: number) => {
     open = open === index ? null : index;
@@ -34,12 +46,11 @@
     busy = true;
     try {
       await post(path, { item: index + 1, outcome, evidence: evidence.trim() });
-      open = null;
-      onchanged();
+      recorded = index;
     } catch (error) {
       toasts.show('error', (error as Error).message);
     } finally {
-      busy = false;
+      await settle(onchanged);
     }
   };
 

@@ -15,9 +15,9 @@
 
   let filter = $state<Learning['status']>('proposed');
 
-  const shown = $derived(board.learnings.filter((item) => item.status === filter));
-  const count = (status: Learning['status']) =>
-    board.learnings.filter((item) => item.status === status).length;
+  const withStatus = (status: Learning['status']) =>
+    board.learnings.filter((item) => item.status === status);
+  const shown = $derived(withStatus(filter));
 
   // Maintainers' page: the API refuses its data to anyone else.
   $effect(() => {
@@ -43,7 +43,7 @@
         aria-pressed={filter === item.id}
         onclick={() => (filter = item.id)}
       >
-        {item.label}<span class="count num">{count(item.id)}</span>
+        {item.label}<span class="count num">{withStatus(item.id).length}</span>
       </button>
     {/each}
   </div>
@@ -59,11 +59,16 @@
     </div>
   {/if}
 
-  <div class="list">
-    {#each shown as learning (learning.id)}
-      <LearningCard {learning} />
-    {/each}
-  </div>
+  {#snippet list(learnings: readonly Learning[])}
+    <div class="list">
+      {#each learnings as learning (learning.id)}
+        <LearningCard {learning} />
+      {/each}
+    </div>
+  {/snippet}
+  <!-- Kept while another status shows: a card holds its decision until a refresh says it landed. -->
+  <div hidden={filter !== 'proposed'}>{@render list(withStatus('proposed'))}</div>
+  {#if filter !== 'proposed'}{@render list(shown)}{/if}
 </div>
 
 <style>

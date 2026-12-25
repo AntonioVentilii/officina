@@ -2,6 +2,7 @@
   import { post } from '#lib/api.ts';
   import { session } from '#lib/state/session.svelte.ts';
   import { toasts } from '#lib/state/toasts.svelte.ts';
+  import { untilReloaded } from '#lib/state/until-reloaded.svelte.ts';
   import type { TaskDetail } from '#lib/types.ts';
 
   interface Props {
@@ -17,6 +18,10 @@
 
   const forces = $derived(task.actions.includes('force_model'));
   let sending = $state(false);
+  const settle = untilReloaded(
+    () => task,
+    () => (sending = false)
+  );
 
   const choose = async (tier: string) => {
     if (!session.projectId || sending) return;
@@ -34,8 +39,7 @@
     } catch (error) {
       toasts.show('error', (error as Error).message);
     } finally {
-      await onchanged();
-      sending = false;
+      await settle(onchanged);
     }
   };
 </script>

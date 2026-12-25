@@ -69,6 +69,7 @@ const TASK_WORK = {
   approve: { label: 'Approving', detail: 'recording your approval' },
   submit: { label: 'Submitting', detail: 'to triage as it is' },
   answer: { label: 'Answering', detail: 'the step runs again next' },
+  hand_question: { label: 'Handing on', detail: 'the question' },
   cancel: { label: 'Cancelling', detail: 'the task' },
   close_merged: { label: 'Closing', detail: 'as done, with your reason' },
   discard_proposal: { label: 'Discarding', detail: 'the approval Claude proposed' },

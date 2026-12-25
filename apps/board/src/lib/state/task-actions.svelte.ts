@@ -1,6 +1,7 @@
 import { post } from '#lib/api.ts';
 import { session } from '#lib/state/session.svelte.ts';
 import { toasts } from '#lib/state/toasts.svelte.ts';
+import { untilReloaded } from '#lib/state/until-reloaded.svelte.ts';
 import type { BoardAction, TaskDetail } from '#lib/types.ts';
 import { sentNow, taskWork, type SentAction, type TaskAction } from '#lib/working.ts';
 
@@ -14,8 +15,8 @@ const NOTHING_WRITTEN = { answer: '', close_merged: '', changes: '', decline: ''
  */
 export class TaskActions {
   readonly #task: () => TaskDetail;
-  /** Reloads the task; says whether the reload landed. */
-  readonly #reload: () => Promise<boolean>;
+  /** Reloads the task, and puts the buttons back once a reload says where it is. */
+  readonly #settle: () => Promise<void>;
 
   /** The form open in place of the buttons, if any. */
   mode = $state<'changes' | 'decline' | 'cancel' | null>(null);
@@ -24,25 +25,17 @@ export class TaskActions {
   confirming = $state(false);
 
   #sent = $state<SentAction | null>(null);
-  /**
-   * The task as it stood when the reload after an answer failed to land. That proves nothing about
-   * where the task is, so the action stays shown until a later reload replaces the task.
-   */
-  #heldOver = $state.raw<TaskDetail | null>(null);
 
   // While an action is at work, here or a hand-in on anyone's board, its status line takes the
   // place of the buttons, so nothing is sent twice.
   work = $derived.by(() => taskWork(this.#task(), this.#sent));
   busy = $derived(this.work !== null);
 
+  /** `reload` loads the task again, and says whether that load landed. */
   constructor(task: () => TaskDetail, reload: () => Promise<boolean>) {
     this.#task = task;
-    this.#reload = reload;
-    $effect(() => {
-      if (!this.#heldOver || this.#task() === this.#heldOver) return;
-      this.#heldOver = null;
-      this.#sent = null;
-    });
+    const settle = untilReloaded(task, () => (this.#sent = null));
+    this.#settle = () => settle(reload);
     let stage = task().stage;
     $effect(() => {
       if (this.#task().stage === stage) return;
@@ -87,8 +80,7 @@ export class TaskActions {
     } catch (error) {
       toasts.show('error', (error as Error).message);
     } finally {
-      if (await this.#reload()) this.#sent = null;
-      else this.#heldOver = this.#task();
+      await this.#settle();
     }
     return taken;
   }

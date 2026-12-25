@@ -12,11 +12,9 @@
     task: TaskDetail;
     blocked: NonNullable<TaskDetail['blocked']>;
     actions: TaskActions;
-    /** Reloads the task once the question is handed on. */
-    onchanged: () => Promise<boolean>;
   }
 
-  let { task, blocked, actions, onchanged }: Props = $props();
+  let { task, blocked, actions }: Props = $props();
 
   const closeMerged = (event: SubmitEvent) => {
     event.preventDefault();
@@ -116,7 +114,7 @@
       </div>
     </form>
   {/if}
-  {#if actions.can('hand_question')}<QuestionHand {task} {onchanged} busy={actions.busy} />{/if}
+  {#if actions.can('hand_question')}<QuestionHand {task} {actions} />{/if}
 </section>
 
 <style>

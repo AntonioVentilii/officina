@@ -16,7 +16,7 @@
   interface Props {
     task: TaskDetail;
     /** Reloads the task once an item of its checklist was checked. */
-    onchecked: () => void;
+    onchecked: () => Promise<boolean>;
   }
 
   let { task, onchecked }: Props = $props();
