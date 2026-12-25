@@ -49,7 +49,7 @@ test("recording one check leaves another item's form open, with what is typed in
   await view.close();
 });
 
-test("a form is never left under another build's item, nor for someone who may not check", async () => {
+test("a form is never left under another list's item, nor for someone who may not check", async () => {
   const view = await mountComponent(Checklist, props);
   const forms = () => view.page.querySelectorAll('form').length;
   await view.click('Check');
@@ -58,7 +58,10 @@ test("a form is never left under another build's item, nor for someone who may n
   expect(forms()).toBe(0);
   await view.update({ view: props.view });
   expect(forms()).toBe(1);
-  await view.update({ view: { ...props.view, headSha: 'def', checklist: ['Delete the account'] } });
+  // The same build may get a list written anew, when it comes back to its check unchanged.
+  await view.update({ view: { ...props.view, checklist: ['Delete the account'] } });
+  expect(forms()).toBe(0);
+  await view.update({ view: { ...props.view, headSha: 'def' } });
   expect(forms()).toBe(0);
   await view.close();
 });

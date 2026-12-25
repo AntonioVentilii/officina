@@ -18,16 +18,22 @@
   const latest = $derived(latestChecks(view));
   const ok = $derived(latest.filter((check) => check?.outcome === 'ok').length);
 
-  let asked = $state<{ headSha: string | null; index: number } | null>(null);
-  // The item whose form is open. A new build brings a list of its own, and whoever may no longer
-  // check has nothing to record.
-  const open = $derived(view.canCheck && asked?.headSha === view.headSha ? asked.index : null);
+  let asked = $state<{ headSha: string | null; index: number; item: string | undefined } | null>(
+    null
+  );
+  // The item whose form is open. A new build brings a list of its own, the same build may get a new
+  // one, and whoever may no longer check has nothing to record.
+  const open = $derived(
+    view.canCheck && asked?.headSha === view.headSha && asked.item === view.checklist[asked.index]
+      ? asked.index
+      : null
+  );
   let outcome = $state('ok');
   let evidence = $state('');
   let busy = $state(false);
 
   const start = (index: number) => {
-    asked = open === index ? null : { headSha: view.headSha, index };
+    asked = open === index ? null : { headSha: view.headSha, index, item: view.checklist[index] };
     outcome = latest[index]?.outcome ?? 'ok';
     evidence = '';
   };
