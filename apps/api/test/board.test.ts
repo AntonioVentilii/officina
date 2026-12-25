@@ -34,7 +34,7 @@ import { backendPid, untilWaitingOn } from '../../../packages/db/test/locks';
 import { createApp } from '../src/app';
 import { describeTask } from '../src/describe-task';
 import { linkTask } from '../src/link-task';
-import { invite, loginLink } from '../src/people';
+import { invite, inviteAgain, loginLink } from '../src/people';
 import { startRealtime, type BoardEvent } from '../src/realtime';
 import { createRequest, createRequestAs } from '../src/requests';
 import { logEntries, RUN_LOG_PAGE } from '../src/run-log';
@@ -2604,6 +2604,34 @@ describe.skipIf(!url)('board api', () => {
         name: 'Antonio Ventilii'
       };
       await renameMember(pool, rename);
+      expect(await next.event).toEqual({ kind: 'members', projectId: seeded.projectId });
+    } finally {
+      next.unsubscribe();
+      await hub.close();
+    }
+  });
+
+  test('a fresh invite link reaches the boards open on the project', async () => {
+    await invite(pool, {
+      publicUrl: PUBLIC_URL,
+      email: 'tim@example.com',
+      name: 'Tim',
+      role: 'contributor',
+      domains: []
+    });
+    const tim = await pool.query<{ id: string }>(
+      `select id from members where display_name = 'Tim'`
+    );
+    const hub = await startRealtime({ connectionString: url!, pool, log: () => {} });
+    const next = nextEvent(hub);
+    try {
+      await inviteAgain(pool, {
+        publicUrl: PUBLIC_URL,
+        projectId: seeded.projectId,
+        viewerRole: 'owner',
+        viewerId: seeded.ownerId,
+        memberId: tim.rows[0]!.id
+      });
       expect(await next.event).toEqual({ kind: 'members', projectId: seeded.projectId });
     } finally {
       next.unsubscribe();

@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { DEFAULT_BOARD_LOOK, managesEverywhere, type BoardLook, type Role } from '@officina/core';
 import type { Pool, PoolClient } from 'pg';
 import { recordAccessEvent } from './access';
+import { announceMemberChange } from './changes';
 import { purgeExpiredOAuthStates } from './github-accounts';
 import { recordFirstSignIn } from './members';
 import { viewerRolesOver } from './projects';
@@ -70,6 +71,7 @@ export const createInviteLink = (
       type: 'sign_in_link_created',
       actor: { memberId: input.viewerId }
     });
+    await announceMemberChange(client, input.memberId);
     return { ok: true, token };
   });
 
