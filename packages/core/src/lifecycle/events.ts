@@ -106,6 +106,6 @@ export type DomainEvent =
       readonly type: 'approval_planned';
       readonly gate: Gate;
       readonly plan: ApprovalPlan;
-      /** Requirements this plan added to the gate beyond the lane policy and earlier plans. */
+      /** Requirements this plan added to the gate beyond earlier plans; the lane may ask for them too. */
       readonly added: readonly ExtraRequirement[];
     };
