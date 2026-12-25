@@ -111,9 +111,8 @@ const asPassed = (
  * The people of a task: who asked for it, who the approval policy expects at each gate (the
  * lane's policy plus what the chooser added, and the maintainer floor) with who already approved,
  * whom the chooser asked to check, and who merges. A gate already passed shows who approved it and
- * what it waived then.
- * The requester approves only where a requirement names them, or where the project lets them meet
- * their own gates.
+ * what it waived then. The requester approves only where a requirement names them, or where the
+ * project lets them meet their own gates.
  */
 export const peopleView = (
   row: BoardTaskRow,
