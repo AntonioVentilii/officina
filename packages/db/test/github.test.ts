@@ -53,6 +53,8 @@ describe.skipIf(!url)('auto-merge trail', () => {
     for (const type of ['merge_held', 'github_auto_merge_cancel_failed']) {
       expect(await asked([type])).toBe(true);
       expect(await asked([type, 'github_auto_merge_cancelled'])).toBe(false);
+      // Officina turned it on after that, for a head that was verified.
+      expect(await asked([type, 'github_auto_merge'])).toBe(false);
     }
   });
 
