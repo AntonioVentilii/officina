@@ -10,7 +10,7 @@ export type LiveEvent =
       readonly number: number;
       readonly runId: string;
     }
-  /** Something about the project's members changed, such as a name, which any view may show. */
+  /** Something any view may show changed: a member, such as their name, or the project's config. */
   | { readonly kind: 'members'; readonly projectId: string };
 
 /** The project id of the event sent after a reconnect, which every view and run log refreshes on. */
@@ -19,7 +19,7 @@ export const EVERY_PROJECT = '*';
 /** Whether the event asks every view to refresh, whatever it shows: the stream reconnected. */
 export const refreshesAll = (event: LiveEvent) => event.projectId === EVERY_PROJECT;
 
-/** Whether the event asks every view of one project to refresh: a member's name, say, changed. */
+/** Whether the event asks every view of one project to refresh: a member's name or its config changed. */
 export const refreshesProject = (event: LiveEvent, projectId: string | null) =>
   refreshesAll(event) || (event.kind === 'members' && event.projectId === projectId);
 
