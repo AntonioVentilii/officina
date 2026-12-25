@@ -86,24 +86,26 @@ describe('what already failed on a commit', () => {
     await expect(failuresOn(answers(limited), 'ViciApp/vici-app', commit)).rejects.toBe(limited);
   });
 
-  test('leaves out a suite where only a Copilot review failed to run', async () => {
-    const suites = [
-      { id: 1, conclusion: 'failure', head_branch: BRANCH, app: { name: 'GitHub Actions' } },
-      { id: 2, conclusion: 'failure', head_branch: BRANCH, app: { name: 'GitHub Actions' } }
-    ];
-    const run = (name: string, conclusion: string) => ({ name, conclusion });
-    const failuresWith = (ofTheSecond: object[]) => {
+  describe('of a suite that failed', () => {
+    const run = (name: string, conclusion: string | null) => ({ name, conclusion });
+    const failuresWith = (runs: object[]) => {
+      const suite = { id: 1, conclusion: 'failure', head_branch: BRANCH, app: { name: 'CI' } };
       const get = async <T>(path: string): Promise<T> => {
-        if (path.includes('/check-suites/1/'))
-          return { check_runs: [run('copilot-pull-request-reviewer', 'failure')] } as T;
-        if (path.includes('/check-suites/2/')) return { check_runs: ofTheSecond } as T;
-        return (path.includes('/check-suites') ? { check_suites: suites } : { statuses: [] }) as T;
+        if (path.includes('/check-suites/1/')) return { check_runs: runs } as T;
+        return (path.includes('/check-suites') ? { check_suites: [suite] } : { statuses: [] }) as T;
       };
       return failuresOn(get, 'ViciApp/vici-app', commit);
     };
-    expect(await failuresWith([run('test', 'failure'), run('lint', 'success')])).toEqual([
-      'GitHub Actions: failure'
-    ]);
-    expect(await failuresWith([run('copilot-pull-request-reviewer', 'failure')])).toEqual([]);
+
+    test('counts it while one of its checks fails, is not finished, or it has none', async () => {
+      const passed = run('lint', 'success');
+      for (const runs of [[passed, run('test', 'failure')], [passed, run('test', null)], []])
+        expect(await failuresWith(runs)).toEqual(['CI: failure']);
+    });
+
+    test('leaves it out when only a Copilot review failed, or its checks passed when run again', async () => {
+      expect(await failuresWith([run('copilot-pull-request-reviewer', 'failure')])).toEqual([]);
+      expect(await failuresWith([run('lint', 'success'), run('test', 'success')])).toEqual([]);
+    });
   });
 });

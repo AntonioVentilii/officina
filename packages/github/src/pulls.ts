@@ -1,5 +1,5 @@
 import type { AppAuth, RepoRef } from './app-auth';
-import { failuresOn, isCopilotReviewSuite } from './checks';
+import { failuresOn, suiteStillFails } from './checks';
 import { GitHubError } from './http';
 import { mergeWhenReadyWith } from './merge';
 
@@ -114,10 +114,10 @@ export const createPullRequestCalls = ({ request, installationToken, graphql }: 
     return failuresOn((path) => request(path, { token }), ref.repo, ref);
   };
 
-  /** Whether a failed check suite is only a Copilot review that could not run (`isCopilotReviewSuite`). */
-  const copilotReviewFailed = async (ref: RepoRef & { readonly suiteId: number | null }) => {
+  /** Whether a failed check suite still says something against the work (`suiteStillFails`). */
+  const stillFails = async (ref: RepoRef & { readonly suiteId: number | null }) => {
     const token = await installationToken(ref);
-    return isCopilotReviewSuite((path) => request(path, { token }), ref.repo, ref.suiteId);
+    return suiteStillFails((path) => request(path, { token }), ref.repo, ref.suiteId);
   };
 
   /**
@@ -162,7 +162,7 @@ export const createPullRequestCalls = ({ request, installationToken, graphql }: 
     closePullRequestsFrom,
     pullRequest,
     failedChecks,
-    copilotReviewFailed,
+    stillFails,
     mergeWhenReady,
     cancelAutoMerge
   };

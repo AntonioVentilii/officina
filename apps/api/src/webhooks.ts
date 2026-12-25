@@ -42,9 +42,7 @@ export type WebhookOutcome =
 
 /** What webhooks need from GitHub: configs on push, and review comments and auto-merge on reviews. */
 export type ConfigReader = Pick<GitHubClient, 'fileContent'> &
-  Partial<
-    Pick<GitHubClient, 'reviewComments' | 'cancelAutoMerge' | 'canWrite' | 'copilotReviewFailed'>
-  >;
+  Partial<Pick<GitHubClient, 'reviewComments' | 'cancelAutoMerge' | 'canWrite' | 'stillFails'>>;
 
 /**
  * A push to a project's default branch that touches its config refreshes the stored config. An
@@ -222,14 +220,14 @@ const handleComment = async (
 
 type ChecksFailed = Extract<WebhookAction, { kind: 'checks_failed' }>;
 
-/** Whether what failed is a Copilot review that could not run, which says nothing about the work. */
-const onlyCopilotFailed = async (
+/** Asked of GitHub, since a delivery can come late: whether what failed still counts. */
+const stillCounts = async (
   github: ConfigReader | undefined,
   installationId: number | null,
   { repo, suiteId }: ChecksFailed
 ): Promise<boolean> =>
-  installationId !== null &&
-  ((await github?.copilotReviewFailed?.({ installationId, repo, suiteId })) ?? false);
+  installationId === null ||
+  ((await github?.stillFails?.({ installationId, repo, suiteId })) ?? true);
 
 /**
  * A failed check suite or commit status on a task's head sends the work back to the builder with
@@ -244,7 +242,7 @@ const handleChecksFailed = async (
   const taskIds = await findTasksByCommit(pool, action.repo, action.headSha);
   if (taskIds.length === 0) return [];
   const installationId = await installationOf(pool, action.repo);
-  if (await onlyCopilotFailed(github, installationId, action)) return [];
+  if (!(await stillCounts(github, installationId, action))) return [];
   const outcomes: WebhookOutcome[] = [];
   for (const taskId of taskIds) {
     const context = await loadTaskContext(pool, taskId);

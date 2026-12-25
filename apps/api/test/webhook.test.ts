@@ -284,16 +284,16 @@ describe.skipIf(!url)('api', () => {
     expect(calls).toEqual(['cancelAutoMerge']);
   });
 
-  test('a Copilot review that could not run is no failed check', async () => {
+  test('a failed suite that no longer says anything against the work is no failed check', async () => {
     const asked: unknown[] = [];
     const checking = createApp({
       pool,
       webhookSecret: SECRET,
       github: {
         fileContent: async () => null,
-        copilotReviewFailed: async (of) => {
+        stillFails: async (of) => {
           asked.push(of);
-          return of.suiteId === 5;
+          return of.suiteId !== 5;
         }
       }
     });
