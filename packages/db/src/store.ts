@@ -33,8 +33,11 @@ export const setTaskTitle = async (client: PoolClient, taskId: string, title: st
   await client.query('update tasks set title = $2 where id = $1', [taskId, title]);
 };
 
-export const loadTask = async (pool: Pool, taskId: string): Promise<StoredTask | null> => {
-  const { rows } = await pool.query<TaskRow>('select * from tasks where id = $1', [taskId]);
+export const loadTask = async (
+  db: Pool | PoolClient,
+  taskId: string
+): Promise<StoredTask | null> => {
+  const { rows } = await db.query<TaskRow>('select * from tasks where id = $1', [taskId]);
   return rows[0] ? toStored(rows[0]) : null;
 };
 

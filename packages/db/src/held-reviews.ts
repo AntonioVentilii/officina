@@ -34,7 +34,7 @@ export const heldGitHubReviews = async (pool: Pool, taskId: string): Promise<Hel
   ).rows.map((row) => row.payload);
 
 /**
- * Keeps a review refused while its task was held (`github_review_held`). It takes the client of
+ * Keeps a review refused while its task was held, or not handed in yet (`github_review_held`). It takes the client of
  * the transaction that refused it, which holds the task's row lock: an answer or a resume cannot
  * clear the hold in between, so the scheduler never finds the task free with the review not yet
  * kept. A review is kept once per task, whatever came of it since.

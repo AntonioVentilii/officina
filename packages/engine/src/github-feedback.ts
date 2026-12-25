@@ -3,7 +3,8 @@ import {
   GITHUB_REVIEWABLE,
   parseProjectConfig,
   type DecisionError,
-  type GitHubFeedbackSource
+  type GitHubFeedbackSource,
+  type Stage
 } from '@officina/core';
 import {
   answeredOverviewLast,
@@ -13,6 +14,7 @@ import {
   heldGitHubReviews,
   holdGitHubReview,
   inTransaction,
+  loadTask,
   loadTaskContext,
   markBotCommentsHandled,
   markHeldReviewHandled,
@@ -95,13 +97,26 @@ export const forwardFeedback = async (
     ? { ok: false, error: 'overview_already_answered' }
     : sendBack(pool, github, input);
 
+/** The stages before a push is handed in, the first one again when a build is given back. */
+const BEFORE_HAND_IN: ReadonlySet<Stage> = new Set(['ready', 'building']);
+
+/**
+ * Whether feedback on a task still to be handed in is about another commit than the one it holds:
+ * most likely the push about to be. If it is an older one, the head check drops it.
+ */
+const comesNext = async (client: PoolClient, { taskId, headSha }: Feedback): Promise<boolean> => {
+  const task = (await loadTask(client, taskId))?.task;
+  return !!task && BEFORE_HAND_IN.has(task.stage) && task.headSha !== headSha;
+};
+
 /**
  * Sends a task back to its builder with feedback left on GitHub. Auto-merge goes off if the task
- * leaves merging. A review refused because the task is blocked or paused is kept for
- * `forwardHeldReviews`, in the same transaction as the refusal. Auto-merge is left as it is while
- * such a review waits: holding it for a task held at merging is a follow-up of its own. A review
- * already sent back is refused: GitHub's delivery of it is taken again when the process that
- * handled it stopped before saying so, and neither the stage nor the head need have moved since.
+ * leaves merging. A review refused because the task is blocked or paused, or because its commit is
+ * pushed but not handed in yet (`comesNext`), is kept for `forwardHeldReviews`, in the same
+ * transaction as the refusal. Auto-merge is left as it is while such a review waits: holding it for
+ * a task held at merging is a follow-up of its own. A review already sent back is refused: GitHub's
+ * delivery of it is taken again when the process that handled it stopped before saying so, and
+ * neither the stage nor the head need have moved since.
  */
 const sendBack = async (
   pool: Pool,
@@ -125,7 +140,11 @@ const sendBack = async (
         !('reviewId' in source) ||
         !(await forwardedReviewIds(locked, taskId)).includes(source.reviewId)
     });
-    if (!applied.ok && HELD.has(applied.error) && 'reviewId' in source)
+    if (
+      !applied.ok &&
+      'reviewId' in source &&
+      (HELD.has(applied.error) || (await comesNext(client, input)))
+    )
       await holdGitHubReview(client, taskId, {
         reviewId: source.reviewId,
         pullRequest: input.pullRequest,
@@ -274,8 +293,8 @@ const openAtExpectedHead = async (
 };
 
 /**
- * Sends on the reviews kept while the task was held, oldest first, once it is neither blocked nor
- * paused and its pull request is open at the head Officina expects, as if each had just arrived:
+ * Sends on the reviews kept while the task was held or built, oldest first, once it is neither
+ * blocked nor paused, its build is in, and its pull request is open at the head Officina expects, as if each had just arrived:
  * the same overview guard, window, head check and auto-merge stop. A head that moved waits for a
  * later pass to take it in, which drops the reviews of the old one, and a pull request that merged
  * or closed waits for the catch-up to settle the task. Each is then recorded as dealt with,
@@ -285,7 +304,7 @@ const openAtExpectedHead = async (
  */
 const forwardHeldReviewsOf = async (pool: Pool, github: HeldReviewPort, taskId: string) => {
   const context = await loadTaskContext(pool, taskId);
-  if (!freeOfHold(context)) return;
+  if (!freeOfHold(context) || BEFORE_HAND_IN.has(context.task.stage)) return;
   const { installationId, repo } = context;
   const reviews = await heldGitHubReviews(pool, taskId);
   if (reviews.length === 0 || !(await openAtExpectedHead(pool, github, context))) return;
