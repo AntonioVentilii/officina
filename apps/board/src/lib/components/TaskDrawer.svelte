@@ -72,8 +72,11 @@
   });
 
   // The board is drawn again on the way back, so focus is found there again, not kept from before.
-  const close = () =>
-    void goto('/', { reset: false }).then(() => focusAfterDrawer(document, number)?.focus());
+  const close = () => {
+    // The page's own number ends with the page.
+    const closed = number;
+    void goto('/', { reset: false }).then(() => focusAfterDrawer(document, closed)?.focus());
+  };
 
   let layer: HTMLDivElement | undefined = $state();
   let dialog: HTMLDivElement | undefined = $state();
