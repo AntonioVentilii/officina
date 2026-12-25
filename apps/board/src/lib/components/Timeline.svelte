@@ -106,6 +106,8 @@
         return 'could not turn on auto-merge, so a person merges it';
       case 'github_auto_merge_cancelled':
         return 'turned auto-merge off';
+      case 'github_auto_merge_cancel_failed':
+        return 'could not turn auto-merge off yet, and tries again';
       case 'awaiting_merge':
         return `left pull request #${p.pullRequest} for a person to merge on GitHub`;
       case 'head_carried':

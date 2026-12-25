@@ -1,5 +1,6 @@
 import type { Gate, Policy, ProjectConfig, Requirement } from './config';
 import type { Guard } from './guards';
+import type { Task } from './lifecycle';
 import { GATE_ACTIONS, can, readsTask } from './permissions';
 import { hasRole, type Member } from './roles';
 
@@ -146,3 +147,15 @@ export const evaluatePolicy = (
 
   return { satisfied: pending.length === 0, pending, waived };
 };
+
+/**
+ * Whether GitHub may merge a result on its own: the project allows it, the chooser chose it for this
+ * result, and nothing about the task is guarded, whenever its guard was added.
+ */
+export const mergesOnItsOwn = (
+  config: ProjectConfig,
+  task: Pick<Task, 'approvalPlans' | 'guards'>
+): boolean =>
+  config.pullRequest.autoMerge &&
+  task.approvalPlans.verifying?.merge === 'auto' &&
+  task.guards.length === 0;

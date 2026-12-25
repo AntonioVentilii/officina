@@ -2,6 +2,7 @@ import {
   branchForTask,
   ENGINE,
   errorText,
+  mergesOnItsOwn,
   parseProjectConfig,
   taskUrl,
   type Actor
@@ -642,10 +643,7 @@ const finishVerifiedSpec = async (
   }
   // A review bot's comment still settling may send the work back: nothing is handed to GitHub yet.
   if (await hasPendingBotComments(pool, context)) return;
-  // GitHub merges on its own only when the project allows it and the chooser chose it for this
-  // result; anything else is merged by a person.
-  const autoMerge =
-    config.config.pullRequest.autoMerge && current.task.approvalPlans.verifying?.merge === 'auto';
+  const autoMerge = mergesOnItsOwn(config.config, current.task);
   // After the status commit, so the approval covers the final head. A result that skipped
   // people's verification has no verifier to approve as.
   const taskHead = current.task.headSha;

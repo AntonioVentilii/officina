@@ -4,6 +4,7 @@ import {
   appendTaskEvent,
   handedToGitHub,
   linkPullRequest,
+  listStaleAutoMerges,
   loadBoardTask,
   recordBotComment,
   unhandledBotComments
@@ -24,9 +25,10 @@ describe.skipIf(!url)('auto-merge trail', () => {
     await pool.end();
   });
 
+  let pullRequest = 42;
   const trail = async (types: readonly string[]) => {
     const taskId = await createTaskInMerging(pool, seeded);
-    await linkPullRequest(pool, taskId, 42);
+    await linkPullRequest(pool, taskId, pullRequest++);
     for (const type of types)
       await appendTaskEvent(pool, { taskId, actor: { kind: 'engine' }, type, payload: {} });
     const { rows } = await pool.query<{ number: number }>(
@@ -34,8 +36,27 @@ describe.skipIf(!url)('auto-merge trail', () => {
       [taskId]
     );
     const board = await loadBoardTask(pool, seeded.projectId, rows[0]!.number);
-    return { engine: await handedToGitHub(pool, taskId), board: board?.autoMergeOn };
+    return { taskId, engine: await handedToGitHub(pool, taskId), board: board?.autoMergeOn };
   };
+
+  test('auto-merge is turned off until GitHub confirms, whoever turned it on', async () => {
+    await pool.query('update projects set github_installation_id = 1');
+    const asked = async (types: readonly string[], change = '') => {
+      const { taskId } = await trail(types);
+      if (change) await pool.query(`update tasks set ${change} where id = $1`, [taskId]);
+      return (await listStaleAutoMerges(pool, seeded.projectId)).some(({ id }) => id === taskId);
+    };
+    expect(await asked(['github_auto_merge'])).toBe(false);
+    expect(await asked(['github_auto_merge'], "stage = 'building'")).toBe(true);
+    expect(await asked(['github_auto_merge'], "guards = '{secrets}'")).toBe(true);
+    expect(await asked([], "stage = 'building', guards = '{secrets}'")).toBe(false);
+    for (const type of ['merge_held', 'github_auto_merge_cancel_failed']) {
+      expect(await asked([type])).toBe(true);
+      expect(await asked([type, 'github_auto_merge_cancelled'])).toBe(false);
+      // Officina turned it on after that, for a head that was verified.
+      expect(await asked([type, 'github_auto_merge'])).toBe(false);
+    }
+  });
 
   test('the board and the engine agree on whether GitHub may merge on its own', async () => {
     const cases: [readonly string[], boolean][] = [
@@ -46,7 +67,7 @@ describe.skipIf(!url)('auto-merge trail', () => {
       [['github_auto_merge', 'merge_held', 'github_auto_merge_cancelled'], false]
     ];
     for (const [types, expected] of cases)
-      expect({ types, ...(await trail(types)) }).toEqual({
+      expect({ types, ...(await trail(types)) }).toMatchObject({
         types,
         engine: expected,
         board: expected

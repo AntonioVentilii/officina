@@ -259,9 +259,10 @@ export const handedToGitHub = async (pool: Pool, taskId: string): Promise<boolea
     .rows[0]?.handed ?? false;
 
 /**
- * The tasks of a project whose trail may have auto-merge on (turned on, or an attempt with an
- * unknown outcome) when it must not be: the task left merging, the attempt failed, or the pull
- * request was held for commits nobody verified.
+ * The tasks of a project whose auto-merge must be turned off, until GitHub confirms: one whose trail
+ * may have it on (turned on, or an attempt with an unknown outcome) while the task left merging, is
+ * guarded or the attempt failed; and, whatever turned it on, one whose pull request was held for
+ * commits nobody verified or whose auto-merge GitHub did not turn off when asked.
  */
 export const listStaleAutoMerges = async (
   pool: Pool,
@@ -282,12 +283,12 @@ export const listStaleAutoMerges = async (
        ) a
        where t.project_id = $1 and t.stage <> 'done' and t.github_pr is not null
          and p.github_installation_id is not null
-         and a.turned_on > a.cancelled
-         and (t.stage <> 'merging'
-           or exists (select 1 from task_events e where e.id = a.turned_on
-             and e.type = 'github_auto_merge_failed')
-           or exists (select 1 from task_events e where e.task_id = t.id
-             and e.type = 'merge_held' and e.id > a.cancelled))`,
+         and ((a.turned_on > a.cancelled
+             and (t.stage <> 'merging' or cardinality(t.guards) > 0
+               or exists (select 1 from task_events e where e.id = a.turned_on
+                 and e.type = 'github_auto_merge_failed')))
+           or exists (select 1 from task_events e where e.id > greatest(a.cancelled, a.turned_on)
+             and e.task_id = t.id and e.type in ('merge_held', 'github_auto_merge_cancel_failed')))`,
       [projectId]
     )
   ).rows.map((row) => ({

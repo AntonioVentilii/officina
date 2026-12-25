@@ -37,13 +37,13 @@ import {
   policyContext,
   readsTask,
   sameRequirement,
+  mergesOnItsOwn,
   seesQuestion,
   takesQuestion,
   type Actor,
   type ConnectedApp,
   type AgentRole,
   type Approval,
-  type ApprovalPlan,
   type Blocked,
   type BuildWait,
   type Gate,
@@ -274,6 +274,7 @@ const PUBLIC_FIELDS: Readonly<Record<string, readonly string[]>> = {
   github_auto_merge: ['merge'],
   github_auto_merge_failed: [],
   github_auto_merge_cancelled: [],
+  github_auto_merge_cancel_failed: [],
   github_approval_failed: ['login'],
   github_copilot_review_requested: ['pullRequest', 'login', 'outcome'],
   github_copilot_review_failed: ['pullRequest', 'login'],
@@ -834,9 +835,11 @@ const DEPTH_LABELS = {
   device: 'Test it on a real device'
 } as const;
 
-/** Who will merge the result: the chooser's choice, which the project may not allow. */
-const mergedBy = (plan: ApprovalPlan | undefined, config: ProjectConfig | null) =>
-  plan?.merge === 'auto' && config?.pullRequest.autoMerge ? ('auto' as const) : ('person' as const);
+/** Who will merge the result: a person, unless GitHub may on its own (`mergesOnItsOwn`). */
+const mergedBy = (
+  row: Pick<BoardTaskRow, 'approvalPlans' | 'guards'>,
+  config: ProjectConfig | null
+) => (config && mergesOnItsOwn(config, row) ? ('auto' as const) : ('person' as const));
 
 /** The approval chooser's plan for the gate the task is at (or the latest one), for people. */
 const planView = (row: BoardTaskRow, facts: ProjectFacts) => {
@@ -848,7 +851,7 @@ const planView = (row: BoardTaskRow, facts: ProjectFacts) => {
   return {
     gate,
     current: plan.subject === gateSubject(row, gate),
-    merge: gate === 'verifying' ? mergedBy(plan, config.ok ? config.config : null) : null,
+    merge: gate === 'verifying' ? mergedBy(row, config.ok ? config.config : null) : null,
     depth: plan.depth,
     depthLabel: DEPTH_LABELS[plan.depth],
     rationale: plan.rationale,
@@ -993,7 +996,7 @@ const peopleView = (
       ? { by: 'person' as const, reason: byPerson, who: developers }
       : { by: 'agent' as const, reason: null, who: [] },
     merge: {
-      by: mergedBy(row.approvalPlans.verifying, config.ok ? config.config : null),
+      by: mergedBy(row, config.ok ? config.config : null),
       who: facts.members.filter((member) => can(member, 'merge')).map((member) => name(member.id))
     }
   };

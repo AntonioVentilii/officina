@@ -1,4 +1,4 @@
-import { ENGINE } from '@officina/core';
+import { ENGINE, errorText } from '@officina/core';
 import { appendTaskEvent, type ApplyResult } from '@officina/db';
 import type { GitHubClient, RepoRef } from '@officina/github';
 import type { Pool } from 'pg';
@@ -29,7 +29,7 @@ export const cancelTaskAutoMerge = async (
  * Turns auto-merge off when a command just moved a task out of `merging`, whatever moved it (a
  * review, failing checks, a push from outside): a person may have turned it on on GitHub, which
  * leaves no trail in Officina, and the work must be checked again before anything lands. A failure
- * is left to `cancelStaleAutoMerges`, which retries while the task's trail records auto-merge as on.
+ * is recorded, and `cancelStaleAutoMerges` retries until GitHub confirms.
  */
 export const stopAutoMergeOnLeaving = async (
   pool: Pool,
@@ -45,7 +45,7 @@ export const stopAutoMergeOnLeaving = async (
 
 /**
  * Turns auto-merge off and records it, whatever turned it on: as soon as something that may send
- * the work back appears, GitHub must not land the head first. A failure is left to
+ * the work back appears, GitHub must not land the head first. A failure is recorded and left to
  * `cancelStaleAutoMerges`.
  */
 export const holdAutoMerge = async (
@@ -59,7 +59,14 @@ export const holdAutoMerge = async (
       ...input.ref,
       pullRequest: input.pullRequest
     });
-  } catch {
-    // Left to `cancelStaleAutoMerges`.
+  } catch (error) {
+    // A person may have turned it on, which leaves no trail: this one is what `cancelStaleAutoMerges`
+    // finds until GitHub confirms it off.
+    await appendTaskEvent(pool, {
+      taskId: input.taskId,
+      actor: ENGINE,
+      type: 'github_auto_merge_cancel_failed',
+      payload: { pullRequest: input.pullRequest, error: errorText(error) }
+    });
   }
 };

@@ -61,6 +61,7 @@ import {
   COMMENT_SETTLE_SECONDS,
   adoptOutsidePushes,
   cancelStaleAutoMerges,
+  holdAutoMerge,
   createLiveRuns,
   finishVerifiedSpecs,
   forwardFeedback,
@@ -2971,6 +2972,43 @@ describe.skipIf(!url)('engine', () => {
       'awaiting_merge'
     ]);
     expect(github.calls.filter((call) => call.method === 'mergeWhenReady')).toHaveLength(1);
+  });
+
+  test('a result whose task was guarded after its plan is left to a person', async () => {
+    const { taskId, types } = await autoMergingTask();
+    const github = fakeGitHub({
+      branchHead: 'abc',
+      written: { commitSha: 'abc2', parentSha: 'abc' }
+    });
+    await finishVerifiedSpecs(pool, github.port, [taskId]);
+    expect(await types()).toEqual(['github_auto_merge']);
+    await pool.query(`update tasks set guards = '{secrets}' where id = $1`, [taskId]);
+    await cancelStaleAutoMerges(pool, github.port, seeded.projectId);
+    await finishVerifiedSpecs(pool, github.port, [taskId]);
+    expect(await types()).toEqual([
+      'github_auto_merge',
+      'github_auto_merge_cancelled',
+      'awaiting_merge'
+    ]);
+  });
+
+  test('an auto-merge nobody recorded is turned off again when GitHub did not take the first call', async () => {
+    const { taskId, types } = await autoMergingTask();
+    const input = {
+      taskId,
+      ref: { installationId: 1, repo: 'ViciApp/vici-app' },
+      pullRequest: 42
+    };
+    const refuses = { cancelAutoMerge: () => Promise.reject(new Error('GitHub 502')) };
+    await holdAutoMerge(pool, refuses, input);
+    expect(await types()).toEqual(['github_auto_merge_cancel_failed']);
+    const github = fakeGitHub({});
+    await cancelStaleAutoMerges(pool, github.port, seeded.projectId);
+    await cancelStaleAutoMerges(pool, github.port, seeded.projectId);
+    expect(await types()).toEqual([
+      'github_auto_merge_cancel_failed',
+      'github_auto_merge_cancelled'
+    ]);
   });
 
   test('auto-merge turned off while a review bot comment settled is turned on again, once', async () => {
