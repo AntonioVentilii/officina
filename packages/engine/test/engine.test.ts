@@ -2782,6 +2782,72 @@ describe.skipIf(!url)('engine', () => {
     }
   );
 
+  test("auto-merge does not go on when GitHub refused this round's approval of a head approved before", async () => {
+    const config = Bun.YAML.parse(CONFIG_YAML) as Record<string, unknown>;
+    await pool.query('update projects set config = $2 where id = $1', [
+      seeded.projectId,
+      JSON.stringify({ ...config, pull_request: { auto_merge: true } })
+    ]);
+    const taskId = await createTaskInMerging(pool, seeded);
+    await linkPullRequest(pool, taskId, 42);
+    await pool.query(
+      `update tasks set approval_plans = jsonb_set(approval_plans, '{verifying,merge}', '"auto"')
+       where id = $1`,
+      [taskId]
+    );
+    const github = fakeGitHub({ branchHead: 'abc' });
+    const done: string[] = [];
+    let refused = false;
+    const onBehalf = {
+      publicUrl: PUBLIC_URL,
+      tokenFor: async () => ({ token: 't', login: 'antonio', userId: 1 }),
+      asUser: {
+        pullRequest: async () => ({
+          node_id: 'PR',
+          state: 'open',
+          merged: false,
+          head: { sha: 'abc' }
+        }),
+        reviews: async () => [],
+        approve: async () => {
+          if (refused) throw new Error('GitHub 502 on /reviews');
+          done.push('approved');
+          return {};
+        },
+        mergeWhenReady: async () => {
+          done.push('auto-merge');
+          return 'auto_merge' as const;
+        },
+        requestCopilotReview: async () => 'requested' as const
+      }
+    };
+    await finishVerifiedSpecs(pool, github.port, [taskId], onBehalf);
+    expect(done).toEqual(['approved', 'auto-merge']);
+
+    // A review sends the work back, the builder changes nothing, and it is verified again.
+    const agent = (role: AgentRole) => ({ kind: 'agent', role, version: 1 }) as const;
+    const apply = (command: Command, actor: Actor) => applyOrThrow(pool, taskId, command, actor);
+    const review = { by: 'alice', notes: 'Is it safe?', overviewOnly: true };
+    await apply(
+      { type: 'github_review', headSha: 'abc', source: { reviewId: 5 }, ...review },
+      { kind: 'engine' }
+    );
+    await apply({ type: 'unchanged', note: 'It is.' }, agent('builder'));
+    for (const role of ['reviewer_spec', 'reviewer_correctness'] as const)
+      await apply({ type: 'review', verdict: 'approve', notes: 'ok' }, agent(role));
+    const plan = { ...PLAN, merge: 'auto' as const };
+    await apply({ type: 'choose', userVisible: true, plan }, agent('chooser'));
+    await apply({ type: 'approve' }, seeded.owner);
+    refused = true;
+    await finishVerifiedSpecs(pool, github.port, [taskId], onBehalf);
+    expect(done).toEqual(['approved', 'auto-merge']);
+    const { rows } = await pool.query(
+      `select 1 from task_events where task_id = $1 and type = 'awaiting_merge'`,
+      [taskId]
+    );
+    expect(rows).toHaveLength(1);
+  });
+
   test('two passes at once turn auto-merge on once', async () => {
     const config = Bun.YAML.parse(CONFIG_YAML) as Record<string, unknown>;
     await pool.query('update projects set config = $2 where id = $1', [

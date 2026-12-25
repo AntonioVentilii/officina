@@ -9,7 +9,7 @@ import {
   autoVerified,
   expectedHead,
   handedToGitHub,
-  hasTaskEvent,
+  hasEventSinceMerging,
   loadTask,
   loadTaskContext,
   type StoredTaskContext
@@ -159,8 +159,9 @@ const handOffVerified = async (
     repo: context.repo,
     pullRequest
   });
-  // Only on top of the verifier's own approval, so it never stands in for a missing review.
-  const approved = await hasTaskEvent(pool, taskId, 'github_approved', { headSha: head });
+  // Only on top of the verifier's own approval, so it never stands in for a missing review. One from
+  // an earlier round may be of the same head, when the builder answered a review without changes.
+  const approved = await hasEventSinceMerging(pool, taskId, ['github_approved']);
   const account = autoMerge && approved ? await verifierAccount(pool, onBehalf, taskId) : null;
   if (!account) return true;
   return autoMergeOnGitHub(pool, {
