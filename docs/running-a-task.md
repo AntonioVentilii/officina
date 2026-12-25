@@ -35,7 +35,7 @@ On the board, owners and maintainers have the same list under **Members**, and a
 Add Officina to Claude once and do everything below from a chat, in plain words.
 
 1. In claude.ai open **Customize > Connectors**, choose **Add > Add custom connector**, name it Officina and paste `<public URL>/mcp`. Press **Continue** and **Add**, keeping the sign-in it detects (OAuth, registered automatically), then **Connect**. The desktop app picks it up from the same account. In Claude Code: `claude mcp add --transport http officina <public URL>/mcp`, then `/mcp` to sign in.
-2. Claude opens the board's **Connect an app** page. Sign in if asked, check the name, and press **Allow**. The welcome guide waits until after this page.
+2. Claude opens the board's **Connect an app** page. Sign in if asked, check that the address the page says the app is at is the one you are adding Officina to (claude.ai here; the app picks its own name), and press **Allow**. The welcome guide waits until after this page.
 3. Ask things like "what is waiting on me in Officina?", "open a request: the Sign up button should say Join", or "show task 12 and help me check it". Claude asks what it needs, then calls Officina as you, with your role. An approval you give in chat is only a proposal: it shows in yellow on the task's page and counts once you press Approve there, or Discard to drop it. A maintainer or owner can ask Claude to pause a task that must wait (for example for another task to merge) and to resume it later, instead of answering its question with "wait".
 
 To stop it, press **Revoke** next to it under **Connected apps** on the board. Removing the connector in Claude alone does not end its access.
