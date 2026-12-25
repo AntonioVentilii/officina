@@ -2403,6 +2403,19 @@ describe.skipIf(!url)('engine', () => {
     );
   });
 
+  test('a verified task of a project without specs reads no branch for one while it waits for its merge', async () => {
+    await pool.query(`update projects set config = config #- '{docs,spec_dir}' where id = $1`, [
+      seeded.projectId
+    ]);
+    const taskId = await createTaskInMerging(pool, seeded);
+    await linkPullRequest(pool, taskId, 42);
+    const github = fakeGitHub({ branchHead: 'abc' });
+    await finishVerifiedSpecs(pool, github.port, [taskId]);
+    await finishVerifiedSpecs(pool, github.port, [taskId]);
+    expect(github.calls.filter((call) => call.method === 'pushFacts')).toEqual([]);
+    expect((await loadTask(pool, taskId))?.task.stage).toBe('merging');
+  });
+
   test('a spec status commit stands for the verified head only when it sits right on it', async () => {
     const taskId = await createTaskInMerging(pool, seeded);
     const ref = { installationId: 99, repo: 'ViciApp/vici-app' };
