@@ -144,4 +144,16 @@ describe.skipIf(!url)('checks already red on a head just taken in', () => {
     await adoptOutsidePushes(pool, now('open'), [taskId]);
     expect(await stageOf(taskId)).toBe('building');
   });
+
+  test('do not count on a head carried once its pull request was merged', async () => {
+    const taskId = await merging();
+    const { port, read } = github({ reads: [['CI: failure']], sameChange: true });
+    const merged: typeof port = {
+      ...port,
+      pullRequest: async (ref) => ({ ...(await port.pullRequest(ref)), state: 'closed' })
+    };
+    await adoptOutsidePushes(pool, merged, [taskId]);
+    expect(read).toEqual([]);
+    expect(await stageOf(taskId)).toBe('merging');
+  });
 });
