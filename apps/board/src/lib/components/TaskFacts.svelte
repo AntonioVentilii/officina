@@ -87,8 +87,9 @@
 
   dd {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 7px;
+    gap: 2px 7px;
     margin: 0;
   }
 
