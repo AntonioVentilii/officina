@@ -166,4 +166,16 @@ describe.skipIf(!url)('trial-role', () => {
     ).rejects.toThrow('--tier is one of haiku, sonnet, opus');
     await expect(trialCommand(pool, deps, 'trial-role', {})).rejects.toThrow('missing --run-id');
   });
+
+  test('a trial of a build on a repository nobody registered says which', async () => {
+    const { deps } = setup(() => []);
+    await expect(
+      trialCommand(pool, deps, 'trial-build', {
+        repo: 'acme/typo',
+        number: '1',
+        base: 'abc',
+        'budget-usd': '1'
+      })
+    ).rejects.toThrow('no project for acme/typo');
+  });
 });
