@@ -111,7 +111,7 @@ const dispatchReady = async (
   return result.ok ? result.task : null;
 };
 
-/** The roles due on a task past dispatch, once a spec a rule settles is planned. */
+/** The roles due on a task that waits for no dispatch, once a spec a rule settles is planned. */
 const rolesDue = async (
   pool: Pool,
   taskId: string,
