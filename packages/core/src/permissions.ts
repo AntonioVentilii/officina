@@ -31,8 +31,8 @@ export type Action = (typeof ACTIONS)[number];
 
 /**
  * The least role that may take each action; roles are ordered, so every role above it may too.
- * Approving a plan or checking a result also needs the gate's policy to name the member (a role,
- * a domain or the requester), and answering needs the question to be asked of them.
+ * An approval counts only when the gate's policy names the member (a role, a domain or the
+ * requester), sending work back needs that, and answering needs the question to be asked of them.
  */
 export const PERMISSIONS = {
   see: 'watcher',

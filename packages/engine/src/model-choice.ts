@@ -13,7 +13,7 @@ export interface StepSignals {
   readonly role: RunnerRole;
   readonly lane: Lane | null;
   readonly guards: readonly Guard[];
-  /** The paths the change touches: the latest push's, with what the spec predicts. */
+  /** The paths the change touches: the latest push's, or what the spec predicts before the first one. */
   readonly paths: readonly string[];
   /** The lines the latest push changed; `null` before the first push. */
   readonly diffLines: number | null;

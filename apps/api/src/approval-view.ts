@@ -106,7 +106,7 @@ const DEPTH_LABELS = {
 export const mergedBy = (plan: ApprovalPlan | undefined, config: ProjectConfig | null) =>
   plan?.merge === 'auto' && config?.pullRequest.autoMerge ? ('auto' as const) : ('person' as const);
 
-/** The approval chooser's plan for the gate the task is at (or the latest one), for people. */
+/** The approval chooser's plan for the spec while it is reviewed, then for the result, once there is one. */
 export const planView = (row: BoardTaskRow, facts: ProjectFacts) => {
   const gate: Gate | null =
     row.stage === 'spec_review' ? 'spec_review' : row.approvalPlans.verifying ? 'verifying' : null;

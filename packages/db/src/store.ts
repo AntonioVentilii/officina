@@ -38,15 +38,11 @@ export const loadTask = async (pool: Pool, taskId: string): Promise<StoredTask |
   return rows[0] ? toStored(rows[0]) : null;
 };
 
-/**
- * Applies one command atomically: the task row is locked, the decision is made on current state,
- * and the new state plus every event lands in the same transaction or not at all.
- * `expectedVersion` lets a client that acted on a stale view get `conflict` instead of a surprise.
- */
 export interface ApplyInput {
   readonly taskId: string;
   readonly command: Command;
   readonly actor: Actor;
+  /** Lets a client that acted on a stale view get `conflict` instead of a surprise. */
   readonly expectedVersion?: number;
   /**
    * Checked against the locked, current task, inside the transaction. Agent results use it to
@@ -183,5 +179,9 @@ export const applyCommandIn = async (
   return { ok: true, task, version, events: decision.events };
 };
 
+/**
+ * Applies one command atomically: the task row is locked, the decision is made on current state,
+ * and the new state plus every event lands in the same transaction or not at all.
+ */
 export const applyCommand = (pool: Pool, input: ApplyInput): Promise<ApplyResult> =>
   inTransaction(pool, (client) => applyCommandIn(client, input));

@@ -2,7 +2,7 @@ import { flushSync } from 'svelte';
 import type { Look } from '#lib/types.ts';
 import { session } from './session.svelte';
 
-/** Read before first paint by the script in app.html too, so keep the key in step with it. */
+/** Read before first paint by static/prepaint.js too, so keep the key in step with it. */
 export const LOOK_KEY = 'officina.look';
 
 /**

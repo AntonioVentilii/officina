@@ -49,7 +49,7 @@ A request goes in as a sentence. An interviewer agent asks the follow-up questio
   what's missing                               spec and for bugs      product                to improve
 ```
 
-A maintainer can **claim the build** from the agent, before it starts or while it runs, and hand it back. Every event records who did it: a person, or an agent role at a specific version.
+A maintainer can **claim the build** from the agent, before it starts or while it runs, and hand it back. Every event records who did it: a person, an agent role at a specific version, or Officina itself.
 
 ---
 
@@ -58,13 +58,13 @@ A maintainer can **claim the build** from the agent, before it starts or while i
 |                                   |                                                                                                                                                                                                                                                                                                                        |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 👥 **Collaborative first**        | One shared board, one thread per task, approvals by policy, an inbox of what is waiting on you. A single-user flow is just a team of one.                                                                                                                                                                              |
-| 🚦 **Mechanical risk lanes**      | Path globs in `.github/officina.yml` put every change in a lane (`green`, `standard`, `red`), recomputed from the **real diff** after every build round. The stricter lane wins; a model never decides risk.                                                                                                           |
+| 🚦 **Mechanical risk lanes**      | Path globs in `.github/officina.yml` put every change in a lane (`green`, `standard`, `red`), recomputed from the **real diff** after every build round. One red path makes it red, and only a change that is green throughout is green; a model never decides risk.                                                   |
 | ✅ **People decide, agents do**   | The spec is always a human decision, and so is the result, unless a project explicitly lets low-risk changes through. Agents never merge and never approve their own work. A pull request merges by itself only where the project allows it and the chooser decides that result can: otherwise a person presses merge. |
 | 🎯 **Checks, not diffs**          | The chooser turns a change into a short checklist for the right people: "open Battles, the label reads _On the line_". Text changes come with before/after tables in every locale.                                                                                                                                     |
 | ⚙️ **Deterministic engine**       | Scheduling, state transitions, budgets, retries and recovery are plain code. Models run only inside stage agents and return typed contracts the engine validates.                                                                                                                                                      |
 | 🔐 **No keys to steal**           | Production holds no Anthropic API key: the Fly machine proves its identity with OIDC and gets a short-lived token. GitHub tokens are scoped to one repository and the permissions a role needs.                                                                                                                        |
 | 🐙 **GitHub stays the authority** | Officina opens branches and pull requests through its GitHub App and respects your CI and branch rules. Reviews left on GitHub flow back to the builder; approvals can be submitted as the verifier.                                                                                                                   |
-| 🧪 **It learns from every merge** | After each task the learner looks at what slowed it down and proposes an exact edit to the project docs or an agent prompt. People accept it, and it lands as a pull request.                                                                                                                                          |
+| 🧪 **It learns from every merge** | After each task the learner looks at what slowed it down and proposes an exact edit to the project docs or an agent prompt. People accept it: an edit to the docs lands as a pull request, one to an agent prompt is kept for Officina's maintainers.                                                                  |
 | 💸 **Budgets per lane**           | Each lane caps work in progress, diff size and spend per step; a person may allow one task a larger change. Every task shows what its runs cost.                                                                                                                                                                       |
 
 ---
@@ -85,7 +85,7 @@ The chooser decided this text change needs the requester and one maintainer, at 
   <img src="./docs/assets/task-plan.png" alt="A sensitive task waiting for plan approval by an owner" width="880" />
 </div>
 
-A change touching sensitive paths needs an owner's approval of the exact spec version. Asking for changes sends it back to the spec agent with your comments.
+A change is approved for the exact spec version, by whoever the project's config names for its lane; secrets, access and publishing always need an owner. Asking for changes sends it back to the spec agent with your comments.
 
 <table>
 <tr>
@@ -96,7 +96,7 @@ A change touching sensitive paths needs an owner's approval of the exact spec ve
 
 ### Three looks, light and dark
 
-Pick one by its logo in the sidebar footer (on a phone, tap the logo in the tab bar to step to the next one), or set a project default with `board.look` in `.github/officina.yml`. **Fucina**, the default, is the lively one: every column has a colour and the agent who works there the same one, each agent is a small drawing that moves while it works (the builder hammers on the anvil), cards fly to their next column and an approved plan gets stamped. **Modernista** is a strict grid with big numerals and a shape for every agent. **Tecnica** treats every task as a work order on a technical drawing, with risk drawn as hatching. In all three, yellow means one thing only: it is your turn.
+Pick one by its logo in the sidebar footer (on a phone, tap the logo in the tab bar to step to the next one), or set a project default with `board.look` in `.github/officina.yml`. **Fucina**, the default, is the lively one: every column and every agent has a colour, each agent is a small drawing that moves while it works (the builder hammers on the anvil), cards fly to their next column and an approved plan gets stamped. **Modernista** is a strict grid with big numerals and a shape for every agent. **Tecnica** treats every task as a work order on a technical drawing, with risk drawn as hatching. In all three, yellow means one thing only: it is your turn.
 
 The same moment of the demo workshop (`bun run dev`) in each look, light above and dark below:
 
@@ -122,7 +122,7 @@ Each role is a versioned prompt in [`agents/`](./agents), synced to Claude Manag
 | Role                                                        | Does                                                                                        |       Can write?        |
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------- | :---------------------: |
 | 🎤 [Interviewer](./agents/interviewer.md)                   | Asks the requester up to `MAX_INTERVIEW_QUESTIONS` questions until the request is specific  |           no            |
-| 📝 [Spec](./agents/spec.md)                                 | Reads the repo and writes a spec with file scope and a predicted lane                       |           no            |
+| 📝 [Spec](./agents/spec.md)                                 | Reads the repo and writes a spec with the files it expects to change                        |           no            |
 | 🔨 [Builder](./agents/builder.md)                           | Implements the approved spec on the task branch and runs the project's checks               |       its branch        |
 | 📏 [Spec reviewer](./agents/reviewer_spec.md)               | Checks the diff does what the spec says, no more                                            |           no            |
 | 🔍 [Correctness reviewer](./agents/reviewer_correctness.md) | Checks correctness and project conventions, independent of how the change was made          |           no            |
@@ -142,7 +142,7 @@ bun run dev        # throwaway Postgres, the API on :8080, a demo workshop and s
 bun run dev:board  # the board on http://localhost:5173
 ```
 
-The first command prints a one-time sign-in link. The demo has a task in every stage and agents that keep working, so you can click through the whole flow without any API key.
+The first command prints a one-time sign-in link. The demo has a task in every column of the board and agents that keep working, so you can click through the whole flow without any API key.
 
 Checks:
 
@@ -154,8 +154,8 @@ bun run test:db    # database, engine and API against a throwaway Postgres
 
 ## Bring your own repository
 
-1. Create a GitHub App with contents, issues and pull requests read/write, checks, commit statuses and metadata read-only (no Actions, Workflows or Administration), subscribed to `check_suite`, `issue_comment`, `issues`, `pull_request`, `pull_request_review`, `push` and `status`, and install it on the repositories you want.
-2. Deploy the API (a `Dockerfile` and `fly.toml` are included) with the secrets listed in [docs/deployment.md](./docs/deployment.md).
+1. Create a GitHub App with contents, issues and pull requests read/write, checks, commit statuses and metadata read-only (no Actions, Workflows or Administration), subscribed to `check_suite`, `issue_comment`, `pull_request`, `pull_request_review`, `push` and `status`, with its webhook at `<public URL>/github/webhook`, and install it on the repositories you want.
+2. Deploy the API (a `Dockerfile` and `fly.toml` are included; the app name and the `[env]` values in `fly.toml` are our own instance's, so put yours first) with the secrets listed in [docs/deployment.md](./docs/deployment.md).
 3. Add a `.github/officina.yml` to the repository: docs entry point, verify commands and the lanes with their approval policies ([format](./docs/architecture.md#11-project-config)).
 4. Register it and invite your team:
 

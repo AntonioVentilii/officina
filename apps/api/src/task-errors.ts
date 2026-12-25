@@ -27,7 +27,7 @@ export const ERROR_TEXT: Record<StoreError, string> = {
   no_head: 'nothing has been built yet',
   wip_limit: 'the lane is at its limit of concurrent work',
   agents_cannot_build_lane: 'agents may not build in this lane',
-  needs_developer: 'a person with the technical role builds this one; claim it',
+  needs_developer: 'a person who may build takes this one; claim it',
   not_planned: 'the approval chooser has not yet decided who approves this; try again shortly',
   stale_head: 'that review is about an earlier version of the change',
   not_found: 'task not found',

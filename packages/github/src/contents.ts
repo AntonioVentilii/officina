@@ -7,8 +7,9 @@ const contentsPath = (repo: string, path: string) =>
 /** The repository's files, read and written one at a time. */
 export const createContentCalls = ({ request, installationToken }: AppAuth) => {
   /**
-   * A file's text and blob sha at a branch (or a commit), or `null` when no file exists there. A directory (or a
-   * symlink or submodule) at that path is not a file, so it reads as missing instead of failing.
+   * A file's text and blob sha at a branch (or a commit), or `null` when no file exists there. A
+   * directory or a submodule at that path is not a file, so it reads as missing instead of failing. A
+   * symlink to a file of the repository reads as that file, with the link's own sha.
    */
   const readFile = async (
     ref: RepoRef & { readonly path: string; readonly branch: string }

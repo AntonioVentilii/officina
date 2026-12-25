@@ -169,7 +169,7 @@
   }
 }
 
-/* Fucina: the forge. Every column has a hue and its agent the same one (stages.ts, roles.ts); soft
+/* Fucina: the forge. Columns and agents each have a hue (stages.ts, roles.ts); soft
    corners, shadows tinted by the hue, and things move while work happens. */
 :root[data-look='fucina'] {
   --font-sans:

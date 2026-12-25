@@ -1,7 +1,8 @@
 <!--
-  Something is at work. Modernista draws a ring open on one side that turns; Tecnica a square drawn
-  three quarters round whose gap runs along its sides, since a turning square wobbles on its
-  corners. Ink, never yellow: yellow means waiting on you, and work in progress waits on nobody.
+  Something is at work. Fucina and Modernista draw a ring open on one side that turns; Tecnica a
+  square drawn three quarters round whose gap runs along its sides, since a turning square wobbles
+  on its corners. Ink, never yellow: yellow means waiting on you, and work in progress waits on
+  nobody.
 -->
 <script lang="ts">
   import { look } from '#lib/state/look.svelte.ts';

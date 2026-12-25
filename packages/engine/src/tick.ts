@@ -96,7 +96,7 @@ const dispatchReady = async (
 ): Promise<Task | null> => {
   if (!task.lane || task.blocked || task.paused) return null;
   const config = parseProjectConfig(rawConfig);
-  // A task a person must build waits for a maintainer to claim it.
+  // A task a person must build waits for someone who may build to claim it.
   if (!config.ok || humanBuildReason(config.config, task) !== null) return null;
   if (await heldForSpend(pool, taskId)) return null;
   const result = await applyCommand(pool, {
@@ -111,7 +111,7 @@ const dispatchReady = async (
   return result.ok ? result.task : null;
 };
 
-/** The roles due on a task past dispatch, once a spec a rule settles is planned. */
+/** The roles due on a task that waits for no dispatch, once a spec a rule settles is planned. */
 const rolesDue = async (
   pool: Pool,
   taskId: string,

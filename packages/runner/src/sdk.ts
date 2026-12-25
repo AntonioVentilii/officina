@@ -60,7 +60,7 @@ const threadOf = (thread: BetaManagedAgentsSessionThread): SessionThread => ({
   usage: usageOf(thread.usage)
 });
 
-/** The branch's head, or the commit a trial replays from. */
+/** What the session checks out: the commit when the request names one, else the branch's head. */
 const checkoutOf = ({ branch, commit }: SessionRequest['repository']) =>
   commit === undefined
     ? { type: 'branch' as const, name: branch }

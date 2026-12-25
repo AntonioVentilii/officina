@@ -32,8 +32,8 @@ for (const path of tracked) {
 /**
  * The commit to compare migrations with. CI checks out a pull request merged into its base, one
  * commit deep, so it fetches that commit's parents and takes the first, the base it was merged
- * on. A local clone compares with where the branch left `origin/main`. Anything else, a push to
- * `main` or a clone without `origin/main`, has no base and skips the check.
+ * on. A local clone compares with where the branch left `origin/main`, which on a push to `main` is
+ * the pushed commit itself. A clone without `origin/main` has no base and skips the check.
  */
 const migrationBase = async (): Promise<string | null> => {
   const sha = process.env.GITHUB_SHA;

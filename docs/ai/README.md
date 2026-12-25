@@ -1,6 +1,6 @@
 # Agent docs
 
-What an agent needs to change Officina well, read off the code. The universal rules live in the [code standard](https://github.com/AntonioVentilii/officina/blob/main/standards/code.md); these pages only add what is specific to this repository. The design itself lives in [`../architecture.md`](../architecture.md), the source of truth: these pages point to it and never restate it.
+What an agent needs to change Officina well, read off the code. The universal rules live in the [code standard](../../standards/code.md); these pages only add what is specific to this repository. The design itself lives in [`../architecture.md`](../architecture.md), the source of truth: these pages point to it and never restate it.
 
 | Page                               | Read it when you                                                    |
 | ---------------------------------- | ------------------------------------------------------------------- |

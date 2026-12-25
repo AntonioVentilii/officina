@@ -2,11 +2,12 @@
 
 How to take a change from request to merged pull request with Officina, today. Every command runs on
 the deployed server through `scripts/officina`, from a clone of this repository, with `fly` logged
-in. Commands act as the project owner unless you pass `--as <email>`.
+in. Commands act as the project owner unless you pass `--as <email>`. When the server holds several
+projects, as ours does, every command about one also needs `--repo <owner/name>`, left out below.
 
 ## The board
 
-Everything below can also be done on the board at the public URL. Get a sign-in link (it works once, for
+Most of what follows can also be done on the board at the public URL; sign-in links, inviting someone new and linking tasks are commands only. Get a sign-in link (it works once, for
 the number of minutes set by `SIGN_IN_TTL_MINUTES` in `apps/api/src/people.ts`):
 
 ```bash
@@ -21,7 +22,7 @@ To bring someone in, give them a role and send them the link it prints (valid fo
 scripts/officina invite --email gio@example.com --name "Gio" --role contributor --domains product
 ```
 
-To see who accepted and who is active, list the project's members: their role, when they first signed in, when their latest link was sent and whether it was used, is still pending or expired, when they last opened the board and whether they added Officina to Claude. Pass `--repo <owner/name>` when there are several projects.
+To see who accepted and who is active, list the project's members: their role, when they first signed in, when their latest link was sent and whether it was used, is still pending or expired, when they last opened the board and whether they added Officina to Claude.
 
 ```bash
 scripts/officina members --repo ViciApp/vici-app
@@ -34,10 +35,10 @@ On the board, owners and maintainers have the same list under **Members**, and a
 Add Officina to Claude once and do everything below from a chat, in plain words.
 
 1. In claude.ai open **Customize > Connectors**, choose **Add > Add custom connector**, name it Officina and paste `<public URL>/mcp`. Press **Continue** and **Add**, keeping the sign-in it detects (OAuth, registered automatically), then **Connect**. The desktop app picks it up from the same account. In Claude Code: `claude mcp add --transport http officina <public URL>/mcp`, then `/mcp` to sign in.
-2. Claude opens the board's **Connect an app** page. Sign in if asked, check the name, and press **Allow**. The welcome guide waits until after this page.
+2. Claude opens the board's **Connect an app** page. Sign in if asked, check that the address the page says the app is at is the one you are adding Officina to (claude.ai here; the app picks its own name), and press **Allow**. The welcome guide waits until after this page.
 3. Ask things like "what is waiting on me in Officina?", "open a request: the Sign up button should say Join", or "show task 12 and help me check it". Claude asks what it needs, then calls Officina as you, with your role. An approval you give in chat is only a proposal: it shows in yellow on the task's page and counts once you press Approve there, or Discard to drop it. A maintainer or owner can ask Claude to pause a task that must wait (for example for another task to merge) and to resume it later, instead of answering its question with "wait".
 
-To stop it, remove the connector in Claude.
+To stop it, press **Revoke** next to it under **Connected apps** on the board. Removing the connector in Claude alone does not end its access.
 
 ## The flow at a glance
 
@@ -45,8 +46,8 @@ To stop it, remove the connector in Claude.
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `task create`                      | A maintainer's or owner's request goes straight to triage; anyone else's is interviewed first (`task answer`). `--interview` or `--skip-interview` decides it. |
 | `task accept`                      | The spec agent starts within about 15 seconds.                                                                                                                 |
-| (wait)                             | The spec agent writes a spec, or stops with a question.                                                                                                        |
-| `task approve` (or `task changes`) | Approval sends it to build; changes send it back to the spec agent.                                                                                            |
+| (wait)                             | The spec agent writes a spec, proposes to split the task into sub-tasks, or stops with a question.                                                             |
+| `task approve` (or `task changes`) | Approval sends it to build, or opens the sub-tasks of a split; changes send it back to the spec agent.                                                         |
 | (wait)                             | The builder pushes `officina/task-<n>`, Officina opens the pull request, two reviewers check it in turn, the chooser writes a checklist.                       |
 | `task approve` (or `task changes`) | Your verification of the result. Low-risk changes in a project that allows it skip this step (below).                                                          |
 | Approve and merge on GitHub        | As with any pull request. The task closes itself.                                                                                                              |
@@ -56,8 +57,9 @@ command.
 
 Two moments wait on a person instead of an agent. When an agent finds that the task needs something
 agents cannot do or decide (a domain, a secret, a new host, an account, access, publishing somewhere
-new), the task is handed to the owner or a maintainer with the list of what is needed; `task answer`
-resumes it. When the plan says a person must build it (or the lane forbids agents), it waits in
+new), the task is handed to whoever can provide it, with the list of what is needed: the owner or a
+maintainer, or the holders of the `product` domain for a business or product decision. `task answer`
+resumes it, once each part is answered when it needs both, or at once when an owner answers. When the plan says a person must build it (or the lane forbids agents), it waits in
 `ready` until a maintainer, or a contributor with the `developer` domain, runs
 `task claim --number <n>` (or claims it on the board, or from Claude with `claim_build`). They build it on `officina/task-<n>` by hand or with their own agents,
 push, and hand it in from the board ("Hand in the build"), from Claude (`hand_in_build`) or with
@@ -94,7 +96,7 @@ back another person's build the same way.
    In an interview, the interviewer reads the request and the code it is about, then asks up to `MAX_INTERVIEW_QUESTIONS` (`packages/engine/src/brief.ts`) questions, one at a
    time, in the task thread. Answer each with `task answer --number 1 --text "..."`. When the
    request is clear it writes a summary with "done when" checks, renames the task in your words,
-   and sends it to triage. `task submit --number 1` sends it to triage as it is at any point.
+   and sends it to triage. `task submit --number 1` sends it to triage as it is, unless it is paused or waits for somebody else's answer.
 
 3. **Accept it**, so the spec agent picks it up.
 
@@ -115,6 +117,10 @@ back another person's build the same way.
    scripts/officina task approve --number 1
    scripts/officina task changes --number 1 --note "What to change in the spec"
    ```
+
+   When the agent proposes a split, approving it opens the sub-tasks, each with a plan of its own to
+   approve, and nothing is built for this task itself. To keep it whole, press "Keep as one task" on
+   the board or ask Claude.
 
 6. **Wait for build and review.** `task show` lists every agent run with its cost and a link to its
    live session in the Claude Console. The pull request link appears once the builder has pushed.
@@ -158,8 +164,7 @@ sub-tasks have merged.
   requests changes there, the task goes back to the builder with those comments, and comes back
   through review. Officina resolves those threads once the fix is verified. A Copilot review with no
   comment on the code but a verdict (green, blue or yellow) goes back to the builder too, once: it checks
-  each point, changes what is right or finishes without a push, and answers on the pull request
-  (always for a blue one).
+  each point, changes what is right or finishes without a push, and answers on the pull request.
 - **Asking Copilot for the review.** A pull request Officina opens is opened by the GitHub App,
   which has no Copilot seat, so a branch rule asking for Copilot's review does not start it. A
   project that sets `pull_request.copilot_review: true` in `.github/officina.yml` has Officina ask

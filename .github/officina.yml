@@ -93,7 +93,7 @@ lanes:
       - '.jscpd.json'
       - 'scripts/check-repo.ts'
       - 'scripts/markdown-tables.ts'
-      # The universal standard every repository links, and the security wall
+      # The code standard every role prompt ends with, and the security wall
       - 'standards/**'
       - 'packages/core/src/permissions.ts'
       - 'packages/core/src/guards.ts'
@@ -112,7 +112,6 @@ lanes:
   # Everything else: engine, store, API, board, agent prompts and agent docs. The owner approves the
   # plan and checks the result; migrations land here too and apply on the next deploy.
   standard:
-    paths: ['**']
     approvals:
       spec_review: [{ role: owner }]
       verifying: [{ role: owner }]

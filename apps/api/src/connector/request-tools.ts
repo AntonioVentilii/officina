@@ -5,7 +5,8 @@ import { z } from 'zod';
 import { createRequestAs } from '../requests';
 import { PROJECT, projectFor, tool } from './tool';
 
-/** The tools that open work: which projects the person has, and a new request in one of them. */
+/* The tools that open work: which projects the person has, and a new request in one of them. */
+
 /** What a role may do, in the permission matrix's own words. */
 const roleCan = (project: MemberProject) =>
   allowedActions(project)
