@@ -127,7 +127,7 @@ const fakeGitHub = (
     refs?: RefSnapshot[];
     merges?: string[];
     /** Who GitHub's activity says pushed each branch, and the sha it left; by default the App. */
-    pushes?: Record<string, { actor: string; after: string } | null>;
+    pushes?: Record<string, { actor: string | null; after: string } | null>;
     /** Runs when the refs are read after the build, while its run still counts as running. */
     afterBuild?: () => Promise<void>;
     /** The shas already on the default branch. */
@@ -2350,10 +2350,13 @@ describe.skipIf(!url)('engine', () => {
     ]);
   });
 
-  test('a branch that moved with no pusher GitHub can name stops the build', async () => {
+  test.each([
+    ['nothing in its activity', null],
+    ['a push of no account', { actor: null, after: 'ghost' }]
+  ])('a branch that moved with %s stops the build', async (_, push) => {
     const github = fakeGitHub({
       refs: [REFS, { branches: { ...REFS.branches, 'feature/x': 'ghost' }, tags: REFS.tags }],
-      pushes: { 'feature/x': null }
+      pushes: { 'feature/x': push }
     });
     const agents = createFakePort(succeed);
     const taskId = await taskInReady(github, agents);

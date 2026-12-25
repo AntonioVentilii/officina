@@ -130,7 +130,8 @@ const movedAsOfficina = async (
     (activity) => activity.actor === app && !window.own.has(`${name}@${activity.after}`)
   );
   if (officina) return 'officina';
-  return log.complete && log.activities.length ? null : 'unknown';
+  const named = log.activities.length > 0 && log.activities.every(({ actor }) => actor !== null);
+  return log.complete && named ? null : 'unknown';
 };
 
 const ATTRIBUTION = {
