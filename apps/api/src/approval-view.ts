@@ -8,7 +8,6 @@ import {
   isGate,
   parseProjectConfig,
   policyContext,
-  type ApprovalPlan,
   type Gate,
   type ProjectConfig,
   type Requirement
@@ -114,9 +113,18 @@ const DEPTH_LABELS = {
   device: 'Test it on a real device'
 } as const;
 
-/** Who will merge the result: the chooser's choice, which the project may not allow. */
-export const mergedBy = (plan: ApprovalPlan | undefined, config: ProjectConfig | null) =>
-  plan?.merge === 'auto' && config?.pullRequest.autoMerge ? ('auto' as const) : ('person' as const);
+/** Whether a person merges, or merged, whatever the plan said: they went first, or it was left to them. */
+const leftToAPerson = (row: BoardTaskRow): boolean =>
+  row.mergedEarly !== null ||
+  ((row.stage === 'merging' || row.stage === 'done') && row.mergeLeftToPeople);
+
+/** Who merges the result: the chooser's choice, unless the project or what happened since says otherwise. */
+export const mergedBy = (row: BoardTaskRow, config: ProjectConfig | null) =>
+  row.approvalPlans.verifying?.merge === 'auto' &&
+  config?.pullRequest.autoMerge &&
+  !leftToAPerson(row)
+    ? ('auto' as const)
+    : ('person' as const);
 
 /** The approval chooser's plan for the gate the task is at (or the latest one), for people. */
 export const planView = (row: BoardTaskRow, facts: ProjectFacts) => {
@@ -128,7 +136,7 @@ export const planView = (row: BoardTaskRow, facts: ProjectFacts) => {
   return {
     gate,
     current: plan.subject === gateSubject(row, gate),
-    merge: gate === 'verifying' ? mergedBy(plan, config.ok ? config.config : null) : null,
+    merge: gate === 'verifying' ? mergedBy(row, config.ok ? config.config : null) : null,
     depth: plan.depth,
     depthLabel: DEPTH_LABELS[plan.depth],
     rationale: plan.rationale,

@@ -360,9 +360,14 @@ describe.skipIf(!url)('board api', () => {
       `update tasks set approval_plans = jsonb_set(approval_plans, '{verifying,merge}', '"auto"') where id = $1`,
       [taskId]
     );
-    const mergedBy = async () =>
-      (await json<TaskAnswer>(await call(cookie, `/api/projects/${seeded.projectId}/tasks/1`)))
-        .people.merge.by;
+    const mergedBy = async () => {
+      const { people, plan } = await json<TaskAnswer>(
+        await call(cookie, `/api/projects/${seeded.projectId}/tasks/1`)
+      );
+      // The plan drawn beside the people says the same.
+      expect(plan?.merge).toBe(people.merge.by);
+      return people.merge.by;
+    };
     const record = (type: string, payload: object) =>
       appendTaskEvent(pool, { taskId, actor: ENGINE, type, payload });
     expect(await mergedBy()).toBe('auto');
