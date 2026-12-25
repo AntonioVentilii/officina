@@ -13,29 +13,34 @@
   const NOBODY = '';
 
   let picked = $state(NOBODY);
+  /** Nobody again once a reload leaves out whoever was picked: it was handed to them, here or by someone else. */
+  const to = $derived(task.blocked?.handTo.find((member) => member.id === picked));
 
-  const hand = async (event: SubmitEvent) => {
+  const hand = (event: SubmitEvent) => {
     event.preventDefault();
-    const to = task.blocked?.handTo.find((member) => member.id === picked);
     if (!to) return;
-    await actions.act(
+    void actions.act(
       { type: 'hand_question', memberId: to.id },
       `Handed to ${to.name}; it waits on them now`
     );
-    picked = NOBODY;
   };
 </script>
 
 {#if task.blocked?.handTo.length}
   <form class="hand" onsubmit={hand}>
     <label for="task-{task.number}-hand">Hand it to</label>
-    <select id="task-{task.number}-hand" class="field" bind:value={picked} disabled={actions.busy}>
+    <select
+      id="task-{task.number}-hand"
+      class="field"
+      bind:value={() => to?.id ?? NOBODY, (id) => (picked = id)}
+      disabled={actions.busy}
+    >
       <option value={NOBODY}>Choose a member</option>
       {#each task.blocked.handTo as member (member.id)}
         <option value={member.id}>{member.name}</option>
       {/each}
     </select>
-    <button class="btn" disabled={actions.busy || picked === NOBODY}>Hand on</button>
+    <button class="btn" disabled={actions.busy || !to}>Hand on</button>
   </form>
 {/if}
 

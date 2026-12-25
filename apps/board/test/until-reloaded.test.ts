@@ -120,6 +120,65 @@ describe('an action shown at work until a reload lands', () => {
     await view.close();
   });
 
+  test('a hand-over that was refused keeps the member picked', async () => {
+    server.restore();
+    server = serve(() => Response.json({ error: 'try again' }, { status: 503 }));
+    const view = await mountComponent(ActionPanel, {
+      task: taskDetail({
+        blocked: {
+          question: 'Which name?',
+          askedOf: 'you',
+          needs: [],
+          options: [],
+          version: 3,
+          handTo: [{ id: 'gio', name: 'Gio' }]
+        },
+        actions: ['hand_question']
+      }),
+      onchanged: reload,
+      onwatch: () => {}
+    });
+    const select = view.page.querySelector('select')!;
+    select.value = 'gio';
+    select.dispatchEvent(new document.defaultView!.Event('change', { bubbles: true }));
+    await drawn();
+    await view.click('Hand on');
+    end(true);
+    await drawn();
+    expect(view.page.querySelector('select')?.selectedOptions[0]?.textContent).toBe('Gio');
+    expect(view.find('button', 'Hand on').disabled).toBe(false);
+    await view.close();
+  });
+
+  test('nobody is picked any more once a reload leaves out the member who was', async () => {
+    const handedTo = (...names: string[]) =>
+      taskDetail({
+        blocked: {
+          question: 'Which name?',
+          askedOf: 'you',
+          needs: [],
+          options: [],
+          version: 3,
+          handTo: names.map((name) => ({ id: name, name }))
+        },
+        actions: ['hand_question']
+      });
+    const view = await mountComponent(ActionPanel, {
+      task: handedTo('Gio', 'Bo'),
+      onchanged: reload,
+      onwatch: () => {}
+    });
+    const picked = () => view.page.querySelector('select')!;
+    picked().value = 'Gio';
+    picked().dispatchEvent(new document.defaultView!.Event('change', { bubbles: true }));
+    await drawn();
+    expect(view.find('button', 'Hand on').disabled).toBe(false);
+    await view.update({ task: handedTo('Bo') });
+    expect(picked().selectedOptions[0]?.textContent).toBe('Choose a member');
+    expect(view.find('button', 'Hand on').disabled).toBe(true);
+    await view.close();
+  });
+
   test('a model just forced cannot be picked again until a reload shows it', async () => {
     const task = taskDetail({
       actions: ['force_model'],
