@@ -12,6 +12,7 @@ const { default: Checklist } = await import('../src/lib/components/Checklist.sve
 const { default: ModelForce } = await import('../src/lib/components/ModelForce.svelte');
 const { default: RunLog } = await import('../src/lib/components/RunLog.svelte');
 const { default: TaskDrawer } = await import('../src/lib/components/TaskDrawer.svelte');
+const { default: TaskPlan } = await import('../src/lib/components/TaskPlan.svelte');
 const { default: ConnectPage } = await import('../src/routes/connect/+page.svelte');
 const { default: MembersPage } = await import('../src/routes/members/+page.svelte');
 const { default: SignInPage } = await import('../src/routes/signin/+page.svelte');
@@ -65,6 +66,25 @@ test('reading the session again keeps the project on screen, whatever another ta
   await session.load();
   expect(session.projectId).toBe('p1');
   localStorage.removeItem('officina.project');
+});
+
+test('the plan follows a new version, unless an older one was picked', async () => {
+  const spec = (version: number) => ({
+    version,
+    body: `Plan ${version}`,
+    author: 'Spec writer',
+    at: '2026-01-01T00:00:00Z'
+  });
+  const view = await mountComponent(TaskPlan, { specs: [spec(1), spec(2)], version: null });
+  const drawnPlan = () => view.page.querySelector('.spec')?.textContent?.trim();
+  await view.click('v1');
+  await view.click('v2');
+  await view.update({ specs: [spec(1), spec(2), spec(3)] });
+  expect(drawnPlan()).toBe('Plan 3');
+  await view.click('v2');
+  await view.update({ specs: [spec(1), spec(2), spec(3), spec(4)] });
+  expect(drawnPlan()).toBe('Plan 2');
+  await view.close();
 });
 
 test('a refused change of model leaves the select on the model the task has', async () => {
@@ -272,6 +292,34 @@ describe('the members page', () => {
     await drawn();
     expect(view.page.querySelector<HTMLInputElement>('.fresh input')?.value).toBe('https://x');
     board.members = [{ ...member('m1', 'Ada'), invitable: false }];
+    await drawn();
+    expect(view.page.querySelector('.fresh')).toBeNull();
+    board.refresh = refresh;
+    await view.close();
+  });
+
+  test('a link stops being offered once another one replaced it', async () => {
+    const pending = (createdAt: string) => ({
+      ...member('m1', 'Ada'),
+      link: {
+        state: 'pending' as const,
+        createdAt,
+        expiresAt: '2100-01-01T00:00:00Z',
+        usedAt: null
+      }
+    });
+    answer = ({ path }) => (path.endsWith('/link') ? { url: 'https://x', validDays: 7 } : {});
+    const { refresh } = board;
+    board.refresh = async () => {
+      board.members = [pending('2026-01-01T10:00:00Z')];
+      return true;
+    };
+    board.members = [member('m1', 'Ada')];
+    const view = await mountComponent(MembersPage, {});
+    view.page.querySelector<HTMLButtonElement>('.row > button')?.click();
+    await drawn();
+    expect(view.page.querySelector<HTMLInputElement>('.fresh input')?.value).toBe('https://x');
+    board.members = [pending('2026-01-01T10:05:00Z')];
     await drawn();
     expect(view.page.querySelector('.fresh')).toBeNull();
     board.refresh = refresh;

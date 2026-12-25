@@ -5,6 +5,7 @@
   import MemberAvatar from '#lib/components/MemberAvatar.svelte';
   import MemberName from '#lib/components/MemberName.svelte';
   import { ago, dateTime } from '#lib/format.ts';
+  import { dated, linkText, stillSignsIn, type InviteLink } from '#lib/invite-link.ts';
   import { latestOnly } from '#lib/latest.ts';
   import { refreshesProject } from '#lib/live-events.ts';
   import { live } from '#lib/state/live.svelte.ts';
@@ -15,28 +16,22 @@
   import type { AccessEvent, MemberActivity } from '#lib/types.ts';
 
   /** Fresh links by member id, shown until the page is left: the server keeps only their hash. */
-  let links = $state<Record<string, { readonly url: string; readonly validDays: number }>>({});
+  let links = $state<Record<string, InviteLink>>({});
   /** The members whose link is being made, whose button stays off until the API answers. */
   let inviting = $state<string[]>([]);
-
-  const linkText = (link: MemberActivity['link']): string => {
-    if (!link) return 'No link on record';
-    if (link.usedAt) return `Used ${ago(link.usedAt, clock.now)}`;
-    if (link.state === 'expired') return `Expired ${ago(link.expiresAt, clock.now)}`;
-    return `Pending, valid until ${dateTime(link.expiresAt)}`;
-  };
 
   const sendLink = async (member: MemberActivity) => {
     if (!session.projectId) return;
     inviting = [...inviting, member.id];
     try {
-      const link = await post<{ url: string; validDays: number }>(
+      const link = await post<InviteLink>(
         `/api/projects/${session.projectId}/members/${member.id}/link`
       );
       links = { ...links, [member.id]: link };
       // The link has its own line in the log below.
       logVersion++;
-      await board.refresh();
+      if (await board.refresh())
+        links = { ...links, [member.id]: dated(link, member.id, board.members) };
     } catch (error) {
       toasts.show('error', (error as Error).message);
     } finally {
@@ -102,6 +97,7 @@
 
   <ul class="list">
     {#each board.members as member (member.id)}
+      {@const fresh = links[member.id]}
       <li>
         <div class="row">
           <MemberAvatar name={member.name} size={26} />
@@ -117,7 +113,9 @@
           </div>
           <div class="fact">
             <span class="label caps">Latest link</span>
-            <span class:muted={member.link?.state === 'expired'}>{linkText(member.link)}</span>
+            <span class:muted={member.link?.state === 'expired'}
+              >{linkText(member.link, clock.now)}</span
+            >
           </div>
           <div class="fact">
             <span class="label caps">Last seen</span>
@@ -136,8 +134,7 @@
             </button>
           {/if}
         </div>
-        {#if links[member.id] && member.invitable}
-          {@const fresh = links[member.id]!}
+        {#if fresh && stillSignsIn(fresh, member)}
           <div class="fresh">
             <input class="field" readonly value={fresh.url} aria-label="Invite link" />
             <button class="btn sm" onclick={() => copy(fresh.url)}>
