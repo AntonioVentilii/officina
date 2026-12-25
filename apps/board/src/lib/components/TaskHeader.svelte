@@ -25,7 +25,9 @@
         <GitPullRequest size={13} />#{task.pullRequest}<ExternalLink size={11} />
       </a>
     {/if}
-    <button class="btn ghost icon" onclick={onclose} aria-label="Close"><X size={17} /></button>
+    <button class="btn ghost icon close" onclick={onclose} aria-label="Close"
+      ><X size={17} /></button
+    >
   </div>
   <h1 id="task-{task.number}-title">{task.title}</h1>
   <div class="track"><StageTrack stage={task.stage} working={task.running.length > 0} /></div>
@@ -84,10 +86,26 @@
     letter-spacing: 0;
   }
 
+  /* Tecnica's own padding would otherwise outrank the phone's. */
   @media (max-width: 720px) {
-    header {
+    header,
+    :global([data-look='tecnica']) header {
       padding-left: 16px;
       padding-right: 16px;
+    }
+
+    /* A full line wraps beside the button that closes the task, which nothing may push away. */
+    .bar {
+      position: relative;
+      flex-wrap: wrap;
+      row-gap: 8px;
+      padding-right: 44px;
+    }
+
+    .close {
+      position: absolute;
+      top: 0;
+      right: 0;
     }
 
     h1 {

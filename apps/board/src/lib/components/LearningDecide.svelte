@@ -117,6 +117,7 @@
   .actions,
   .reject {
     display: flex;
+    flex-wrap: wrap;
     justify-content: flex-end;
     gap: 8px;
   }
