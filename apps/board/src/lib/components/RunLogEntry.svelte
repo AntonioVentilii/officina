@@ -1,5 +1,6 @@
 <script lang="ts">
   import { ChevronRight, CircleAlert, CircleCheck, GitPullRequest, Undo2 } from '@lucide/svelte';
+  import { plural } from '#lib/format.ts';
   import type { Block } from '#lib/run-log.ts';
   import type { Run } from '#lib/types.ts';
   import AgentAvatar from './AgentAvatar.svelte';
@@ -12,7 +13,6 @@
 
   let { block, run }: Props = $props();
 
-  const lines = (text: string) => text.split('\n').length;
   const prNumber = (payload: unknown) => (payload as { number?: number }).number;
   const prUrl = (payload: unknown) => (payload as { url?: string }).url;
 </script>
@@ -21,7 +21,7 @@
   <details class="brief">
     <summary
       ><ChevronRight size={13} class="chev" />Brief from Officina
-      <span class="faint">· {lines(block.text)} lines</span></summary
+      <span class="faint">· {plural(block.text.split('\n').length, 'line')}</span></summary
     >
     <pre>{block.text}</pre>
   </details>

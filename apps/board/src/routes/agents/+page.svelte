@@ -3,7 +3,7 @@
   import { session } from '#lib/state/session.svelte.ts';
   import AgentAvatar from '#lib/components/AgentAvatar.svelte';
   import RunRow from '#lib/components/RunRow.svelte';
-  import { money, tokenParts } from '#lib/format.ts';
+  import { money, plural, tokenParts } from '#lib/format.ts';
   import { board } from '#lib/state/board.svelte.ts';
 
   let open = $state<Record<string, boolean>>({});
@@ -34,7 +34,7 @@
           <span class="does">{agent.does}</span>
           <span class="numbers caps num">
             {[
-              `${agent.runs} runs`,
+              plural(agent.runs, 'run'),
               agent.success !== null ? `${agent.success}% ok` : '',
               agent.costCents ? money(agent.costCents) : ''
             ]
