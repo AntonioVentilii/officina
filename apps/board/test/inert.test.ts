@@ -16,6 +16,7 @@ const page = () => {
       </div>
       <div id="toasts" aria-live="polite"></div>
       <dialog id="guide" open></dialog>
+      <dialog id="opening"></dialog>
       <div id="held" inert></div>
     </div>`;
   const inert = () => [...document.querySelectorAll('[inert]')].map((element) => element.id).sort();
@@ -23,7 +24,7 @@ const page = () => {
 };
 
 describe('inertAround', () => {
-  test('everything around the dialog is inert, except live regions and an open dialog, until it closes', () => {
+  test('everything around the dialog is inert, except live regions and other dialogs, open or about to, until it closes', () => {
     const { drawer, inert } = page();
     const release = inertAround(drawer);
     expect(inert()).toEqual(['board', 'held', 'sidebar']);
