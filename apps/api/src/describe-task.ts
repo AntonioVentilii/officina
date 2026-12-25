@@ -1,7 +1,5 @@
 import {
   can,
-  canAnswer,
-  canSubmitRequest,
   isOnHold,
   mergedEarlyText,
   parseProjectConfig,
@@ -9,7 +7,7 @@ import {
   type ApprovalPlan,
   type Blocked,
   type Member,
-  type Stage
+  type ProjectConfig
 } from '@officina/core';
 import {
   latestChooserResult,
@@ -32,12 +30,14 @@ import { checklistLines, checklistView, type ChosenChecklist } from './checklist
 import { CONFIDENTIAL } from './confidential';
 import { modelLine } from './forced-model';
 import { askedOfLabel, describeRequirement } from './labels';
+import { nextStep } from './next-step';
+import type { ProjectFacts } from './project-facts';
 import { optionText, optionsFor, questionFor } from './question-view';
-import { SENT_BACK, reviewFindingsFor, reviewLines } from './review-findings';
+import { reviewFindingsFor, reviewLines } from './review-findings';
 import { consoleUrl } from './runs-view';
 import { TaskCommandError } from './task-errors';
 import { resolveTarget, type Target } from './task-target';
-import { waitingOn, type WaitingOn } from './waiting-on';
+import { waitingOn } from './waiting-on';
 
 /** What an agent wrote, set off from Officina's own words in the terminal. */
 const indent = (text: string) =>
@@ -48,41 +48,6 @@ const indent = (text: string) =>
 
 const money = (cents: number | null) =>
   cents === null ? 'cost unknown' : `$${(cents / 100).toFixed(2)}`;
-
-/**
- * The next step of a stage whose turn never changes hands, a gate's once its approval is planned;
- * `TURN_STEP` has the others.
- */
-const NEXT_STEP: Partial<Record<string, string>> = {
-  request: 'the interviewer is reading the request',
-  triage: 'task accept --number {n}   (or: task decline --number {n} --reason "...")',
-  speccing: 'an agent is writing the spec; check back with task show',
-  spec_review:
-    'read the spec, then: task approve --number {n}   (or: task changes --number {n} --note "...")',
-  split_review:
-    'read the proposed split, then: task approve --number {n} to open its sub-tasks   (or: task changes --number {n} --note "..."; to keep it as one task, use the board or Claude)',
-  reviewing: 'agents are reviewing it, the spec first and then the code; check back with task show',
-  choosing: 'an agent is preparing the verification checklist',
-  verifying:
-    'check the pull request, then: task approve --number {n}   (or: task changes --number {n} --note "...")',
-  done: 'nothing: the task is done',
-  declined: 'nothing: the task was declined',
-  cancelled: 'nothing: the task was cancelled'
-};
-
-/**
- * At these stages an agent, a person or GitHub may be next, so `waitingOn` says who, as on the
- * board; here is what the member whose turn it is does.
- */
-const TURN_STEP: Partial<Record<Stage, string>> = {
-  ready: 'task claim --number {n}',
-  building:
-    'push it, then: task hand-in --number {n} --title "<pull request title>" [--body "<pull request body>"]',
-  merging: 'approve and merge the pull request there; the task closes itself'
-};
-
-/** The next step at a gate until the approval chooser has planned it: nobody can approve yet. */
-const PLANNING_STEP = 'the approval chooser is deciding who approves; check back with task show';
 
 /** The approval plan of the task's gate and who must still approve, for `describeTask`. */
 const approvalLines = (
@@ -131,15 +96,6 @@ const blockedLines = (
   ...(reads ? optionsFor(viewer, blocked) : []).map((option) => `  ${optionText(option)}`)
 ];
 
-/** How to answer the open question: in words, or by an option at the version it was read at. */
-const answerHint = (blocked: Blocked, version: number): string =>
-  blocked.options?.length
-    ? `task answer --number {n} --option <letter> --version ${version}   (or: task answer --number {n} --text "...")`
-    : 'task answer --number {n} --text "..."';
-
-/** What a task whose pull request merged early waits for, which no CLI command does. */
-const CLOSE_MERGED_HINT = 'close the task as done with a reason on the board, or cancel it';
-
 type TaskContext = NonNullable<Awaited<ReturnType<typeof loadTaskContext>>>;
 
 /** One task as `describeTask` prints it for the member who asked. */
@@ -147,6 +103,9 @@ interface Described {
   readonly taskId: string;
   readonly projectId: string;
   readonly context: TaskContext;
+  /** The project's config, `null` when the one it stores cannot be read. */
+  readonly config: ProjectConfig | null;
+  readonly members: ProjectFacts['members'];
   readonly viewer: Member;
   readonly names: ReadonlyMap<string, string>;
   /** Whether the member may read the task's words; `shown` hides them when not. */
@@ -174,9 +133,9 @@ const allowanceLines = async (
 };
 
 /** Where the task's gate stands, `null` when it is not at one. */
-const gateState = async (pool: Pool, { projectId, context, names }: Described) =>
+const gateState = (pool: Pool, { context, members, names }: Described) =>
   approvalState(pool, context.task, {
-    members: await listProjectMembers(pool, projectId),
+    members,
     names,
     rawConfig: context.rawConfig
   });
@@ -237,60 +196,15 @@ const runLines = async (
 const turnOf = async (
   pool: Pool,
   row: BoardTaskRow,
-  { projectId, context, viewer, names }: Described,
+  { projectId, config, viewer, names }: Described,
   approval: ApprovalState | null
-) => {
-  const config = parseProjectConfig(context.rawConfig);
-  return waitingOn(
+) =>
+  waitingOn(
     row,
     { memberId: viewer.id, role: viewer.role, domains: viewer.domains },
     { approval, wait: await readyWait(pool, row) },
-    {
-      config: config.ok ? config.config : null,
-      onboarding: (await openOnboardingTask(pool, projectId))?.number ?? null,
-      names
-    }
+    { config, onboarding: (await openOnboardingTask(pool, projectId))?.number ?? null, names }
   );
-};
-
-/** The next step the stage itself gives, once the chooser has planned who approves at a gate. */
-const stageStep = (
-  { context: { task }, viewer }: Described,
-  approval: ApprovalState | null,
-  waiting: WaitingOn
-): string => {
-  if (approval && !approval.planned) return PLANNING_STEP;
-  if (waiting.kind === 'people' && !waiting.me) return waiting.label;
-  const { stage, splitProposed } = task;
-  const step = NEXT_STEP[splitProposed && stage === 'spec_review' ? 'split_review' : stage] ?? '';
-  return canSubmitRequest(task, viewer) ? `${step}; to skip it: task submit --number {n}` : step;
-};
-
-/** How the viewer can move a held task on, when they are among those who may. */
-const heldStep = ({ context: { task, version }, viewer, reads }: Described): string | null => {
-  if (!task.blocked || !reads || !canAnswer(viewer, task.blocked.askedOf)) return null;
-  return task.mergedEarly ? CLOSE_MERGED_HINT : answerHint(task.blocked, version);
-};
-
-/** What moves the task on, with `{n}` where its number goes; only commands the viewer may run. */
-const nextStep = (
-  described: Described,
-  sentBack: boolean,
-  approval: ApprovalState | null,
-  waiting: WaitingOn
-): string => {
-  const { task } = described.context;
-  const held = heldStep(described);
-  // A paused task can still have its question answered.
-  if (isOnHold(task)) return ['the task is paused', held].filter(Boolean).join('; ');
-  if (task.blocked) return held ?? waiting.label;
-  const turn = TURN_STEP[task.stage];
-  // A done task may still wait for the pull request of a learning it gave.
-  if (!turn)
-    return waiting.kind === 'github' ? waiting.label : stageStep(described, approval, waiting);
-  const next = waiting.me ? `${waiting.label}   (${turn})` : waiting.label;
-  return sentBack ? `${next}; ${SENT_BACK}` : next;
-};
 
 /** A human-readable status of one task: where it is, what it waits for, and what to do next. */
 export const describeTask = async (
@@ -307,10 +221,13 @@ export const describeTask = async (
   const { task } = context;
   // As on the board: a confidential task's words only for members who may see them.
   const reads = readsTask(viewer, task);
+  const config = parseProjectConfig(context.rawConfig);
   const described: Described = {
     taskId,
     projectId,
     context,
+    config: config.ok ? config.config : null,
+    members: await listProjectMembers(pool, projectId),
     viewer,
     names: new Map(
       (await listProjectMemberProfiles(pool, projectId)).map((member) => [member.id, member.name])
@@ -331,12 +248,12 @@ export const describeTask = async (
   ];
   const reviews = await reviewFindingsFor(pool, viewer, { ...task, id: taskId });
   if (reviews?.latest) lines.push('', ...reviewLines(reviews, indent));
-  const next = nextStep(
-    described,
-    reviews?.sentBack ?? false,
+  const next = nextStep({
+    ...described,
     approval,
-    await turnOf(pool, row, described, approval)
-  );
+    waiting: await turnOf(pool, row, described, approval),
+    sentBack: reviews?.sentBack ?? false
+  });
   lines.push('', `Next: ${next.replaceAll('{n}', String(context.number))}`);
   return lines.join('\n');
 };

@@ -24,6 +24,7 @@ import {
   createDoneTaskWithLearningPullRequest,
   createReadyTask,
   createTaskInMerging,
+  createTaskInVerifying,
   resetAndSeed,
   type Seeded
 } from '../../../packages/db/test/seed';
@@ -331,6 +332,29 @@ describe.skipIf(!url)('task commands', () => {
     expect(await nextFor(asDev)).toBe('A question for an owner');
     await applyOrThrow(pool, task.id, { type: 'pause' }, seeded.owner);
     expect(await nextFor(asDev)).toBe('the task is paused');
+  });
+
+  test('at a gate it offers to send the work back only to those who may', async () => {
+    const taskId = await createTaskInVerifying(pool, seeded);
+    await invite(pool, {
+      publicUrl: 'x',
+      email: 'dev@example.com',
+      name: 'Dev',
+      role: 'contributor',
+      domains: ['developer']
+    });
+    // Asked by the chooser to check, and named by nothing in the gate's policy.
+    await pool.query(
+      `update tasks set approval_plans = jsonb_set(approval_plans, '{verifying,verifiers}',
+         (select jsonb_build_array(jsonb_build_object('memberId', id, 'reason', 'Knows it.'))
+          from members where email = 'dev@example.com')) where id = $1`,
+      [taskId]
+    );
+    const approve = 'check the pull request, then: task approve --number 1';
+    expect(await nextFor({ number: 1 })).toBe(
+      `${approve}   (or: task changes --number 1 --note "...")`
+    );
+    expect(await nextFor({ number: 1, asEmail: 'dev@example.com' })).toBe(approve);
   });
 
   test('task show tells a developer to claim a build agents may not do, and says why', async () => {
