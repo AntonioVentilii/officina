@@ -147,13 +147,22 @@ export const listRuns = async (db: Queryable, taskId: string): Promise<RunSummar
     result: row.result
   }));
 
+/**
+ * What each member approves on a task now: their latest decision on a subject is the one that counts,
+ * so an approval they followed with a request for changes is not one, even if the same commit comes
+ * back.
+ */
 export const listApprovedSubjects = async (
   db: Queryable,
   taskId: string
 ): Promise<{ memberId: string; subject: string }[]> =>
   (
     await db.query<{ memberId: string; subject: string }>(
-      `select member_id as "memberId", subject from approvals where task_id = $1 and decision = 'approve'`,
+      `select "memberId", subject from (
+         select distinct on (member_id, gate, subject) member_id as "memberId", subject, decision
+         from approvals where task_id = $1
+         order by member_id, gate, subject, created_at desc, decision desc) latest
+       where decision = 'approve'`,
       [taskId]
     )
   ).rows;
