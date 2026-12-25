@@ -33,7 +33,6 @@
   <div class="cards">
     {#each column.cards as card (card.number)}
       <div
-        class="slot"
         in:receive={{ key: card.number }}
         out:send={{ key: card.number }}
         animate:flip={{ duration: flipMs() }}

@@ -47,7 +47,7 @@
       <!-- A label is not unique: two requirements can read alike. -->
       {#each plan.extra as item, index (index)}
         <li>
-          <span class="icon added"><ShieldPlus size={14} /></span>
+          <span class="icon"><ShieldPlus size={14} /></span>
           <span
             ><strong>Also needs {item.label}</strong> <span class="muted">{item.reason}</span></span
           >

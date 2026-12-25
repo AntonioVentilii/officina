@@ -76,7 +76,7 @@
   };
 </script>
 
-<section class="action-panel next people" class:mine={task.waitingOn.me && !actions.busy}>
+<section class="action-panel next" class:mine={task.waitingOn.me && !actions.busy}>
   <div class="head">
     {#if task.waitingOn.me && !actions.busy}<strong class="you-word"
         >{look.current === 'tecnica' ? 'Your turn' : 'You'}</strong

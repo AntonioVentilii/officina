@@ -46,7 +46,7 @@
 {/snippet}
 
 {#if openLearning.length}
-  <section class="action-panel next github" class:mine={yourTurn}>
+  <section class="action-panel next" class:mine={yourTurn}>
     <div class="head">
       {@render turn()}
       <div class="grow">
@@ -61,7 +61,7 @@
     </div>
   </section>
 {:else}
-  <section class="action-panel next github" class:mine={yourTurn}>
+  <section class="action-panel next" class:mine={yourTurn}>
     <div class="head">
       {@render turn()}
       <div class="grow">

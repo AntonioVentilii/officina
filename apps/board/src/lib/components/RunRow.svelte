@@ -29,7 +29,7 @@
 <!-- Two lines, so every value shows without crowding the name: the agent and what it did, then
      where, which model and the tokens. Status, time and cost sit in fixed columns, so they line up
      from one run to the next whatever the details below say. -->
-<div class="run" class:open class:running>
+<div class="run" class:open>
   <button class="head" onclick={() => (open = !open)} aria-expanded={open}>
     <ChevronRight size={14} class="chev" />
     <AgentAvatar role={run.role} label={run.label} {running} size={26} />
@@ -55,7 +55,7 @@
       </span>
     </span>
     <span class="meta">
-      <span class="status">
+      <span>
         <span class="pill {STATUS[run.status].tone}">
           {#if running}<span class="dot"></span>{/if}{STATUS[run.status].label}
         </span>

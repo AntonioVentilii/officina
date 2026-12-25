@@ -15,7 +15,7 @@
   let { task, actions, onwatch }: Props = $props();
 </script>
 
-<section class="action-panel next agent">
+<section class="action-panel next">
   <div class="head">
     {#if task.running.length}
       <span class="agents">
