@@ -327,3 +327,43 @@ test('goes to Connect GitHub once the account is disconnected', async () => {
   expect(focused()).toBe('Connect GitHub');
   await view.close();
 });
+
+describe('the nearest row has the focus once one in the middle of a list is dealt with', () => {
+  const three = ['First', 'Second', 'Third'];
+
+  /** Presses the second button of the list, and says where the focus is once `goes` took its row. */
+  const afterTheSecond = async (view: View, words: string, goes: () => void) => {
+    const buttons = [...view.page.querySelectorAll('button')].filter((button) =>
+      [button.textContent?.trim(), button.getAttribute('aria-label')].includes(words)
+    );
+    buttons[1]?.focus();
+    buttons[1]?.click();
+    goes();
+    await drawn();
+    await drawn();
+    const row = document.activeElement?.closest('li')?.textContent;
+    await view.close();
+    return row;
+  };
+
+  test('in the Inbox', async () => {
+    board.notices = three.map((text) => ({
+      id: text,
+      kind: 'invite_accepted',
+      text,
+      createdAt: '2026-01-01T00:00:00Z'
+    }));
+    const goes = () => (board.notices = board.notices.filter(({ text }) => text !== 'Second'));
+    const row = await afterTheSecond(await mountComponent(Inbox, {}), 'Mark as read', goes);
+    expect(row).toContain('Third');
+    board.notices = [];
+  });
+
+  test('on the connected apps page', async () => {
+    let grants = three.map((name) => app(name, name));
+    answer = () => ({ grants });
+    const view = await mountComponent(Connect, {});
+    const goes = () => (grants = grants.filter(({ id }) => id !== 'Second'));
+    expect(await afterTheSecond(view, 'Revoke', goes)).toContain('Third');
+  });
+});

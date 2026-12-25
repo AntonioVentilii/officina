@@ -25,16 +25,21 @@ const focusablesIn = (node: Node): HTMLElement[] =>
 export const keepFocus = (container: HTMLElement) => {
   const document = container.ownerDocument;
   let last: HTMLElement | null = null;
-  /** The container's own child that held the focus, and the others from the nearest: after it first. */
-  let row: Element | null = null;
-  let others: readonly Element[] = [];
+  /**
+   * What held the focus and all that is round it, up to the container's own child, each with its
+   * siblings from the nearest: those after it first.
+   */
+  let trail: { readonly element: Element; readonly siblings: readonly Element[] }[] = [];
 
   const entered = (event: FocusEvent) => {
     last = event.target instanceof HTMLElement ? event.target : null;
-    const rows = [...container.children];
-    const at = rows.findIndex((child) => child.contains(last));
-    row = rows[at] ?? null;
-    others = [...rows.slice(at + 1), ...rows.slice(0, Math.max(at, 0)).reverse()];
+    trail = [];
+    for (let at: Element | null = last; at && at !== container; at = at.parentElement) {
+      const level = [...(at.parentElement?.children ?? [])];
+      const index = level.indexOf(at);
+      const siblings = [...level.slice(index + 1), ...level.slice(0, index).reverse()];
+      trail.push({ element: at, siblings });
+    }
   };
   // A browser may say the focus left just before it removes the element, so it is judged after. It
   // also leaves a button that is away, which may be back or gone once its request lands.
@@ -46,16 +51,17 @@ export const keepFocus = (container: HTMLElement) => {
 
   /** Moves the focus to what took the place of the element that had it. */
   const follow = (changes: readonly MutationRecord[]) => {
-    const within = row && !gone(row) ? row : container;
-    const rowLeft = within === container;
+    const outermost = trail.at(-1)?.element;
+    const within = outermost && !gone(outermost) ? outermost : container;
+    const nearest = trail.findLast(({ element }) => gone(element))?.siblings.flatMap(focusablesIn);
     const next = [
       ...changes.flatMap((change) => [...change.addedNodes]).flatMap(focusablesIn),
-      ...(rowLeft ? others.flatMap(focusablesIn) : []),
+      ...(nearest ?? []),
       ...focusablesIn(within)
     ].filter((element) => within.contains(element));
     for (const element of next) {
       // Whoever dealt with a row may be reading further down by the time it goes.
-      element.focus({ preventScroll: rowLeft });
+      element.focus({ preventScroll: within === container || nearest?.includes(element) });
       // One hidden at this screen size does not take it.
       if (document.activeElement === element) return;
     }

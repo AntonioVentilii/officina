@@ -49,7 +49,8 @@
     <div class="live {live.status}" title="Realtime updates">
       <span class="dot"></span>{LIVE_LABELS[live.status]}
     </div>
-    <div {@attach keepFocus}>
+    <!-- No box of its own: on a phone what it holds is hidden, and it would still take a gap. -->
+    <div class="connection" {@attach keepFocus}>
       {#if session.me?.githubAvailable}
         {#if session.me.github}
           <div class="github" title="Approvals you give here also approve on GitHub as you">
@@ -129,6 +130,10 @@
     flex-direction: column;
     gap: 12px;
     padding-top: 16px;
+  }
+
+  .connection {
+    display: contents;
   }
 
   .live,
