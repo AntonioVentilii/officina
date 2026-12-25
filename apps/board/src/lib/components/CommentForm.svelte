@@ -17,7 +17,8 @@
   const sendComment = async (event: SubmitEvent) => {
     event.preventDefault();
     const body = comment.trim();
-    if (!body || !session.projectId) return;
+    // Ctrl or Cmd with Enter sends the form even while its button is off.
+    if (sending || !body || !session.projectId) return;
     sending = true;
     try {
       await post(`/api/projects/${session.projectId}/tasks/${number}/comments`, { body });

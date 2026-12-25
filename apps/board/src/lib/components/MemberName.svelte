@@ -22,7 +22,7 @@
   let saving = $state(false);
 
   const save = async () => {
-    if (!session.projectId || !editing) return;
+    if (saving || !session.projectId || !editing || !draft.trim()) return;
     saving = true;
     try {
       await post(`/api/projects/${session.projectId}/members/${id}/name`, { name: draft });
@@ -46,6 +46,9 @@
   };
 
   const keys = (event: KeyboardEvent) => {
+    // Japanese, Chinese and Korean keyboards confirm or drop a word with these same keys. Safari has
+    // ended the composition by then, and only the key code 229 still says so.
+    if (event.isComposing || event.keyCode === 229) return;
     if (event.key === 'Enter') void save();
     if (event.key === 'Escape') editing = false;
   };
