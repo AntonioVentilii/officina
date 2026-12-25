@@ -60,13 +60,11 @@
         <p class="needs">Needs {blocked.needs.join(', ')}.</p>
       {/if}
       <!-- Who may not close it reads only the early merge, never a question meant for another. -->
-      <div class="question">
-        <Markdown
-          source={task.mergedEarly && !actions.can('close_merged')
-            ? task.mergedEarly.text
-            : blocked.question}
-        />
-      </div>
+      <Markdown
+        source={task.mergedEarly && !actions.can('close_merged')
+          ? task.mergedEarly.text
+          : blocked.question}
+      />
     </div>
   </div>
   {#if blocked.options.length}
