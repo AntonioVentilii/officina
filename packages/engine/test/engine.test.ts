@@ -3597,7 +3597,7 @@ describe.skipIf(!url)('engine', () => {
     expect(await githubReviewCount(taskId)).toBe(1);
 
     await block(taskId);
-    expect(await reviewOnGitHub(github, taskId, review)).toEqual({ ok: false, error: 'blocked' });
+    expect(await reviewOnGitHub(github, taskId, review)).toEqual({ ok: false, error: 'conflict' });
     await answer(taskId);
     await forwardHeldReviews(pool, github.port, [taskId]);
     await forwardHeldReviews(pool, github.port, [taskId]);
@@ -3607,6 +3607,27 @@ describe.skipIf(!url)('engine', () => {
       [taskId]
     );
     expect(held.rowCount).toBe(1);
+  });
+
+  test('a review delivered again after it was sent back is not taken a second time', async () => {
+    const taskId = await createTaskInMerging(pool, seeded);
+    await linkPullRequest(pool, taskId, 42);
+    const github = fakeGitHub({ branchHead: 'abc' });
+    const review = { reviewId: 29, by: 'alice', notes: 'Rename the flag.', overviewOnly: false };
+    expect(await reviewOnGitHub(github, taskId, review)).toEqual({ ok: true });
+    await applyOrThrow(
+      pool,
+      taskId,
+      { type: 'unchanged', note: 'The flag keeps its name.' },
+      { kind: 'agent', role: 'builder', version: 1 }
+    );
+    expect(await reviewOnGitHub(github, taskId, review)).toEqual({ ok: false, error: 'conflict' });
+    expect((await loadTask(pool, taskId))?.task).toMatchObject({
+      stage: 'reviewing',
+      fixRounds: 1
+    });
+    expect(await githubReviewCount(taskId)).toBe(1);
+    expect(await reviewOnGitHub(github, taskId, { ...review, reviewId: 30 })).toEqual({ ok: true });
   });
 
   test('a review delivered twice while the task is blocked is kept once and reaches the builder once', async () => {
@@ -3647,7 +3668,7 @@ describe.skipIf(!url)('engine', () => {
     expect(await reviewOnGitHub(github, taskId, review)).toEqual({ ok: true });
 
     await block(taskId);
-    expect(await reviewOnGitHub(github, taskId, review)).toEqual({ ok: false, error: 'blocked' });
+    expect(await reviewOnGitHub(github, taskId, review)).toEqual({ ok: false, error: 'conflict' });
     const held = await pool.query(
       `select 1 from task_events where task_id = $1 and type = 'github_review_held'`,
       [taskId]
