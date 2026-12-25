@@ -71,9 +71,7 @@ const gateActions = (
   if (!isGate(row.stage) || !gatePlanned(row, row.stage)) return [];
   const member = viewerMember(viewer);
   const approves = can(member, GATE_ACTIONS[row.stage]);
-  // Nobody writes on a task they may not read, so they cannot send it back either.
   const sendsBack =
-    readsTask(viewer, row) &&
     facts.config !== null &&
     canRequestChanges(row, { config: facts.config, members: facts.members }, member);
   return [
