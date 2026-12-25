@@ -470,6 +470,16 @@ describe.skipIf(!url)('task commands', () => {
     expect(opened).toEqual(['fix(copy): prediction wording']);
   });
 
+  test('a build nobody claimed is refused with what to do, to an owner too', async () => {
+    await pool.query('update projects set github_installation_id = 99 where id = $1', [
+      seeded.projectId
+    ]);
+    await createReadyTask(pool, seeded, 'Copy', [COPY]);
+    await expect(handIn(pool, gitHubWith({}), handInInput)).rejects.toThrow(
+      'this build is not yours to hand in: claim it first'
+    );
+  });
+
   test('task show prints what the reviewers found on the build they sent back, for who may read it', async () => {
     await pool.query('update projects set github_installation_id = 99 where id = $1', [
       seeded.projectId

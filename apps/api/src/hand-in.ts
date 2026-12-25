@@ -26,6 +26,9 @@ const refusalText = (refused: RefusedHandIn): string => {
       return 'the GitHub App is not installed on this repository';
     case 'handing_in':
       return 'this build is being handed in; wait for it to finish';
+    // A role is seldom what is missing: an owner is refused too while the build is not theirs.
+    case 'not_allowed':
+      return 'this build is not yours to hand in: claim it first, if you may build it';
     default:
       return ERROR_TEXT[refused.error];
   }
