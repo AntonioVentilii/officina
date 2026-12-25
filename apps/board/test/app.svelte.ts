@@ -7,7 +7,8 @@ export const reactive = <Props extends Record<string, unknown>>(props: Props): P
 /** SvelteKit's `page`, for the components that read the address. */
 export const page = $state({
   url: new URL('http://localhost/'),
-  params: {} as Record<string, string>
+  params: {} as Record<string, string>,
+  status: 200
 });
 
 /** Every address a component went to, oldest first. */
