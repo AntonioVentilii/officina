@@ -19,7 +19,7 @@
   const running = $derived(isActive(run));
 
   const STATUS = {
-    running: { label: 'Running', tone: 'accent' },
+    running: { label: 'Running', tone: 'info' },
     succeeded: { label: 'Done', tone: 'ok' },
     failed: { label: 'Failed', tone: 'danger' },
     cancelled: { label: 'Cancelled', tone: '' }
