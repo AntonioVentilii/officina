@@ -4,6 +4,7 @@ import {
   MODEL_TIER_LABELS,
   REVIEWER_ROLES,
   branchForTask,
+  isOnHold,
   mergedEarlyText,
   openProposals,
   readsTask,
@@ -84,7 +85,7 @@ const cardView = (
       }
     : null,
   guards: row.guards.map((guard) => GUARD_LABELS[guard]),
-  paused: row.paused,
+  paused: isOnHold(row),
   userVisible: row.userVisible,
   requester: row.requesterName,
   // Its pull request shows the confidential change itself.

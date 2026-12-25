@@ -664,6 +664,11 @@ describe.skipIf(!url)('board api', () => {
   test('a result the lifecycle let skip the people check names no approvers', async () => {
     const owner = await signIn(await loginLink(pool, { publicUrl: PUBLIC_URL }));
     await createAutoVerifiedTask(pool, seeded);
+    // The chooser named someone for a check the lane then let skip.
+    await pool.query(
+      "update tasks set approval_plans = jsonb_set(approval_plans, '{verifying}', $1::jsonb)",
+      [JSON.stringify({ ...PLAN, verifiers: [{ memberId: seeded.ownerId, reason: 'Theirs.' }] })]
+    );
 
     const task = await json<TaskAnswer>(
       await call(owner, `/api/projects/${seeded.projectId}/tasks/1`)
@@ -672,6 +677,7 @@ describe.skipIf(!url)('board api', () => {
     expect(task.people.gates[1]).toMatchObject({
       gate: 'verifying',
       skipped: expect.stringContaining('low-risk'),
+      asked: [],
       requirements: []
     });
     expect(task.people.gates[0]?.skipped).toBeNull();
@@ -764,6 +770,12 @@ describe.skipIf(!url)('board api', () => {
       ]);
     await makeGio('watcher');
     expect((await json<TaskAnswer>(await call(gio, path))).waitingOn.me).toBe(false);
+
+    // Nor when the task became confidential, and Gio may not read it.
+    await makeGio('contributor');
+    await pool.query("update tasks set guards = array['confidential'] where id = $1", [taskId]);
+    expect((await json<TaskAnswer>(await call(gio, path))).waitingOn.me).toBe(false);
+    await pool.query("update tasks set guards = '{}' where id = $1", [taskId]);
 
     // Once Gio has approved, the task waits on the owner alone.
     await makeGio('contributor');
@@ -1845,6 +1857,14 @@ describe.skipIf(!url)('board api', () => {
     await applyCommand(pool, { taskId, actor: seeded.owner, command: { type: 'resume' } });
     for (const view of await views(contributor))
       expect(view.waitingOn).toEqual({ kind: 'people', label: 'A question for Gio', me: true });
+
+    await applyCommand(pool, { taskId, actor: seeded.owner, command: { type: 'pause' } });
+    await applyCommand(pool, {
+      taskId,
+      actor: seeded.owner,
+      command: { type: 'cancel', reason: 'Not needed.' }
+    });
+    expect((await views(owner))[0]?.paused).toBe(false);
   });
 
   test('a forced model tier is set from the board by whoever may steer, and only they read it', async () => {

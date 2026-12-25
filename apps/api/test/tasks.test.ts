@@ -1,6 +1,11 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 import { ENGINE } from '@officina/core';
-import { appendTaskEvent, findTaskIdByNumber } from '@officina/db';
+import {
+  appendTaskEvent,
+  createTask,
+  findTaskIdByNumber,
+  markLearningPullRequestsClosed
+} from '@officina/db';
 import type { HandInPort } from '@officina/engine';
 import { GitHubError } from '@officina/github';
 import { Pool } from 'pg';
@@ -16,8 +21,10 @@ import { TaskCommandError } from '../src/task-errors';
 import {
   PLAN,
   applyOrThrow,
+  createDoneTaskWithLearningPullRequest,
   createReadyTask,
   createTaskInMerging,
+  createTaskInVerifying,
   resetAndSeed,
   type Seeded
 } from '../../../packages/db/test/seed';
@@ -283,6 +290,73 @@ describe.skipIf(!url)('task commands', () => {
   const nextFor = async (input: Parameters<typeof describeTask>[1]) =>
     (await describeTask(pool, input)).split('\nNext: ')[1];
 
+  test('a paused task reads as paused, in the list and in full, its question still to answer', async () => {
+    const { id } = await createReadyTask(pool, seeded, 'Title', ['src/a.ts']);
+    const ask = { type: 'block', question: 'Which name?', askedOf: { role: 'owner' } } as const;
+    await applyOrThrow(pool, id, ask, ENGINE);
+    await applyOrThrow(pool, id, { type: 'pause' }, seeded.owner);
+    expect(await nextFor({ number: 1 })).toStartWith('the task is paused; task answer --number 1');
+    expect(await listTasksText(pool, {})).toEndWith('PAUSED BLOCKED Title');
+    await applyOrThrow(pool, id, { type: 'answer', text: 'Preferences' }, seeded.owner);
+    expect(await nextFor({ number: 1 })).toBe('the task is paused');
+    // Closed while paused, it waits for nobody to resume it.
+    await applyOrThrow(pool, id, { type: 'cancel', reason: 'Not needed.' }, seeded.owner);
+    expect(await nextFor({ number: 1 })).not.toContain('paused');
+    expect(await listTasksText(pool, {})).not.toContain('PAUSED');
+  });
+
+  test('task show gives no command to a member it would refuse', async () => {
+    const { task } = await createTask(pool, {
+      projectId: seeded.projectId,
+      title: 'Settings',
+      requesterId: seeded.ownerId
+    });
+    await invite(pool, {
+      publicUrl: 'x',
+      email: 'dev@example.com',
+      name: 'Dev',
+      role: 'contributor',
+      domains: ['developer']
+    });
+    const asDev = { number: 1, asEmail: 'dev@example.com' };
+    expect(await nextFor({ number: 1 })).toEndWith('to skip it: task submit --number 1');
+    expect(await nextFor(asDev)).toBe('the interviewer is reading the request');
+
+    await applyOrThrow(pool, task.id, { type: 'submit_request' }, seeded.owner);
+    expect(await nextFor({ number: 1 })).toStartWith('task accept --number 1');
+    expect(await nextFor(asDev)).toBe('A maintainer accepts or declines it');
+
+    const ask = { type: 'block', question: 'Which name?', askedOf: { role: 'owner' } } as const;
+    await applyOrThrow(pool, task.id, ask, ENGINE);
+    expect(await nextFor({ number: 1 })).toStartWith('task answer --number 1');
+    expect(await nextFor(asDev)).toBe('A question for an owner');
+    await applyOrThrow(pool, task.id, { type: 'pause' }, seeded.owner);
+    expect(await nextFor(asDev)).toBe('the task is paused');
+  });
+
+  test('at a gate it offers to send the work back only to those who may', async () => {
+    const taskId = await createTaskInVerifying(pool, seeded);
+    await invite(pool, {
+      publicUrl: 'x',
+      email: 'dev@example.com',
+      name: 'Dev',
+      role: 'contributor',
+      domains: ['developer']
+    });
+    // Asked by the chooser to check, and named by nothing in the gate's policy.
+    await pool.query(
+      `update tasks set approval_plans = jsonb_set(approval_plans, '{verifying,verifiers}',
+         (select jsonb_build_array(jsonb_build_object('memberId', id, 'reason', 'Knows it.'))
+          from members where email = 'dev@example.com')) where id = $1`,
+      [taskId]
+    );
+    const approve = 'check the pull request, then: task approve --number 1';
+    expect(await nextFor({ number: 1 })).toBe(
+      `${approve}   (or: task changes --number 1 --note "...")`
+    );
+    expect(await nextFor({ number: 1, asEmail: 'dev@example.com' })).toBe(approve);
+  });
+
   test('task show tells a developer to claim a build agents may not do, and says why', async () => {
     await createReadyTask(pool, seeded, 'Title', ['src/a.ts']);
     expect(await nextFor({ number: 1 })).toBe('Waiting for a build slot');
@@ -319,7 +393,7 @@ describe.skipIf(!url)('task commands', () => {
   test('task show tells whoever claimed the build to hand it in, and others who has it', async () => {
     await claimedBuild();
     expect(await nextFor({ number: 1 })).toBe(
-      'Antonio is building it, then hands it in   (push it, then: task hand-in --number 1 --title "<pull request title>")'
+      'Antonio is building it, then hands it in   (push it, then: task hand-in --number 1 --title "<pull request title>" [--body "<pull request body>"])'
     );
     await invite(pool, {
       publicUrl: 'x',
@@ -352,6 +426,13 @@ describe.skipIf(!url)('task commands', () => {
     );
     await says('awaiting_merge');
     expect(await nextFor({ number: 1 })).toStartWith('Merge on GitHub');
+  });
+
+  test('task show asks for the merge of a learning its done task gave', async () => {
+    await createDoneTaskWithLearningPullRequest(pool, seeded, 1498);
+    expect(await nextFor({ number: 1 })).toBe('Merge the learning pull request #1498 on GitHub');
+    await markLearningPullRequestsClosed(pool, 'ViciApp/vici-app', 1498);
+    expect(await nextFor({ number: 1 })).toBe('nothing: the task is done');
   });
 
   test('mistakes come back as readable errors', async () => {
@@ -617,8 +698,9 @@ describe.skipIf(!url)('task commands', () => {
         `    1. ${COPY}:4 Wager is still there.`
       ].join('\n')
     );
+    // Whose turn it is stays in the line, with the command for the member who has the build.
     expect(shown).toEndWith(
-      'Next: the reviewers sent the latest build back with changes; what to fix is under Reviews'
+      'Next: Antonio is building it, then hands it in   (push it, then: task hand-in --number 1 --title "<pull request title>" [--body "<pull request body>"]); the reviewers sent the latest build back with changes; what to fix is under Reviews'
     );
     const asWatcher = await describeTask(pool, { number: 1, asEmail: 'visitor@example.com' });
     expect(asWatcher).not.toContain('Reviews of build');

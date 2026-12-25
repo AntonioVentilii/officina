@@ -140,6 +140,9 @@ const openingLines = (
   `Task ${task.number} in ${project.name}: ${task.title}`,
   `Link: ${taskUrl(context.publicUrl, project.id, task.number)}`,
   `Requested by ${task.requester}. Now: ${task.waitingOn.label}${task.waitingOn.me ? ' (your turn)' : ''}${sentBack ? `; ${SENT_BACK}` : ''}.`,
+  ...(task.proposal
+    ? ['Your approval is already proposed: it waits for you to confirm or discard it on the board.']
+    : []),
   ...mergedEarlyLines(task),
   ...peopleLines(task)
 ];
