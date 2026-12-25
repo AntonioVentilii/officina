@@ -18,6 +18,7 @@
 
 <style>
   .via {
+    min-width: 0;
     font-size: 12px;
     color: var(--text-2);
   }

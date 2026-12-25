@@ -49,6 +49,10 @@
     font-size: 12px;
   }
 
+  .file .mono {
+    min-width: 0;
+  }
+
   .file .caps {
     font-size: 11px;
   }

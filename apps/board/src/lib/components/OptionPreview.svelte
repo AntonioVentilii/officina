@@ -128,6 +128,7 @@
   }
 
   .open .faint {
+    min-width: 0;
     text-decoration: none;
     font-size: 12px;
   }

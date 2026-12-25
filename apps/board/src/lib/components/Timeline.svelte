@@ -112,7 +112,8 @@
   }
 
   .line,
-  .line > span {
+  .line > span,
+  .more {
     min-width: 0;
   }
 
