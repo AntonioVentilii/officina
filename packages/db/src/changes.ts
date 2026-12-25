@@ -9,9 +9,9 @@ export const CHANGE_CHANNEL = 'officina';
 
 /**
  * Announces that something about a member that any view may show or depend on (their name, their
- * role) changed, once for each project they are in, so the boards open on those projects refresh. It
- * takes the writer's transaction: Postgres delivers the announcement only once that commits, and
- * never if it rolls back.
+ * role, their first sign-in, their invite link) changed, once for each project they are in, so the
+ * boards open on those projects refresh. It takes the writer's transaction: Postgres delivers the
+ * announcement only once that commits, and never if it rolls back.
  */
 export const announceMemberChange = async (client: ClientBase, memberId: string): Promise<void> => {
   await client.query(
