@@ -8,7 +8,7 @@ import type { ClientBase } from 'pg';
 export const CHANGE_CHANNEL = 'officina';
 
 /**
- * Announces that something every view of a member shows (their name) changed, once for each project
+ * Announces that something every view of a member shows (their name, their GitHub account) changed, once for each project
  * they are in, so the boards open on those projects refresh. It takes the writer's transaction:
  * Postgres delivers the announcement only once that commits, and never if it rolls back.
  */

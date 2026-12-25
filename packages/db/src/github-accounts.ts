@@ -1,6 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 import { recordAccessEvent } from './access';
 import { hashToken } from './auth';
+import { announceMemberChange } from './changes';
 import { inTransaction } from './transactions';
 
 type Queryable = Pool | PoolClient;
@@ -164,6 +165,7 @@ export const linkGitHubAccount = (
       type: 'github_linked',
       detail: { login: account.login }
     });
+    await announceMemberChange(db, account.memberId);
     return saved;
   });
 
@@ -225,6 +227,7 @@ export const forgetSpentGitHubAccountIn = async (
     type: 'github_unlinked',
     detail: { login: rows[0].login, reason }
   });
+  await announceMemberChange(db, memberId);
   return true;
 };
 
@@ -251,6 +254,7 @@ export const unlinkGitHubAccount = (pool: Pool, memberId: string) =>
     await client.query("delete from identities where provider = 'github' and member_id = $1", [
       memberId
     ]);
+    await announceMemberChange(client, memberId);
   });
 
 export const githubLoginOf = async (db: Queryable, memberId: string) =>

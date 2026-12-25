@@ -96,6 +96,16 @@ describe('a change to a member', () => {
   });
 });
 
+test('switching project reads what its config says now, and stays on it', async () => {
+  me = signedIn({
+    ...me,
+    projects: me.projects.map((project) => ({ ...project, look: 'fucina' as const }))
+  });
+  session.selectProject('p2');
+  await drawn();
+  expect(session.project).toMatchObject({ id: 'p2', look: 'fucina' });
+});
+
 test('an older answer about who is signed in never replaces a newer one', async () => {
   let land = () => {};
   const old = member('Ada', ['see']);

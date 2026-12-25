@@ -80,6 +80,9 @@ class Session {
   selectProject(id: string) {
     this.projectId = id;
     store(PROJECT_KEY, id);
+    // A change to a project's config or to your role in it, made while another was on screen, is only
+    // read now.
+    this.load().catch((error: Error) => toasts.show('error', error.message));
   }
 
   /**

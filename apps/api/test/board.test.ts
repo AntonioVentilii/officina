@@ -6,14 +6,17 @@ import {
   createOnboardingTask,
   findTaskIdByNumber,
   finishRun,
+  forgetSpentGitHubAccount,
   HAND_IN_LEASE,
   insertLearnings,
+  linkGitHubAccount,
   listLearnings,
   lockTaskLinks,
   recordRunModel,
   renameMember,
   specShapeFor,
-  startRun
+  startRun,
+  unlinkGitHubAccount
 } from '@officina/db';
 import { ENGINE, handoffCommand, parseProjectConfig } from '@officina/core';
 import { Pool } from 'pg';
@@ -2607,6 +2610,36 @@ describe.skipIf(!url)('board api', () => {
       expect(await next.event).toEqual({ kind: 'members', projectId: seeded.projectId });
     } finally {
       next.unsubscribe();
+      await hub.close();
+    }
+  });
+
+  test('a GitHub account connected, lost or disconnected reaches the boards open', async () => {
+    const hub = await startRealtime({ connectionString: url!, pool, log: () => {} });
+    const memberId = seeded.ownerId;
+    const account = {
+      memberId,
+      githubUserId: 42,
+      login: 'antonio',
+      accessTokenEnc: 'access',
+      accessExpiresAt: null,
+      refreshTokenEnc: 'refresh',
+      refreshExpiresAt: null
+    };
+    const told = async (change: () => Promise<unknown>) => {
+      const next = nextEvent(hub);
+      try {
+        await change();
+        expect(await next.event).toEqual({ kind: 'members', projectId: seeded.projectId });
+      } finally {
+        next.unsubscribe();
+      }
+    };
+    try {
+      await told(() => linkGitHubAccount(pool, account));
+      await told(() => forgetSpentGitHubAccount(pool, memberId, 'refresh', 'refresh_refused'));
+      await told(() => unlinkGitHubAccount(pool, memberId));
+    } finally {
       await hub.close();
     }
   });
