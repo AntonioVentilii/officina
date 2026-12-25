@@ -78,6 +78,13 @@ const refreshConfigs = async (
   return outcomes;
 };
 
+/** What a person wrote in a review, its text and its comments on the code; null for a bot. */
+const personWords = (
+  action: Pick<Extract<WebhookAction, { kind: 'pull_request_reviewed' }>, 'bot' | 'body'>,
+  comments: readonly { readonly body: string }[]
+): string | null =>
+  action.bot ? null : [action.body, ...comments.map((comment) => comment.body)].join('\n');
+
 /**
  * A review left on the pull request becomes notes for the builder. A bot counts when it left inline
  * comments; with none, Copilot counts when it gave a verdict (a green or blue one can still name a
@@ -104,7 +111,11 @@ const reviewNotes = async (
     const copilot = COPILOT_REVIEWERS.has(action.by) && copilotVerdict(action.body) !== null;
     const listed = reviewBots.has(action.by) && action.body.trim() !== '';
     if (!copilot && !listed) return null;
-    return { notes: overviewNotes('Review', action.by, action.body), overviewOnly: true };
+    return {
+      notes: overviewNotes('Review', action.by, action.body),
+      overviewOnly: true,
+      words: null
+    };
   }
   const notes = [
     `Review by @${action.by} on the pull request. Address each point within the approved spec. ${REVIEW_SCOPE_RULE}`,
@@ -115,7 +126,7 @@ const reviewNotes = async (
   ]
     .filter(Boolean)
     .join('\n\n');
-  return { notes, overviewOnly: false };
+  return { notes, overviewOnly: false, words: personWords(action, comments) };
 };
 
 /** The auto-merge call, when this deployment's GitHub client has one. */

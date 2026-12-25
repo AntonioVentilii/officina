@@ -410,6 +410,8 @@ export type Command =
       readonly notes: string;
       /** A bot review or comment that left nothing on the code, only its verdict and overview. */
       readonly overviewOnly: boolean;
+      /** What a person wrote in it, without the notes' own text; null for a bot. */
+      readonly words: string | null;
     }
   /**
    * The task branch moved on GitHub to a head Officina did not push: a review bot's fix, a person's
@@ -857,18 +859,19 @@ export const guardsAddedBy = (
 /**
  * What a person's words on a task (an answer or a comment) guard. Words that add a guard from
  * someone who may not `publish` hold the task for the owner, as a guarded request is born held,
- * unless it already waits on the owner.
+ * unless it already waits on the owner. So do words left on GitHub, by an account and not a member.
  */
 const guardedByWords = (
   task: Task,
   context: DecideContext,
-  member: Member,
+  member: Member | null,
   text: string
 ): [Task, DomainEvent[]] => {
   const added = guardsAddedBy(task, context.config, text);
   const [guards, events] = withAdded(task, added);
   if (!events.length) return [task, []];
-  if (can(member, 'publish') || heldForOwner(task.blocked)) return [{ ...task, guards }, events];
+  if ((member && can(member, 'publish')) || heldForOwner(task.blocked))
+    return [{ ...task, guards }, events];
   const blocked = ownerHold(added);
   return [{ ...task, guards, blocked }, [...events, { type: 'blocked', blocked }]];
 };
@@ -880,7 +883,7 @@ const guardedByWords = (
 const withWordsOf = (
   decision: Decision,
   context: DecideContext,
-  member: Member,
+  member: Member | null,
   text: string
 ): Decision => {
   if (!decision.ok) return decision;
@@ -1717,9 +1720,11 @@ export const decide = (
         overviewOnly: command.overviewOnly
       };
       // While the agent reviewers still run, it waits for their verdicts and joins the same fix round.
-      return task.stage === 'reviewing'
-        ? verdictsIn(task, context, { ...task.reviews, github: 'changes' }, [recorded])
-        : backToBuilding(task, context, recorded);
+      const decision =
+        task.stage === 'reviewing'
+          ? verdictsIn(task, context, { ...task.reviews, github: 'changes' }, [recorded])
+          : backToBuilding(task, context, recorded);
+      return command.words ? withWordsOf(decision, context, null, command.words) : decision;
     }
 
     case 'outside_push': {

@@ -17,6 +17,7 @@ import {
   markHeldReviewHandled,
   unhandledBotComments,
   type BotComment,
+  type HeldReview,
   type StoredTaskContext,
   type UnansweredGitHubReview
 } from '@officina/db';
@@ -32,7 +33,7 @@ import { eachTaskOnItsOwn, type TaskFailure } from './each-task';
  */
 export const COMMENT_SETTLE_SECONDS = 180;
 
-export type ReviewNotes = { readonly notes: string; readonly overviewOnly: boolean };
+export type ReviewNotes = Pick<HeldReview, 'notes' | 'overviewOnly' | 'words'>;
 
 /** The refusals that mean the task is held: a review refused this way is kept, not lost. */
 const HELD: ReadonlySet<string> = new Set<DecisionError>(['blocked', 'paused']);
@@ -101,7 +102,8 @@ export const forwardFeedback = async (
         by: input.by,
         source,
         notes: review.notes,
-        overviewOnly: review.overviewOnly
+        overviewOnly: review.overviewOnly,
+        words: review.words
       },
       actor: ENGINE
     });
@@ -112,7 +114,8 @@ export const forwardFeedback = async (
         headSha: input.headSha,
         by: input.by,
         notes: review.notes,
-        overviewOnly: review.overviewOnly
+        overviewOnly: review.overviewOnly,
+        words: review.words
       });
     return applied;
   });
@@ -196,7 +199,8 @@ const forwardSettledCommentsOf = async (
       notes: comments
         .map((comment) => overviewNotes('Comment', comment.by, comment.body))
         .join('\n\n'),
-      overviewOnly: true
+      overviewOnly: true,
+      words: null
     }
   });
   if (forwarded.ok)
@@ -277,7 +281,7 @@ const forwardHeldReviewsOf = async (pool: Pool, github: HeldReviewPort, taskId: 
       by: held.by,
       headSha: held.headSha,
       source: { reviewId: held.reviewId },
-      review: { notes: held.notes, overviewOnly: held.overviewOnly }
+      review: held
     });
     if (!forwarded.ok && HELD.has(forwarded.error)) return;
     await markHeldReviewHandled(pool, taskId, {
